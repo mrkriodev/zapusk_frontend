@@ -28,7 +28,7 @@ const metrics: Metric[] = [
   {
     icon: BookMarked, label: 'Уникальных PDF', value: 279, sub: 'документов-источников в базе',
     info: {
-      what: 'Сколько разных PDF-документов загружено в базу знаний.',
+      what: 'Сколько разных PDF-документов загружено в ядро знаний.',
       how: 'Количество уникальных файлов по всем коллекциям, без повторов.',
       read: 'Больше источников — шире охват тем. Это количество, а не оценка качества.',
     },
@@ -132,7 +132,7 @@ function GraphSkeleton() {
 export default function Stats() {
   return (
     <Layout
-      title={t("База знаний")}
+      title={t("Ядро знаний")}
       actions={
         <Link to="/account/knowledge" className="flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-3.5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover">
           <Plus className="h-4 w-4" strokeWidth={1.8} />

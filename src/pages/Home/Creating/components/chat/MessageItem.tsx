@@ -11,8 +11,8 @@ type MessageItemProps = {
 };
 
 const knowledgeNotes: Partial<Record<DialogChatOut["knowledge_status"], string>> = {
-  no_evidence: "В базе знаний не нашлось подтверждения для этого ответа.",
-  unavailable: "База знаний сейчас недоступна, ответ без источников.",
+  no_evidence: "В ядре знаний не нашлось подтверждения для этого ответа.",
+  unavailable: "Ядро знаний сейчас недоступна, ответ без источников.",
 };
 
 export default function MessageItem({
@@ -56,7 +56,7 @@ export default function MessageItem({
             <details className="mt-3 rounded-2xl bg-panel px-4 py-3 text-sm">
                 <summary className="flex cursor-pointer items-center gap-2 font-medium text-ink">
                     <BookOpen className="h-4 w-4" strokeWidth={1.7} />
-                    {t("Источники из базы знаний ({count})", { count: knowledge.sources.length })}
+                    {t("Источники из ядра знаний ({count})", { count: knowledge.sources.length })}
                 </summary>
                 <ol className="mt-3 space-y-3">
                     {knowledge.sources.map((source) => (

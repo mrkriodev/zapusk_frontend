@@ -49,7 +49,7 @@ export function useConversationChat(conversationId: string | null, onCadJob: (id
   const [prompt, setPrompt] = useState<Prompt | null>(null);
   const [notices, setNotices] = useState<Record<string, string>>({});
   const [waiting, setWaiting] = useState<string[]>([]);
-  // Источники из базы знаний (knowledge_status + sources из ответа /chat). В истории разговора их нет, поэтому храним в памяти.
+  // Источники из ядра знаний (knowledge_status + sources из ответа /chat). В истории разговора их нет, поэтому храним в памяти.
   const [knowledge, setKnowledge] = useState<Record<string, { status: DialogChatOut['knowledge_status']; sources: KnowledgeSource[] }>>({});
   const lock = useRef(false);
   const visit = useRef({ conversationId, token: Symbol() });

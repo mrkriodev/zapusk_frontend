@@ -37,9 +37,9 @@ export const useIdeasUi = () => useSyncExternalStore(subscribe, () => state);
 // Подписи — русские ключи, перевод через t() при выводе
 export const IDEA_SECTIONS: { value: IdeaSection; label: string }[] = [
   { value: "home", label: "Главная" },
-  { value: "core", label: "База знаний" },
+  { value: "core", label: "Ядро знаний" },
   { value: "lab", label: "Лаборатория" },
-  { value: "mplace", label: "Маркетплейс" },
+  { value: "mplace", label: "Моделплейс" },
   { value: "fab", label: "Фабрика" },
   { value: "studio", label: "Студия" },
   { value: "cabinet", label: "Личный кабинет" },

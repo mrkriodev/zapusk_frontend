@@ -54,7 +54,7 @@ export default function Settings() {
               </button>
             </div>
           </section>
-          <p className="mt-3 px-1 text-xs text-muted">{t("Ответы ИИ-инженера и база знаний остаются на языке, который возвращает сервер.")}</p>
+          <p className="mt-3 px-1 text-xs text-muted">{t("Ответы ИИ-инженера и ядро знаний остаются на языке, который возвращает сервер.")}</p>
 
           <section className="mt-4 flex items-start gap-3 rounded-2xl bg-panel p-5 ring-1 ring-line/70">
             <ServerOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" strokeWidth={1.7} />

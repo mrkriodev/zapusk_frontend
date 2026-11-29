@@ -16,8 +16,8 @@ type SidebarProps = {
 
 const navItems = [
   { path: "/", label: "Лаборатория", icon: Atom },
-  { path: "/statistics", label: "База знаний", icon: Brain },
-  { path: "/modelplace", label: "Маркетплейс", icon: Store },
+  { path: "/statistics", label: "Ядро знаний", icon: Brain },
+  { path: "/modelplace", label: "Моделплейс", icon: Store },
   { path: "/factory", label: "Фабрика", icon: Factory },
 ];
 

@@ -12,9 +12,9 @@ export default function ModelActions() {
         <Factory className="h-4 w-4" strokeWidth={1.7} />
         <span className="hidden md:inline">{t("Изготовить деталь")}</span>
       </Link>
-      <Link to="/modelplace" title={t("Опубликовать в маркетплейсе")} className={`${base} bg-panel-2 text-ink hover:bg-panel-3`}>
+      <Link to="/modelplace" title={t("Опубликовать в Моделплейсе")} className={`${base} bg-panel-2 text-ink hover:bg-panel-3`}>
         <Store className="h-4 w-4" strokeWidth={1.7} />
-        <span className="hidden xl:inline">{t("Опубликовать в маркетплейсе")}</span>
+        <span className="hidden xl:inline">{t("Опубликовать в Моделплейсе")}</span>
       </Link>
       <Link to="/studio" title={t("Открыть в студии")} className={`${base} bg-panel-2 text-ink hover:bg-panel-3`}>
         <Box className="h-4 w-4" strokeWidth={1.7} />

@@ -31,13 +31,13 @@ const suggestions: { text: string; domain: RagDomain }[] = [
 /* Этапы ожидания: API ответа не стримит, показываем прогресс по времени */
 const steps = [
   { icon: Lightbulb, label: 'Анализ вопроса', after: 0 },
-  { icon: FileSearch, label: 'Поиск в базе знаний', after: 4 },
+  { icon: FileSearch, label: 'Поиск в ядре знаний', after: 4 },
   { icon: Sparkles, label: 'Формирование ответа', after: 15 },
 ];
 
 const statusNotes: Partial<Record<RagKnowledgeStatus, string>> = {
-  no_evidence: 'Подтверждение в документах базы знаний не найдено.',
-  unavailable: 'База знаний сейчас недоступна, ответ без источников.',
+  no_evidence: 'Подтверждение в документах ядра знаний не найдено.',
+  unavailable: 'Ядро знаний сейчас недоступна, ответ без источников.',
 };
 
 function loadHistory(): ChatMessage[] {
@@ -62,7 +62,7 @@ function Sources({ sources }: { sources: RagSource[] }) {
     <details className="group mt-3 rounded-2xl bg-panel px-4 py-3 text-sm">
       <summary className="flex cursor-pointer list-none items-center gap-2 font-medium text-ink [&::-webkit-details-marker]:hidden">
         <BookOpen className="h-4 w-4 shrink-0" strokeWidth={1.7} />
-        {t('Источники из базы знаний ({count})', { count: sources.length })}
+        {t('Источники из ядра знаний ({count})', { count: sources.length })}
         <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" strokeWidth={1.7} />
       </summary>
       <ol className="mt-3 space-y-3">
@@ -249,7 +249,7 @@ export default function KnowledgeChat() {
           className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-subtle"
         />
         <label className="relative hidden shrink-0 sm:block">
-          <span className="sr-only">{t("Раздел базы знаний")}</span>
+          <span className="sr-only">{t("Раздел ядра знаний")}</span>
           <select
             value={domain}
             onChange={(event) => setDomain(event.target.value as RagDomain)}
@@ -264,7 +264,7 @@ export default function KnowledgeChat() {
         </button>
       </form>
       <p className="mt-3 text-center text-xs text-muted">
-        {t('Спросите своими словами. Поиск идёт по документам, формулам и концептам базы знаний.')}
+        {t('Спросите своими словами. Поиск идёт по документам, формулам и концептам ядра знаний.')}
       </p>
     </div>
   );

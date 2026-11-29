@@ -59,7 +59,7 @@ export default function Creating() {
   );
 
   // стейт для селекта чата + тянем сообщения + все кады
-  // Переход из «Базы знаний»: открыть созданный чат и подставить вопрос
+  // Переход из «Ядра знаний»: открыть созданный чат и подставить вопрос
   const location = useLocation();
   const navigate = useNavigate();
   const [handoff] = useState(() => location.state as { chatId?: string; prefill?: string; openCreate?: boolean } | null);
