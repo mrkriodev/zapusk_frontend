@@ -4,7 +4,7 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, Atom, Box, Brain, ChevronUp, CreditCard, Factory, History, Library, Lightbulb, PanelLeft, Plus, Settings, ShoppingCart, Store, X } from "lucide-react";
 import logoMark from "../assets/logo-mark.png";
 import UserAvatar from "./UserAvatar";
-import { t } from "../i18n/i18n";
+import { brandName, t } from "../i18n/i18n";
 
 type SidebarProps = {
   onNewChat?: () => void;
@@ -69,9 +69,9 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
   return (
     <div className="flex h-full w-full flex-col bg-sidebar">
       <div className="flex items-center justify-between px-3 pb-4 pt-3">
-        <Link to="/" onClick={onNavigate} aria-label={t("ZAPUSK — на главную")} className="flex items-center gap-2.5">
+        <Link to="/" onClick={onNavigate} aria-label={t("{brand} — на главную", { brand: brandName() })} className="flex items-center gap-2.5">
           <img src={logoMark} alt="" className="h-9 w-9 rounded-full" />
-          <span className="text-[15px] font-semibold tracking-tight text-ink">Zapusk</span>
+          <span className="text-[15px] font-semibold tracking-tight text-ink">{brandName()}</span>
         </Link>
         <div className="flex items-center gap-1 text-ink-2">
           {onCollapse && (

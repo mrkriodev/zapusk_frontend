@@ -27,6 +27,15 @@ export const getLang = (): Lang => current;
 /** Локаль для toLocaleString / Intl */
 export const getLocale = (): string => LOCALES[current];
 
+/** Название платформы на языке интерфейса: «Запуск» по-русски, Zapusk на остальных языках. */
+const BRAND: Record<Lang, string> = { ru: "Запуск", en: "Zapusk", zh: "Zapusk" };
+export const brandName = (lang: Lang = current): string => BRAND[lang];
+
+function applyDocumentLang() {
+  document.documentElement.lang = current;
+  document.title = BRAND[current];
+}
+
 export function setLang(lang: Lang) {
   if (lang === current) return;
   current = lang;
@@ -35,7 +44,7 @@ export function setLang(lang: Lang) {
   } catch {
     /* ignore */
   }
-  document.documentElement.lang = lang;
+  applyDocumentLang();
   listeners.forEach((l) => l());
 }
 
@@ -59,4 +68,4 @@ export function t(ru: string, vars?: Record<string, string | number>): string {
   return s;
 }
 
-document.documentElement.lang = current;
+applyDocumentLang();

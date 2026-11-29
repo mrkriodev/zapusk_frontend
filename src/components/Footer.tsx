@@ -1,4 +1,4 @@
-import { t } from "../i18n/i18n";
+import { brandName, t } from "../i18n/i18n";
 
 export default function Footer(){
 
@@ -67,7 +67,7 @@ export default function Footer(){
 
             <div className="text-center py-4 border-t border-blue-400/10 flex items-center justify-center">
               <p className="text-blue-400 text-sm">
-                {t("© 2026 Zapusk. Все права защищены.")}
+                {t("© 2026 {brand}. Все права защищены.", { brand: brandName() })}
               </p>
             </div>
           </div>
