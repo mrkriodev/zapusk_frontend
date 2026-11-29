@@ -1,11 +1,12 @@
-import { Box, Clock, Download, Store, Trash2 } from "lucide-react";
+import { ArrowUpRight, Clock, Download, Rotate3d, Store, Trash2 } from "lucide-react";
+import ModelThumbnail from "../../../viewer/ModelThumbnail";
 import type { ModelItemProps } from "../../../types/UITypes/profileTypes";
 import { getLocale, t } from "../../../i18n/i18n";
 
 const formatDate = (value: string) =>
   new Date(value).toLocaleDateString(getLocale(), { day: "2-digit", month: "2-digit", year: "numeric" });
 
-export default function ModelItem({ model, isDownloading, isListed, onOpen, onDownload, onDelete, onPublish, onWithdraw }: ModelItemProps) {
+export default function ModelItem({ model, isDownloading, isListed, onOpen, onDownload, onDelete, onPublish, onWithdraw, onView }: ModelItemProps) {
   const title = model.title?.trim() || t("Без названия");
   const hasModel = model.current_version != null;
 
@@ -30,15 +31,32 @@ export default function ModelItem({ model, isDownloading, isListed, onOpen, onDo
 
       <button
         type="button"
-        onClick={() => onOpen(model)}
-        aria-label={t("Открыть объект «{title}» в Лаборатории", { title })}
-        className="mb-3 flex h-40 w-full items-center justify-center rounded-xl bg-[radial-gradient(circle_at_50%_40%,var(--color-card),var(--color-panel-3))]"
+        onClick={() => (hasModel ? onView(model) : onOpen(model))}
+        aria-label={hasModel ? t("Просмотр 3D модели «{title}»", { title }) : t("Открыть объект «{title}» в Лаборатории", { title })}
+        className="relative mb-3 flex h-40 w-full items-center justify-center overflow-hidden rounded-xl bg-[radial-gradient(circle_at_50%_40%,var(--color-card),var(--color-panel-3))]"
       >
-        <Box className="h-16 w-16 text-subtle transition-transform group-hover:scale-110" strokeWidth={1.2} />
+        <ModelThumbnail conversationId={model.id} version={model.current_version} title={title} />
+        {hasModel && (
+          <span className="absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-card/90 px-2.5 py-1 text-xs font-medium text-ink shadow-sm ring-1 ring-line/70 transition-colors group-hover:bg-accent group-hover:text-white group-hover:ring-accent">
+            <Rotate3d className="h-3.5 w-3.5" strokeWidth={1.8} />
+            {t("Просмотр 3D")}
+          </span>
+        )}
       </button>
 
       <div className="px-1">
-        <h3 className="mb-3 truncate text-[15px] font-medium text-ink" title={title}>{title}</h3>
+        <h3 className="mb-3 text-[15px] font-medium text-ink">
+          <button
+            type="button"
+            onClick={() => onOpen(model)}
+            title={t("Открыть в Лаборатории")}
+            aria-label={t("Открыть объект «{title}» в Лаборатории", { title })}
+            className="flex max-w-full items-center gap-1 text-left hover:text-accent"
+          >
+            <span className="truncate">{title}</span>
+            <ArrowUpRight className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.8} />
+          </button>
+        </h3>
 
         <dl className="mb-4 grid grid-cols-2 gap-3 text-xs">
           <div>

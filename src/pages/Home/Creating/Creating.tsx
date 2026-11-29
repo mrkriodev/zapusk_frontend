@@ -47,6 +47,7 @@ import ModelParamsViewer from "./components/cad/ModelParamsViewer";
 import { cadKey, isCadState, mergeCadVersions } from "./components/cad/cadPresentation";
 import type { CadPresentation } from "./components/cad/cadPresentation";
 import { t } from "../../../i18n/i18n";
+import LazyStlViewer from "../../../viewer/LazyStlViewer";
 
 
 export default function Creating() {
@@ -73,6 +74,7 @@ export default function Creating() {
   const selection = useProductSelection(conversationsIdData, capabilities.data?.products);
   const [cadResults, setCadResults] = useState<Record<string, CadPresentation>>({});
   const [reportPresentation, setReportPresentation] = useState<CadPresentation | null>(null);
+  const [viewTarget, setViewTarget] = useState<{ conversationId: string; version: number } | null>(null);
   const cadVersions = useMemo(() => mergeCadVersions(activeChat,
     cadVersionsData?.items ?? [], [conversationsIdData?.current_cad],
     Object.values(cadResults).map((item) => item.cad)), [activeChat, cadVersionsData?.items, conversationsIdData?.current_cad, cadResults]);
@@ -536,7 +538,7 @@ export default function Creating() {
               />
             </>}
             {timeline.map((event) => event.type === 'cad' ? (
-              <li key={event.key} className="mb-4 w-full"><CadResultCard presentation={presentationFor(event.cad)} products={capabilities.data?.products} /></li>
+              <li key={event.key} className="mb-4 w-full"><CadResultCard presentation={presentationFor(event.cad)} products={capabilities.data?.products} onView={event.cad.files.stl ? () => setViewTarget({ conversationId: event.cad.conversation_id || activeChat || "", version: event.cad.version }) : undefined} /></li>
             ) : (
               <MessageItem key={event.key} message={event.message} knowledge={dialog.knowledge[event.message.id]} onDownloadCadFile={handleDownloadMessageCadFile} isDownloading={isDownloadingCadFile && downloadingCadItemId === event.message.id} />
             ))}
@@ -626,8 +628,18 @@ export default function Creating() {
           isDownloadingId={isDownloadingCadFile ? downloadingCadItemId : null}
           onDownload={handleDownloadCadFile}
           onReport={(model) => { setReportPresentation(presentationFor(model.cad)); setModelsPopoverChatId(null); }}
+          onView={(model) => { setViewTarget({ conversationId: model.conversationId, version: model.version }); setModelsPopoverChatId(null); }}
           onClose={() => setModelsPopoverChatId(null)}
           popoverRef={modelsPopoverRef}
+        />
+      )}
+      {viewTarget && (
+        <LazyStlViewer
+          conversationId={viewTarget.conversationId}
+          version={viewTarget.version}
+          title={(chats.find((chat) => chat.id === viewTarget.conversationId)?.title?.trim() || t("Без названия"))}
+          onClose={() => setViewTarget(null)}
+          onDownload={() => void handleDownloadCadFile({ id: `view-${viewTarget.version}-stl`, conversationId: viewTarget.conversationId, version: viewTarget.version, format: "stl", fileName: `model-v${viewTarget.version}.stl` })}
         />
       )}
     </Layout>

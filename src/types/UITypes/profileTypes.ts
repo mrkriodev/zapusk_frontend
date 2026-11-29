@@ -9,4 +9,5 @@ export type ModelItemProps = {
     isListed: boolean
     onPublish: (model: Conversation) => void
     onWithdraw: (model: Conversation) => void
+    onView: (model: Conversation) => void
 }

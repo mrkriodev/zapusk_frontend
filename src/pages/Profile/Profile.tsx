@@ -5,6 +5,7 @@ import Layout from "../../components/Layout";
 import ModelItem from "./components/ModelItem";
 import ProfileCard from "./components/ProfileCard";
 import DeleteObjectModal from "./components/DeleteObjectModal";
+import LazyStlViewer from "../../viewer/LazyStlViewer";
 import PublishModelModal, { type PublishFormValues } from "./components/PublishModelModal";
 import { submitListing, useListings, withdrawListing } from "../../modelplace/listingStore";
 import { useDeleteConversationMutation, useGetConversationsQuery } from "../../api/repository/ConversationsApi";
@@ -37,6 +38,7 @@ export default function Profile() {
   const [downloadCadFile] = useLazyDownloadCadFileQuery();
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
+  const [toView, setToView] = useState<Conversation | null>(null);
   const listings = useListings();
   const [toPublish, setToPublish] = useState<Conversation | null>(null);
   const [publishError, setPublishError] = useState<string | null>(null);
@@ -138,6 +140,7 @@ export default function Profile() {
                   isListed={Boolean(listings[item.id])}
                   onPublish={(target) => { setPublishError(null); setNotice(null); setToPublish(target); }}
                   onWithdraw={handleWithdraw}
+                  onView={setToView}
                 />
               ))}
             </div>
@@ -152,6 +155,16 @@ export default function Profile() {
           error={deleteError}
           onCancel={() => setToDelete(null)}
           onConfirm={handleConfirmDelete}
+        />
+      )}
+
+      {toView && toView.current_version != null && (
+        <LazyStlViewer
+          conversationId={toView.id}
+          version={toView.current_version}
+          title={titleOf(toView)}
+          onClose={() => setToView(null)}
+          onDownload={() => void handleDownload(toView)}
         />
       )}
 

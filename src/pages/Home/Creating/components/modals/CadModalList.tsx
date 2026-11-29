@@ -1,4 +1,4 @@
-import { Download, FileText, Package, X } from "lucide-react";
+import { Download, FileText, Package, Rotate3d, X } from "lucide-react";
 import type { CadModel, CadModalListProps } from "../../../../../types/UITypes/creatingTypes";
 import { t, getLocale } from "../../../../../i18n/i18n";
 
@@ -12,7 +12,7 @@ const downloadModel = (model: CadModalListProps["models"][number], format: "stl"
   time: format.toUpperCase(),
 });
 
-export default function CadModalList({ models, isLoading, isDownloadingId, onDownload, onReport, onClose, popoverRef }: CadModalListProps) {
+export default function CadModalList({ models, isLoading, isDownloadingId, onDownload, onReport, onView, onClose, popoverRef }: CadModalListProps) {
   const btn = "inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium transition-colors disabled:opacity-50";
   return (
     <div ref={popoverRef} className="fixed left-3 right-3 top-20 z-[60] lg:left-[252px] lg:right-auto lg:top-28 lg:w-80">
@@ -30,6 +30,7 @@ export default function CadModalList({ models, isLoading, isDownloadingId, onDow
               <div className="mb-2 flex items-baseline justify-between gap-2"><span className="text-sm font-medium text-ink">{t("Версия {version}", { version: model.version })}</span><span className="text-xs text-muted">{new Date(model.createdAt).toLocaleString(getLocale())}</span></div>
               <div className="flex flex-wrap gap-1.5">
                 <button type="button" onClick={() => onReport(model)} className={`${btn} bg-card text-ink ring-1 ring-line hover:bg-panel-2`}><FileText className="h-3 w-3" />{t("Отчёт")}</button>
+                {model.hasStl && <button type="button" onClick={() => onView(model)} className={`${btn} bg-card text-ink ring-1 ring-line hover:bg-panel-2`}><Rotate3d className="h-3 w-3" />{t("3D")}</button>}
                 {model.hasStl && <button type="button" onClick={() => onDownload(downloadModel(model, "stl"))} disabled={isDownloadingId === `${model.id}-stl`} className={`${btn} bg-accent text-white hover:bg-accent-hover`}><Download className="h-3 w-3" />STL</button>}
                 {model.hasStep && <button type="button" onClick={() => onDownload(downloadModel(model, "step"))} disabled={isDownloadingId === `${model.id}-step`} className={`${btn} bg-accent text-white hover:bg-accent-hover`}><Download className="h-3 w-3" />STEP</button>}
                 {model.hasModelParams && <button type="button" onClick={() => onDownload(downloadModel(model, "model_params"))} disabled={isDownloadingId === `${model.id}-model_params`} className={`${btn} bg-panel-3 text-ink hover:bg-line-strong`}><Download className="h-3 w-3" />JSON</button>}

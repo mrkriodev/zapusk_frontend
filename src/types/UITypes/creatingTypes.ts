@@ -95,6 +95,7 @@ export type CadModalListProps = {
   isDownloadingId: string | null
   onDownload: (model: CadModel) => void
   onReport: (model: CadVersionModel) => void
+  onView: (model: CadVersionModel) => void
   onClose: () => void
   popoverRef: RefObject<HTMLDivElement | null>
 }
