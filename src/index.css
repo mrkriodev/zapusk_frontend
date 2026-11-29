@@ -22,7 +22,39 @@
   --color-success: #16a34a;
   --color-warning: #b45309;
   --color-danger: #dc2626;
+  --color-card: #ffffff;         /* всплывающие окна, поля ввода */
+  --color-danger-soft: #fef2f2;
+  --color-warning-soft: #fffbeb;
+  --color-success-soft: #ecfdf5;
 }
+
+/* Тёмная тема: те же токены, другие значения. Переключатель — в «Настройках». */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-ink: #f1f1f1;
+  --color-ink-2: #cdcdcd;
+  --color-muted: #9b9b9b;
+  --color-subtle: #6e6e6e;
+  --color-surface: #121212;
+  --color-sidebar: #1a1a1a;
+  --color-sidebar-active: #2a2a2a;
+  --color-panel: #1d1d1d;
+  --color-panel-2: #252525;
+  --color-panel-3: #2f2f2f;
+  --color-line: #2c2c2c;
+  --color-line-strong: #3b3b3b;
+  --color-accent: #3aa4ff;
+  --color-accent-hover: #5ab3ff;
+  --color-accent-soft: #102a42;
+  --color-success: #34d399;
+  --color-warning: #fbbf24;
+  --color-danger: #f87171;
+  --color-card: #1a1a1a;
+  --color-danger-soft: #3a1717;
+  --color-warning-soft: #33280f;
+  --color-success-soft: #0f2e22;
+}
+:root { color-scheme: light; }
 
 @keyframes arrowDown {
   0%, 100% { transform: translateY(0); }
@@ -60,10 +92,10 @@ body {
 /* Тонкий скроллбар как в макете */
 .thin-scroll {
   scrollbar-width: thin;
-  scrollbar-color: #d0d0d0 transparent;
+  scrollbar-color: var(--color-line-strong) transparent;
 }
 .thin-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
-.thin-scroll::-webkit-scrollbar-thumb { background: #d0d0d0; border-radius: 999px; }
+.thin-scroll::-webkit-scrollbar-thumb { background: var(--color-line-strong); border-radius: 999px; }
 .thin-scroll::-webkit-scrollbar-track { background: transparent; }
 
 .no-scrollbar { scrollbar-width: none; }

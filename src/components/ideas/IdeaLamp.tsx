@@ -61,9 +61,9 @@ function LampButton({ ignitedAt, lastNumber }: { ignitedAt: number | null; lastN
         <LampIcon lit={lit} ignite={ignite} />
       </button>
       {lastNumber && (
-        <div role="status" className="absolute right-0 top-11 z-30 w-max max-w-64 rounded-xl bg-ink px-3 py-2 text-sm text-white shadow-lg">
+        <div role="status" className="absolute right-0 top-11 z-30 w-max max-w-64 rounded-xl bg-ink px-3 py-2 text-sm text-surface shadow-lg">
           {t("Идея отправлена. Спасибо")}
-          <span className="ml-1 text-white/70">· №{lastNumber}</span>
+          <span className="ml-1 text-surface/70">· №{lastNumber}</span>
         </div>
       )}
     </div>

@@ -90,12 +90,12 @@ function InfoTip({ info }: { info: Metric['info'] }) {
         aria-label={t("Что означает показатель")}
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className="flex h-5 w-5 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-white transition-colors hover:bg-ink-2"
+        className="flex h-5 w-5 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-surface transition-colors hover:bg-ink-2"
       >
         ?
       </button>
       {open && (
-        <div role="tooltip" className="absolute right-0 top-7 z-30 w-72 rounded-2xl bg-white p-4 text-[13px] leading-snug shadow-[0_12px_40px_rgb(0_0_0/0.14)] ring-1 ring-line">
+        <div role="tooltip" className="absolute right-0 top-7 z-30 w-72 rounded-2xl bg-card p-4 text-[13px] leading-snug shadow-[0_12px_40px_rgb(0_0_0/0.14)] ring-1 ring-line">
           <p className="text-ink">{t(info.what)}</p>
           <p className="mt-3 font-medium text-ink">{t("Как считается")}</p>
           <p className="text-muted">{t(info.how)}</p>
@@ -112,7 +112,7 @@ function GraphSkeleton() {
   const node = 'absolute h-11 rounded-xl bg-panel-3/80';
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 opacity-70">
-      <svg className="absolute inset-0 h-full w-full" viewBox="0 0 720 340" preserveAspectRatio="none" fill="none" stroke="#d4d4d4" strokeWidth="1.2">
+      <svg className="absolute inset-0 h-full w-full" viewBox="0 0 720 340" preserveAspectRatio="none" fill="none" strokeWidth="1.2" style={{ stroke: "var(--color-line-strong)" }}>
         <path d="M95 75 V230" />
         <path d="M140 250 H370" />
         <path d="M420 85 V125 Q420 135 430 135 H660 Q670 135 670 125 V85" />
@@ -231,7 +231,7 @@ export default function Stats() {
           <section className="mt-12">
             <div className="mb-3 flex flex-wrap items-center gap-3 sm:gap-4">
               <h2 className="text-lg font-medium tracking-tight text-ink sm:text-xl">{t("Выберите концепт, чтобы изучить его роль")}</h2>
-              <button type="button" disabled title={t("Backend API графа знаний пока нет")} className="flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-sm text-muted ring-1 ring-line">
+              <button type="button" disabled title={t("Backend API графа знаний пока нет")} className="flex items-center gap-2 rounded-xl bg-card px-3 py-2 text-sm text-muted ring-1 ring-line">
                 <Brain className="h-4 w-4" strokeWidth={1.7} />
                 {t("Изделие не выбрано")}
                 <ChevronDown className="ml-4 h-4 w-4" strokeWidth={1.7} />
@@ -242,7 +242,7 @@ export default function Stats() {
               <div className="relative min-h-[300px] overflow-hidden rounded-2xl bg-panel sm:min-h-[380px]">
                 <GraphSkeleton />
                 <div className="absolute inset-0 flex items-center justify-center p-6">
-                  <div className="max-w-sm rounded-2xl bg-white/90 p-4 text-center shadow-sm ring-1 ring-line backdrop-blur-sm">
+                  <div className="max-w-sm rounded-2xl bg-card/90 p-4 text-center shadow-sm ring-1 ring-line backdrop-blur-sm">
                     <p className="font-medium text-ink">{t("Граф знаний недоступен")}</p>
                     <NoBackend className="mt-1 justify-center text-left" text={t("Backend API графа концептов пока нет. Связи между законами, материалами и расчётами появятся здесь.")} />
                   </div>

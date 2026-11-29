@@ -9,8 +9,8 @@ export default function CreateModal({value, onChange, onCancel, onConfirm}: Crea
             className="absolute inset-0 bg-black/35"
             onClick={onCancel}
           />
-          <div role="dialog" aria-labelledby="create-chat-title" className="relative w-full max-w-md rounded-3xl bg-white p-6 shadow-[0_24px_64px_rgb(0_0_0/0.18)]">
-            <button type="button" onClick={onCancel} aria-label={t("Закрыть")} className="absolute right-4 top-4 flex h-7 w-7 items-center justify-center rounded-full bg-ink-2 text-white transition-colors hover:bg-ink">
+          <div role="dialog" aria-labelledby="create-chat-title" className="relative w-full max-w-md rounded-3xl bg-card p-6 shadow-[0_24px_64px_rgb(0_0_0/0.18)]">
+            <button type="button" onClick={onCancel} aria-label={t("Закрыть")} className="absolute right-4 top-4 flex h-7 w-7 items-center justify-center rounded-full bg-ink-2 text-surface transition-colors hover:bg-ink">
               <X className="h-4 w-4" />
             </button>
             <h2 id="create-chat-title" className="mb-5 text-xl font-medium tracking-tight text-ink">{t("Новый объект")}</h2>
@@ -25,7 +25,7 @@ export default function CreateModal({value, onChange, onCancel, onConfirm}: Crea
               onChange={(e) => onChange(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && onConfirm()}
               placeholder={t("Введите название...")}
-              className="mb-6 w-full rounded-2xl bg-white px-4 py-3 text-[15px] text-ink ring-1 ring-line placeholder:text-subtle focus:outline-none focus:ring-accent/60"
+              className="mb-6 w-full rounded-2xl bg-card px-4 py-3 text-[15px] text-ink ring-1 ring-line placeholder:text-subtle focus:outline-none focus:ring-accent/60"
             />
 
             <div className="flex gap-2">

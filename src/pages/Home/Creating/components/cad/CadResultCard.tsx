@@ -43,16 +43,16 @@ export default function CadResultCard({ presentation, products, detailsOpen = fa
   const deviated = material.differs || mismatches.length > 0 || report?.conformance?.status === 'deviated';
   const principal = ['thrust_N', 'Pc_MPa', 'fuel', 'oxidizer', 'expansion_ratio'];
   return <section className="w-full min-w-0 overflow-hidden rounded-2xl bg-panel p-4 text-sm text-ink ring-1 ring-line/70" aria-label={t('CAD v{version} результат', { version: cad.version })}>
-    <div className="-mx-4 -mt-4 mb-1 flex flex-wrap items-center justify-between gap-2 bg-panel-2 px-4 py-3"><h3 className="flex items-center gap-2 text-[15px] font-medium text-ink"><FileBox className="h-[18px] w-[18px]" strokeWidth={1.7} />CAD v{cad.version}{product ? ` · ${product.label}` : ''}</h3><span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${deviated ? 'bg-amber-50 text-warning ring-1 ring-amber-200' : 'bg-accent-soft text-accent ring-1 ring-accent/30'}`}>{deviated ? t('Есть отклонения') : t('Модель создана')}</span></div>
+    <div className="-mx-4 -mt-4 mb-1 flex flex-wrap items-center justify-between gap-2 bg-panel-2 px-4 py-3"><h3 className="flex items-center gap-2 text-[15px] font-medium text-ink"><FileBox className="h-[18px] w-[18px]" strokeWidth={1.7} />CAD v{cad.version}{product ? ` · ${product.label}` : ''}</h3><span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${deviated ? 'bg-warning-soft text-warning ring-1 ring-warning/30' : 'bg-accent-soft text-accent ring-1 ring-accent/30'}`}>{deviated ? t('Есть отклонения') : t('Модель создана')}</span></div>
     {material.applied != null && <p className="mt-2">{t('Материал:')} <strong>{scalar(material.applied)}</strong></p>}
-    {material.differs && <p role="alert" className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2 text-warning">{t('Материал отличается от запрошенного: {requested} → {applied}.', { requested: scalar(material.requested), applied: scalar(material.applied) })}</p>}
+    {material.differs && <p role="alert" className="mt-2 rounded-lg border border-warning/30 bg-warning-soft p-2 text-warning">{t('Материал отличается от запрошенного: {requested} → {applied}.', { requested: scalar(material.requested), applied: scalar(material.applied) })}</p>}
     <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">{principal.map((key) => {
       const value = engineValue(cad.params, key) ?? engineValue(report?.applied_params, key);
       const field = fields.find((item) => item.key === key);
       return value == null ? null : <div key={key}><dt className="text-xs text-muted">{field?.label ?? key}</dt><dd className="mt-0.5 font-medium">{scalar(value)}{field?.unit ? ` ${field.unit}` : ''}</dd></div>;
     })}</dl>
     {mismatches.length > 0 && <p className="mt-3 text-warning">{t('Отклонений параметров: {count}', { count: mismatches.length })}</p>}
-    {warnings.length > 0 && <div className="mt-3 rounded-lg border border-amber-200 p-2 text-xs text-warning"><h4 className="font-medium">{t('Предупреждения ({count})', { count: warnings.length })}</h4>{warnings.slice(0, 2).map((text, index) => <p key={index} className="mt-1 whitespace-pre-wrap break-words">{text}</p>)}</div>}
+    {warnings.length > 0 && <div className="mt-3 rounded-lg border border-warning/30 p-2 text-xs text-warning"><h4 className="font-medium">{t('Предупреждения ({count})', { count: warnings.length })}</h4>{warnings.slice(0, 2).map((text, index) => <p key={index} className="mt-1 whitespace-pre-wrap break-words">{text}</p>)}</div>}
     {!report && <p className="mt-3 text-xs text-muted">{t('Отчёт генерации отсутствует')}</p>}
     <details open={detailsOpen} className="mt-3"><summary className="cursor-pointer font-medium text-accent hover:text-accent-hover">{t('Подробный отчёт CAD v{version}', { version: cad.version })}</summary>
       <div className="mt-3 space-y-4 text-xs">

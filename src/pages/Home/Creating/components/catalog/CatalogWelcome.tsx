@@ -44,7 +44,7 @@ export default function CatalogWelcome({ products, product, canChoose, loading, 
     {loading && <p role="status" className="mt-3 text-sm">{t("Загружаем каталог…")}</p>}
     {error && <div role="alert" className="mt-3 text-sm text-warning">{t("Не удалось загрузить каталог.")} <button type="button" onClick={onRetry} className="underline">{t("Повторить загрузку каталога")}</button></div>}
     {!loading && !error && products?.length === 0 && <p role="status" className="mt-3 text-sm">{t("В каталоге пока нет доступных изделий.")}</p>}
-    {canChoose && !error && <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">{products?.map((item) => <button key={item.id} type="button" aria-pressed={product?.id === item.id} onClick={() => onChoose(item.id)} className={`rounded-xl px-4 py-3 text-left text-sm transition-colors ${product?.id === item.id ? 'bg-accent-soft text-ink ring-1 ring-accent' : 'bg-white ring-1 ring-line hover:bg-panel-2'}`}>{item.label}</button>)}</div>}
+    {canChoose && !error && <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">{products?.map((item) => <button key={item.id} type="button" aria-pressed={product?.id === item.id} onClick={() => onChoose(item.id)} className={`rounded-xl px-4 py-3 text-left text-sm transition-colors ${product?.id === item.id ? 'bg-accent-soft text-ink ring-1 ring-accent' : 'bg-card ring-1 ring-line hover:bg-panel-2'}`}>{item.label}</button>)}</div>}
     {product && <div className="mt-4"><p className="mb-2 text-sm">{t("Выбрано:")} <strong>{product.label}</strong></p><CatalogHints product={product} engine={products?.find((item) => item.id === 'engine_assembly')} open /></div>}
   </li>;
 }

@@ -134,7 +134,7 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
 
       <div className="px-2 pb-3 pt-2">
         <NavLink to="/profile" onClick={onNavigate} className={`flex items-center gap-3 rounded-xl px-2 py-2 transition-colors ${accountMode ? "bg-sidebar-active" : "hover:bg-panel-3"}`}>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-white">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-surface">
             <UserRound className="h-[18px] w-[18px]" strokeWidth={1.6} />
           </span>
           <span className="min-w-0">

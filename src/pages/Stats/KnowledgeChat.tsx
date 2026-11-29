@@ -198,7 +198,7 @@ export default function KnowledgeChat() {
                     <button
                       type="button"
                       onClick={() => void send(message.retry.query, message.retry.domain, false)}
-                      className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[13px] font-medium text-ink ring-1 ring-line transition-colors hover:bg-panel"
+                      className="flex items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-[13px] font-medium text-ink ring-1 ring-line transition-colors hover:bg-panel"
                     >
                       <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.8} />
                       {t('Повторить')}
@@ -240,7 +240,7 @@ export default function KnowledgeChat() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="mx-auto mt-6 flex max-w-[580px] items-center gap-1 rounded-full bg-white py-1.5 pl-5 pr-1.5 ring-1 ring-line focus-within:ring-accent">
+      <form onSubmit={handleSubmit} className="mx-auto mt-6 flex max-w-[580px] items-center gap-1 rounded-full bg-card py-1.5 pl-5 pr-1.5 ring-1 ring-line focus-within:ring-accent">
         <input
           value={question}
           onChange={(event) => setQuestion(event.target.value)}

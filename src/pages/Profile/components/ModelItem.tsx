@@ -16,7 +16,7 @@ export default function ModelItem({ model, isDownloading, onOpen, onDownload, on
         onClick={() => onDelete(model)}
         aria-label={t("Удалить объект «{title}»", { title })}
         title={t("Удалить объект")}
-        className="absolute right-5 top-5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-muted shadow-sm ring-1 ring-line/70 transition-colors hover:bg-red-50 hover:text-danger"
+        className="absolute right-5 top-5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-card/90 text-muted shadow-sm ring-1 ring-line/70 transition-colors hover:bg-danger-soft hover:text-danger"
       >
         <Trash2 className="h-4 w-4" strokeWidth={1.8} />
       </button>
@@ -25,9 +25,9 @@ export default function ModelItem({ model, isDownloading, onOpen, onDownload, on
         type="button"
         onClick={() => onOpen(model)}
         aria-label={t("Открыть объект «{title}» в Лаборатории", { title })}
-        className="mb-3 flex h-40 w-full items-center justify-center rounded-xl bg-[radial-gradient(circle_at_50%_40%,#ffffff,#ececec)]"
+        className="mb-3 flex h-40 w-full items-center justify-center rounded-xl bg-[radial-gradient(circle_at_50%_40%,var(--color-card),var(--color-panel-3))]"
       >
-        <Box className="h-16 w-16 text-[#9a9a9a] transition-transform group-hover:scale-110" strokeWidth={1.2} />
+        <Box className="h-16 w-16 text-subtle transition-transform group-hover:scale-110" strokeWidth={1.2} />
       </button>
 
       <div className="px-1">

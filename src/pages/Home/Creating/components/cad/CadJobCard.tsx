@@ -22,6 +22,6 @@ export default function CadJobCard({ job, percent, paused, error, reading, onRet
       {` · ${t('прошло {time}', { time: formatElapsed(percent.elapsedSec) })}`}
     </p>}
     {error && <p role="alert" className="mt-2 text-danger">{error}</p>}
-    {paused && <button type="button" disabled={reading} onClick={onRetry} className="mt-3 rounded-full bg-white border border-line px-4 py-2 disabled:opacity-40">{reading ? t('Обновляем…') : t('Повторить чтение CAD-задачи')}</button>}
+    {paused && <button type="button" disabled={reading} onClick={onRetry} className="mt-3 rounded-full bg-card border border-line px-4 py-2 disabled:opacity-40">{reading ? t('Обновляем…') : t('Повторить чтение CAD-задачи')}</button>}
   </li>;
 }

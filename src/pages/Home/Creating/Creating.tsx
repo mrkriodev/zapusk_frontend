@@ -549,9 +549,9 @@ export default function Creating() {
             {activeJob?.conversationId === activeChat && <CadJobCard job={jobData} percent={jobPercent} paused={Boolean(activeJob.paused)} error={jobFailure?.conversationId === activeChat ? jobFailure.message : undefined} reading={readingCad} onRetry={() => void retryCad()} />}
             {dialog.notice && <li role="status" className="mb-4 rounded-2xl bg-panel px-4 py-3 text-sm text-ink-2">{dialog.notice}</li>}
             {dialog.failures.filter(({ turn }) => turn.request.request_id !== dialog.prompt?.requestId).map(({ turn, message, retryable }) => (
-              <li key={turn.request.request_id} role="alert" className="mb-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              <li key={turn.request.request_id} role="alert" className="mb-4 rounded-2xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger">
                 <p>{message}</p>
-                {retryable && <button type="button" disabled={isInputBusy} onClick={() => dialog.retry(turn.request.request_id)} className="mt-2 rounded-full bg-white px-4 py-1.5 text-ink ring-1 ring-red-200 transition-colors hover:bg-red-100 disabled:opacity-40">{t("Повторить")}</button>}
+                {retryable && <button type="button" disabled={isInputBusy} onClick={() => dialog.retry(turn.request.request_id)} className="mt-2 rounded-full bg-card px-4 py-1.5 text-ink ring-1 ring-danger/30 transition-colors hover:bg-danger/20 disabled:opacity-40">{t("Повторить")}</button>}
               </li>
             ))}
 

@@ -9,7 +9,7 @@ const statusLabels: Record<string, string> = {
   queued: 'В очереди', running: 'Выполняется', ok: 'Расчёт завершён',
   failed: 'Ошибка расчёта', timed_out: 'Время расчёта истекло', cancelled: 'Расчёт отменён',
 };
-const buttonClass = 'rounded-full bg-white px-4 py-1.5 text-xs font-medium text-ink ring-1 ring-line transition-colors hover:bg-panel-2 disabled:cursor-not-allowed disabled:opacity-40';
+const buttonClass = 'rounded-full bg-card px-4 py-1.5 text-xs font-medium text-ink ring-1 ring-line transition-colors hover:bg-panel-2 disabled:cursor-not-allowed disabled:opacity-40';
 const detailLabels: Record<string, string> = {
   message: 'Описание', description: 'Описание', type: 'Тип', severity: 'Уровень',
   recommendation: 'Рекомендация', reason: 'Причина', field: 'Параметр', path: 'Параметр',
@@ -24,7 +24,7 @@ export default function FemReports({ fem, conversationId }: { fem: ConversationF
   return (
     <>
       {(generalError || fem.historyError || fem.statusError || fem.capabilitiesError) && (
-        <li className="mb-4 w-full rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-warning" role="status">
+        <li className="mb-4 w-full rounded-2xl border border-warning/30 bg-warning-soft p-3 text-sm text-warning" role="status">
           <p>{generalError || (fem.capabilitiesError ? t('Не удалось проверить поддержку FEM.') : fem.historyError ? t('Не удалось загрузить историю FEM.') : t('Не удалось обновить статус FEM. Расчёт может продолжаться.'))}</p>
           <button type="button" onClick={fem.refresh} className={`${buttonClass} mt-2`}>{t('Обновить статус FEM')}</button>
         </li>
@@ -42,7 +42,7 @@ export default function FemReports({ fem, conversationId }: { fem: ConversationF
           <li key={run.id} className="mb-4 w-full overflow-hidden rounded-2xl bg-panel p-4 text-sm text-ink ring-1 ring-line/70" aria-label={`FEM CAD v${run.version}`}>
             <div className="-mx-4 -mt-4 mb-2 flex flex-wrap items-center justify-between gap-2 bg-panel-2 px-4 py-3">
               <h3 className="flex items-center gap-2 text-[15px] font-medium text-ink"><RefreshCcw className="h-[18px] w-[18px]" strokeWidth={1.7} />FEM · CAD v{run.version}</h3>
-              <span role="status" className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${run.status === 'ok' ? 'bg-emerald-50 text-success ring-1 ring-emerald-200' : 'bg-white text-ink-2 ring-1 ring-line'}`}>{statusLabels[run.status] ? t(statusLabels[run.status]) : run.status}</span>
+              <span role="status" className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${run.status === 'ok' ? 'bg-success-soft text-success ring-1 ring-success/30' : 'bg-card text-ink-2 ring-1 ring-line'}`}>{statusLabels[run.status] ? t(statusLabels[run.status]) : run.status}</span>
             </div>
             <p className="mt-1 text-xs text-muted">{new Date(run.created_at).toLocaleString(getLocale())}</p>
             {run.pre_fem && <div className="mt-3 rounded-lg border border-line p-2 text-xs">

@@ -46,7 +46,7 @@ export default function GenerateModal({ isSubmitting, error, draft, notice, retr
       aria-labelledby="generate-modal-title"
       aria-describedby={error ? "generate-modal-error" : undefined}
       aria-busy={isSubmitting}
-      className="absolute bottom-[calc(100%_+_6px)] left-1/2 z-20 w-[min(560px,calc(100%_-_2rem))] -translate-x-1/2 rounded-2xl bg-white p-4 text-ink shadow-[0_12px_40px_rgb(0_0_0/0.14)] ring-1 ring-line"
+      className="absolute bottom-[calc(100%_+_6px)] left-1/2 z-20 w-[min(560px,calc(100%_-_2rem))] -translate-x-1/2 rounded-2xl bg-card p-4 text-ink shadow-[0_12px_40px_rgb(0_0_0/0.14)] ring-1 ring-line"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <h2 id="generate-modal-title" className="min-w-0 flex-1 text-[15px] font-medium leading-snug">

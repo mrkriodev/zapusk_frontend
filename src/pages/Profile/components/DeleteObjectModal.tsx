@@ -13,8 +13,8 @@ export default function DeleteObjectModal({ title, isDeleting, error, onCancel, 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/35" onClick={isDeleting ? undefined : onCancel} />
-      <div role="alertdialog" aria-labelledby="delete-object-title" className="relative w-full max-w-sm rounded-3xl bg-white p-6 shadow-[0_24px_64px_rgb(0_0_0/0.18)]">
-        <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-full bg-red-50">
+      <div role="alertdialog" aria-labelledby="delete-object-title" className="relative w-full max-w-sm rounded-3xl bg-card p-6 shadow-[0_24px_64px_rgb(0_0_0/0.18)]">
+        <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-full bg-danger-soft">
           <Trash2 className="h-5 w-5 text-danger" strokeWidth={1.8} />
         </div>
         <h2 id="delete-object-title" className="mb-2 text-xl font-medium tracking-tight text-ink">{t("Удалить объект?")}</h2>

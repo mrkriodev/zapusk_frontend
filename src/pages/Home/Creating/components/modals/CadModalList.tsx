@@ -16,7 +16,7 @@ export default function CadModalList({ models, isLoading, isDownloadingId, onDow
   const btn = "inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium transition-colors disabled:opacity-50";
   return (
     <div ref={popoverRef} className="fixed left-3 right-3 top-20 z-[60] lg:left-[252px] lg:right-auto lg:top-28 lg:w-80">
-      <div className="overflow-hidden rounded-2xl bg-white shadow-[0_16px_48px_rgb(0_0_0/0.16)] ring-1 ring-line">
+      <div className="overflow-hidden rounded-2xl bg-card shadow-[0_16px_48px_rgb(0_0_0/0.16)] ring-1 ring-line">
         <div className="flex items-center gap-2 px-4 py-3">
           <Package className="h-4 w-4 shrink-0 text-ink-2" strokeWidth={1.7} />
           <span className="truncate text-sm font-medium text-ink">{t("Сгенерированные модели")}</span>
@@ -29,7 +29,7 @@ export default function CadModalList({ models, isLoading, isDownloadingId, onDow
             <section key={model.id} className="rounded-xl bg-panel p-3">
               <div className="mb-2 flex items-baseline justify-between gap-2"><span className="text-sm font-medium text-ink">{t("Версия {version}", { version: model.version })}</span><span className="text-xs text-muted">{new Date(model.createdAt).toLocaleString(getLocale())}</span></div>
               <div className="flex flex-wrap gap-1.5">
-                <button type="button" onClick={() => onReport(model)} className={`${btn} bg-white text-ink ring-1 ring-line hover:bg-panel-2`}><FileText className="h-3 w-3" />{t("Отчёт")}</button>
+                <button type="button" onClick={() => onReport(model)} className={`${btn} bg-card text-ink ring-1 ring-line hover:bg-panel-2`}><FileText className="h-3 w-3" />{t("Отчёт")}</button>
                 {model.hasStl && <button type="button" onClick={() => onDownload(downloadModel(model, "stl"))} disabled={isDownloadingId === `${model.id}-stl`} className={`${btn} bg-accent text-white hover:bg-accent-hover`}><Download className="h-3 w-3" />STL</button>}
                 {model.hasStep && <button type="button" onClick={() => onDownload(downloadModel(model, "step"))} disabled={isDownloadingId === `${model.id}-step`} className={`${btn} bg-accent text-white hover:bg-accent-hover`}><Download className="h-3 w-3" />STEP</button>}
                 {model.hasModelParams && <button type="button" onClick={() => onDownload(downloadModel(model, "model_params"))} disabled={isDownloadingId === `${model.id}-model_params`} className={`${btn} bg-panel-3 text-ink hover:bg-line-strong`}><Download className="h-3 w-3" />JSON</button>}

@@ -8,10 +8,10 @@ import type { IdeaStatus } from "../../types/apiTypes/IdeaTypes";
 
 const STATUS: Record<IdeaStatus, { label: string; tone: string }> = {
   submitted: { label: "Отправлена", tone: "bg-accent-soft text-accent" },
-  in_review: { label: "На рассмотрении", tone: "bg-amber-50 text-warning" },
+  in_review: { label: "На рассмотрении", tone: "bg-warning-soft text-warning" },
   planned: { label: "Принята в план", tone: "bg-accent-soft text-accent" },
-  done: { label: "Реализована", tone: "bg-green-50 text-success" },
-  rejected: { label: "Отклонена", tone: "bg-red-50 text-danger" },
+  done: { label: "Реализована", tone: "bg-success-soft text-success" },
+  rejected: { label: "Отклонена", tone: "bg-danger-soft text-danger" },
   merged: { label: "Объединена", tone: "bg-panel-2 text-ink-2" },
 };
 
@@ -85,7 +85,7 @@ export default function MyIdeas() {
                     {idea.submitted_by_agent && <span className="inline-flex items-center gap-1"><Bot className="h-3.5 w-3.5" />{t("отправлена агентом")}</span>}
                   </p>
                   {idea.reply && (
-                    <div className="mt-3 rounded-xl bg-white p-3 text-sm text-ink-2 ring-1 ring-line/70">
+                    <div className="mt-3 rounded-xl bg-card p-3 text-sm text-ink-2 ring-1 ring-line/70">
                       <p className="mb-1 text-xs font-medium text-muted">{t("Ответ платформы")}</p>
                       {idea.reply}
                     </div>

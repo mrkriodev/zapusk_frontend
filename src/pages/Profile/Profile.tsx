@@ -68,7 +68,7 @@ export default function Profile() {
       <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-8 lg:px-6">
         <div className="mx-auto max-w-6xl">
           <section className="flex items-center gap-4 rounded-2xl bg-panel p-4 ring-1 ring-line/70 sm:gap-5 sm:p-6">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-ink text-white sm:h-16 sm:w-16">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-ink text-surface sm:h-16 sm:w-16">
               <UserRound className="h-7 w-7" strokeWidth={1.6} />
             </div>
             <div className="min-w-0 flex-1">
@@ -88,9 +88,9 @@ export default function Profile() {
           {isLoading && <p className="text-sm text-muted">{t("Загрузка объектов…")}</p>}
 
           {isError && (
-            <div role="alert" className="flex items-center gap-3 rounded-2xl bg-red-50 p-4 text-sm text-danger">
+            <div role="alert" className="flex items-center gap-3 rounded-2xl bg-danger-soft p-4 text-sm text-danger">
               {t("Не удалось загрузить объекты.")}
-              <button type="button" onClick={() => refetch()} className="rounded-full bg-white px-3 py-1 font-medium text-ink ring-1 ring-line">{t("Повторить")}</button>
+              <button type="button" onClick={() => refetch()} className="rounded-full bg-card px-3 py-1 font-medium text-ink ring-1 ring-line">{t("Повторить")}</button>
             </div>
           )}
 

@@ -152,7 +152,7 @@ export default function IdeaPanel() {
   return (
     <div className="fixed inset-0 z-[60] flex justify-end">
       <div className="absolute inset-0 bg-black/35" onClick={ideasUi.close} />
-      <div role="dialog" aria-modal="true" aria-labelledby="idea-panel-title" className="relative flex h-full w-full max-w-md flex-col bg-white shadow-[0_24px_64px_rgb(0_0_0/0.18)]">
+      <div role="dialog" aria-modal="true" aria-labelledby="idea-panel-title" className="relative flex h-full w-full max-w-md flex-col bg-card shadow-[0_24px_64px_rgb(0_0_0/0.18)]">
         <div className="flex items-start justify-between gap-3 px-5 pb-3 pt-5">
           <div>
             <h2 id="idea-panel-title" className="text-xl font-medium tracking-tight text-ink">{t("Предложить идею")}</h2>
