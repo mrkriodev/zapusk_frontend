@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, UserRound } from "lucide-react";
+import { Plus } from "lucide-react";
 import Layout from "../../components/Layout";
 import ModelItem from "./components/ModelItem";
+import ProfileCard from "./components/ProfileCard";
 import DeleteObjectModal from "./components/DeleteObjectModal";
 import { useDeleteConversationMutation, useGetConversationsQuery } from "../../api/repository/ConversationsApi";
 import { useLazyDownloadCadFileQuery } from "../../api/repository/CadApi";
@@ -67,19 +68,7 @@ export default function Profile() {
     <Layout title={t("Профиль")}>
       <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-8 lg:px-6">
         <div className="mx-auto max-w-6xl">
-          <section className="flex items-center gap-4 rounded-2xl bg-panel p-4 ring-1 ring-line/70 sm:gap-5 sm:p-6">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-ink text-surface sm:h-16 sm:w-16">
-              <UserRound className="h-7 w-7" strokeWidth={1.6} />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h1 className="truncate text-lg font-medium tracking-tight text-ink sm:text-2xl">Username</h1>
-              <p className="truncate text-sm text-muted">email@gmail.com</p>
-            </div>
-            <div className="text-right">
-              <div className="text-2xl font-medium tracking-tight text-ink sm:text-[32px]">{isLoading ? "…" : total}</div>
-              <div className="text-xs text-muted sm:text-sm">{t("Созданных объектов")}</div>
-            </div>
-          </section>
+          <ProfileCard total={total} isLoading={isLoading} />
 
           <h2 className="mb-4 mt-8 text-lg font-medium tracking-tight text-ink sm:text-xl">
             {t("Ваши объекты")}

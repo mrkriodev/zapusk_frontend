@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeft, Atom, Box, Brain, ChevronUp, CreditCard, Factory, History, Library, Lightbulb, PanelLeft, Plus, Settings, ShoppingCart, Store, UserRound, X } from "lucide-react";
+import { ArrowLeft, Atom, Box, Brain, ChevronUp, CreditCard, Factory, History, Library, Lightbulb, PanelLeft, Plus, Settings, ShoppingCart, Store, X } from "lucide-react";
 import logoMark from "../assets/logo-mark.png";
+import UserAvatar from "./UserAvatar";
 import { t } from "../i18n/i18n";
 
 type SidebarProps = {
@@ -132,9 +133,7 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
 
       <div className="px-2 pb-3 pt-2">
         <NavLink to="/profile" onClick={onNavigate} className={`flex items-center gap-3 rounded-xl px-2 py-2 transition-colors ${accountMode ? "bg-sidebar-active" : "hover:bg-panel-3"}`}>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-surface">
-            <UserRound className="h-[18px] w-[18px]" strokeWidth={1.6} />
-          </span>
+          <UserAvatar />
           <span className="min-w-0">
             <span className="block truncate text-[14px] font-medium text-ink">{t("Профиль")}</span>
             <span className="block truncate text-xs text-muted">{t("Объекты и аккаунт")}</span>
