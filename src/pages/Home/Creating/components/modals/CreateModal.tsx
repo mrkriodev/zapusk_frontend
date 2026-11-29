@@ -15,11 +15,9 @@ export default function CreateModal({value, onChange, onCancel, onConfirm}: Crea
             </button>
             <h2 id="create-chat-title" className="mb-5 text-xl font-medium tracking-tight text-ink">{t("Новый объект")}</h2>
 
-            <label className="mb-2 block text-sm text-muted">
-              {t("Название объекта")}
-            </label>
             <input
               type="text"
+              aria-label={t("Название объекта")}
               value={value}
               autoFocus
               onChange={(e) => onChange(e.target.value)}
