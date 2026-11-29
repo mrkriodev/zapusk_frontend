@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { t } from "../../i18n/i18n";
 import { useGetMyIdeasQuery } from "../../api/repository/IdeasApi";
 import { ideasUi, useIdeasUi } from "./ideasUi";
+import RailTooltip from "../RailTooltip";
 
 const PENDING = new Set(["submitted", "in_review"]);
 const IGNITE_MS = 1400;
@@ -51,15 +52,16 @@ function LampButton({ ignitedAt, lastNumber }: { ignitedAt: number | null; lastN
 
   return (
     <div className="relative">
+      <RailTooltip label={t("Предложить идею")} side="bottom-end">
       <button
         type="button"
         onClick={ideasUi.open}
         aria-label={lit ? t("Идеи и предложения: идея отправлена") : t("Идеи и предложения")}
-        title={t("Предложить идею")}
         className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-panel-2 ${lit ? "" : "text-ink-2"}`}
       >
         <LampIcon lit={lit} ignite={ignite} />
       </button>
+      </RailTooltip>
       {lastNumber && (
         <div role="status" className="absolute right-0 top-11 z-30 w-max max-w-64 rounded-xl bg-ink px-3 py-2 text-sm text-surface shadow-lg">
           {t("Идея отправлена. Спасибо")}
