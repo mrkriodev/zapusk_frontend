@@ -94,7 +94,6 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
           </Link>
           {accountSections.map((section) => (
             <div key={section.title} className="space-y-0.5">
-              <SectionTitle>{t(section.title)}</SectionTitle>
               {section.items.map(({ path, label, icon: Icon }) => (
                 <NavLink key={path} to={path} end onClick={onNavigate} className={navClass}>
                   <Icon className="h-[18px] w-[18px]" strokeWidth={1.6} />
