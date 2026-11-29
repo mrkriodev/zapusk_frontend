@@ -90,7 +90,7 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
         <nav className="thin-scroll min-h-0 flex-1 space-y-4 overflow-y-auto px-2">
           <Link to="/" onClick={onNavigate} className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[14px] text-ink-2 transition-colors hover:bg-panel-3">
             <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={1.6} />
-            {t("В лабораторию")}
+            {t("На главную")}
           </Link>
           {accountSections.map((section) => (
             <div key={section.title} className="space-y-0.5">
