@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeft, Atom, Box, Brain, ChevronUp, CreditCard, Factory, History, Library, Lightbulb, PanelLeft, Plus, Settings, ShoppingCart, Store, X } from "lucide-react";
+import { ArrowLeft, ChevronUp, PanelLeft, Plus, X } from "lucide-react";
 import logoMark from "../assets/logo-mark.png";
 import UserAvatar from "./UserAvatar";
+import { accountSections, isAccountPath, navItems } from "./navConfig";
 import { brandName, t } from "../i18n/i18n";
 
 type SidebarProps = {
@@ -13,32 +14,6 @@ type SidebarProps = {
   onClose?: () => void;
   onNavigate?: () => void;
 };
-
-const navItems = [
-  { path: "/", label: "Лаборатория", icon: Atom },
-  { path: "/modelplace", label: "Моделплейс", icon: Store },
-  { path: "/factory", label: "Фабрика", icon: Factory },
-  { path: "/statistics", label: "Ядро знаний", icon: Brain },
-];
-
-/** Меню раздела аккаунта (по дизайну открывается из блока профиля) */
-const accountSections = [
-  { title: "Создание", items: [
-    { path: "/account/activity", label: "История активности", icon: History },
-    { path: "/profile", label: "Мои объекты", icon: Box },
-    { path: "/account/orders", label: "Заказы", icon: ShoppingCart },
-    { path: "/account/ideas", label: "Мои идеи", icon: Lightbulb },
-  ] },
-  { title: "Знания", items: [
-    { path: "/account/knowledge", label: "Личное ядро", icon: Library },
-  ] },
-  { title: "Аккаунт", items: [
-    { path: "/account/plan", label: "Тарифный план", icon: CreditCard },
-    { path: "/account/settings", label: "Настройки", icon: Settings },
-  ] },
-];
-
-const isAccountPath = (pathname: string) => pathname === "/profile" || pathname.startsWith("/account/");
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
   `flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[14px] transition-colors ${

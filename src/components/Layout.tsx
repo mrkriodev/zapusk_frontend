@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { PanelLeft } from "lucide-react";
 import Sidebar from "./Sidebar";
+import SidebarRail from "./SidebarRail";
 import IdeaLamp from "./ideas/IdeaLamp";
 import IdeaPanel from "./ideas/IdeaPanel";
 import { t } from "../i18n/i18n";
@@ -17,15 +18,26 @@ type LayoutProps = {
   onMobileOpenChange?: (open: boolean) => void;
 };
 
+const COLLAPSE_KEY = "zapusk.sidebarCollapsed";
+
 export default function Layout({ title, actions, children, onNewChat, chatsSection, mobileOpen, onMobileOpenChange }: LayoutProps) {
   const [innerOpen, setInnerOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  // Свёрнутое меню запоминается между разделами и после перезагрузки
+  const [collapsed, setCollapsedState] = useState(() => localStorage.getItem(COLLAPSE_KEY) === "1");
+  const setCollapsed = (value: boolean) => {
+    setCollapsedState(value);
+    localStorage.setItem(COLLAPSE_KEY, value ? "1" : "0");
+  };
   const isMobileOpen = mobileOpen ?? innerOpen;
   const setMobileOpen = (open: boolean) => (onMobileOpenChange ?? setInnerOpen)(open);
 
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-surface text-ink">
-      {!collapsed && (
+      {collapsed ? (
+        <aside className="hidden w-16 shrink-0 border-r border-line/60 lg:block">
+          <SidebarRail onNewChat={onNewChat} onExpand={() => setCollapsed(false)} />
+        </aside>
+      ) : (
         <aside className="hidden w-60 shrink-0 border-r border-line/60 lg:block">
           <Sidebar onNewChat={onNewChat} chatsSection={chatsSection} onCollapse={() => setCollapsed(true)} />
         </aside>
@@ -46,11 +58,6 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
           <button type="button" onClick={() => setMobileOpen(true)} aria-label={t("Открыть панель")} className="rounded-lg p-1.5 text-ink-2 hover:bg-panel-2 lg:hidden">
             <PanelLeft className="h-5 w-5" strokeWidth={1.6} />
           </button>
-          {collapsed && (
-            <button type="button" onClick={() => setCollapsed(false)} aria-label={t("Развернуть панель")} className="hidden rounded-lg p-1.5 text-ink-2 hover:bg-panel-2 lg:block">
-              <PanelLeft className="h-5 w-5" strokeWidth={1.6} />
-            </button>
-          )}
           <div className="min-w-0 flex-1 truncate text-lg font-medium tracking-tight lg:text-[22px]">{title}</div>
           {actions}
           <IdeaLamp />
