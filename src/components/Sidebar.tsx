@@ -16,9 +16,9 @@ type SidebarProps = {
 
 const navItems = [
   { path: "/", label: "Лаборатория", icon: Atom },
-  { path: "/statistics", label: "Ядро знаний", icon: Brain },
   { path: "/modelplace", label: "Моделплейс", icon: Store },
   { path: "/factory", label: "Фабрика", icon: Factory },
+  { path: "/statistics", label: "Ядро знаний", icon: Brain },
 ];
 
 /** Меню раздела аккаунта (по дизайну открывается из блока профиля) */
