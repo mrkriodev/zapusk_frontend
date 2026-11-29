@@ -104,8 +104,9 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
           ))}
         </nav>
       ) : (
-      <>
-      <nav className="space-y-0.5 px-2">
+      // На низких экранах прокручивается вся середина панели, а «Недавние проекты» не сжимаются до нуля
+      <div className="thin-scroll flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <nav className="shrink-0 space-y-0.5 px-2">
         <button type="button" onClick={handleNewObject} className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-[14px] text-ink-2 transition-colors hover:bg-panel-3">
           <Plus className="h-[18px] w-[18px]" strokeWidth={1.6} />
           {t("Новый объект")}
@@ -118,7 +119,7 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
         ))}
       </nav>
 
-      <div className="mt-5 flex min-h-0 flex-1 flex-col px-2">
+      <div className={`mt-5 flex flex-1 flex-col px-2 ${chatsSection && chatsOpen ? "min-h-40" : "min-h-0"}`}>
         {chatsSection && (
           <>
             <SectionTitle open={chatsOpen} onToggle={() => setChatsOpen((value) => !value)}>{t("Недавние проекты")}</SectionTitle>
@@ -126,8 +127,7 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
           </>
         )}
       </div>
-
-      </>
+      </div>
       )}
 
       <div className="px-2 pb-3 pt-2">
