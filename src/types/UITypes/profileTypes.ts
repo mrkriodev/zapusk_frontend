@@ -6,4 +6,7 @@ export type ModelItemProps = {
     onOpen: (model: Conversation) => void
     onDownload: (model: Conversation) => void
     onDelete: (model: Conversation) => void
+    isListed: boolean
+    onPublish: (model: Conversation) => void
+    onWithdraw: (model: Conversation) => void
 }

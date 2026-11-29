@@ -5,6 +5,8 @@ import Layout from "../../components/Layout";
 import ModelItem from "./components/ModelItem";
 import ProfileCard from "./components/ProfileCard";
 import DeleteObjectModal from "./components/DeleteObjectModal";
+import PublishModelModal, { type PublishFormValues } from "./components/PublishModelModal";
+import { submitListing, useListings, withdrawListing } from "../../modelplace/listingStore";
 import { useDeleteConversationMutation, useGetConversationsQuery } from "../../api/repository/ConversationsApi";
 import { useLazyDownloadCadFileQuery } from "../../api/repository/CadApi";
 import type { Conversation } from "../../types/apiTypes/ConversationTypes";
@@ -35,6 +37,11 @@ export default function Profile() {
   const [downloadCadFile] = useLazyDownloadCadFileQuery();
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
+  const listings = useListings();
+  const [toPublish, setToPublish] = useState<Conversation | null>(null);
+  const [publishError, setPublishError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
   const titleOf = (item: Conversation) => item.title?.trim() || t("Без названия");
 
   const handleOpen = (item: Conversation) => navigate("/", { state: { chatId: item.id } });
@@ -64,6 +71,23 @@ export default function Profile() {
     }
   };
 
+  const handlePublish = (values: PublishFormValues) => {
+    if (!toPublish || toPublish.current_version == null) return;
+    try {
+      submitListing({ conversationId: toPublish.id, version: toPublish.current_version, ...values });
+      setToPublish(null);
+      setNotice(t("Модель «{title}» отправлена на проверку. После проверки она появится в Моделплейсе.", { title: values.title }));
+    } catch (error) {
+      console.error("Ошибка сохранения заявки:", error);
+      setPublishError(t("Не удалось сохранить. Попробуйте ещё раз."));
+    }
+  };
+
+  const handleWithdraw = (item: Conversation) => {
+    withdrawListing(item.id);
+    setNotice(t("Заявка на размещение «{title}» отозвана.", { title: titleOf(item) }));
+  };
+
   return (
     <Layout title={t("Профиль")}>
       <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-8 lg:px-6">
@@ -73,6 +97,10 @@ export default function Profile() {
           <h2 className="mb-4 mt-8 text-lg font-medium tracking-tight text-ink sm:text-xl">
             {t("Ваши объекты")}
           </h2>
+
+          {notice && (
+            <p role="status" className="mb-4 rounded-2xl bg-success-soft px-4 py-3 text-sm text-success">{notice}</p>
+          )}
 
           {isLoading && <p className="text-sm text-muted">{t("Загрузка объектов…")}</p>}
 
@@ -107,6 +135,9 @@ export default function Profile() {
                   onOpen={handleOpen}
                   onDownload={handleDownload}
                   onDelete={(target) => { setDeleteError(null); setToDelete(target); }}
+                  isListed={Boolean(listings[item.id])}
+                  onPublish={(target) => { setPublishError(null); setNotice(null); setToPublish(target); }}
+                  onWithdraw={handleWithdraw}
                 />
               ))}
             </div>
@@ -121,6 +152,16 @@ export default function Profile() {
           error={deleteError}
           onCancel={() => setToDelete(null)}
           onConfirm={handleConfirmDelete}
+        />
+      )}
+
+      {toPublish && toPublish.current_version != null && (
+        <PublishModelModal
+          initialTitle={titleOf(toPublish)}
+          version={toPublish.current_version}
+          error={publishError}
+          onCancel={() => setToPublish(null)}
+          onSubmit={handlePublish}
         />
       )}
     </Layout>
