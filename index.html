@@ -8,7 +8,15 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <meta name="theme-color" content="#ffffff" />
-    <title>Zapusk</title>
+    <script>
+      // Тема до загрузки приложения — без белой вспышки в тёмной теме
+      try { if (localStorage.getItem("zapusk.theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch (e) {}
+    </script>
+    <title>Запуск</title>
+    <script>
+      // Язык и название платформы до загрузки приложения: «Запуск» по-русски, Zapusk на других языках
+      try { var l = localStorage.getItem("zapusk.lang"); if (l === "en" || l === "zh") { document.documentElement.lang = l; document.title = "Zapusk"; } } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

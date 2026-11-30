@@ -40,11 +40,14 @@ import { useProductSelection } from "./hooks/useProductSelection";
 import CatalogWelcome, { CatalogHints } from "./components/catalog/CatalogWelcome";
 import CadResultCard from "./components/cad/CadResultCard";
 import ModelActions from "./components/chat/ModelActions";
+import { useJobPercent } from "./components/cad/useJobPercent";
 import CadJobCard from "./components/cad/CadJobCard";
 import CadReportModal from "./components/cad/CadReportModal";
 import ModelParamsViewer from "./components/cad/ModelParamsViewer";
 import { cadKey, isCadState, mergeCadVersions } from "./components/cad/cadPresentation";
 import type { CadPresentation } from "./components/cad/cadPresentation";
+import { t } from "../../../i18n/i18n";
+import LazyStlViewer from "../../../viewer/LazyStlViewer";
 
 
 export default function Creating() {
@@ -57,10 +60,10 @@ export default function Creating() {
   );
 
   // стейт для селекта чата + тянем сообщения + все кады
-  // Переход из «Базы знаний»: открыть созданный чат и подставить вопрос
+  // Переход из «Ядра знаний»: открыть созданный чат и подставить вопрос
   const location = useLocation();
   const navigate = useNavigate();
-  const [handoff] = useState(() => location.state as { chatId?: string; prefill?: string } | null);
+  const [handoff] = useState(() => location.state as { chatId?: string; prefill?: string; openCreate?: boolean } | null);
   const [selectedChat, setActiveChat] = useState<string | null>(handoff?.chatId ?? null);
   const activeChat = selectedChat ?? chats[0]?.id ?? null;
   const { currentData: conversationsIdData } = useGetConservationByIdQuery(activeChat ?? skipToken);
@@ -71,6 +74,7 @@ export default function Creating() {
   const selection = useProductSelection(conversationsIdData, capabilities.data?.products);
   const [cadResults, setCadResults] = useState<Record<string, CadPresentation>>({});
   const [reportPresentation, setReportPresentation] = useState<CadPresentation | null>(null);
+  const [viewTarget, setViewTarget] = useState<{ conversationId: string; version: number } | null>(null);
   const cadVersions = useMemo(() => mergeCadVersions(activeChat,
     cadVersionsData?.items ?? [], [conversationsIdData?.current_cad],
     Object.values(cadResults).map((item) => item.cad)), [activeChat, cadVersionsData?.items, conversationsIdData?.current_cad, cadResults]);
@@ -139,6 +143,13 @@ export default function Creating() {
     },
   );
 
+  // процент выполнения генерации: данные сервера или оценка по времени
+  const jobPercent = useJobPercent(
+    activeJob?.jobId ?? null,
+    jobData && jobData.id === activeJob?.jobId ? jobData : undefined,
+    Boolean(activeJob?.paused),
+  );
+
   const refreshCompletedConversation = useCallback((conversationId: string) => {
     dispatch(
       baseApi.util.invalidateTags([
@@ -158,7 +169,7 @@ export default function Creating() {
       setJobFailure({
         conversationId: activeJob.conversationId,
         message:
-          "Наблюдение за CAD приостановлено по времени. Обновите статус той же задачи.",
+          t("Наблюдение за CAD приостановлено по времени. Обновите статус той же задачи."),
       });
       setActiveJob({ ...activeJob, paused: true });
     }, JOB_POLL_TIMEOUT_MS);
@@ -177,7 +188,7 @@ export default function Creating() {
       setJobFailure({
         conversationId: activeJob.conversationId,
         message:
-          "Не удалось получить статус CAD. Можно повторить чтение этой задачи.",
+          t("Не удалось получить статус CAD. Можно повторить чтение этой задачи."),
       });
       setActiveJob({ ...activeJob, paused: true });
     }, 0);
@@ -193,7 +204,7 @@ export default function Creating() {
       const completionTimeoutId = window.setTimeout(() => {
         const cad = jobData.result?.cad_state;
         if (jobData.kind === 'fem' || jobData.conversation_id !== activeJob.conversationId || !isCadState(cad, activeJob.conversationId)) {
-          setJobFailure({ conversationId: activeJob.conversationId, message: 'Задача завершена, но сервер не вернул корректный CAD-результат. Обновите ответ задачи.' });
+          setJobFailure({ conversationId: activeJob.conversationId, message: t('Задача завершена, но сервер не вернул корректный CAD-результат. Обновите ответ задачи.') });
           setActiveJob({ ...activeJob, paused: true });
           return;
         }
@@ -228,7 +239,7 @@ export default function Creating() {
           conversationId: activeJob.conversationId,
           message:
             jobData.error ??
-            "Во время генерации произошла ошибка. Уточните запрос и попробуйте снова.",
+            t("Во время генерации произошла ошибка. Уточните запрос и попробуйте снова."),
         });
         setActiveJob(null);
         refreshCompletedConversation(activeJob.conversationId);
@@ -260,14 +271,14 @@ export default function Creating() {
     }
   };
 
-  const [isModalCreate, setIsModalCreate] = useState<boolean>(false); // стейт показа модалки создания чата 
+  const [isModalCreate, setIsModalCreate] = useState<boolean>(() => Boolean(handoff?.openCreate)); // стейт показа модалки создания чата 
   const [newChatName, setNewChatName] = useState(""); // стейт имя нового чата
 
   // коллбек создания чата
   const handleCreateChat = async () => {
     try {
       const newConversation = await createConversation({
-        title: newChatName.trim() || "Новый объект",
+        title: newChatName.trim() || t("Новый объект"),
       }).unwrap();
 
       dialog.hideForNavigation();
@@ -336,7 +347,7 @@ export default function Creating() {
   const optimisticMessage = dialog.optimisticMessage;
 
   const showEmptyChatsState = !conversationsLoading && !conversationsError && !hasChats; // флаг отсутствия чатов
-  const inputPlaceholder = isGeneratingModel ? "Идет генерация модели" : "Опишите нужную вам деталь";
+  const inputPlaceholder = isGeneratingModel ? `${t("Идет генерация модели")}${jobPercent && !activeJob?.paused ? ` · ${jobPercent.estimated && jobPercent.value > 0 ? "≈" : ""}${jobPercent.value}%` : ""}` : t("Опишите нужную вам деталь");
 
   const saveBlob = (blob: Blob, fileName: string) => {
     const fileUrl = window.URL.createObjectURL(blob);
@@ -369,7 +380,7 @@ export default function Creating() {
       setJobFailure(null);
       setActiveJob((current) => current?.jobId === id ? { ...current, paused: false } : current);
     } catch {
-      setJobFailure({ conversationId: activeJob.conversationId, message: 'Не удалось обновить CAD-задачу. Повторите чтение, когда восстановится связь.' });
+      setJobFailure({ conversationId: activeJob.conversationId, message: t('Не удалось обновить CAD-задачу. Повторите чтение, когда восстановится связь.') });
     } finally { setReadingCad(false); }
   };
 
@@ -474,8 +485,8 @@ export default function Creating() {
 
   const chatsSection = (
     <ul className="space-y-0.5">
-      {conversationsLoading && <li className="px-2.5 py-1.5 text-[13px] text-muted">Загрузка чатов...</li>}
-      {conversationsError && <li className="px-2.5 py-1.5 text-[13px] text-danger">Ошибка загрузки чатов</li>}
+      {conversationsLoading && <li className="px-2.5 py-1.5 text-[13px] text-muted">{t("Загрузка чатов...")}</li>}
+      {conversationsError && <li className="px-2.5 py-1.5 text-[13px] text-danger">{t("Ошибка загрузки чатов")}</li>}
       {chats.map((item) => (
         <ChatItem
           key={item.id}
@@ -491,7 +502,7 @@ export default function Creating() {
 
   return (
     <Layout
-      title={activeChatTitle || "Лаборатория"}
+      title={activeChatTitle || t("Лаборатория")}
       actions={activeChat && currentCad ? <ModelActions /> : undefined}
       onNewChat={() => setIsModalCreate(true)}
       chatsSection={chatsSection}
@@ -500,12 +511,12 @@ export default function Creating() {
     >
       {showEmptyChatsState ? (
         <div className="flex flex-1 flex-col items-center justify-center px-6 pb-24 text-center">
-          <h1 className="text-3xl font-medium tracking-tight text-ink sm:text-[44px] sm:leading-[1.15]">Дизайн аэрокосмических деталей</h1>
-          <p className="mt-3 text-base text-muted sm:text-lg">Опишите деталь и получите готовый STL-файл</p>
-          <p className="mt-8 max-w-md text-sm leading-relaxed text-ink-2">У вас пока нет чатов, создайте новый и начните генерировать!</p>
+          <h1 className="text-3xl font-medium tracking-tight text-ink sm:text-[44px] sm:leading-[1.15]">{t("Дизайн аэрокосмических деталей")}</h1>
+          <p className="mt-3 text-base text-muted sm:text-lg">{t("Опишите деталь и получите готовый STL-файл")}</p>
+          <p className="mt-8 max-w-md text-sm leading-relaxed text-ink-2">{t("У вас пока нет чатов, создайте новый и начните генерировать!")}</p>
           <button type="button" onClick={() => setIsModalCreate(true)} className="mt-5 flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-accent-hover">
             <Plus className="h-4 w-4" />
-            Новый объект
+            {t("Новый объект")}
           </button>
         </div>
       ) : (
@@ -517,8 +528,8 @@ export default function Creating() {
           }} className={`thin-scroll flex min-h-0 flex-1 flex-col overflow-y-auto pb-4 pt-2 [&>*]:shrink-0 ${centered}`}>
             {messages.length === 0 && !currentCad && <>
               <li className="mb-8 mt-4 text-center sm:mt-10">
-                <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[44px]">Дизайн аэрокосмических деталей</h1>
-                <p className="mt-2 text-[15px] text-muted sm:text-lg">Опишите деталь и получите готовый STL-файл</p>
+                <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[44px]">{t("Дизайн аэрокосмических деталей")}</h1>
+                <p className="mt-2 text-[15px] text-muted sm:text-lg">{t("Опишите деталь и получите готовый STL-файл")}</p>
               </li>
               <CatalogWelcome
                 products={capabilities.data?.products} product={selection.product}
@@ -527,7 +538,7 @@ export default function Creating() {
               />
             </>}
             {timeline.map((event) => event.type === 'cad' ? (
-              <li key={event.key} className="mb-4 w-full"><CadResultCard presentation={presentationFor(event.cad)} products={capabilities.data?.products} /></li>
+              <li key={event.key} className="mb-4 w-full"><CadResultCard presentation={presentationFor(event.cad)} products={capabilities.data?.products} onView={event.cad.files.stl ? () => setViewTarget({ conversationId: event.cad.conversation_id || activeChat || "", version: event.cad.version }) : undefined} /></li>
             ) : (
               <MessageItem key={event.key} message={event.message} knowledge={dialog.knowledge[event.message.id]} onDownloadCadFile={handleDownloadMessageCadFile} isDownloading={isDownloadingCadFile && downloadingCadItemId === event.message.id} />
             ))}
@@ -537,12 +548,12 @@ export default function Creating() {
 
             <FemReports fem={fem} conversationId={activeChat} />
             {isWaitingForMessage && <LoadingMessage />}
-            {activeJob?.conversationId === activeChat && <CadJobCard job={jobData} paused={Boolean(activeJob.paused)} error={jobFailure?.conversationId === activeChat ? jobFailure.message : undefined} reading={readingCad} onRetry={() => void retryCad()} />}
+            {activeJob?.conversationId === activeChat && <CadJobCard job={jobData} percent={jobPercent} paused={Boolean(activeJob.paused)} error={jobFailure?.conversationId === activeChat ? jobFailure.message : undefined} reading={readingCad} onRetry={() => void retryCad()} />}
             {dialog.notice && <li role="status" className="mb-4 rounded-2xl bg-panel px-4 py-3 text-sm text-ink-2">{dialog.notice}</li>}
             {dialog.failures.filter(({ turn }) => turn.request.request_id !== dialog.prompt?.requestId).map(({ turn, message, retryable }) => (
-              <li key={turn.request.request_id} role="alert" className="mb-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              <li key={turn.request.request_id} role="alert" className="mb-4 rounded-2xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger">
                 <p>{message}</p>
-                {retryable && <button type="button" disabled={isInputBusy} onClick={() => dialog.retry(turn.request.request_id)} className="mt-2 rounded-full bg-white px-4 py-1.5 text-ink ring-1 ring-red-200 transition-colors hover:bg-red-100 disabled:opacity-40">Повторить</button>}
+                {retryable && <button type="button" disabled={isInputBusy} onClick={() => dialog.retry(turn.request.request_id)} className="mt-2 rounded-full bg-card px-4 py-1.5 text-ink ring-1 ring-danger/30 transition-colors hover:bg-danger/20 disabled:opacity-40">{t("Повторить")}</button>}
               </li>
             ))}
 
@@ -617,8 +628,18 @@ export default function Creating() {
           isDownloadingId={isDownloadingCadFile ? downloadingCadItemId : null}
           onDownload={handleDownloadCadFile}
           onReport={(model) => { setReportPresentation(presentationFor(model.cad)); setModelsPopoverChatId(null); }}
+          onView={(model) => { setViewTarget({ conversationId: model.conversationId, version: model.version }); setModelsPopoverChatId(null); }}
           onClose={() => setModelsPopoverChatId(null)}
           popoverRef={modelsPopoverRef}
+        />
+      )}
+      {viewTarget && (
+        <LazyStlViewer
+          conversationId={viewTarget.conversationId}
+          version={viewTarget.version}
+          title={(chats.find((chat) => chat.id === viewTarget.conversationId)?.title?.trim() || t("Без названия"))}
+          onClose={() => setViewTarget(null)}
+          onDownload={() => void handleDownloadCadFile({ id: `view-${viewTarget.version}-stl`, conversationId: viewTarget.conversationId, version: viewTarget.version, format: "stl", fileName: `model-v${viewTarget.version}.stl` })}
         />
       )}
     </Layout>

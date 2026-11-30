@@ -1,0 +1,155 @@
+import { useRef, useState } from "react";
+import type { FormEvent } from "react";
+import { Camera, Check, Pencil, Trash2, X } from "lucide-react";
+import UserAvatar from "../../../components/UserAvatar";
+import { EMAIL_RE, MAX_SOURCE_BYTES, imageFileToAvatar, removeAvatar, setAvatar, setEmail, useProfile } from "../../../profile/profileStore";
+import { t } from "../../../i18n/i18n";
+
+const linkButton = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium text-ink-2 ring-1 ring-line-strong transition-colors hover:bg-panel-3 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50";
+
+export default function ProfileCard({ total, isLoading }: { total: number; isLoading: boolean }) {
+  const profile = useProfile();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [editingEmail, setEditingEmail] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const pickPhoto = () => {
+    setPhotoError(null);
+    fileInput.current?.click();
+  };
+
+  const onPhoto = async (file: File | undefined) => {
+    if (fileInput.current) fileInput.current.value = "";
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) return setPhotoError(t("Выберите картинку PNG, JPG, WEBP или GIF."));
+    if (file.size > MAX_SOURCE_BYTES) return setPhotoError(t("Файл больше 10 МБ. Выберите картинку поменьше."));
+    try {
+      setPhotoBusy(true);
+      setAvatar(await imageFileToAvatar(file));
+      setNotice(t("Фото профиля обновлено."));
+    } catch {
+      setPhotoError(t("Не удалось обработать картинку. Попробуйте другой файл."));
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const onRemovePhoto = () => {
+    removeAvatar();
+    setPhotoError(null);
+    setNotice(t("Фото профиля удалено."));
+  };
+
+  const startEmail = () => {
+    setDraft(profile.email ?? "");
+    setEmailError(null);
+    setNotice(null);
+    setEditingEmail(true);
+  };
+
+  const submitEmail = (event: FormEvent) => {
+    event.preventDefault();
+    const value = draft.trim();
+    if (!EMAIL_RE.test(value)) return setEmailError(t("Введите почту в формате name@example.com."));
+    try {
+      setEmail(value);
+      setEditingEmail(false);
+      setNotice(t("Почта сохранена."));
+    } catch {
+      setEmailError(t("Не удалось сохранить. Попробуйте ещё раз."));
+    }
+  };
+
+  return (
+    <section className="rounded-2xl bg-panel p-4 ring-1 ring-line/70 sm:p-6">
+      <div className="flex items-center gap-4 sm:gap-5">
+        <button
+          type="button"
+          onClick={pickPhoto}
+          disabled={photoBusy}
+          aria-label={t("Сменить фото профиля")}
+          className="group relative shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          <UserAvatar className="h-14 w-14 sm:h-16 sm:w-16" iconClassName="h-7 w-7" />
+          <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+            <Camera className="h-5 w-5" strokeWidth={1.8} />
+          </span>
+          <span className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-card text-ink-2 ring-1 ring-line-strong">
+            <Camera className="h-3.5 w-3.5" strokeWidth={1.8} />
+          </span>
+        </button>
+        <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={(e) => onPhoto(e.target.files?.[0])} />
+
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-lg font-medium tracking-tight text-ink sm:text-2xl">Username</h1>
+          {editingEmail ? (
+            <form noValidate onSubmit={submitEmail} className="mt-1 flex flex-wrap items-center gap-2">
+              <input
+                type="email"
+                autoFocus
+                value={draft}
+                onChange={(e) => { setDraft(e.target.value); setEmailError(null); }}
+                onKeyDown={(e) => { if (e.key === "Escape") setEditingEmail(false); }}
+                placeholder="name@example.com"
+                aria-label={t("Новая почта")}
+                aria-invalid={Boolean(emailError)}
+                className="h-9 w-full min-w-0 rounded-xl bg-card px-3 text-sm text-ink ring-1 ring-line-strong outline-none placeholder:text-subtle focus:ring-2 focus:ring-accent sm:w-72"
+              />
+              <button type="submit" className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-medium text-white hover:bg-accent-hover">
+                <Check className="h-4 w-4" />
+                {t("Сохранить")}
+              </button>
+              <button type="button" onClick={() => setEditingEmail(false)} className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm text-ink-2 ring-1 ring-line-strong hover:bg-panel-3">
+                <X className="h-4 w-4" />
+                {t("Отмена")}
+              </button>
+            </form>
+          ) : (
+            <div className="mt-0.5 flex min-w-0 items-center gap-2">
+              <p className={`truncate text-sm ${profile.email ? "text-muted" : "text-subtle"}`}>{profile.email || t("Почта не указана")}</p>
+              <button type="button" onClick={startEmail} aria-label={profile.email ? t("Изменить почту") : t("Указать почту")} className="shrink-0 rounded-full p-1 text-muted hover:bg-panel-3 hover:text-ink">
+                <Pencil className="h-3.5 w-3.5" strokeWidth={1.8} />
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="hidden text-right sm:block">
+          <div className="text-2xl font-medium tracking-tight text-ink sm:text-[32px]">{isLoading ? "…" : total}</div>
+          <div className="text-xs text-muted sm:text-sm">{t("Созданных объектов")}</div>
+        </div>
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <button type="button" onClick={pickPhoto} disabled={photoBusy} className={linkButton}>
+          <Camera className="h-3.5 w-3.5" strokeWidth={1.8} />
+          {photoBusy ? t("Обработка…") : profile.avatar ? t("Сменить фото") : t("Загрузить фото")}
+        </button>
+        {profile.avatar && (
+          <button type="button" onClick={onRemovePhoto} className={linkButton}>
+            <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
+            {t("Удалить фото")}
+          </button>
+        )}
+        {!editingEmail && (
+          <button type="button" onClick={startEmail} className={linkButton}>
+            <Pencil className="h-3.5 w-3.5" strokeWidth={1.8} />
+            {profile.email ? t("Сменить почту") : t("Указать почту")}
+          </button>
+        )}
+        <span className="ml-auto text-sm text-muted sm:hidden">{t("Объектов")}: {isLoading ? "…" : total}</span>
+      </div>
+
+      <div aria-live="polite" className="mt-3 space-y-1 text-xs">
+        {photoError && <p role="alert" className="text-danger">{photoError}</p>}
+        {emailError && <p role="alert" className="text-danger">{emailError}</p>}
+        {notice && !photoError && !emailError && <p className="text-success">{notice}</p>}
+        <p className="text-muted">{t("Фото и почта пока сохраняются только в этом браузере: на сервере профиль ещё не поддерживается.")}</p>
+      </div>
+    </section>
+  );
+}

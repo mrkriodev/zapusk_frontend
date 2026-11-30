@@ -14,11 +14,11 @@ export const collectionColors: Record<CollectionName, string> = {
 };
 
 export const collectionBackgrounds: Record<CollectionName, string> = {
-  general: 'bg-white ring-1 ring-line',
-  thermodynamics: 'bg-white ring-1 ring-line',
-  hydraulics: 'bg-white ring-1 ring-line',
-  structural: 'bg-white ring-1 ring-line',
-  geometry: 'bg-white ring-1 ring-line',
+  general: 'bg-card ring-1 ring-line',
+  thermodynamics: 'bg-card ring-1 ring-line',
+  hydraulics: 'bg-card ring-1 ring-line',
+  structural: 'bg-card ring-1 ring-line',
+  geometry: 'bg-card ring-1 ring-line',
 };
 
 export const collectionTextColors: Record<CollectionName, string> = {
