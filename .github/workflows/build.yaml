@@ -22,7 +22,7 @@ jobs:
         script: echo "SSH OK"
         debug: true
 
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v6
 
     - name: Deploy via SSH
       uses: appleboy/ssh-action@v1.2.0
