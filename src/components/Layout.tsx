@@ -4,6 +4,7 @@ import { PanelLeft } from "lucide-react";
 import Sidebar from "./Sidebar";
 import SidebarRail from "./SidebarRail";
 import IdeaLamp from "./ideas/IdeaLamp";
+import LangButton from "./LangButton";
 import IdeaPanel from "./ideas/IdeaPanel";
 import { t } from "../i18n/i18n";
 
@@ -60,6 +61,7 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
           </button>
           <div className="min-w-0 flex-1 truncate text-lg font-medium tracking-tight lg:text-[22px]">{title}</div>
           {actions}
+          <LangButton />
           <IdeaLamp />
         </header>
         <div className="flex min-h-0 flex-1 flex-col">{children}</div>
