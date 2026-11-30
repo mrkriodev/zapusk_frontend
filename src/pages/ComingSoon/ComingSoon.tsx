@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { ServerOff } from "lucide-react";
 import Layout from "../../components/Layout";
@@ -11,9 +12,11 @@ export type ComingSoonProps = {
   subtitle: string;
   /** Что появится в разделе после подключения API */
   features: { title: string; text: string }[];
+  /** Блок над уведомлением (например, выбранный для заказа объект) */
+  intro?: ReactNode;
 };
 
-export default function ComingSoon({ title, icon: Icon, heading, subtitle, features }: ComingSoonProps) {
+export default function ComingSoon({ title, icon: Icon, heading, subtitle, features, intro }: ComingSoonProps) {
   return (
     <Layout title={t(title)}>
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-10 sm:px-6">
@@ -25,6 +28,8 @@ export default function ComingSoon({ title, icon: Icon, heading, subtitle, featu
             <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[44px]">{t(heading)}</h1>
             <p className="mx-auto mt-2 max-w-xl text-[15px] text-muted sm:text-lg">{t(subtitle)}</p>
           </div>
+
+          {intro}
 
           <div role="status" className="mx-auto flex max-w-2xl items-start gap-3 rounded-2xl bg-accent-soft p-4 text-sm text-ink ring-1 ring-accent/20">
             <ServerOff className="mt-0.5 h-5 w-5 shrink-0 text-accent" strokeWidth={1.7} />

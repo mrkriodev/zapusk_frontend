@@ -76,6 +76,10 @@ const core: DictPart = {
     "Исходный вид": "Reset view",
     "Каркас": "Wireframe",
     "3D": "3D",
+    "Объект для заказа": "Object to order",
+    "Убрать объект из заказа": "Remove object from order",
+    "Разместить заказ на производство": "Place a manufacturing order",
+    "Разместить заказ на производство «{title}»": "Place a manufacturing order for “{title}”",
   },
   zh: {
     "Выберите картинку PNG, JPG, WEBP или GIF.": "请选择 PNG、JPG、WEBP 或 GIF 图片。",
@@ -152,6 +156,10 @@ const core: DictPart = {
     "Исходный вид": "重置视图",
     "Каркас": "线框",
     "3D": "3D",
+    "Объект для заказа": "待下单对象",
+    "Убрать объект из заказа": "从订单中移除对象",
+    "Разместить заказ на производство": "提交生产订单",
+    "Разместить заказ на производство «{title}»": "为“{title}”提交生产订单",
   },
 };
 export default core;

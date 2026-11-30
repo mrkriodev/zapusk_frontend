@@ -1,4 +1,4 @@
-import { ArrowUpRight, Clock, Download, Rotate3d, Store, Trash2 } from "lucide-react";
+import { ArrowUpRight, Clock, Download, Factory, Rotate3d, Store, Trash2 } from "lucide-react";
 import ModelThumbnail from "../../../viewer/ModelThumbnail";
 import type { ModelItemProps } from "../../../types/UITypes/profileTypes";
 import { getLocale, t } from "../../../i18n/i18n";
@@ -6,7 +6,7 @@ import { getLocale, t } from "../../../i18n/i18n";
 const formatDate = (value: string) =>
   new Date(value).toLocaleDateString(getLocale(), { day: "2-digit", month: "2-digit", year: "numeric" });
 
-export default function ModelItem({ model, isDownloading, isListed, onOpen, onDownload, onDelete, onPublish, onWithdraw, onView }: ModelItemProps) {
+export default function ModelItem({ model, isDownloading, isListed, onOpen, onDownload, onDelete, onPublish, onWithdraw, onView, onOrder }: ModelItemProps) {
   const title = model.title?.trim() || t("Без названия");
   const hasModel = model.current_version != null;
 
@@ -89,6 +89,18 @@ export default function ModelItem({ model, isDownloading, isListed, onOpen, onDo
         >
           <Store className="h-4 w-4" strokeWidth={1.7} />
           {isListed ? t("Отозвать с проверки") : t("Разместить в Моделплейсе")}
+        </button>
+      )}
+
+      {hasModel && (
+        <button
+          type="button"
+          onClick={() => onOrder(model)}
+          aria-label={t("Разместить заказ на производство «{title}»", { title })}
+          className="mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-panel-2 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-panel-3"
+        >
+          <Factory className="h-4 w-4" strokeWidth={1.7} />
+          {t("Разместить заказ на производство")}
         </button>
       )}
     </div>
