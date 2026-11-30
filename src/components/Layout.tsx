@@ -61,8 +61,8 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
           </button>
           <div className="min-w-0 flex-1 truncate text-lg font-medium tracking-tight lg:text-[22px]">{title}</div>
           {actions}
-          <LangButton />
           <IdeaLamp />
+          <LangButton />
         </header>
         <div className="flex min-h-0 flex-1 flex-col">{children}</div>
       </div>
