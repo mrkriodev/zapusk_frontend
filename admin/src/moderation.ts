@@ -52,11 +52,16 @@ export const FIELD_LABEL: Record<FieldKey | string, string> = {
   lang: "Язык карточки",
   version: "Версия модели",
   params: "Параметры",
+  category: "Категория",
+  summary: "Краткое описание",
+  tags: "Теги",
+  tech_specs: "Характеристики",
+  distribution: "Условия распространения",
 };
 
 export const FIELD_KEYS: FieldKey[] = ["title", "description", "license", "price", "preview"];
 
-export const KIND_LABEL: Record<ModerationReason["kind"], string> = { changes: "На доработку", reject: "Отклонение", both: "Оба решения" };
+export const KIND_LABEL: Record<ModerationReason["kind"], string> = { changes: "На доработку", reject: "Отклонение", both: "Оба решения", unpublish: "Снятие с публикации" };
 
 export const fmtRub = (n: number | null | undefined) =>
   n === null || n === undefined ? "—" : n === 0 ? "Бесплатно" : `${n.toLocaleString("ru-RU")} ₽`;

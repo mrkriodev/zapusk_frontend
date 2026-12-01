@@ -1,7 +1,7 @@
 import type { Listing } from "../types/apiTypes/ListingTypes";
 
 // Что можно делать с заявкой (контракт moderation-api-contract.md)
-export const canResubmit = (l: Listing) => l.status === "changes_requested" || l.status === "rejected" || l.status === "published";
+export const canResubmit = (l: Listing) => l.status === "changes_requested" || l.status === "rejected" || l.status === "published" || l.status === "unpublished";
 export const canWithdraw = (l: Listing) => l.status === "pending" || l.status === "changes_requested";
 /** Правка опубликованной модели ждёт проверки или доработки; в каталоге остаётся прежняя версия */
 export const hasPendingEdit = (l: Listing) => !!l.published && canWithdraw(l);

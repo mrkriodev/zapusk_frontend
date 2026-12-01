@@ -183,6 +183,15 @@ export type Revision = {
   price_rub: number;
   lang: ListingLang;
   params: Record<string, unknown> | null;
+  /** Поля каталога Моделплейса (T45); у старых ревизий могут отсутствовать */
+  category?: string | null;
+  summary?: string | null;
+  tags?: string[] | null;
+  tech_specs?: TechSpecs | null;
+  distribution?: Distribution | null;
+  lre_label?: boolean;
+  /** Облегчённое превью этой ревизии для каталога */
+  lite_preview?: LitePreview | null;
   submitted_at: string;
   decision: Exclude<Decision, "export_review"> | null;
   reason_codes: string[];
@@ -234,6 +243,8 @@ export type ListingDetail = {
   last_decision: LastDecision | null;
   author_history: AuthorHistoryItem[];
   preview_url: string | null;
+  /** Облегчённое превью для каталога (T45) */
+  lite_preview?: LitePreview | null;
   can_decide: boolean;
   /** Шаг 2 */
   autocheck_level?: AutocheckLevel | null;
@@ -287,7 +298,7 @@ export type NoticePreview = { kind: string; lang: ListingLang; title: string; bo
 
 export type ModerationReason = {
   code: string;
-  kind: "changes" | "reject" | "both";
+  kind: "changes" | "reject" | "both" | "unpublish";
   text_ru: string;
   text_en: string;
   text_zh: string;
@@ -415,4 +426,90 @@ export type IdeaTriage = {
   error: string | null;
   created_by: { id: string; email: string } | null;
   created_at: string;
+};
+
+/* ---------- Моделплейс: каталог (T45) ---------- */
+
+export type SpecParam = { key: string; label: string; value: string | number; unit?: string | null };
+
+export type TechSpecs = {
+  material?: string | null;
+  technology?: string | null;
+  dims_mm?: { x: number; y: number; z: number } | null;
+  mass_g?: number | null;
+  volume_cm3?: number | null;
+  purpose?: string | null;
+  recommended_tech?: string[] | null;
+  params?: SpecParam[] | null;
+};
+
+export type Distribution = {
+  factory_serial_allowed: boolean;
+  max_units: number | null;
+  modification_allowed: boolean;
+  attribution_required: boolean;
+  resale_forbidden: boolean;
+  territory: "world" | "ru";
+  term: string;
+  notes?: string | null;
+};
+
+export type LitePreview = { mesh_url: string | null; png_url: string | null; triangles: number | null; status: "ready" | "pending" | "failed" | "missing" | string };
+
+export type MpPerson = { user_id?: string; email: string; name: string | null };
+export type MpListingState = "all" | "visible" | "hidden" | "unpublished";
+export type MpListing = {
+  id: string;
+  conversation_id?: string;
+  title: string;
+  author: MpPerson;
+  agent_name?: string | null;
+  status?: ListingStatus;
+  category?: string | null;
+  license: ListingLicense;
+  price_rub: number;
+  views: number;
+  purchase_requests: number;
+  published_at: string;
+  lre_label?: boolean;
+  export_class?: string | null;
+  catalog_visible?: boolean;
+  hidden_reason?: string | null;
+  unpublished_at?: string | null;
+  unpublish_reason_code?: string | null;
+  unpublish_comment?: string | null;
+  preview?: LitePreview | null;
+};
+export type MpListingPage = { items: MpListing[]; total: number };
+
+export type MpRequestStatus = "new" | "contacted" | "closed" | "cancelled";
+export type MpPurchaseRequest = {
+  id: string;
+  listing_id: string;
+  listing_title: string;
+  revision_id?: string;
+  buyer: MpPerson;
+  author?: MpPerson;
+  admin_comment?: string | null;
+  updated_at?: string;
+  license: ListingLicense;
+  units: number | null;
+  comment: string | null;
+  status: MpRequestStatus;
+  created_at: string;
+};
+export type MpRequestPage = { items: MpPurchaseRequest[]; total: number };
+
+export type MpLicense = {
+  code: ListingLicense;
+  title_ru: string;
+  title_en: string;
+  title_zh: string;
+  body_ru: string;
+  body_en: string;
+  body_zh: string;
+  version: number;
+  is_draft?: boolean;
+  updated_at: string;
+  updated_by_email?: string | null;
 };

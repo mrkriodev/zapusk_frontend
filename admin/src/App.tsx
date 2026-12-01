@@ -28,6 +28,9 @@ import KnowledgeSourceCard from "./pages/knowledge/SourceCard";
 import KnowledgeUpload from "./pages/knowledge/Upload";
 import KnowledgeJobs from "./pages/knowledge/Jobs";
 import KnowledgeQuality from "./pages/knowledge/Quality";
+import MpPublished from "./pages/modelplace/Published";
+import MpRequests from "./pages/modelplace/Requests";
+import MpLicenses from "./pages/modelplace/Licenses";
 
 function Guard({ section, children }: { section: Section; children: ReactNode }) {
   const { me } = useSession();
@@ -61,6 +64,9 @@ export default function App() {
           <Route path="audit" element={<Guard section="audit"><Audit /></Guard>} />
           <Route path="moderation" element={<Guard section="moderation"><Moderation /></Guard>} />
           <Route path="moderation/:id" element={<Guard section="moderation"><ModerationCard /></Guard>} />
+          <Route path="modelplace" element={<Guard section="modelplace"><MpPublished /></Guard>} />
+          <Route path="modelplace/requests" element={<Guard section="modelplace"><MpRequests /></Guard>} />
+          <Route path="modelplace/licenses" element={<Guard section="modelplace"><MpLicenses /></Guard>} />
           <Route path="reasons" element={<Guard section="reasons"><Reasons /></Guard>} />
           <Route path="terms" element={<Guard section="terms"><Terms /></Guard>} />
           <Route path="ideas" element={<Guard section="ideas"><Ideas /></Guard>} />

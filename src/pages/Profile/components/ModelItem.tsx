@@ -96,7 +96,7 @@ export default function ModelItem({ model, isDownloading, listing, listingBusy, 
         </button>
       )}
 
-      {active?.published && (
+      {active?.published && active.status !== "unpublished" && active.status !== "hidden_claim" && (
         <Link to={`/modelplace/${encodeURIComponent(active.id)}`} aria-label={t("Открыть «{title}» в Моделплейсе", { title })} className={secondary}>
           <ExternalLink className="h-4 w-4" strokeWidth={1.7} />
           {t("Открыть в Моделплейсе")}

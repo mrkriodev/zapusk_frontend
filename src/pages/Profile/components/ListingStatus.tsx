@@ -63,6 +63,14 @@ export default function ListingStatus({ listing: l }: { listing: Listing }) {
       {l.status === "published" && !editDeclined(l) && (
         <p className="leading-relaxed text-muted">{t("Модель «{title}» доступна в каталоге.", { title: (l.published ?? l.current).title })}</p>
       )}
+      {l.status === "unpublished" && (
+        <div className="rounded-xl bg-panel-2 px-3 py-2.5 leading-relaxed">
+          <p className="font-medium text-ink">{t("Модель снята с каталога администратором")}</p>
+          {l.unpublish_reason?.text && <p className="mt-1 text-ink-2"><span className="text-muted">{t("Причина:")}</span> {l.unpublish_reason.text}</p>}
+          {l.unpublish_comment && <p className="mt-1 text-ink-2"><span className="text-muted">{t("Комментарий:")}</span> {l.unpublish_comment}</p>}
+          <p className="mt-1 text-muted">{t("Исправьте карточку и отправьте её на проверку ещё раз.")}{l.unpublished_at ? ` · ${fmtDate(l.unpublished_at)}` : ""}</p>
+        </div>
+      )}
       {showDecision && d && (
         <div className={`rounded-xl px-3 py-2.5 leading-relaxed ${d.decision === "reject" ? "bg-danger-soft/60" : "bg-warning-soft/60"}`}>
           <p className="font-medium text-ink">

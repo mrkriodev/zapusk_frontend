@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
-  Activity, Banknote, BookText, Bot, Boxes, ClipboardList, Factory, Gauge, Lightbulb, ListChecks, LogOut, Menu, MessageSquareText, ScrollText, ShieldCheck, SpellCheck, Store, Users, X, Library,
+  Activity, Banknote, BookText, Bot, Boxes, ClipboardList, Factory, Gauge, Lightbulb, ListChecks, LogOut, Menu, MessageSquareText, ScrollText, ShieldCheck, ShoppingBag, SpellCheck, Store, Users, X, Library,
 } from "lucide-react";
 import logoMark from "../../../src/assets/logo-mark.png";
 import { api } from "../api";
@@ -18,6 +18,7 @@ const ITEMS: Item[] = [
   { to: "/objects", label: "Объекты", icon: Boxes, section: "objects" },
   { to: "/jobs", label: "Очередь заданий", icon: ListChecks, section: "jobs" },
   { to: "/moderation", label: "Модерация", icon: Store, section: "moderation" },
+  { to: "/modelplace", label: "Моделплейс", icon: ShoppingBag, section: "modelplace" },
   { to: "/reasons", label: "Причины модерации", icon: BookText, section: "reasons" },
   { to: "/terms", label: "Словари автопроверки", icon: SpellCheck, section: "terms" },
   { to: "/ideas", label: "Идеи", icon: Lightbulb, section: "ideas" },

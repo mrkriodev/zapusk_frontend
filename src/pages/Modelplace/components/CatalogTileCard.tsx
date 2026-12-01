@@ -25,7 +25,7 @@ export default function CatalogTileCard({ tile, preview = false, imageOverride, 
         ) : (
           <Box className="h-14 w-14 text-subtle" strokeWidth={1.2} />
         ))}
-        <span className="absolute left-2.5 top-2.5 max-w-[calc(100%-5rem)] truncate rounded-full bg-card/90 px-2.5 py-0.5 text-[11px] font-medium text-ink-2 ring-1 ring-line/70">{categoryLabel(tile.category)}</span>
+        <span className="absolute left-2.5 top-2.5 max-w-[calc(100%-5rem)] truncate rounded-full bg-card/90 px-2.5 py-0.5 text-[11px] font-medium text-ink-2 ring-1 ring-line/70">{tile.category_label || categoryLabel(tile.category)}</span>
         {tile.lre_label && <LreBadge className="absolute right-2.5 top-2.5" />}
       </div>
       <div className="flex flex-1 flex-col px-1 pt-3">
@@ -45,9 +45,9 @@ export default function CatalogTileCard({ tile, preview = false, imageOverride, 
           <div className="flex items-end justify-between gap-2 border-t border-line pt-3">
             <div className="min-w-0">
               <p className="truncate text-xs text-muted">{licenseLabel(tile.license)}</p>
-              <p className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-ink-2">
-                {tile.author?.is_agent && <Bot className="h-3.5 w-3.5 shrink-0 text-muted" strokeWidth={1.8} />}
-                <span className="line-clamp-1" title={authorLabel(tile.author)}>{authorLabel(tile.author)}</span>
+              <p className="mt-0.5 flex min-w-0 items-start gap-1 text-xs text-ink-2">
+                {tile.author?.is_agent && <Bot className="mt-px h-3.5 w-3.5 shrink-0 text-muted" strokeWidth={1.8} />}
+                <span className="line-clamp-2 break-words" title={authorLabel(tile.author)}>{authorLabel(tile.author)}</span>
               </p>
             </div>
             <p className={`shrink-0 text-base font-semibold tabular-nums ${tile.price_rub > 0 ? "text-ink" : "text-success"}`}>{fmtPrice(tile.price_rub)}</p>

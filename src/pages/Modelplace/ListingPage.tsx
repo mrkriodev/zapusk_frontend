@@ -143,7 +143,7 @@ export default function ListingPage() {
             <>
               <header className="mb-5">
                 <div className="mb-2 flex flex-wrap items-center gap-1.5">
-                  <span className="rounded-full bg-panel-2 px-2.5 py-0.5 text-xs font-medium text-ink-2">{categoryLabel(card.category)}</span>
+                  <span className="rounded-full bg-panel-2 px-2.5 py-0.5 text-xs font-medium text-ink-2">{card.category_label || categoryLabel(card.category)}</span>
                   {card.lre_label && <LreBadge />}
                   {card.moderation?.checked_at && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2.5 py-0.5 text-xs font-medium text-success" title={fmtDate(card.moderation.checked_at)}>
@@ -160,7 +160,7 @@ export default function ListingPage() {
 
               <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
                 <div className="min-w-0 space-y-5">
-                  {card.preview?.mesh_url ? (
+                  {card.preview?.mesh_url && (!card.preview.status || card.preview.status === "ready") ? (
                     <Suspense fallback={<div className="aspect-[16/10] animate-pulse rounded-2xl bg-panel" />}>
                       <InlineStlViewer url={apiUrl(card.preview.mesh_url)!} label={t("3D-просмотр модели «{title}»", { title: card.title })} note={t("Облегчённое превью — исходная геометрия после покупки")} fallbackImage={apiUrl(card.preview.png_url)} />
                     </Suspense>
@@ -169,7 +169,7 @@ export default function ListingPage() {
                       {apiUrl(card.preview?.png_url ?? card.preview_png_url) ? (
                         <img src={apiUrl(card.preview?.png_url ?? card.preview_png_url)!} alt={card.title} className="h-full w-full object-contain p-6" />
                       ) : (
-                        <div className="flex flex-col items-center gap-2 text-sm text-muted"><Box className="h-14 w-14 text-subtle" strokeWidth={1.2} />{t("Превью готовится")}</div>
+                        <div className="flex flex-col items-center gap-2 text-sm text-muted"><Box className="h-14 w-14 text-subtle" strokeWidth={1.2} />{card.preview?.status === "failed" ? t("3D-превью пока недоступно") : t("Превью готовится")}</div>
                       )}
                     </div>
                   )}

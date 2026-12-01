@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlparse
 
 import mock_moderation
+import mock_modelplace
 import mock_ideas
 import mock_knowledge
 
@@ -211,6 +212,9 @@ def install_mocks(page, stl_path, me=ME, log=None, total_users=None):
             return res
         res = mock_ideas.handle(path, method, q, body, state["me"], lambda d, s=200: ok(route, d, s), lambda s, c, msg: err(route, s, c, msg), raw)
         if res is not None or path.startswith("/admin/ideas"):
+            return res
+        res = mock_modelplace.handle(path, method, q, body, state["me"], lambda d, s=200: ok(route, d, s), lambda s, c, msg: err(route, s, c, msg), raw)
+        if res is not None or path.startswith("/admin/modelplace"):
             return res
         res = mock_moderation.handle(path, method, q, body, state["me"], lambda d, s=200: ok(route, d, s), lambda s, c, msg: err(route, s, c, msg))
         if res is not None or path.startswith("/admin/moderation"):

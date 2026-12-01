@@ -43,6 +43,12 @@ export type Listing = {
   published: ListingRevision | null;
   last_decision: ListingLastDecision | null;
   revisions?: ListingRevision[] | null;
+  /** Имя агента-автора (если модель разместил агент) */
+  agent_name?: string | null;
+  /** Снятие с публикации администратором */
+  unpublished_at?: string | null;
+  unpublish_reason?: { code: string; text: string } | null;
+  unpublish_comment?: string | null;
 };
 
 export type ListingFields = {

@@ -6,7 +6,7 @@ import CatalogTileCard from "./components/CatalogTileCard";
 import { useGetCatalogQuery } from "../../api/repository/ModelplaceApi";
 import { CATEGORIES, LICENSE_SHORT } from "../../modelplace/catalog";
 import { getLang, getLocale, t } from "../../i18n/i18n";
-import type { CatalogFacets, CatalogSort } from "../../types/apiTypes/ModelplaceTypes";
+import type { CatalogFacets, CatalogSort, FacetLabels } from "../../types/apiTypes/ModelplaceTypes";
 
 const PAGE_SIZE = 12;
 const KEYS = ["q", "category", "license", "material", "technology", "price_min", "price_max", "free", "lre", "sort", "page"] as const;
@@ -45,7 +45,8 @@ function Toggle({ on, onChange, icon, label }: { on: boolean; onChange: (v: bool
   );
 }
 
-function Filters({ v, set, facets }: { v: Record<Key, string>; set: (p: Partial<Record<Key, string>>) => void; facets?: CatalogFacets }) {
+function Filters({ v, set, facets, labels }: { v: Record<Key, string>; set: (p: Partial<Record<Key, string>>) => void; facets?: CatalogFacets; labels?: FacetLabels }) {
+  const label = (group: keyof FacetLabels, code: string, fallback: string) => labels?.[group]?.[code] || fallback;
   const count = (group: keyof CatalogFacets, key: string) => {
     const f = facets?.[group] as Record<string, number> | undefined;
     return f && typeof f[key] === "number" ? ` (${f[key]})` : "";
@@ -69,7 +70,7 @@ function Filters({ v, set, facets }: { v: Record<Key, string>; set: (p: Partial<
         <select aria-label={t("Категория")} className={select} value={v.category} onChange={(e) => set({ category: e.target.value, page: "" })}>
           <option value="">{t("Все категории")}</option>
           {CATEGORIES.map((c) => (
-            <option key={c.value} value={c.value}>{t(c.label)}{count("category", c.value)}</option>
+            <option key={c.value} value={c.value}>{label("category", c.value, t(c.label))}{count("category", c.value)}</option>
           ))}
         </select>
       </FilterGroup>
@@ -85,7 +86,7 @@ function Filters({ v, set, facets }: { v: Record<Key, string>; set: (p: Partial<
         <select aria-label={t("Материал")} className={select} value={v.material} onChange={(e) => set({ material: e.target.value, page: "" })}>
           <option value="">{t("Любой материал")}</option>
           {[...new Set([...materials, ...(v.material ? [v.material] : [])])].map((m) => (
-            <option key={m} value={m}>{m}{count("material", m)}</option>
+            <option key={m} value={m}>{label("material", m, m)}{count("material", m)}</option>
           ))}
         </select>
       </FilterGroup>
@@ -93,7 +94,7 @@ function Filters({ v, set, facets }: { v: Record<Key, string>; set: (p: Partial<
         <select aria-label={t("Технология")} className={select} value={v.technology} onChange={(e) => set({ technology: e.target.value, page: "" })}>
           <option value="">{t("Любая технология")}</option>
           {[...new Set([...technologies, ...(v.technology ? [v.technology] : [])])].map((m) => (
-            <option key={m} value={m}>{m}{count("technology", m)}</option>
+            <option key={m} value={m}>{label("technology", m, m)}{count("technology", m)}</option>
           ))}
         </select>
       </FilterGroup>
@@ -204,7 +205,7 @@ export default function Catalog() {
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-[248px_minmax(0,1fr)]">
             <aside className="hidden lg:block">
               <div className="sticky top-0 rounded-2xl bg-panel p-4">
-                <Filters v={v} set={set} facets={data?.facets} />
+                <Filters v={v} set={set} facets={data?.facets} labels={data?.facet_labels} />
               </div>
             </aside>
 
@@ -298,7 +299,7 @@ export default function Catalog() {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <Filters v={v} set={set} facets={data?.facets} />
+            <Filters v={v} set={set} facets={data?.facets} labels={data?.facet_labels} />
             <button type="button" onClick={() => setFiltersOpen(false)} className="mt-5 w-full rounded-full bg-accent py-3 text-sm font-medium text-white hover:bg-accent-hover">
               {data ? t("Показать {n}", { n: total }) : t("Показать")}
             </button>

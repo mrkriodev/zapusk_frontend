@@ -14,6 +14,8 @@ export type CatalogTile = {
   title: string;
   summary: string | null;
   category: ModelCategory | string | null;
+  /** Подпись категории на языке запроса (от сервера) */
+  category_label?: string | null;
   preview_png_url: string | null;
   key_specs: SpecItem[];
   price_rub: number;
@@ -33,7 +35,8 @@ export type CatalogFacets = {
   price?: { min: number | null; max: number | null };
 };
 
-export type CatalogResponse = { items: CatalogTile[]; total: number; facets?: CatalogFacets };
+export type FacetLabels = Partial<Record<"category" | "license" | "material" | "technology", Record<string, string>>>;
+export type CatalogResponse = { items: CatalogTile[]; total: number; page?: number; page_size?: number; facets?: CatalogFacets; facet_labels?: FacetLabels };
 
 export type CatalogQuery = {
   q?: string;
@@ -86,9 +89,9 @@ export type CatalogCard = CatalogTile & {
   distribution: Distribution | null;
   distribution_points?: string[];
   license_terms: LicenseTerms | null;
-  versions: { version: number; published_at: string }[];
+  versions: { n?: number; version: number; published_at: string }[];
   moderation: { checked_at: string | null } | null;
-  preview: { mesh_url: string | null; png_url: string | null; triangles: number | null } | null;
+  preview: { status?: "pending" | "ready" | "failed" | string; mesh_url: string | null; png_url: string | null; triangles: number | null } | null;
   can_request: boolean;
   is_own?: boolean;
   my_request: PurchaseRequest | null;
@@ -117,4 +120,6 @@ export type ListingCatalogFields = {
   distribution: Distribution;
 };
 
-export type ListingDraft = Partial<ListingCatalogFields> & { title?: string };
+/** Ключи tech_specs, которые сервер берёт из модели: в форме только для чтения */
+export type LockedSpecKey = "material" | "dims_mm" | "volume_cm3" | "params" | "mass_g" | "technology";
+export type ListingDraft = Partial<ListingCatalogFields> & { title?: string; category_label?: string | null; model_fields_locked?: LockedSpecKey[] };

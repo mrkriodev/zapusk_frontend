@@ -41,6 +41,9 @@ export default function PurchaseModal({ card, onClose, onDone }: { card: Catalog
       if (status === 401) setError(t("Войдите в аккаунт, чтобы отправить запрос."));
       else if (code === "purchase_exists" || status === 409) setError(t("Вы уже отправили запрос на эту модель. Дождитесь ответа автора."));
       else if (code === "own_listing") setError(t("Это ваша модель — купить её нельзя."));
+      else if (code === "invalid_units") setError(maxUnits ? t("Количество — от 1 до {n} шт.", { n: maxUnits }) : t("Количество — целое число от 1."));
+      else if (code === "invalid_license") setError(t("Эта лицензия для модели недоступна. Обновите страницу."));
+      else if (code === "listing_not_found" || status === 404) setError(t("Модель сняли с публикации. Обновите страницу."));
       else if (status === "FETCH_ERROR" || status === "TIMEOUT_ERROR") setError(t("Нет связи с сервером. Попробуйте ещё раз."));
       else setError(t("Не удалось отправить запрос. Попробуйте ещё раз."));
     }

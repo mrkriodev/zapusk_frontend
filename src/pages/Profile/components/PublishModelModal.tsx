@@ -8,7 +8,7 @@ import { useAuth } from "../../../auth/authStore";
 import ModelThumbnail from "../../../viewer/ModelThumbnail";
 import CatalogTileCard from "../../Modelplace/components/CatalogTileCard";
 import type { ListingFieldKey, ListingFields, ListingLang, ListingLicense } from "../../../types/apiTypes/ListingTypes";
-import type { Distribution, ListingDraft, ModelCategory, SpecItem, TechSpecsInput } from "../../../types/apiTypes/ModelplaceTypes";
+import type { Distribution, ListingDraft, LockedSpecKey, ModelCategory, SpecItem, TechSpecsInput } from "../../../types/apiTypes/ModelplaceTypes";
 
 export type PublishFormValues = ListingFields;
 
@@ -26,6 +26,17 @@ type PublishModelModalProps = {
   onCancel: () => void;
   onSubmit: (values: PublishFormValues) => void;
 };
+
+const lockedCls = "cursor-default bg-panel-2 text-ink-2 focus:ring-line";
+
+function LockLabel({ on, children }: { on: boolean; children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1">
+      {children}
+      {on && <Lock aria-label={t("Из модели")} className="h-3 w-3 text-subtle" strokeWidth={2} />}
+    </span>
+  );
+}
 
 const field = "w-full rounded-2xl bg-card px-4 py-3 text-[15px] text-ink ring-1 ring-line placeholder:text-subtle focus:outline-none focus:ring-accent/60";
 const small = "w-full min-w-0 rounded-xl bg-card px-3 py-2 text-sm text-ink ring-1 ring-line placeholder:text-subtle focus:outline-none focus:ring-accent/60";
@@ -85,7 +96,12 @@ type SpecRow = { key?: string; label: string; value: string; unit: string };
 function PublishForm({ initialTitle, version, conversationId, initial, draft, fieldComments, mode = "create", busy = false, error, onCancel, onSubmit }: PublishModelModalProps & { draft?: ListingDraft }) {
   const { user } = useAuth();
   const base: Partial<ListingFields> = { ...(draft ?? {}), ...(initial ?? {}) };
-  const ts: TechSpecsInput = initial?.tech_specs ?? draft?.tech_specs ?? {};
+  // Ключи, которые сервер берёт из модели: показываем актуальные значения модели и не даём править
+  const locked = new Set<LockedSpecKey>(draft?.model_fields_locked ?? []);
+  const lk = (k: LockedSpecKey) => locked.has(k);
+  const own: TechSpecsInput = initial?.tech_specs ?? draft?.tech_specs ?? {};
+  const fromModel: TechSpecsInput = draft?.tech_specs ?? {};
+  const ts: TechSpecsInput = { ...own, ...Object.fromEntries([...locked].filter((k) => k in fromModel).map((k) => [k, fromModel[k as keyof TechSpecsInput]])) };
   const [title, setTitle] = useState(initial?.title ?? draft?.title ?? initialTitle);
   const [description, setDescription] = useState(initial?.description ?? "");
   const [license, setLicense] = useState<ListingLicense>(initial?.license ?? "personal");
@@ -101,7 +117,7 @@ function PublishForm({ initialTitle, version, conversationId, initial, draft, fi
   const [volume, setVolume] = useState(str(ts.volume_cm3));
   const [purpose, setPurpose] = useState(ts.purpose ?? "");
   const [recommended, setRecommended] = useState((ts.recommended_tech ?? []).join(", "));
-  const [params, setParams] = useState<SpecRow[]>((ts.params ?? []).map((p: SpecItem) => ({ key: p.key, label: p.label, value: String(p.value ?? ""), unit: p.unit ?? "" })));
+  const [params, setParams] = useState<SpecRow[]>((ts.params ?? []).map((p: SpecItem) => ({ key: p.key, label: p.label ?? p.key ?? "", value: String(p.value ?? ""), unit: p.unit ?? "" })));
   const [dist, setDist] = useState<Distribution>(base.distribution ?? defaultDistribution(initial?.license ?? "personal"));
   const [distTouched, setDistTouched] = useState(!!base.distribution);
   const [formError, setFormError] = useState<string | null>(null);
@@ -241,38 +257,40 @@ function PublishForm({ initialTitle, version, conversationId, initial, draft, fi
       <Group title={t("Характеристики")} hint={t("Заполнены из параметров модели — проверьте и дополните. Покупатель видит их до покупки; параметры генерации не публикуются.")}>
         <Remark text={fc.tech_specs} />
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block text-xs text-muted">{t("Материал")}<input value={material} onChange={(e) => setMaterial(e.target.value)} placeholder="Inconel 718" className={`${small} mt-1`} /></label>
-          <label className="block text-xs text-muted">{t("Технология изготовления")}<input value={technology} onChange={(e) => setTechnology(e.target.value)} placeholder="SLM" className={`${small} mt-1`} /></label>
+          <label className="block text-xs text-muted"><LockLabel on={lk("material")}>{t("Материал")}</LockLabel><input value={material} readOnly={lk("material")} onChange={(e) => setMaterial(e.target.value)} placeholder="Inconel 718" className={`${small} mt-1 ${lk("material") ? lockedCls : ""}`} /></label>
+          <label className="block text-xs text-muted"><LockLabel on={lk("technology")}>{t("Технология изготовления")}</LockLabel><input value={technology} readOnly={lk("technology")} onChange={(e) => setTechnology(e.target.value)} placeholder="SLM" className={`${small} mt-1 ${lk("technology") ? lockedCls : ""}`} /></label>
         </div>
-        <p className="mb-1 mt-3 text-xs text-muted">{t("Габариты X × Y × Z, мм")}</p>
+        <p className="mb-1 mt-3 text-xs text-muted"><LockLabel on={lk("dims_mm")}>{t("Габариты X × Y × Z, мм")}</LockLabel></p>
         <div className="grid grid-cols-3 gap-2">
           {(["x", "y", "z"] as const).map((k) => (
-            <input key={k} aria-label={t("Габарит {axis}, мм", { axis: k.toUpperCase() })} inputMode="decimal" value={dims[k]} onChange={(e) => setDims((d) => ({ ...d, [k]: e.target.value }))} placeholder={k.toUpperCase()} className={small} />
+            <input key={k} aria-label={t("Габарит {axis}, мм", { axis: k.toUpperCase() })} inputMode="decimal" value={dims[k]} readOnly={lk("dims_mm")} onChange={(e) => setDims((d) => ({ ...d, [k]: e.target.value }))} placeholder={k.toUpperCase()} className={`${small} ${lk("dims_mm") ? lockedCls : ""}`} />
           ))}
         </div>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <label className="block text-xs text-muted">{t("Масса, г")}<input inputMode="decimal" value={mass} onChange={(e) => setMass(e.target.value)} className={`${small} mt-1`} /></label>
-          <label className="block text-xs text-muted">{t("Объём, см³")}<input inputMode="decimal" value={volume} onChange={(e) => setVolume(e.target.value)} className={`${small} mt-1`} /></label>
+          <label className="block text-xs text-muted"><LockLabel on={lk("mass_g")}>{t("Масса, г")}</LockLabel><input inputMode="decimal" value={mass} readOnly={lk("mass_g")} onChange={(e) => setMass(e.target.value)} className={`${small} mt-1 ${lk("mass_g") ? lockedCls : ""}`} /></label>
+          <label className="block text-xs text-muted"><LockLabel on={lk("volume_cm3")}>{t("Объём, см³")}</LockLabel><input inputMode="decimal" value={volume} readOnly={lk("volume_cm3")} onChange={(e) => setVolume(e.target.value)} className={`${small} mt-1 ${lk("volume_cm3") ? lockedCls : ""}`} /></label>
         </div>
         <label className="mt-3 block text-xs text-muted">{t("Назначение")}<input value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder={t("Например: стендовые огневые испытания")} className={`${small} mt-1`} /></label>
         <label className="mt-3 block text-xs text-muted">{t("Рекомендованные технологии")}<input value={recommended} onChange={(e) => setRecommended(e.target.value)} placeholder={t("Через запятую: SLM, ЧПУ-доработка")} className={`${small} mt-1`} /></label>
 
-        <p className="mb-1.5 mt-4 text-xs text-muted">{t("Рабочие параметры")}</p>
+        <p className="mb-1.5 mt-4 text-xs text-muted"><LockLabel on={lk("params")}>{t("Рабочие параметры")}</LockLabel></p>
+        {lk("params") && params.length === 0 && <p className="text-sm text-subtle">{t("У модели нет рабочих параметров.")}</p>}
         <ul className="space-y-2">
           {params.map((p, i) => (
             <li key={i} className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.7fr)_auto] gap-2">
-              <input aria-label={t("Параметр")} value={p.label} onChange={(e) => setParams((ps) => ps.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} placeholder={t("Параметр")} className={small} />
-              <input aria-label={t("Значение")} value={p.value} onChange={(e) => setParams((ps) => ps.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} placeholder={t("Значение")} className={small} />
-              <input aria-label={t("Единица")} value={p.unit} onChange={(e) => setParams((ps) => ps.map((x, j) => (j === i ? { ...x, unit: e.target.value } : x)))} placeholder={t("Ед.")} className={small} />
-              <button type="button" onClick={() => setParams((ps) => ps.filter((_, j) => j !== i))} aria-label={t("Удалить параметр «{name}»", { name: p.label || "—" })} className="flex h-9 w-9 items-center justify-center rounded-full text-muted hover:bg-danger-soft hover:text-danger">
+              <input aria-label={t("Параметр")} readOnly={lk("params")} value={p.label} onChange={(e) => setParams((ps) => ps.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} placeholder={t("Параметр")} className={`${small} ${lk("params") ? lockedCls : ""}`} />
+              <input aria-label={t("Значение")} readOnly={lk("params")} value={p.value} onChange={(e) => setParams((ps) => ps.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} placeholder={t("Значение")} className={`${small} ${lk("params") ? lockedCls : ""}`} />
+              <input aria-label={t("Единица")} readOnly={lk("params")} value={p.unit} onChange={(e) => setParams((ps) => ps.map((x, j) => (j === i ? { ...x, unit: e.target.value } : x)))} placeholder={t("Ед.")} className={`${small} ${lk("params") ? lockedCls : ""}`} />
+              {!lk("params") && <button type="button" onClick={() => setParams((ps) => ps.filter((_, j) => j !== i))} aria-label={t("Удалить параметр «{name}»", { name: p.label || "—" })} className="flex h-9 w-9 items-center justify-center rounded-full text-muted hover:bg-danger-soft hover:text-danger">
                 <Trash2 className="h-4 w-4" strokeWidth={1.8} />
-              </button>
+              </button>}
             </li>
           ))}
         </ul>
-        <button type="button" onClick={() => setParams((ps) => [...ps, { label: "", value: "", unit: "" }])} className="mt-2 flex items-center gap-1.5 rounded-full px-2 py-1 text-sm font-medium text-accent hover:bg-accent-soft">
+        {!lk("params") && <button type="button" onClick={() => setParams((ps) => [...ps, { label: "", value: "", unit: "" }])} className="mt-2 flex items-center gap-1.5 rounded-full px-2 py-1 text-sm font-medium text-accent hover:bg-accent-soft">
           <Plus className="h-4 w-4" /> {t("Добавить параметр")}
-        </button>
+        </button>}
+        {locked.size > 0 && <p className="mt-3 flex items-start gap-1.5 text-xs text-muted"><Lock className="mt-px h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />{t("Поля с замком берутся из модели и меняются только вместе с ней.")}</p>}
       </Group>
 
       <fieldset className="mb-5 border-t border-line pt-4">
@@ -396,7 +414,8 @@ function PublishForm({ initialTitle, version, conversationId, initial, draft, fi
 
 /** Окно «Разместить в Моделплейсе»: характеристики предзаполняются сервером из параметров версии модели. */
 export default function PublishModelModal(props: PublishModelModalProps) {
-  const needDraft = !!props.conversationId && !props.initial?.tech_specs;
+  // Черновик нужен и при правке: из него — актуальные поля модели и список заблокированных ключей
+  const needDraft = !!props.conversationId;
   const { data: draft, isLoading } = useGetListingDraftQuery(
     { conversation_id: props.conversationId ?? "", version: props.version, lang: getLang() },
     { skip: !needDraft },
