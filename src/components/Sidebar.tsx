@@ -90,7 +90,7 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
           {t("Новый объект")}
         </button>
         {navItems.map(({ path, label, icon: Icon }) => (
-          <NavLink key={path} to={path} end onClick={onNavigate} className={navClass}>
+          <NavLink key={path} to={path} end={path === "/"} onClick={onNavigate} className={navClass}>
             <Icon className="h-[18px] w-[18px]" strokeWidth={1.6} />
             {t(label)}
           </NavLink>

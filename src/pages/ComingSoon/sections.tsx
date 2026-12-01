@@ -1,6 +1,7 @@
 import { Box, CreditCard, Factory, History, Library, ShoppingCart, Store } from "lucide-react";
 import ComingSoon from "./ComingSoon";
 import FactoryOrderObject from "./FactoryOrderObject";
+import VendorEntry from "../Factory/VendorEntry";
 
 /* Русские строки — ключи перевода; t() применяется внутри ComingSoon */
 
@@ -23,7 +24,7 @@ export const FactoryPage = () => (
   <ComingSoon
     title="Фабрика"
     icon={Factory}
-    intro={<FactoryOrderObject />}
+    intro={<><FactoryOrderObject /><VendorEntry /></>}
     heading="Следующая остановка — реальный мир"
     subtitle="Настройте производство детали: от материала до доставки"
     features={[

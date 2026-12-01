@@ -5,6 +5,9 @@ import Profile from '../pages/Profile/Profile';
 import About from '../pages/About/About';
 import Creating from '../pages/Home/Creating/Creating';
 import Stats from '../pages/Stats/Stats';
+import FactoryJoin from '../pages/Factory/Join';
+import FactoryVendor from '../pages/Factory/Vendor';
+import FactoryInvite from '../pages/Factory/Invite';
 import {
     ActivityPage, FactoryPage, ModelplacePage, OrdersPage, PersonalCorePage, PlanPage, StudioPage,
 } from '../pages/ComingSoon/sections';
@@ -23,6 +26,9 @@ export default function AppRouter(){
                     {/* Разделы из дизайна, для которых пока нет backend API */}
                     <Route path="/modelplace" element={<ModelplacePage />} />
                     <Route path="/factory" element={<FactoryPage />} />
+                    <Route path="/factory/join" element={<FactoryJoin />} />
+                    <Route path="/factory/vendor" element={<FactoryVendor />} />
+                    <Route path="/factory/vendor/invite" element={<FactoryInvite />} />
                     <Route path="/studio" element={<StudioPage />} />
                     <Route path="/account/activity" element={<ActivityPage />} />
                     <Route path="/account/orders" element={<OrdersPage />} />

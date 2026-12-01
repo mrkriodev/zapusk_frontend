@@ -9,6 +9,7 @@ import { canAccess, roleLabel, type Section } from "../roles";
 import { session, useSession } from "../session";
 import { useModerationCounts } from "../moderation";
 import { useIdeaCounts } from "../ideas";
+import { useFactoryCounts } from "../factory";
 
 type Item = { to: string; label: string; icon: typeof Users; section: Section; end?: boolean };
 
@@ -20,6 +21,7 @@ const ITEMS: Item[] = [
   { to: "/moderation", label: "Модерация", icon: Store, section: "moderation" },
   { to: "/reasons", label: "Причины модерации", icon: BookText, section: "reasons" },
   { to: "/terms", label: "Словари автопроверки", icon: SpellCheck, section: "terms" },
+  { to: "/factory", label: "Фабрика", icon: Factory, section: "factory" },
   { to: "/ideas", label: "Идеи", icon: Lightbulb, section: "ideas" },
   { to: "/idea-templates", label: "Шаблоны ответов", icon: MessageSquareText, section: "idea_templates" },
   { to: "/knowledge", label: "Ядро знаний", icon: Library, section: "knowledge" },
@@ -28,7 +30,6 @@ const ITEMS: Item[] = [
 ];
 
 const SOON: { label: string; icon: typeof Users }[] = [
-  { label: "Фабрика", icon: Factory },
   { label: "Экспортный контроль", icon: ClipboardList },
   { label: "Финансы", icon: Banknote },
   { label: "ИИ-агенты", icon: Bot },
@@ -48,6 +49,7 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
   const items = ITEMS.filter((i) => canAccess(me?.roles, i.section));
   const counts = useModerationCounts(canAccess(me?.roles, "moderation"));
   const ideas = useIdeaCounts(canAccess(me?.roles, "ideas"));
+  const factory = useFactoryCounts(canAccess(me?.roles, "factory"));
   const ideasOpen = ideas ? ideas.submitted + ideas.in_review : 0;
   return (
     <nav aria-label="Разделы" className="thin-scroll flex-1 overflow-y-auto px-3 pb-3">
@@ -71,6 +73,15 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
                   className={`ml-auto shrink-0 rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums ${counts.overdue || counts.stop ? "bg-danger text-white" : "bg-accent text-white"}`}
                 >
                   {counts.pending}
+                </span>
+              )}
+              {to === "/factory" && factory && factory.pending > 0 && (
+                <span
+                  title={`Заявок фабрикантов на проверке: ${factory.pending}${factory.overdue ? `, просрочено: ${factory.overdue}` : ""}`}
+                  aria-label={`Заявок фабрикантов на проверке: ${factory.pending}`}
+                  className={`ml-auto shrink-0 rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums ${factory.overdue ? "bg-danger text-white" : "bg-accent text-white"}`}
+                >
+                  {factory.pending}
                 </span>
               )}
               {to === "/ideas" && ideas && ideasOpen > 0 && (

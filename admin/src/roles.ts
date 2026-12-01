@@ -4,6 +4,7 @@ export const ROLES: { id: Role; label: string }[] = [
   { id: "superadmin", label: "Суперадминистратор" },
   { id: "support", label: "Поддержка" },
   { id: "moderator", label: "Модератор Моделплейса" },
+  { id: "factory_manager", label: "Менеджер Фабрики" },
   { id: "technologist", label: "Технолог Фабрики" },
   { id: "export_control", label: "Экспортный контроль и комплаенс" },
   { id: "finance", label: "Финансовый контролёр" },
@@ -14,7 +15,7 @@ export const ROLES: { id: Role; label: string }[] = [
 
 export const roleLabel = (r: string) => ROLES.find((x) => x.id === r)?.label ?? r;
 
-export type Section = "dashboard" | "users" | "objects" | "jobs" | "members" | "audit" | "moderation" | "reasons" | "terms" | "ideas" | "idea_templates" | "knowledge";
+export type Section = "dashboard" | "users" | "objects" | "jobs" | "members" | "audit" | "moderation" | "reasons" | "terms" | "ideas" | "idea_templates" | "knowledge" | "factory";
 
 /** Права этапа 1 — по контракту API. */
 const ACCESS: Record<Section, Role[] | "any"> = {
@@ -35,6 +36,8 @@ const ACCESS: Record<Section, Role[] | "any"> = {
   idea_templates: ["superadmin", "support"],
   // Ядро знаний (модуль 3): мониторинг — трейнер, инженер ядра и superadmin; права на действия — в knowledge.ts
   knowledge: ["superadmin", "knowledge_trainer", "core_engineer"],
+  // Фабрика, подшаг 1а: проверка фабрикантов; права на отметки и решения — в factory.ts
+  factory: ["superadmin", "factory_manager", "technologist", "export_control", "finance"],
 };
 
 /** Может ли запустить автопроверку заново (POST .../recheck) */

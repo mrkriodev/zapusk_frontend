@@ -28,6 +28,8 @@ import KnowledgeSourceCard from "./pages/knowledge/SourceCard";
 import KnowledgeUpload from "./pages/knowledge/Upload";
 import KnowledgeJobs from "./pages/knowledge/Jobs";
 import KnowledgeQuality from "./pages/knowledge/Quality";
+import FactoryOrgs from "./pages/factory/Orgs";
+import FactoryOrgCard from "./pages/factory/OrgCard";
 
 function Guard({ section, children }: { section: Section; children: ReactNode }) {
   const { me } = useSession();
@@ -60,6 +62,8 @@ export default function App() {
           <Route path="members" element={<Guard section="members"><Members /></Guard>} />
           <Route path="audit" element={<Guard section="audit"><Audit /></Guard>} />
           <Route path="moderation" element={<Guard section="moderation"><Moderation /></Guard>} />
+          <Route path="factory" element={<Guard section="factory"><FactoryOrgs /></Guard>} />
+          <Route path="factory/:id" element={<Guard section="factory"><FactoryOrgCard /></Guard>} />
           <Route path="moderation/:id" element={<Guard section="moderation"><ModerationCard /></Guard>} />
           <Route path="reasons" element={<Guard section="reasons"><Reasons /></Guard>} />
           <Route path="terms" element={<Guard section="terms"><Terms /></Guard>} />
