@@ -119,8 +119,30 @@ def localize_listing(li, lang):
     return {**li, "last_decision": {**ld, "reasons": [{"code": r["code"], "text": REASONS.get(r["code"], {}).get(lang, r["text"])} for r in ld["reasons"]]}}
 
 
+# Тексты уведомлений по идеям — те же, что в моке админки (как в api/ideas.py бэкенда)
+import sys as _sys  # noqa: E402
+from pathlib import Path as _Path  # noqa: E402
+
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent / "admin" / "e2e"))
+from mock_ideas import _notice as _idea_notice  # noqa: E402
+
+
+def idea_notification(nid, idea, reply=None, into=None, at=None, kind="idea_status"):
+    payload = {"kind": kind, "idea_id": idea["id"], "number": idea["number"], "status": idea["status"], "title": idea["title"], "reply_present": bool(reply), "reply": reply,
+               "stage": idea.get("planned_stage") if idea["status"] == "planned" else None, "link": idea.get("done_link") if idea["status"] == "done" else None,
+               "merged_into_number": into, "lang": idea.get("lang", "ru")}
+    return {"id": nid, "kind": kind, "title": "", "body": "", "created_at": at or iso(NOW), "read_at": None, "link": "/account/ideas", "payload": payload}
+
+
+def localize_idea_notification(n, lang):
+    pl = n["payload"]
+    lang = lang if lang in ("ru", "en", "zh") else pl.get("lang", "ru")
+    title, body = _idea_notice(pl, lang)
+    return {**n, "title": title, "body": body}
+
+
 class SiteMock:
-    def __init__(self, stl_path, listings=None, notifications=None):
+    def __init__(self, stl_path, listings=None, notifications=None, ideas=None):
         self.stl = open(stl_path, "rb").read()
         self.listings = initial_listings() if listings is None else listings
         self.notifications = initial_notifications() if notifications is None else notifications
@@ -128,6 +150,9 @@ class SiteMock:
         self.unmatched = []
         self.langs = []  # (path, lang) для GET /listings и /notifications
         self.lang = "ru"
+        self.ideas = [] if ideas is None else ideas
+        self.ideas_today = 0
+        self.idea_posts = []
 
     def convs(self):
         return [{"id": cid, "user_id": USER["id"], "title": t, "current_version": v, "message_count": 6, "created_at": ago(days=10 + i), "updated_at": ago(hours=2 + i * 7)} for i, (cid, t, v) in enumerate(CONVS)]
@@ -169,6 +194,11 @@ class SiteMock:
             if (q.get("format") or [""])[0] == "stl":
                 return route.fulfill(status=200, body=self.stl, headers={"Content-Type": "model/stl"})
             return self.ok(route, {})
+
+        if path.startswith("/ideas"):
+            if not authed:
+                return self.err(route, 401, "auth_required", "Требуется вход")
+            return self.ideas_api(route, req, path, q)
 
         if path.startswith("/listings") or path.startswith("/notifications"):
             if not authed:
@@ -220,7 +250,7 @@ class SiteMock:
                 return self.ok(route, l)
             return self.ok(route, l)
         if path == "/notifications":
-            return self.ok(route, {"items": [localize_notification(n, self.lang) for n in self.notifications], "unread": sum(1 for n in self.notifications if not n["read_at"])})
+            return self.ok(route, {"items": [localize_idea_notification(n, self.lang) if n["kind"] in ("idea_status", "idea_reply") else localize_notification(n, self.lang) for n in self.notifications], "unread": sum(1 for n in self.notifications if not n["read_at"])})
         if path == "/notifications/read-all":
             for n in self.notifications:
                 n["read_at"] = n["read_at"] or iso(NOW)
@@ -232,3 +262,52 @@ class SiteMock:
                     n["read_at"] = n["read_at"] or iso(NOW)
             return self.ok(route, None)
         return self.err(route, 404, "not_found")
+
+    def ideas_api(self, route, req, path, q):
+        if path == "/ideas" and req.method == "GET":
+            items = sorted(self.ideas, key=lambda i: i["created_at"], reverse=True)
+            return self.ok(route, {"items": items, "total": len(items)})
+        if path == "/ideas" and req.method == "POST":
+            raw = req.post_data_buffer or b""
+            text = raw.decode("utf-8", "replace")
+            fields = dict(re.findall(r'name="([a-z_]+)"\r\n\r\n(.*?)\r\n--', text, re.S))
+            self.idea_posts.append(fields)
+            if self.ideas_today >= 10:
+                return self.err(route, 429, "ideas_daily_limit", "Не больше 10 идей в сутки")
+            self.ideas_today += 1
+            n = max([i["number"] for i in self.ideas] + [40]) + 1
+            idea = {"id": f"idea-{n}", "number": n, "title": fields.get("title", ""), "description": fields.get("description", ""), "section": fields.get("section", "home"),
+                    "type": fields.get("type", "other"), "status": "submitted", "reply": None, "reply_at": None, "planned_stage": None, "done_link": None, "merged_into_number": None,
+                    "contact_allowed": fields.get("contact_allowed") == "true", "has_attachment": "attachment" in fields, "lang": fields.get("lang", "ru"),
+                    "submitted_by_agent": False, "created_at": iso(NOW + timedelta(seconds=n)), "updated_at": iso(NOW + timedelta(seconds=n))}
+            self.ideas.append(idea)
+            return self.ok(route, idea, 201)
+        m = re.fullmatch(r"/ideas/([^/]+)", path)
+        if m:
+            idea = next((i for i in self.ideas if i["id"] == m.group(1)), None)
+            return self.ok(route, idea) if idea else self.err(route, 404, "idea_not_found")
+        return self.err(route, 404, "not_found")
+
+    def set_idea_status(self, idea_id, status, reply=None, stage=None, link=None, into=None):
+        """Как админка: меняем статус и кладём уведомление idea_status."""
+        idea = next(i for i in self.ideas if i["id"] == idea_id)
+        idea["status"] = status
+        if reply:
+            idea["reply"] = reply
+            idea["reply_at"] = iso(datetime.now(timezone.utc))
+        if stage:
+            idea["planned_stage"] = stage
+        if link:
+            idea["done_link"] = link
+        if into:
+            idea["merged_into_number"] = into
+        self.notifications.insert(0, idea_notification(f"n-idea-{idea['number']}-{status}", idea, reply, into))
+        return idea
+
+    def reply_idea(self, idea_id, text):
+        """Ответ без смены статуса: уведомление idea_reply."""
+        idea = next(i for i in self.ideas if i["id"] == idea_id)
+        idea["reply"] = text
+        idea["reply_at"] = iso(datetime.now(timezone.utc))
+        self.notifications.insert(0, idea_notification(f"n-idea-{idea['number']}-reply-{len(self.notifications)}", idea, text, kind="idea_reply"))
+        return idea

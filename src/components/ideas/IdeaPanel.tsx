@@ -27,6 +27,8 @@ const errorText = (error: unknown) => {
   if (status === 429) return t("Лимит — 10 идей в сутки. Попробуйте завтра.");
   if (status === 404 || status === 405 || status === 501) return t("Сервис идей пока не подключён на сервере. Идея не отправлена.");
   if (status === 413) return t("Файл слишком большой. Максимум — 10 МБ.");
+  const code = ((error as FetchBaseQueryError | undefined)?.data as { detail?: { code?: string } } | undefined)?.detail?.code;
+  if (code === "invalid_attachment") return t("Можно приложить PNG, JPG, WebP, PDF или TXT.");
   if (status === "FETCH_ERROR" || status === "TIMEOUT_ERROR") return t("Нет связи с сервером. Идея не отправлена.");
   return t("Не удалось отправить идею. Попробуйте ещё раз.");
 };

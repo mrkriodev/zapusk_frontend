@@ -1,8 +1,9 @@
 import { baseApi } from "../baseApi";
+import { getLang } from "../../i18n/i18n";
 import type { Idea, IdeasResponse, SubmitIdeaArgs } from "../../types/apiTypes/IdeaTypes";
 
 // POST /ideas — отправить идею, GET /ideas — идеи пользователя (ТЗ 12.7).
-// В ТЗ указан префикс /v1; остальные ручки фронтенда работают без него, поэтому здесь так же.
+// Как и остальные ручки, путь без /v1: префикс входит в VITE_API_URL (на бою его добавляет прокси /api).
 export const ideasApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getMyIdeas: builder.query<IdeasResponse, void>({
@@ -18,6 +19,8 @@ export const ideasApi = baseApi.injectEndpoints({
         body.append("section", fields.section);
         body.append("type", fields.type);
         body.append("contact_allowed", String(fields.contact_allowed));
+        // Язык интерфейса — на нём автору придут уведомления по идее
+        body.append("lang", getLang());
         if (page_context) body.append("page_context", JSON.stringify(page_context));
         if (attachment) body.append("attachment", attachment);
         return { url: "/ideas", method: "POST", body };

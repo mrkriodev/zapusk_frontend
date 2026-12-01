@@ -62,7 +62,17 @@ export type AppNotification = {
   title: string;
   body: string;
   link: string | null;
-  payload: { listing_id?: string; decision?: string; revision_n?: number; reason_codes?: string[] } | null;
+  payload: {
+    listing_id?: string;
+    decision?: string;
+    revision_n?: number;
+    reason_codes?: string[];
+    /* kind = idea_status | idea_reply */
+    idea_id?: string;
+    number?: number;
+    status?: string;
+    reply_present?: boolean;
+  } | null;
   created_at: string;
   read_at: string | null;
 };

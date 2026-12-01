@@ -1,10 +1,11 @@
-import { Bot, Lightbulb, Plus, ServerOff } from "lucide-react";
+import { useEffect } from "react";
+import { Bot, ExternalLink, Layers, Lightbulb, Milestone, Plus, ServerOff } from "lucide-react";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import Layout from "../../components/Layout";
 import { getLocale, t } from "../../i18n/i18n";
 import { useGetMyIdeasQuery } from "../../api/repository/IdeasApi";
-import { IDEA_SECTIONS, IDEA_TYPES, ideasUi } from "../../components/ideas/ideasUi";
-import type { IdeaStatus } from "../../types/apiTypes/IdeaTypes";
+import { IDEA_SECTIONS, IDEA_TYPES, clearIdeasHighlight, getIdeasHighlight, ideaReply, ideasUi, markIdeasSeen, useIdeasSeen } from "../../components/ideas/ideasUi";
+import type { Idea, IdeaStatus } from "../../types/apiTypes/IdeaTypes";
 
 const STATUS: Record<IdeaStatus, { label: string; tone: string }> = {
   submitted: { label: "Отправлена", tone: "bg-accent-soft text-accent" },
@@ -17,11 +18,60 @@ const STATUS: Record<IdeaStatus, { label: string; tone: string }> = {
 
 const labelOf = (list: { value: string; label: string }[], value: string) => t(list.find((item) => item.value === value)?.label ?? value);
 
+function IdeaAnswer({ idea }: { idea: Idea }) {
+  const { text, stage, link } = ideaReply(idea);
+  const merged = idea.status === "merged" && idea.merged_into_number;
+  if (!text && !merged && !(idea.status === "planned" && stage) && !(idea.status === "done" && link)) return null;
+  return (
+    <div className="mt-3 space-y-2">
+      {merged && (
+        <p className="flex items-center gap-1.5 text-sm text-ink-2">
+          <Layers className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.8} />
+          {t("Объединена с №{n}", { n: idea.merged_into_number ?? "" })}
+        </p>
+      )}
+      {(text || (idea.status === "planned" && stage) || (idea.status === "done" && link)) && (
+        <div className="rounded-xl bg-card p-3 text-sm text-ink-2 ring-1 ring-line/70">
+          {text && (
+            <>
+              <p className="mb-1 text-xs font-medium text-muted">{t("Ответ платформы")}</p>
+              <p className="whitespace-pre-wrap break-words">{text}</p>
+            </>
+          )}
+          {idea.status === "planned" && stage && (
+            <p className={`flex flex-wrap items-center gap-x-1.5 ${text ? "mt-2 border-t border-line/70 pt-2" : ""}`}>
+              <Milestone className="h-4 w-4 shrink-0 text-accent" strokeWidth={1.8} />
+              <span className="text-muted">{t("Ориентировочный этап")}:</span>
+              <span className="font-medium text-ink">{stage}</span>
+            </p>
+          )}
+          {idea.status === "done" && link && (
+            <p className={text ? "mt-2 border-t border-line/70 pt-2" : ""}>
+              <a href={link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 break-all font-medium text-accent hover:underline">
+                <ExternalLink className="h-4 w-4 shrink-0" strokeWidth={1.8} />
+                {t("Где посмотреть")}
+              </a>
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function MyIdeas() {
   const { data, isLoading, isError, error, refetch } = useGetMyIdeasQuery();
   const ideas = data?.items ?? [];
   const status = (error as FetchBaseQueryError | undefined)?.status;
   const notConnected = isError && (status === 404 || status === 405 || status === 501);
+  useIdeasSeen();
+  const highlight = getIdeasHighlight();
+
+  // Открыли «Мои идеи» — новые статусы просмотрены, точка на лампочке гаснет
+  useEffect(() => {
+    if (data) markIdeasSeen(data.items);
+  }, [data]);
+  useEffect(() => clearIdeasHighlight, []);
 
   return (
     <Layout
@@ -69,14 +119,19 @@ export default function MyIdeas() {
           {ideas.length > 0 && (
             <ul className="mt-6 space-y-3">
               {ideas.map((idea) => (
-                <li key={idea.id} className="rounded-2xl bg-panel p-4 ring-1 ring-line/70">
+                <li key={idea.id} className={`rounded-2xl bg-panel p-4 ring-1 ${highlight.has(idea.id) ? "ring-accent/60" : "ring-line/70"}`}>
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <p className="min-w-0 text-[15px] font-medium text-ink">
                       <span className="mr-1.5 text-muted">№{idea.number ?? idea.id}</span>
                       {idea.title}
                     </p>
+                    <span className="flex shrink-0 flex-wrap items-center gap-1.5">
+                    {highlight.has(idea.id) && (
+                      <span className="rounded-full bg-danger px-2 py-0.5 text-xs font-medium text-white">{highlight.get(idea.id) === "reply" ? t("Новый ответ") : t("Новый статус")}</span>
+                    )}
                     <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS[idea.status]?.tone ?? "bg-panel-2 text-ink-2"}`}>
                       {STATUS[idea.status] ? t(STATUS[idea.status].label) : idea.status}
+                    </span>
                     </span>
                   </div>
                   <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted">
@@ -84,12 +139,7 @@ export default function MyIdeas() {
                     <span>{new Date(idea.created_at).toLocaleDateString(getLocale())}</span>
                     {idea.submitted_by_agent && <span className="inline-flex items-center gap-1"><Bot className="h-3.5 w-3.5" />{t("отправлена агентом")}</span>}
                   </p>
-                  {idea.reply && (
-                    <div className="mt-3 rounded-xl bg-card p-3 text-sm text-ink-2 ring-1 ring-line/70">
-                      <p className="mb-1 text-xs font-medium text-muted">{t("Ответ платформы")}</p>
-                      {idea.reply}
-                    </div>
-                  )}
+                  <IdeaAnswer idea={idea} />
                 </li>
               ))}
             </ul>

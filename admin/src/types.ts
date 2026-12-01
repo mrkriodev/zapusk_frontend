@@ -27,6 +27,15 @@ export type Stats = {
   moderation_pending?: number;
   moderation_overdue?: number;
   moderation_stop?: number;
+  /* Идеи (ТЗ 12.7) */
+  ideas_open?: number;
+  ideas_overdue?: number;
+  /** Идеи за месяц: числом или по источникам (люди / агенты) */
+  ideas_month?: number | { people?: number; agents?: number; humans?: number; total?: number };
+  ideas_month_people?: number;
+  ideas_month_agents?: number;
+  /** Доля идей с первым ответом в пределах 14 дней, 0..1 */
+  ideas_replied_14d_share?: number | null;
 };
 
 export type AdminUser = {
@@ -285,3 +294,95 @@ export type ModerationReason = {
   sort: number;
 };
 export type ReasonList = { items: ModerationReason[] };
+
+/* ---------- Идеи «Лампочка» (ТЗ 12.7, 12.10) ---------- */
+
+export type IdeaStatus = "submitted" | "in_review" | "planned" | "done" | "rejected" | "merged";
+export type IdeaSection = "home" | "core" | "lab" | "mplace" | "fab" | "studio" | "cabinet";
+export type IdeaType = "feature" | "improvement" | "product_class" | "knowledge_source" | "other";
+export type IdeaLang = "ru" | "en" | "zh";
+
+/** Автор идеи: сервер отдаёт id (в модерации — user_id) */
+export type IdeaPerson = { id?: string; user_id?: string; email: string; name?: string | null; lang?: IdeaLang | null };
+
+export type IdeaQueueItem = {
+  id: string;
+  number: number;
+  title: string;
+  section: IdeaSection;
+  type: IdeaType;
+  status: IdeaStatus;
+  author: IdeaPerson | null;
+  submitted_by_agent: boolean;
+  created_at: string;
+  updated_at?: string | null;
+  first_reply_due: string | null;
+  first_reply_at?: string | null;
+  /** Календарных дней до срока первого ответа; null после первого ответа */
+  days_left?: number | null;
+  overdue: boolean;
+  assignee: IdeaPerson | null;
+  merged_count: number;
+  has_attachment: boolean;
+  /** Язык автора идеи — на нём уходят уведомления */
+  lang?: IdeaLang | null;
+};
+
+export type IdeaCounters = { submitted: number; in_review: number; overdue: number; mine: number; planned: number; done: number };
+export type IdeaList = { total: number; items: IdeaQueueItem[]; counters: IdeaCounters };
+
+export type IdeaRef = { id: string; number: number; title: string; status: IdeaStatus; score?: number | null; created_at?: string };
+
+export type IdeaEvent = {
+  id: string | number;
+  /** created | status | merge | merged_in | reply | note | claim | release */
+  kind: string;
+  from_status?: IdeaStatus | null;
+  to_status?: IdeaStatus | null;
+  reply?: string | null;
+  note?: string | null;
+  reason?: string | null;
+  notified?: boolean;
+  actor: { id?: string | null; email?: string | null; name?: string | null } | null;
+  details?: Record<string, unknown> | null;
+  created_at: string;
+};
+
+export type IdeaAttachment = { name: string; mime: string; size: number; url: string; is_image?: boolean };
+
+export type IdeaDetail = Omit<IdeaQueueItem, "has_attachment"> & {
+  description: string;
+  contact_allowed: boolean;
+  page_context: Record<string, unknown> | null;
+  attachment: IdeaAttachment | null;
+  has_attachment?: boolean;
+  planned_stage?: string | null;
+  done_link?: string | null;
+  merged_into?: IdeaRef | null;
+  /** История без заметок */
+  history: IdeaEvent[];
+  replies: IdeaEvent[];
+  notes: IdeaEvent[];
+  similar: IdeaRef[];
+  merged: IdeaRef[];
+  author_other_ideas?: number;
+  /** Куда этот сотрудник может перевести идею сейчас */
+  allowed_statuses?: IdeaStatus[];
+  can_act?: boolean;
+};
+
+export type IdeaTemplate = {
+  id: number;
+  code: string;
+  title_ru: string;
+  /** Для какого статуса шаблон; null — для любого ответа */
+  status?: IdeaStatus | "reply" | null;
+  text_ru: string;
+  text_en: string;
+  text_zh: string;
+  active: boolean;
+  sort?: number;
+  updated_at?: string;
+};
+
+export type IdeaNoticePreview = { lang: IdeaLang; title: string; body: string; reply: string | null };
