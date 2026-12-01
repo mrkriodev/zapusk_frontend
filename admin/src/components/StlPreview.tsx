@@ -8,7 +8,7 @@ import { apiBlob } from "../api";
 const fmt = (n: number) => n.toLocaleString("ru-RU", { maximumFractionDigits: n < 10 ? 2 : 1 });
 
 /** 3D-просмотр STL: файл загружается с админ-токеном (Bearer) как blob. */
-export default function StlPreview({ path, label }: { path: string; label: string }) {
+export default function StlPreview({ path, label, compact }: { path: string; label: string; compact?: boolean }) {
   const mountRef = useRef<HTMLDivElement>(null);
   const ctl = useRef<{ reset: () => void; wire: (on: boolean) => void } | null>(null);
   const [state, setState] = useState<{ path: string; status: "ready" | "error"; info?: ModelInfo; message?: string } | null>(null);
@@ -111,7 +111,7 @@ export default function StlPreview({ path, label }: { path: string; label: strin
   const tool = "flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium ring-1 transition-colors disabled:opacity-50";
   return (
     <div className="overflow-hidden rounded-xl border border-line">
-      <div className="relative h-[340px] bg-[radial-gradient(circle_at_50%_40%,var(--color-card),var(--color-panel-3))] sm:h-[400px]">
+      <div className={`relative bg-[radial-gradient(circle_at_50%_40%,var(--color-card),var(--color-panel-3))] ${compact ? "h-[280px] sm:h-[320px]" : "h-[340px] sm:h-[400px]"}`}>
         <div ref={mountRef} className="absolute inset-0" aria-label={label} />
         {status === "ready" && (
           <div className="absolute right-2 top-2 flex gap-1.5">

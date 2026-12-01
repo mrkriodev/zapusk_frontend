@@ -18,6 +18,7 @@ import Audit from "./pages/Audit";
 import Moderation from "./pages/Moderation";
 import ModerationCard from "./pages/ModerationCard";
 import Reasons from "./pages/Reasons";
+import Terms from "./pages/Terms";
 
 function Guard({ section, children }: { section: Section; children: ReactNode }) {
   const { me } = useSession();
@@ -52,6 +53,7 @@ export default function App() {
           <Route path="moderation" element={<Guard section="moderation"><Moderation /></Guard>} />
           <Route path="moderation/:id" element={<Guard section="moderation"><ModerationCard /></Guard>} />
           <Route path="reasons" element={<Guard section="reasons"><Reasons /></Guard>} />
+          <Route path="terms" element={<Guard section="terms"><Terms /></Guard>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

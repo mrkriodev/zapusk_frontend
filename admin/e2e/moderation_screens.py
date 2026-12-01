@@ -50,7 +50,7 @@ with sync_playwright() as p:
     expect(page.get_by_role("heading", name="Модерация Моделплейса")).to_be_visible()
     expect(page.get_by_text("Сопло Лаваля 1:8").first).to_be_visible()
     nav = page.get_by_role("link", name="Модерация")
-    expect(nav).to_contain_text("5")
+    expect(nav).to_contain_text("6")
     expect(page.get_by_role("link", name="Причины модерации")).to_have_count(0)
     shot(page, "01_queue")
     page.get_by_role("button", name="Просроченные").click()
@@ -61,7 +61,7 @@ with sync_playwright() as p:
     stl = []
     page.on("request", lambda r: "/stl" in r.url and stl.append(r.url))
     page.get_by_role("link", name="Камера сгорания ЖРД 2 кН с регенеративным охлаждением").click()
-    expect(page.get_by_text("Габариты:")).to_be_visible(timeout=20000)
+    expect(page.get_by_text("Габариты:").first).to_be_visible(timeout=20000)
     assert stl and all(u.endswith("?purpose=preview") for u in stl), stl
     page.get_by_role("button", name="Взять в работу").click()
     expect(page.get_by_text("Заявка закреплена за вами")).to_be_visible()

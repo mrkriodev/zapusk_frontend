@@ -88,6 +88,10 @@ def build():
         rev("lst-1046", 1, 1, "Коллектор форсунок, 12 каналов", "Коллектор для смесительной головки.", "personal", 0, "ru", ago(days=40), "publish", [], None, None, ago(days=39), MOD["email"]),
         rev("lst-1046", 2, 2, "Коллектор форсунок, 12 каналов, усиленный фланец", "Коллектор для смесительной головки. Фланец утолщён до 6 мм, добавлены рёбра.", "personal", 0, "ru", ago(hours=20)),
     ], published=0)
+    add("lst-1047", "c-a3c1-chamber-copy", "m", "pending", 3, [
+        rev("lst-1047", 1, 3, "Камера сгорания 2 кН, регенеративное охлаждение", "Камера сгорания для стендовых испытаний. Тяга 2 кН, Inconel 718.", "commercial", 9900, "ru", ago(hours=3)),
+    ], export_review=True)
+    L[-1]["revisions"][-1]["geometry_sha256"] = L[0]["revisions"][-1]["geometry_sha256"]
     add("lst-1030", "c-0101-cube", "i", "published", 900, [
         rev("lst-1030", 1, 1, "Калибровочный куб 20 мм", "Тестовая модель для настройки принтера.", "personal", 0, "ru", ago(days=40), "publish", [], None, None, ago(days=39), MOD["email"]),
     ], published=0)
@@ -97,13 +101,102 @@ def build():
     return L
 
 
-STATE = {"listings": build(), "reasons": copy.deepcopy(REASONS0), "audit": []}
+CHECK_ORDER = ["completeness", "prohibited_text", "medical", "trademark", "export_hint", "duplicate_exact", "duplicate_shape", "author_rights"]
+CLEAN_MSG = {
+    "completeness": "Карточка заполнена: название, описание, материал, STL.",
+    "prohibited_text": "Запрещённых формулировок не найдено.",
+    "military": "Признаков военного назначения не найдено.",
+    "medical": "Медицинских терминов не найдено.",
+    "trademark": "Товарных знаков не найдено.",
+    "export_hint": "Признаков экспортного контроля не найдено.",
+    "duplicate_exact": "Точных копий геометрии не найдено.",
+    "duplicate_shape": "Похожих по форме моделей не найдено.",
+    "author_rights": "Ограничение FREE (решение 41) не включено.",
+}
+
+# Переопределения проверок по заявкам; None — автопроверка не проводилась
+AUTOCHECK0 = {
+    "lst-1042": {"duplicate_shape": ("doubt", "Форма совпадает с заявкой другого автора в пределах 2 %.", {"listing_ids": ["lst-1047"], "tolerance": "2 %"})},
+    "lst-1043": None,
+    "lst-1044": {"trademark": ("doubt", "Найден товарный знак в описании.", {"hits": [{"dictionary": "trademark", "term": "alsi10mg", "lang": "en", "field": "title"}]})},
+    "lst-1045": {"export_hint": ("doubt", "Термины словаря ЖРД: возможен экспортный контроль.", {"hits": [{"dictionary": "export_lrd", "term": "турбонасосный агрегат", "lang": "ru", "field": "description"}], "params": ["rpm"], "export_class_hint": "controlled"})},
+    "lst-1046": {"completeness": ("doubt", "В карточке не указан материал.", {"missing": ["material"]})},
+    "lst-1047": {
+        "export_hint": ("doubt", "Термины словаря ЖРД и параметр тяги: заявка передана на экспортный контроль.", {"hits": [{"dictionary": "export_lrd", "term": "камера сгорания", "lang": "ru", "field": "title"}, {"dictionary": "export_lrd", "term": "тяга", "lang": "ru", "field": "description"}], "params": ["thrust_n"], "export_class_hint": "lrd"}),
+        "duplicate_exact": ("stop", "Такая же геометрия уже подана другим автором.", {"listing_ids": ["lst-1042"]}),
+        "duplicate_shape": ("doubt", "Форма совпадает с другой заявкой в пределах 2 %.", {"listing_ids": ["lst-1042"], "tolerance": "2 %"}),
+    },
+}
+SIMILAR0 = {"lst-1047": [("lst-1042", "exact", 0)], "lst-1042": [("lst-1047", "shape", 0.4)]}
+WORKDAYS = {"lst-1042": 2, "lst-1043": None, "lst-1044": 3, "lst-1045": 3, "lst-1046": 2, "lst-1047": 3}
+
+LEVEL_RANK = {"clean": 0, "doubt": 1, "stop": 2}
+
+
+def make_checks(lid):
+    ov = AUTOCHECK0.get(lid, None)
+    if ov is None:
+        return None
+    out = []
+    for c in CHECK_ORDER:
+        lvl, msg, det = ov.get(c, ("clean", CLEAN_MSG[c], None))
+        out.append({"code": c, "level": lvl, "message": msg, "details": det, "created_at": ago(hours=1)})
+    return out
+
+
+TERMS0 = []
+
+
+def _terms():
+    data = {
+        "prohibited": [("ru", "наркотическое средство"), ("ru", "взрывное устройство"), ("en", "explosive device"), ("zh", "爆炸装置")],
+        "military": [("ru", "боевая часть"), ("ru", "боеприпас"), ("ru", "глушитель"), ("en", "warhead"), ("en", "suppressor"), ("zh", "弹头")],
+        "medical": [("ru", "имплант"), ("ru", "эндопротез"), ("en", "implant"), ("en", "prosthesis")],
+        "trademark": [("ru", "роскосмос"), ("en", "spacex"), ("en", "nasa"), ("en", "airbus")],
+        "export_lrd": [("ru", "ЖРД"), ("ru", "ракетный двигатель"), ("ru", "камера сгорания"), ("ru", "сопло"), ("ru", "турбонасосный агрегат"), ("ru", "тяга"), ("en", "nozzle"), ("en", "thrust"), ("en", "combustion chamber"), ("zh", "火箭发动机"), ("zh", "燃烧室")],
+    }
+    out, n = [], 1
+    for d, items in data.items():
+        for lang, t in items:
+            out.append({"id": n, "dictionary": d, "term": t.lower(), "lang": lang, "active": True, "created_by": "миграция 0012" if n % 3 else MOD["email"], "created_at": ago(days=10 - n % 5)})
+            n += 1
+    out.append({"id": n, "dictionary": "trademark", "term": "boeing", "lang": "en", "active": False, "created_by": {"user_id": "u-0001", "email": "igor@zapusk.io", "name": "Игорь Лоскутов"}, "created_at": ago(days=2)})
+    return out
+
+
+def _init():
+    for l in STATE["listings"]:
+        l["checks"] = make_checks(l["id"])
+        l["similar_ids"] = list(SIMILAR0.get(l["id"], []))
+        l["due_workdays_left"] = WORKDAYS.get(l["id"])
+
+
+STATE = {"listings": build(), "reasons": copy.deepcopy(REASONS0), "audit": [], "terms": _terms()}
+_init()
 
 
 def reset():
     STATE["listings"] = build()
     STATE["reasons"] = copy.deepcopy(REASONS0)
     STATE["audit"] = []
+    STATE["terms"] = _terms()
+    _init()
+
+
+def level(l):
+    if not l.get("checks"):
+        return None
+    return max((c["level"] for c in l["checks"]), key=LEVEL_RANK.get)
+
+
+def similar(l):
+    out = []
+    for sid, match, diff in l.get("similar_ids", []):
+        x = next(y for y in STATE["listings"] if y["id"] == sid)
+        cur = x["revisions"][-1]
+        out.append({"listing_id": sid, "title": cur["title"], "author": x["author"], "status": x["status"], "version": cur["version"], "conversation_id": x["conversation_id"],
+                    "revision_id": cur["id"], "preview_url": f"/v1/admin/conversations/{x['conversation_id']}/versions/{cur['version']}/stl?purpose=preview", "match": match, "max_diff_pct": diff})
+    return out
 
 
 def reason_refs(codes, lang="ru"):
@@ -124,6 +217,8 @@ def queue_item(l):
         "id": l["id"], "title": cur["title"], "author": l["author"], "conversation_id": l["conversation_id"], "conversation_title": l["conversation_title"],
         "version": cur["version"], "status": l["status"], "priority": l["priority"], "submitted_at": l["submitted_at"], "due_at": l["due_at"],
         "overdue": overdue(l), "assignee": l["assignee"], "revision_n": cur["n"], "export_review": l["export_review"], "export_class": l["export_class"], "is_update": l["published_rev"] is not None and l["status"] == "pending",
+        "autocheck_level": level(l), "autocheck_codes": [c["code"] for c in (l.get("checks") or []) if c["level"] != "clean"],
+        "due_workdays_left": l.get("due_workdays_left") if l["status"] == "pending" else None,
     }
 
 
@@ -164,6 +259,9 @@ def detail(l, me):
         "revisions": list(reversed(revs)), "diff": diff, "last_decision": last_decision(l), "author_history": history,
         "preview_url": f"/v1/admin/conversations/{l['conversation_id']}/versions/{cur['version']}/stl?purpose=preview",
         "can_decide": can_decide(l, me) and l["status"] == "pending",
+        "autocheck_level": level(l), "checks": l.get("checks") or [], "similar": similar(l),
+        "due_workdays_left": l.get("due_workdays_left") if l["status"] == "pending" else None,
+        "can_recheck": bool(set(me["roles"]) & {"superadmin", "moderator"}),
     }
 
 
@@ -194,12 +292,12 @@ def notice(l, decision, codes, comment):
 
 def counts(me):
     pend = [l for l in STATE["listings"] if l["status"] == "pending"]
-    return {"pending": len(pend), "overdue": sum(1 for l in pend if overdue(l)), "mine": sum(1 for l in pend if l["assignee"] and l["assignee"]["user_id"] == me["user_id"])}
+    return {"pending": len(pend), "overdue": sum(1 for l in pend if overdue(l)), "mine": sum(1 for l in pend if l["assignee"] and l["assignee"]["user_id"] == me["user_id"]), "stop": sum(1 for l in pend if level(l) == "stop")}
 
 
 def stats_extra(me):
     c = counts(me)
-    return {"moderation_pending": c["pending"], "moderation_overdue": c["overdue"]}
+    return {"moderation_pending": c["pending"], "moderation_overdue": c["overdue"], "moderation_stop": c["stop"]}
 
 
 MOD_ROLES = {"superadmin", "moderator", "export_control", "support"}
@@ -243,6 +341,39 @@ def handle(path, method, q, body, me, ok, err):
         STATE["audit"].append(("reason.update", r["code"], body["reason"]))
         return ok(r)
 
+    if path == "/admin/moderation/terms":
+        if method == "GET":
+            d = (q.get("dictionary") or [""])[0]
+            return ok({"items": [t for t in STATE["terms"] if not d or t["dictionary"] == d]})
+        if "superadmin" not in roles:
+            return err(403, "forbidden", "Недостаточно прав")
+        if not (body.get("reason") or "").strip():
+            return err(422, "reason_required", "Укажите основание изменения")
+        term = (body.get("term") or "").strip()
+        if len(term) < 2:
+            return err(422, "invalid_term", "Термин слишком короткий")
+        if any(t["dictionary"] == body.get("dictionary") and t["term"].lower() == term.lower() and t["lang"] == body.get("lang") for t in STATE["terms"]):
+            return err(409, "term_exists", "Такой термин уже есть")
+        t = {"id": max(x["id"] for x in STATE["terms"]) + 1, "dictionary": body.get("dictionary"), "term": term.lower().replace("ё", "е"), "lang": body.get("lang"), "active": True, "created_by": person, "created_at": iso(NOW)}
+        STATE["terms"].append(t)
+        STATE["audit"].append(("term.create", t["id"], body["reason"]))
+        return ok(t, 201)
+    m = re.fullmatch(r"/admin/moderation/terms/([^/]+)", path)
+    if m:
+        if "superadmin" not in roles:
+            return err(403, "forbidden", "Недостаточно прав")
+        if not (body.get("reason") or "").strip():
+            return err(422, "reason_required", "Укажите основание изменения")
+        t = next((x for x in STATE["terms"] if str(x["id"]) == m.group(1)), None)
+        if not t:
+            return err(404, "term_not_found", "Термин не найден")
+        if "term" in body:
+            t["term"] = body["term"].strip().lower().replace("ё", "е")
+        if "active" in body:
+            t["active"] = bool(body["active"])
+        STATE["audit"].append(("term.update", t["id"], body["reason"]))
+        return ok(t)
+
     if path == "/admin/moderation/queue":
         items = STATE["listings"]
         if "export_control" in roles and not full and "support" not in roles:
@@ -259,15 +390,20 @@ def handle(path, method, q, body, me, ok, err):
             items = [l for l in items if overdue(l)]
         if q.get("export_review"):
             items = [l for l in items if l["export_review"]]
+        if q.get("autocheck"):
+            want = q["autocheck"][0]
+            if want not in ("stop", "doubt", "clean"):
+                return err(422, "invalid_autocheck", "Неизвестный уровень автопроверки")
+            items = [l for l in items if (level(l) or "clean") == want]
         if q.get("q"):
             s = q["q"][0].lower()
             items = [l for l in items if s in l["revisions"][-1]["title"].lower() or s in l["author"]["email"] or s in l["id"]]
-        items = sorted(items, key=lambda l: (not overdue(l), l["due_at"]))
+        items = sorted(items, key=lambda l: (not overdue(l), level(l) != "stop", not l["priority"], l["submitted_at"]))
         limit = int((q.get("limit") or ["50"])[0])
         offset = int((q.get("offset") or ["0"])[0])
         return ok({"total": len(items), "items": [queue_item(l) for l in items[offset:offset + limit]], "counters": counts(me)})
 
-    m = re.fullmatch(r"/admin/moderation/listings/([^/]+)(?:/(assign|release|decision|notice-preview))?", path)
+    m = re.fullmatch(r"/admin/moderation/listings/([^/]+)(?:/(assign|release|decision|notice-preview|recheck))?", path)
     if not m:
         return err(404, "not_found", "Не найдено")
     l = next((x for x in STATE["listings"] if x["id"] == m.group(1)), None)
@@ -281,6 +417,18 @@ def handle(path, method, q, body, me, ok, err):
         return ok(detail(l, me))
     if action == "notice-preview":
         return ok(notice(l, body.get("decision", "publish"), body.get("reason_codes") or [], (body.get("comment") or "").strip()))
+    if action == "recheck":
+        if not roles & {"superadmin", "moderator"}:
+            return err(403, "forbidden", "Недостаточно прав")
+        if not (body.get("reason") or "").strip():
+            return err(422, "reason_required", "Укажите причину повторной проверки")
+        if l.get("checks") is None:
+            AUTOCHECK0[l["id"]] = {}
+        l["checks"] = make_checks(l["id"])
+        for c in l["checks"]:
+            c["created_at"] = iso(NOW)
+        STATE["audit"].append(("listing.recheck", l["id"], body["reason"]))
+        return ok(detail(l, me))
     if not can_decide(l, me):
         if l["export_review"] and "moderator" in roles:
             return err(403, "export_review_required", "Заявку решает экспортный контроль")

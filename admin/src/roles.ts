@@ -13,7 +13,7 @@ export const ROLES: { id: Role; label: string }[] = [
 
 export const roleLabel = (r: string) => ROLES.find((x) => x.id === r)?.label ?? r;
 
-export type Section = "dashboard" | "users" | "objects" | "jobs" | "members" | "audit" | "moderation" | "reasons";
+export type Section = "dashboard" | "users" | "objects" | "jobs" | "members" | "audit" | "moderation" | "reasons" | "terms";
 
 /** Права этапа 1 — по контракту API. */
 const ACCESS: Record<Section, Role[] | "any"> = {
@@ -26,7 +26,12 @@ const ACCESS: Record<Section, Role[] | "any"> = {
   // Модерация Моделплейса (12.10.1): support — только чтение
   moderation: ["superadmin", "moderator", "export_control", "support"],
   reasons: ["superadmin"],
+  // Словари автопроверки (шаг 2): читают роли модерации, редактирует только superadmin
+  terms: ["superadmin", "moderator", "export_control", "support"],
 };
+
+/** Может ли запустить автопроверку заново (POST .../recheck) */
+export const canRecheck = (roles: readonly string[] | undefined) => !!roles?.some((r) => r === "superadmin" || r === "moderator");
 
 export function canAccess(roles: readonly string[] | undefined, section: Section) {
   const need = ACCESS[section];
