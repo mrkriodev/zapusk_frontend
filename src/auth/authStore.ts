@@ -1,0 +1,73 @@
+import { useSyncExternalStore } from "react";
+
+// Аккаунт пользователя (почта + пароль, ТЗ 2.1). Токен и данные аккаунта хранятся в этом браузере.
+// Без входа API работает по отпечатку браузера (X-User-Id); при входе его объекты переходят в аккаунт.
+export type AccountUser = {
+  id: string;
+  email: string;
+  name: string | null;
+  is_admin?: boolean;
+  created_at: string;
+  last_login_at: string | null;
+  conversation_count?: number;
+};
+
+type AuthState = {
+  token: string | null;
+  user: AccountUser | null;
+  /** Окно «Вход / Регистрация» */
+  dialog: null | "login" | "register";
+  /** Сообщение после входа: сколько объектов перешло в аккаунт */
+  notice: string | null;
+};
+
+const TOKEN_KEY = "zapusk.authToken";
+const USER_KEY = "zapusk.authUser";
+
+function readUser(): AccountUser | null {
+  try {
+    const raw = localStorage.getItem(USER_KEY);
+    return raw ? (JSON.parse(raw) as AccountUser) : null;
+  } catch {
+    return null;
+  }
+}
+
+let state: AuthState = { token: localStorage.getItem(TOKEN_KEY), user: readUser(), dialog: null, notice: null };
+const listeners = new Set<() => void>();
+const emit = (next: Partial<AuthState>) => {
+  state = { ...state, ...next };
+  listeners.forEach((l) => l());
+};
+const subscribe = (cb: () => void) => {
+  listeners.add(cb);
+  return () => {
+    listeners.delete(cb);
+  };
+};
+
+export const useAuth = () => useSyncExternalStore(subscribe, () => state);
+export const getAuthToken = () => state.token;
+
+export const authStore = {
+  signIn(token: string, user: AccountUser, notice: string | null) {
+    localStorage.setItem(TOKEN_KEY, token);
+    localStorage.setItem(USER_KEY, JSON.stringify(user));
+    emit({ token, user, dialog: null, notice });
+  },
+  setUser(user: AccountUser) {
+    localStorage.setItem(USER_KEY, JSON.stringify(user));
+    emit({ user });
+  },
+  signOut() {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+    emit({ token: null, user: null, notice: null });
+  },
+  openDialog: (mode: "login" | "register" = "login") => emit({ dialog: mode, notice: null }),
+  closeDialog: () => emit({ dialog: null }),
+  dismissNotice: () => emit({ notice: null }),
+};
+
+/** Имя для показа: имя аккаунта или часть почты до @ */
+export const displayName = (user: AccountUser | null) => user?.name?.trim() || user?.email.split("@")[0] || null;

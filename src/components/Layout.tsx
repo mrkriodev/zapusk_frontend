@@ -6,6 +6,8 @@ import SidebarRail from "./SidebarRail";
 import IdeaLamp from "./ideas/IdeaLamp";
 import LangButton from "./LangButton";
 import IdeaPanel from "./ideas/IdeaPanel";
+import AccountButton from "./auth/AccountButton";
+import AuthDialog from "./auth/AuthDialog";
 import { t } from "../i18n/i18n";
 
 type LayoutProps = {
@@ -63,10 +65,12 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
           {actions}
           <IdeaLamp />
           <LangButton />
+          <AccountButton />
         </header>
         <div className="flex min-h-0 flex-1 flex-col">{children}</div>
       </div>
       <IdeaPanel />
+      <AuthDialog />
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { API_BASE_URL, baseApi } from '../baseApi';
-import { tokenStorage } from '../../store/tokenStore';
+import { authHeaders } from '../authHeaders';
 import type { FemCancel, FemJobAccepted, FemRun } from '../../types/apiTypes/FemTypes';
 import type { Capabilities } from '../../types/apiTypes/CapabilityTypes';
 import type { DownloadCadFileResult } from '../../types/apiTypes/CadTypes';
@@ -73,10 +73,9 @@ export const {
 } = femApi;
 
 export async function downloadFemArtifact(id: string, format: string): Promise<DownloadCadFileResult> {
-  const userId = await tokenStorage.getToken();
   const query = new URLSearchParams({ format });
   const response = await fetch(`${API_BASE_URL}/fem/runs/${encodeURIComponent(id)}/download?${query}`, {
-    headers: { 'X-User-Id': userId },
+    headers: await authHeaders(),
   });
   if (!response.ok) {
     const data: unknown = await response.json().catch(() => null);

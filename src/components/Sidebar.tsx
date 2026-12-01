@@ -6,6 +6,7 @@ import logoMark from "../assets/logo-mark.png";
 import UserAvatar from "./UserAvatar";
 import { accountSections, isAccountPath, navItems } from "./navConfig";
 import { brandName, t } from "../i18n/i18n";
+import { displayName, useAuth } from "../auth/authStore";
 
 type SidebarProps = {
   onNewChat?: () => void;
@@ -32,6 +33,7 @@ export function SectionTitle({ children, open, onToggle }: { children: ReactNode
 
 export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, onNavigate }: SidebarProps) {
   const [chatsOpen, setChatsOpen] = useState(true);
+  const { user } = useAuth();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   // Вне Лаборатории «Новый объект» переводит в Лабораторию и сразу открывает окно создания
@@ -110,8 +112,8 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
         <NavLink to="/profile" onClick={onNavigate} className={`flex items-center gap-3 rounded-xl px-2 py-2 transition-colors ${accountMode ? "bg-sidebar-active" : "hover:bg-panel-3"}`}>
           <UserAvatar />
           <span className="min-w-0">
-            <span className="block truncate text-[14px] font-medium text-ink">{t("Профиль")}</span>
-            <span className="block truncate text-xs text-muted">{t("Объекты и аккаунт")}</span>
+            <span className="block truncate text-[14px] font-medium text-ink">{displayName(user) ?? t("Профиль")}</span>
+            <span className="block truncate text-xs text-muted">{user?.email ?? t("Объекты и аккаунт")}</span>
           </span>
         </NavLink>
       </div>
