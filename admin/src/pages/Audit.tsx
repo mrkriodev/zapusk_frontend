@@ -5,7 +5,8 @@ import { useQueryState } from "../useQueryState";
 import type { AuditList } from "../types";
 import { fmtDateTime, fmtNum } from "../format";
 import SearchInput from "../components/SearchInput";
-import { Card, Empty, ErrorBox, PageHeader, Pagination, Spinner, Table, td } from "../components/ui";
+import { KeyRound } from "lucide-react";
+import { Badge, Card, Empty, ErrorBox, PageHeader, Pagination, Spinner, Table, td } from "../components/ui";
 
 const LIMIT = 50;
 
@@ -42,7 +43,26 @@ const ACTIONS: Record<string, string> = {
   "member.update": "Изменение ролей",
   "member.remove": "Удаление администратора",
   "member.reset_totp": "Сброс 2FA",
+  "knowledge.upload": "Загрузка источника знаний",
+  "knowledge.source.upload": "Загрузка источника знаний",
+  "knowledge.update": "Изменение источника знаний",
+  "knowledge.disable": "Отключение источника знаний",
+  "knowledge.enable": "Включение источника знаний",
+  "knowledge.reindex": "Переиндексация источника",
+  "knowledge.retry": "Повтор задания ядра знаний",
+  "knowledge.cancel": "Отмена задания ядра знаний",
+  "knowledge.eval": "Оценка качества поиска",
+  "knowledge.inventory": "Инвентаризация ядра знаний",
+  "admin_token.create": "Выпуск служебного токена",
+  "admin_token.revoke": "Отзыв служебного токена",
 };
+
+/** Действие выполнено по служебному токену (details.via = api_token). */
+function viaToken(a: { via?: string | null; details: unknown }): { prefix?: string } | null {
+  const d = a.details && typeof a.details === "object" && !Array.isArray(a.details) ? (a.details as Record<string, unknown>) : {};
+  if (a.via !== "api_token" && d.via !== "api_token") return null;
+  return { prefix: typeof d.token_prefix === "string" ? d.token_prefix : undefined };
+}
 
 function Details({ value }: { value: unknown }) {
   if (value === null || value === undefined || (typeof value === "object" && !Object.keys(value as object).length)) return <span className="text-subtle">—</span>;
@@ -54,13 +74,14 @@ function Details({ value }: { value: unknown }) {
       </code>
     );
   }
-  const entries = Object.entries(value as Record<string, unknown>);
+  // via и token_prefix показаны пометкой «по токену» в колонке «Кто»
+  const entries = Object.entries(value as Record<string, unknown>).filter(([k]) => (k !== "via" && k !== "token_prefix") || (value as Record<string, unknown>).via !== "api_token");
   return (
-    <dl className="max-w-[190px] space-y-0.5 font-mono text-[11.5px] leading-snug" title={full}>
+    <dl className="max-w-[240px] space-y-0.5 font-mono text-[11.5px] leading-snug" title={full}>
       {entries.slice(0, 4).map(([k, v]) => (
         <div key={k} className="flex min-w-0 gap-1">
           <dt className="shrink-0 text-subtle">{k}:</dt>
-          <dd className="min-w-0 truncate text-ink-2">{typeof v === "string" ? v : JSON.stringify(v)}</dd>
+          <dd className="min-w-0 text-ink-2 [overflow-wrap:anywhere]">{typeof v === "string" ? v : JSON.stringify(v)}</dd>
         </div>
       ))}
       {entries.length > 4 && <div className="text-subtle">… ещё {entries.length - 4}</div>}
@@ -99,7 +120,19 @@ export default function Audit() {
                       {fmtDateTime(a.at)}
                       {a.ip && <div className="font-mono text-[11px] text-muted" title="IP-адрес">{a.ip}</div>}
                     </td>
-                    <td className={`${td} whitespace-nowrap`}>{a.actor_email || <span className="text-muted">—</span>}</td>
+                    <td className={`${td} whitespace-nowrap`}>
+                      {a.actor_email || <span className="text-muted">—</span>}
+                      {(() => {
+                        const v = viaToken(a);
+                        return v ? (
+                          <div className="mt-0.5">
+                            <Badge tone="accent" title={v.prefix ? `Служебный токен ${v.prefix}…` : "Служебный токен"}>
+                              <KeyRound className="mr-1 h-3 w-3" />по токену{v.prefix ? ` · ${v.prefix}…` : ""}
+                            </Badge>
+                          </div>
+                        ) : null;
+                      })()}
+                    </td>
                     <td className={td}>
                       <div className="whitespace-nowrap">{ACTIONS[a.action] ?? a.action}</div>
                       {ACTIONS[a.action] && <div className="font-mono text-[11px] text-muted">{a.action}</div>}

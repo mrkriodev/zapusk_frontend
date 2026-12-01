@@ -7,6 +7,7 @@ import { roleLabel } from "../roles";
 import type { Member, Role } from "../types";
 import { fmtDate } from "../format";
 import RoleChecks from "../components/RoleChecks";
+import ApiTokens from "./ApiTokens";
 import { Badge, Button, Card, Empty, ErrorBox, Field, Modal, PageHeader, Spinner, Table, inputCls, td } from "../components/ui";
 
 const errorText = (e: unknown) => {
@@ -131,6 +132,7 @@ export default function Members() {
       {notice && <div className="mb-4 rounded-xl bg-success-soft px-4 py-2.5 text-sm text-success">{notice}</div>}
       <div className="space-y-5">
         <AddForm onAdded={(email) => done(`${email} добавлен в администраторы`)} />
+        <ApiTokens members={data ?? null} onNotice={setNotice} />
         <Card title={data ? `Список (${data.length})` : "Список"} bodyClassName="">
           {error && <div className="p-4"><ErrorBox error={error} onRetry={reload} /></div>}
           {!data && loading && <Spinner />}
