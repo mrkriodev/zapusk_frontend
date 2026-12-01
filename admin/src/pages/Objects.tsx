@@ -1,0 +1,69 @@
+import { useCallback } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { buildPath } from "../api";
+import { useApi } from "../useApi";
+import { useQueryState } from "../useQueryState";
+import type { ConversationList } from "../types";
+import { fmtDateTime, fmtNum, shortId } from "../format";
+import SearchInput from "../components/SearchInput";
+import { Card, Empty, ErrorBox, PageHeader, Pagination, Spinner, StatusBadge, Table, td } from "../components/ui";
+
+const LIMIT = 25;
+
+export default function Objects() {
+  const [qs, set] = useQueryState(["q", "owner", "offset"] as const);
+  const offset = Number(qs.offset) || 0;
+  const { data, error, loading, reload } = useApi<ConversationList>(buildPath("/admin/conversations", { q: qs.q, owner: qs.owner, limit: LIMIT, offset }));
+  const navigate = useNavigate();
+  const onSearch = useCallback((q: string) => set({ q }), [set]);
+  const onOwner = useCallback((owner: string) => set({ owner }), [set]);
+
+  return (
+    <>
+      <PageHeader title="Объекты" subtitle={data ? `Найдено: ${fmtNum(data.total)}` : "Диалоги и модели пользователей"} />
+      <Card bodyClassName="">
+        <div className="flex flex-wrap gap-2 border-b border-line p-3 sm:p-4">
+          <SearchInput value={qs.q} onChange={onSearch} placeholder="Поиск по названию или ID" className="min-w-[220px] flex-[2]" />
+          <SearchInput value={qs.owner} onChange={onOwner} placeholder="Владелец (почта или ID)" className="min-w-[200px] flex-1" />
+        </div>
+        {error && (
+          <div className="p-4">
+            <ErrorBox error={error} onRetry={reload} />
+          </div>
+        )}
+        {!data && loading && <Spinner />}
+        {data && (
+          <div className={loading ? "opacity-60 transition-opacity" : ""}>
+            {data.items.length === 0 ? (
+              <Empty>Объектов не нашли</Empty>
+            ) : (
+              <Table head={["Объект", "Владелец", "Создан", "Обновлён", "Сообщ.", "Версии", "Последнее задание"]} minWidth={900}>
+                {data.items.map((c) => (
+                  <tr key={c.id} className="cursor-pointer hover:bg-panel" onClick={() => navigate(`/objects/${c.id}`)}>
+                    <td className={`${td} max-w-[320px]`}>
+                      <Link to={`/objects/${c.id}`} onClick={(e) => e.stopPropagation()} className="line-clamp-2 font-medium text-ink hover:text-accent">
+                        {c.title || "Без названия"}
+                      </Link>
+                      <div className="mt-0.5 font-mono text-xs text-muted">{shortId(c.id)}</div>
+                    </td>
+                    <td className={`${td} max-w-[240px]`}>
+                      {c.owner_email ? <span className="break-words">{c.owner_email}</span> : <span className="whitespace-nowrap text-muted">Аноним · <span className="font-mono text-xs">{shortId(c.owner)}</span></span>}
+                    </td>
+                    <td className={`${td} tabular whitespace-nowrap text-ink-2`}>{fmtDateTime(c.created_at)}</td>
+                    <td className={`${td} tabular whitespace-nowrap text-ink-2`}>{fmtDateTime(c.updated_at)}</td>
+                    <td className={`${td} tabular`}>{fmtNum(c.message_count)}</td>
+                    <td className={`${td} tabular`}>{fmtNum(c.version_count)}</td>
+                    <td className={td}>
+                      <StatusBadge status={c.last_job_status} />
+                    </td>
+                  </tr>
+                ))}
+              </Table>
+            )}
+            <Pagination total={data.total} limit={LIMIT} offset={offset} onChange={(o) => set({ offset: String(o || "") })} />
+          </div>
+        )}
+      </Card>
+    </>
+  );
+}

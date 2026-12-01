@@ -1,0 +1,54 @@
+import { useEffect, type ReactNode } from "react";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { api } from "./api";
+import Layout from "./components/Layout";
+import { Forbidden } from "./components/ui";
+import { canAccess, type Section } from "./roles";
+import { session, useSession } from "./session";
+import type { AdminMe } from "./types";
+import Login from "./pages/Login";
+import Dashboard from "./pages/Dashboard";
+import Users from "./pages/Users";
+import UserCard from "./pages/UserCard";
+import Objects from "./pages/Objects";
+import ObjectCard from "./pages/ObjectCard";
+import Jobs from "./pages/Jobs";
+import Members from "./pages/Members";
+import Audit from "./pages/Audit";
+
+function Guard({ section, children }: { section: Section; children: ReactNode }) {
+  const { me } = useSession();
+  return canAccess(me?.roles, section) ? <>{children}</> : <Forbidden />;
+}
+
+export default function App() {
+  const { token } = useSession();
+
+  // Освежаем профиль (роли могли измениться). 401 обработает api() — вернёт на вход.
+  useEffect(() => {
+    if (!token) return;
+    api<AdminMe>("/admin/me")
+      .then((me) => session.setMe(me))
+      .catch(() => {});
+  }, [token]);
+
+  if (!token) return <Login />;
+
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route index element={<Guard section="dashboard"><Dashboard /></Guard>} />
+          <Route path="users" element={<Guard section="users"><Users /></Guard>} />
+          <Route path="users/:id" element={<Guard section="users"><UserCard /></Guard>} />
+          <Route path="objects" element={<Guard section="objects"><Objects /></Guard>} />
+          <Route path="objects/:id" element={<Guard section="objects"><ObjectCard /></Guard>} />
+          <Route path="jobs" element={<Guard section="jobs"><Jobs /></Guard>} />
+          <Route path="members" element={<Guard section="members"><Members /></Guard>} />
+          <Route path="audit" element={<Guard section="audit"><Audit /></Guard>} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
+  );
+}
