@@ -1,12 +1,13 @@
 import { lazy, Suspense, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Box, Eye, Hand, History, Lock, ShieldAlert, Star, Undo2 } from "lucide-react";
+import { Box, Check, Eye, Feather, Hand, History, Lock, RefreshCw, ShieldAlert, Star, Undo2 } from "lucide-react";
 import { ApiError, api, apiPath } from "../api";
 import { useApi } from "../useApi";
 import { useSession } from "../session";
-import { canAccess, canDecide, canRecheck } from "../roles";
-import type { ListingDetail, ListingDiff, ModerationReason, ReasonList, Revision } from "../types";
+import { canAccess, canDecide, canManageCatalog, canRecheck } from "../roles";
+import type { Distribution, ListingDetail, ListingDiff, ModerationReason, ReasonList, Revision, TechSpecs } from "../types";
 import { fmtDateTime, shortId } from "../format";
+import { categoryLabel, distributionPoints, specRows } from "../modelplace";
 import { DECISION_DONE, EXPORT_CLASSES, FIELD_LABEL, LANG_LABEL, LICENSE_LABEL, fmtRub, refreshModerationCounts } from "../moderation";
 import BackLink from "../components/BackLink";
 import DataView from "../components/DataView";
@@ -15,6 +16,7 @@ import DecisionPanel from "./moderation/DecisionPanel";
 import AutocheckBlock from "./moderation/AutocheckBlock";
 import SimilarCompare from "./moderation/SimilarCompare";
 import { DueTimer, ListingStatusBadge } from "./Moderation";
+import AuthImage from "../components/AuthImage";
 
 const StlPreview = lazy(() => import("../components/StlPreview"));
 
@@ -31,6 +33,12 @@ function show(v: unknown, field: string) {
   if (field === "price" || field === "price_rub") return fmtRub(Number(v));
   if (field === "lang") return LANG_LABEL[v as keyof typeof LANG_LABEL] ?? String(v);
   if (field === "version") return `v${v}`;
+  if (field === "category") return categoryLabel(String(v));
+  if (field === "tags" && Array.isArray(v)) return v.length ? v.map((x) => `#${x}`).join(" ") : <span className="text-subtle">—</span>;
+  if (field === "tech_specs" || field === "distribution") {
+    const lines = field === "tech_specs" ? specRows(v as TechSpecs).map(([k, x]) => `${k}: ${x}`) : distributionPoints(v as Distribution);
+    return lines.length ? <ul className="space-y-0.5">{lines.map((x) => <li key={x} className="break-words">{x}</li>)}</ul> : <span className="text-subtle">—</span>;
+  }
   if (typeof v === "object") return <code className="break-all font-mono text-xs">{JSON.stringify(v)}</code>;
   return <span className="whitespace-pre-wrap break-words">{String(v)}</span>;
 }
@@ -53,7 +61,18 @@ function BuyerView({ r }: { r: Revision }) {
           <div className="text-xs text-muted">за лицензию</div>
         </div>
       </div>
-      <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-ink-2">{r.description || <span className="text-subtle">Описания нет</span>}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
+        <Badge tone="accent">{categoryLabel(r.category)}</Badge>
+        {(r.tags ?? []).map((t) => <Badge key={t}>#{t}</Badge>)}
+        {!r.category && !r.tags?.length && <span className="text-subtle">Категория и теги не указаны</span>}
+      </div>
+      {r.summary ? (
+        <p className="mt-3 break-words text-sm font-medium text-ink">{r.summary}</p>
+      ) : (
+        <p className="mt-3 text-sm text-subtle">Краткого описания для плитки нет</p>
+      )}
+      <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-ink-2">{r.description || <span className="text-subtle">Описания нет</span>}</p>
+      <CatalogFields r={r} />
       {r.params && Object.keys(r.params).length > 0 && (
         <div className="mt-3">
           <div className="mb-1.5 text-xs font-medium text-muted">Параметры модели</div>
@@ -64,14 +83,122 @@ function BuyerView({ r }: { r: Revision }) {
   );
 }
 
-const DIFF_KEYS = ["title", "description", "license", "price_rub", "lang", "version"] as const;
+/** Характеристики и условия распространения — как в карточке каталога */
+function CatalogFields({ r }: { r: Revision }) {
+  const specs = specRows(r.tech_specs);
+  const dist = distributionPoints(r.distribution);
+  if (!specs.length && !dist.length && !r.distribution?.notes) return <p className="mt-3 text-sm text-subtle">Характеристики и условия распространения не заполнены</p>;
+  return (
+    <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <div className="min-w-0">
+        <div className="mb-1.5 text-xs font-medium text-muted">Характеристики</div>
+        {specs.length ? (
+          <dl className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-card text-sm">
+            {specs.map(([k, v]) => (
+              <div key={k} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-3 px-3 py-1.5">
+                <dt className="text-ink-2">{k}</dt>
+                <dd className="tabular break-words text-ink">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <p className="text-sm text-subtle">Не заполнены</p>
+        )}
+      </div>
+      <div className="min-w-0">
+        <div className="mb-1.5 text-xs font-medium text-muted">Условия распространения</div>
+        {dist.length ? (
+          <ul className="space-y-1 text-sm text-ink-2">
+            {dist.map((p) => (
+              <li key={p} className="flex gap-2"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" />{p}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-subtle">Не заполнены</p>
+        )}
+        {r.distribution?.notes && <p className="mt-2 flex gap-2 whitespace-pre-wrap break-words text-sm text-ink-2"><Feather className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" />{r.distribution.notes}</p>}
+      </div>
+    </div>
+  );
+}
+
+/** Облегчённое превью, которое увидит покупатель до покупки (у каждой ревизии своё) */
+function LitePreviewCard({ l, canBuild, onBuilt }: { l: ListingDetail; canBuild: boolean; onBuilt: () => void }) {
+  // Превью строится при публикации; пересборка (POST …/preview) — для опубликованной версии.
+  // У правки на проверке своего превью ещё нет — показываем опубликованное с пометкой.
+  const cur = l.current.lite_preview ?? l.lite_preview ?? null;
+  const pub = l.published?.lite_preview ?? null;
+  const curReady = cur?.status === "ready" && !!cur.mesh_url;
+  const usePub = !curReady && !!pub && !!l.published;
+  const p = usePub ? pub : cur;
+  const ready = p?.status === "ready" && !!p.mesh_url;
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const build = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await api(`/admin/modelplace/listings/${encodeURIComponent(l.id)}/preview`, { method: "POST" });
+      onBuilt();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const canRebuild = canBuild && !!l.published && (!pub || pub.status === "missing" || pub.status === "failed");
+  const buildBtn = canRebuild ? (
+    <Button size="sm" disabled={busy} onClick={build}>
+      <RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} /> {busy ? "Собираем…" : "Собрать превью"}
+    </Button>
+  ) : null;
+  const note = usePub
+    ? `Показано превью опубликованной версии v${l.published?.version ?? ""}. Для этой правки оно соберётся автоматически после одобрения.`
+    : !l.published && !curReady
+      ? "Превью соберётся автоматически после публикации; до этого покупатель модель не видит."
+      : null;
+  return (
+    <Card
+      title={<span className="inline-flex items-center gap-1.5"><Eye className="h-4 w-4 text-muted" /> Облегчённое превью для каталога</span>}
+      actions={ready && p?.triangles ? <span className="text-xs text-muted">{p.triangles.toLocaleString("ru-RU")} треугольников</span> : buildBtn ?? undefined}
+    >
+      {note && <p className="mb-3 text-xs text-muted">{note}</p>}
+      {!ready ? (
+        <div className="flex h-48 flex-col items-center justify-center gap-1 rounded-xl bg-panel px-4 text-center text-sm text-muted">
+          <span>
+            {!p || p.status === "missing"
+              ? l.published ? "Превью ещё не собрано — покупатель видит заглушку вместо 3D." : "Превью ещё не собрано."
+              : p.status === "failed"
+                ? "Не удалось построить облегчённое превью."
+                : "Превью готовится…"}
+          </span>
+          {err && <span role="alert" className="text-danger">{err}</span>}
+        </div>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_220px]">
+          <div className="min-w-0">
+            <Suspense fallback={<Spinner label="Загрузка просмотрщика…" />}>
+              <StlPreview path={apiPath(p!.mesh_url!)} label="Облегчённое превью модели" compact />
+            </Suspense>
+          </div>
+          <div>
+            <div className="mb-1.5 text-xs font-medium text-muted">Картинка плитки</div>
+            {p!.png_url ? <AuthImage path={apiPath(p!.png_url)} /> : <div className="flex aspect-[4/3] items-center justify-center rounded-xl bg-panel text-xs text-muted">Нет картинки</div>}
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+const DIFF_KEYS = ["title", "description", "license", "price_rub", "lang", "version", "category", "summary", "tags", "tech_specs", "distribution"] as const;
 
 /** Отличия: с опубликованной версией (от сервера) или, если её нет, с прошлой ревизией (считаем сами). */
 function diffOf(l: ListingDetail): { base: "published" | "previous"; d: ListingDiff } | null {
   if (l.diff?.has_published) return { base: "published", d: l.diff };
   const prev = [...l.revisions].filter((r) => r.n < l.current.n).sort((a, b) => b.n - a.n)[0];
   if (!prev) return null;
-  const fields = DIFF_KEYS.filter((k) => prev[k] !== l.current[k]).map((k) => ({ field: k, published: prev[k], current: l.current[k] }));
+  const fields = DIFF_KEYS.filter((k) => JSON.stringify(prev[k] ?? null) !== JSON.stringify(l.current[k] ?? null)).map((k) => ({ field: k, published: prev[k], current: l.current[k] }));
   return { base: "previous", d: { has_published: false, geometry_changed: prev.geometry_sha256 !== l.current.geometry_sha256, fields } };
 }
 
@@ -276,6 +403,8 @@ export default function ModerationCard() {
               <StlPreview path={previewPath(l)} label={`3D-просмотр модели v${l.current.version}`} />
             </Suspense>
           </Card>
+
+          <LitePreviewCard l={l} canBuild={canManageCatalog(roles)} onBuilt={reload} />
 
           <SimilarCompare l={l} currentPath={previewPath(l)} />
 

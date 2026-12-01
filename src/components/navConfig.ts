@@ -1,4 +1,4 @@
-import { Atom, Box, Brain, Building2, CreditCard, Factory, History, Library, Lightbulb, Settings, ShoppingCart, Store } from "lucide-react";
+import { Atom, Box, Brain, Building2, CreditCard, Factory, History, Library, Lightbulb, Settings, ShoppingBag, ShoppingCart, Store } from "lucide-react";
 
 /** Пункты главного меню (общие для развёрнутой и свёрнутой панели) */
 export const navItems = [
@@ -15,6 +15,7 @@ export const accountSections = [
     { path: "/profile", label: "Мои объекты", icon: Box },
     { path: "/account/orders", label: "Заказы", icon: ShoppingCart },
     { path: "/factory/vendor", label: "Кабинет фабриканта", icon: Building2 },
+    { path: "/account/purchases", label: "Запросы на покупку", icon: ShoppingBag },
     { path: "/account/ideas", label: "Мои идеи", icon: Lightbulb },
   ] },
   { title: "Знания", items: [

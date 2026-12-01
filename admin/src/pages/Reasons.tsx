@@ -76,6 +76,7 @@ function ReasonForm({ initial, isNew, onClose, onSaved }: { initial: Draft; isNe
             <option value="changes">На доработку</option>
             <option value="reject">Отклонение</option>
             <option value="both">Оба решения</option>
+            <option value="unpublish">Снятие с публикации</option>
           </select>
         </Field>
         <Field label="Порядок">
@@ -116,7 +117,7 @@ function ReasonForm({ initial, isNew, onClose, onSaved }: { initial: Draft; isNe
 }
 
 export default function Reasons() {
-  const { data, error, loading, reload } = useApi<ReasonList | ModerationReason[]>("/admin/moderation/reasons");
+  const { data, error, loading, reload } = useApi<ReasonList | ModerationReason[]>("/admin/moderation/reasons?kind=all");
   const items = (Array.isArray(data) ? data : (data?.items ?? [])).slice().sort((a, b) => a.sort - b.sort || a.code.localeCompare(b.code));
   const [edit, setEdit] = useState<{ draft: Draft; isNew: boolean } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
