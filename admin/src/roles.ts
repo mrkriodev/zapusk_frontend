@@ -13,7 +13,7 @@ export const ROLES: { id: Role; label: string }[] = [
 
 export const roleLabel = (r: string) => ROLES.find((x) => x.id === r)?.label ?? r;
 
-export type Section = "dashboard" | "users" | "objects" | "jobs" | "members" | "audit" | "moderation" | "reasons" | "terms";
+export type Section = "dashboard" | "users" | "objects" | "jobs" | "members" | "audit" | "moderation" | "reasons" | "terms" | "ideas" | "idea_templates";
 
 /** Права этапа 1 — по контракту API. */
 const ACCESS: Record<Section, Role[] | "any"> = {
@@ -28,6 +28,10 @@ const ACCESS: Record<Section, Role[] | "any"> = {
   reasons: ["superadmin"],
   // Словари автопроверки (шаг 2): читают роли модерации, редактирует только superadmin
   terms: ["superadmin", "moderator", "export_control", "support"],
+  // Идеи «Лампочка» (12.7): обрабатывают support и superadmin; итоговые статусы — только superadmin
+  ideas: ["superadmin", "support"],
+  // Шаблоны ответов: support читает, редактирует superadmin
+  idea_templates: ["superadmin", "support"],
 };
 
 /** Может ли запустить автопроверку заново (POST .../recheck) */

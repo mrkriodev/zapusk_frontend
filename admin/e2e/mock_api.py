@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlparse
 
 import mock_moderation
+import mock_ideas
 
 NOW = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
 
@@ -198,7 +199,12 @@ def install_mocks(page, stl_path, me=ME, log=None, total_users=None):
         if path == "/admin/me":
             return ok(route, state["me"])
         if path == "/admin/stats":
-            return ok(route, {**stats(), **mock_moderation.stats_extra(state["me"])})
+            return ok(route, {**stats(), **mock_moderation.stats_extra(state["me"]), **mock_ideas.stats_extra(state["me"])})
+        def raw(data, ctype, name):
+            return route.fulfill(status=200, body=data, headers={"Content-Type": ctype, "Content-Disposition": f'attachment; filename="{name}"', "Access-Control-Allow-Origin": "*"})
+        res = mock_ideas.handle(path, method, q, body, state["me"], lambda d, s=200: ok(route, d, s), lambda s, c, msg: err(route, s, c, msg), raw)
+        if res is not None or path.startswith("/admin/ideas"):
+            return res
         res = mock_moderation.handle(path, method, q, body, state["me"], lambda d, s=200: ok(route, d, s), lambda s, c, msg: err(route, s, c, msg))
         if res is not None or path.startswith("/admin/moderation"):
             return res

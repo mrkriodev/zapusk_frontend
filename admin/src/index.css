@@ -3,3 +3,12 @@
 @source "./";
 
 .tabular { font-variant-numeric: tabular-nums; }
+
+/* На телефоне весь текст шаблона доступен без горизонтальной прокрутки. */
+@media (max-width: 639px) {
+  .idea-template-table table { display: block; min-width: 0 !important; }
+  .idea-template-table thead { display: none; }
+  .idea-template-table tbody, .idea-template-table tr, .idea-template-table td { display: block; width: 100%; max-width: none; }
+  .idea-template-table tr { padding: 12px 0; }
+  .idea-template-table td { padding-top: 5px; padding-bottom: 5px; }
+}

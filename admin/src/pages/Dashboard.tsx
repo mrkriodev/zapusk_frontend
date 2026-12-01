@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
+import { Link } from "react-router-dom";
 import { useApi } from "../useApi";
 import type { Stats } from "../types";
 import { fmtDuration, fmtNum } from "../format";
@@ -12,6 +13,40 @@ function StatCard({ label, value, sub, tone }: { label: string; value: string; s
       <div className="text-[13px] text-muted">{label}</div>
       <div className={`tabular mt-1 text-[26px] font-semibold leading-tight tracking-tight ${color}`}>{value}</div>
       {sub && <div className="mt-1 text-xs text-muted">{sub}</div>}
+    </div>
+  );
+}
+
+function IdeasStats({ data }: { data: Stats }) {
+  const m = data.ideas_month;
+  const people = data.ideas_month_people ?? (typeof m === "object" && m ? (m.people ?? m.humans) : undefined);
+  const agents = data.ideas_month_agents ?? (typeof m === "object" && m ? m.agents : undefined);
+  const total = typeof m === "number" ? m : typeof m === "object" && m ? (m.total ?? (people ?? 0) + (agents ?? 0)) : undefined;
+  const share = data.ideas_replied_14d_share;
+  return (
+    <div>
+      <h2 className="mb-2 flex items-center gap-2 text-sm font-medium text-ink-2">
+        <Link to="/ideas" className="hover:text-accent">Идеи</Link>
+      </h2>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <StatCard label="Открытых идей" value={fmtNum(data.ideas_open ?? 0)} sub="новые и на рассмотрении" />
+        <StatCard label="Без ответа 14 дней" value={fmtNum(data.ideas_overdue ?? 0)} tone={data.ideas_overdue ? "danger" : undefined} sub="срок первого ответа" />
+        {total !== undefined && (
+          <StatCard
+            label="За месяц"
+            value={fmtNum(total)}
+            sub={people !== undefined || agents !== undefined ? `люди: ${fmtNum(people ?? 0)} · агенты: ${fmtNum(agents ?? 0)}` : undefined}
+          />
+        )}
+        {share !== undefined && (
+          <StatCard
+            label="Ответ за 14 дней"
+            value={share === null ? "—" : `${Math.round(share * 100)}%`}
+            tone={share !== null && share < 0.8 ? "warning" : undefined}
+            sub="доля идей с ответом в срок"
+          />
+        )}
+      </div>
     </div>
   );
 }
@@ -158,6 +193,7 @@ export default function Dashboard() {
               </div>
             </div>
           )}
+          {data.ideas_open !== undefined && <IdeasStats data={data} />}
           <Card title="Регистрации за 30 дней">
             {data.registrations_by_day?.length ? <RegistrationsChart data={data.registrations_by_day} /> : <p className="text-sm text-muted">Нет данных</p>}
           </Card>

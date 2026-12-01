@@ -1,13 +1,14 @@
 import { useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
-  Activity, Banknote, BookText, Bot, Boxes, ClipboardList, Factory, Gauge, Lightbulb, ListChecks, LogOut, Menu, ScrollText, ShieldCheck, SpellCheck, Store, Users, X, Library,
+  Activity, Banknote, BookText, Bot, Boxes, ClipboardList, Factory, Gauge, Lightbulb, ListChecks, LogOut, Menu, MessageSquareText, ScrollText, ShieldCheck, SpellCheck, Store, Users, X, Library,
 } from "lucide-react";
 import logoMark from "../../../src/assets/logo-mark.png";
 import { api } from "../api";
 import { canAccess, roleLabel, type Section } from "../roles";
 import { session, useSession } from "../session";
 import { useModerationCounts } from "../moderation";
+import { useIdeaCounts } from "../ideas";
 
 type Item = { to: string; label: string; icon: typeof Users; section: Section; end?: boolean };
 
@@ -19,6 +20,8 @@ const ITEMS: Item[] = [
   { to: "/moderation", label: "Модерация", icon: Store, section: "moderation" },
   { to: "/reasons", label: "Причины модерации", icon: BookText, section: "reasons" },
   { to: "/terms", label: "Словари автопроверки", icon: SpellCheck, section: "terms" },
+  { to: "/ideas", label: "Идеи", icon: Lightbulb, section: "ideas" },
+  { to: "/idea-templates", label: "Шаблоны ответов", icon: MessageSquareText, section: "idea_templates" },
   { to: "/members", label: "Администраторы", icon: ShieldCheck, section: "members" },
   { to: "/audit", label: "Журнал", icon: ScrollText, section: "audit" },
 ];
@@ -28,7 +31,6 @@ const SOON: { label: string; icon: typeof Users }[] = [
   { label: "Экспортный контроль", icon: ClipboardList },
   { label: "Финансы", icon: Banknote },
   { label: "ИИ-агенты", icon: Bot },
-  { label: "Идеи", icon: Lightbulb },
   { label: "Ядро знаний", icon: Library },
 ];
 
@@ -45,6 +47,8 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
   const { me } = useSession();
   const items = ITEMS.filter((i) => canAccess(me?.roles, i.section));
   const counts = useModerationCounts(canAccess(me?.roles, "moderation"));
+  const ideas = useIdeaCounts(canAccess(me?.roles, "ideas"));
+  const ideasOpen = ideas ? ideas.submitted + ideas.in_review : 0;
   return (
     <nav aria-label="Разделы" className="thin-scroll flex-1 overflow-y-auto px-3 pb-3">
       <ul className="space-y-0.5">
@@ -67,6 +71,15 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
                   className={`ml-auto shrink-0 rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums ${counts.overdue || counts.stop ? "bg-danger text-white" : "bg-accent text-white"}`}
                 >
                   {counts.pending}
+                </span>
+              )}
+              {to === "/ideas" && ideas && ideasOpen > 0 && (
+                <span
+                  title={`Открытых идей: ${ideasOpen}${ideas.overdue ? `, без ответа больше 14 дней: ${ideas.overdue}` : ""}`}
+                  aria-label={`Открытых идей: ${ideasOpen}`}
+                  className={`ml-auto shrink-0 rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums ${ideas.overdue ? "bg-danger text-white" : "bg-accent text-white"}`}
+                >
+                  {ideasOpen}
                 </span>
               )}
             </NavLink>
