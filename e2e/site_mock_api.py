@@ -75,13 +75,48 @@ def initial_notifications():
     return [
         {"id": "n-3", "kind": "listing.changes", "title": "Заявка на доработке", "created_at": ago(hours=3), "read_at": None, "link": "/profile#listing-lst-1",
          "body": "Модель «Камера сгорания ЖРД 2 кН» нужно доработать перед публикацией.\nПричина: " + REASONS["incomplete_card"]["ru"] + "\nПричина: " + REASONS["bad_preview"]["ru"] + "\nКомментарий модератора: Опишите материал и давление, покажите модель целиком.",
-         "payload": {"listing_id": "lst-1", "decision": "changes", "revision_n": 1, "reason_codes": ["incomplete_card", "bad_preview"]}},
+         "payload": {"kind": "listing.changes", "listing_id": "lst-1", "title": "Камера сгорания ЖРД 2 кН", "decision": "changes", "revision_n": 1, "reason_codes": ["incomplete_card", "bad_preview"], "comment": "Опишите материал и давление, покажите модель целиком."}},
         {"id": "n-2", "kind": "listing.rejected", "title": "Заявка отклонена", "created_at": ago(days=5), "read_at": None, "link": "/profile#listing-lst-4",
          "body": "Модель «Корпус фильтра (копия)» не прошла проверку.\nПричина: " + REASONS["rights_violation"]["ru"] + "\nКомментарий модератора: Модель совпадает с опубликованной на внешнем ресурсе.",
-         "payload": {"listing_id": "lst-4", "decision": "reject", "revision_n": 1, "reason_codes": ["rights_violation"]}},
+         "payload": {"kind": "listing.rejected", "listing_id": "lst-4", "title": "Корпус фильтра (копия)", "decision": "reject", "revision_n": 1, "reason_codes": ["rights_violation"], "comment": "Модель совпадает с опубликованной на внешнем ресурсе."}},
         {"id": "n-1", "kind": "listing.published", "title": "Модель опубликована", "created_at": ago(days=19), "read_at": ago(days=18), "link": "/profile#listing-lst-3",
-         "body": "Модель «Калибровочный куб 20 мм» опубликована в Моделплейсе.", "payload": {"listing_id": "lst-3", "decision": "publish", "revision_n": 1, "reason_codes": []}},
+         "body": "Модель «Калибровочный куб 20 мм» опубликована в Моделплейсе.", "payload": {"kind": "listing.published", "listing_id": "lst-3", "title": "Калибровочный куб 20 мм", "decision": "publish", "revision_n": 1, "reason_codes": []}},
     ]
+
+
+NOTICE = {
+    "listing.changes": {"ru": ("Заявка на доработке", "Модель «{title}» нужно доработать перед публикацией."),
+                        "en": ("Changes requested", "“{title}” needs changes before it can be published."),
+                        "zh": ("申请需要修改", "模型“{title}”需要修改后才能发布。")},
+    "listing.rejected": {"ru": ("Заявка отклонена", "Модель «{title}» не прошла проверку."),
+                         "en": ("Listing rejected", "“{title}” did not pass review."),
+                         "zh": ("申请被拒绝", "模型“{title}”未通过审核。")},
+    "listing.published": {"ru": ("Модель опубликована", "Модель «{title}» опубликована в Моделплейсе."),
+                          "en": ("Model published", "“{title}” is now published in the Modelplace."),
+                          "zh": ("模型已发布", "模型“{title}”已在模型市场发布。")},
+}
+LABELS = {"ru": ("Причина", "Комментарий модератора"), "en": ("Reason", "Moderator's comment"), "zh": ("原因", "审核员备注")}
+
+
+def localize_notification(n, lang):
+    """Как сервер шага 2: title и body собираются из payload на языке запроса; комментарий не переводится."""
+    pl = n.get("payload") or {}
+    if lang not in NOTICE.get(n["kind"], {}) or "title" not in pl:
+        return n
+    title, first = NOTICE[n["kind"]][lang]
+    lines = [first.format(title=pl["title"])]
+    reason, comment = LABELS[lang]
+    lines += [f"{reason}: {REASONS[c][lang]}" for c in pl.get("reason_codes", [])]
+    if pl.get("comment"):
+        lines.append(f"{comment}: {pl['comment']}")
+    return {**n, "title": title, "body": "\n".join(lines)}
+
+
+def localize_listing(li, lang):
+    ld = li.get("last_decision")
+    if not ld or lang not in ("ru", "en", "zh"):
+        return li
+    return {**li, "last_decision": {**ld, "reasons": [{"code": r["code"], "text": REASONS.get(r["code"], {}).get(lang, r["text"])} for r in ld["reasons"]]}}
 
 
 class SiteMock:
@@ -91,6 +126,8 @@ class SiteMock:
         self.notifications = initial_notifications() if notifications is None else notifications
         self.log = []
         self.unmatched = []
+        self.langs = []  # (path, lang) для GET /listings и /notifications
+        self.lang = "ru"
 
     def convs(self):
         return [{"id": cid, "user_id": USER["id"], "title": t, "current_version": v, "message_count": 6, "created_at": ago(days=10 + i), "updated_at": ago(hours=2 + i * 7)} for i, (cid, t, v) in enumerate(CONVS)]
@@ -136,6 +173,9 @@ class SiteMock:
         if path.startswith("/listings") or path.startswith("/notifications"):
             if not authed:
                 return self.err(route, 401, "auth_required", "Требуется вход")
+            if req.method == "GET" and path in ("/listings", "/notifications"):
+                self.lang = (q.get("lang") or [None])[0]
+                self.langs.append((path, self.lang))
             return self.listings_api(route, req.method, path, body)
 
         self.unmatched.append((req.method, path))
@@ -143,7 +183,7 @@ class SiteMock:
 
     def listings_api(self, route, method, path, body):
         if path == "/listings" and method == "GET":
-            return self.ok(route, self.listings)
+            return self.ok(route, [localize_listing(li, self.lang) for li in self.listings])
         if path == "/listings" and method == "POST":
             if any(l["conversation_id"] == body.get("conversation_id") and l["status"] != "withdrawn" for l in self.listings):
                 return self.err(route, 409, "listing_exists")
@@ -180,7 +220,7 @@ class SiteMock:
                 return self.ok(route, l)
             return self.ok(route, l)
         if path == "/notifications":
-            return self.ok(route, {"items": self.notifications, "unread": sum(1 for n in self.notifications if not n["read_at"])})
+            return self.ok(route, {"items": [localize_notification(n, self.lang) for n in self.notifications], "unread": sum(1 for n in self.notifications if not n["read_at"])})
         if path == "/notifications/read-all":
             for n in self.notifications:
                 n["read_at"] = n["read_at"] or iso(NOW)

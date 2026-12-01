@@ -1,7 +1,7 @@
 import { Bell, CheckCheck } from "lucide-react";
 import { useGetNotificationsQuery, useMarkAllNotificationsReadMutation, useMarkNotificationReadMutation } from "../../../api/repository/ListingsApi";
 import type { AppNotification } from "../../../types/apiTypes/ListingTypes";
-import { getLocale, t } from "../../../i18n/i18n";
+import { getLang, getLocale, t } from "../../../i18n/i18n";
 
 const fmt = (v: string) =>
   new Date(v).toLocaleString(getLocale(), { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -20,7 +20,7 @@ const TITLE: Record<string, string> = {
 
 /** Уведомления автора о решениях модерации (GET /notifications). Только для вошедших. */
 export default function NotificationsPanel({ onOpenListing }: { onOpenListing: (listingId: string) => void }) {
-  const { data, isLoading, isError, refetch } = useGetNotificationsQuery(undefined, { pollingInterval: 60_000 });
+  const { data, isLoading, isError, refetch } = useGetNotificationsQuery(getLang(), { pollingInterval: 60_000 });
   const [markRead] = useMarkNotificationReadMutation();
   const [markAll, { isLoading: markingAll }] = useMarkAllNotificationsReadMutation();
   const items = data?.items ?? [];

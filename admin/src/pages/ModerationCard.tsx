@@ -4,7 +4,7 @@ import { Box, Eye, Hand, History, Lock, ShieldAlert, Star, Undo2 } from "lucide-
 import { ApiError, api, apiPath } from "../api";
 import { useApi } from "../useApi";
 import { useSession } from "../session";
-import { canAccess, canDecide } from "../roles";
+import { canAccess, canDecide, canRecheck } from "../roles";
 import type { ListingDetail, ListingDiff, ModerationReason, ReasonList, Revision } from "../types";
 import { fmtDateTime, shortId } from "../format";
 import { DECISION_DONE, EXPORT_CLASSES, FIELD_LABEL, LANG_LABEL, LICENSE_LABEL, fmtRub, refreshModerationCounts } from "../moderation";
@@ -12,6 +12,8 @@ import BackLink from "../components/BackLink";
 import DataView from "../components/DataView";
 import { Badge, Button, Card, Empty, ErrorBox, PageHeader, Spinner, Table, td } from "../components/ui";
 import DecisionPanel from "./moderation/DecisionPanel";
+import AutocheckBlock from "./moderation/AutocheckBlock";
+import SimilarCompare from "./moderation/SimilarCompare";
 import { DueTimer, ListingStatusBadge } from "./Moderation";
 
 const StlPreview = lazy(() => import("../components/StlPreview"));
@@ -205,7 +207,7 @@ export default function ModerationCard() {
             {l.priority && <Badge tone="accent"><Star className="mr-0.5 h-3 w-3" /> Приоритет</Badge>}
             {isEdit && <Badge tone="warning">Правка опубликованной</Badge>}
             {l.export_review && <Badge tone="warning"><ShieldAlert className="mr-0.5 h-3 w-3" /> Экспортный контроль{exportLabel ? `: ${exportLabel}` : ""}</Badge>}
-            <DueTimer due={l.due_at} status={l.status} />
+            <DueTimer due={l.due_at} status={l.status} workdays={l.due_workdays_left} />
             <span>
               Автор:{" "}
               {canAccess(roles, "users") ? (
@@ -259,11 +261,23 @@ export default function ModerationCard() {
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0 space-y-5">
+          <AutocheckBlock
+            l={l}
+            canRecheck={(l.can_recheck ?? canRecheck(roles)) && l.status === "pending"}
+            onDone={(m) => {
+              setNotice(m);
+              reload();
+              void refreshModerationCounts();
+            }}
+          />
+
           <Card title={<span className="inline-flex items-center gap-1.5"><Eye className="h-4 w-4 text-muted" /> 3D-просмотр · v{l.current.version}</span>} actions={<span className="text-xs text-muted">просмотр пишется в журнал, без скачивания</span>}>
             <Suspense fallback={<Spinner label="Загрузка просмотрщика…" />}>
               <StlPreview path={previewPath(l)} label={`3D-просмотр модели v${l.current.version}`} />
             </Suspense>
           </Card>
+
+          <SimilarCompare l={l} currentPath={previewPath(l)} />
 
           <Card title="Вид для покупателя">
             <BuyerView r={l.current} />

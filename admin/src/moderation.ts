@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { api } from "./api";
-import type { Decision, ExportClass, FieldKey, ListingLang, ListingLicense, ListingStatus, ModerationReason, QueueCounts } from "./types";
+import type { AutocheckLevel, Decision, ExportClass, FieldKey, ListingLang, ListingLicense, ListingStatus, ModerationReason, QueueCounts, TermDictionary } from "./types";
 
 /* ---------- Подписи ---------- */
 
@@ -61,18 +61,90 @@ export const KIND_LABEL: Record<ModerationReason["kind"], string> = { changes: "
 export const fmtRub = (n: number | null | undefined) =>
   n === null || n === undefined ? "—" : n === 0 ? "Бесплатно" : `${n.toLocaleString("ru-RU")} ₽`;
 
-/* ---------- Срок проверки ---------- */
+/* ---------- Автопроверка (шаг 2) ---------- */
 
-/** «осталось 2 дн 4 ч» / «просрочено на 5 ч». */
-export function dueLabel(due: string, now = Date.now()) {
-  const ms = new Date(due).getTime() - now;
-  const abs = Math.abs(ms);
-  const m = Math.floor(abs / 60_000);
-  const d = Math.floor(m / 1440);
-  const h = Math.floor((m % 1440) / 60);
-  const mm = m % 60;
-  const span = d > 0 ? `${d} дн ${h} ч` : h > 0 ? `${h} ч ${mm} мин` : `${mm} мин`;
-  return { overdue: ms < 0, text: ms < 0 ? `просрочено на ${span}` : `осталось ${span}`, soon: ms >= 0 && ms < 8 * 3600_000 };
+export const AUTOCHECK_LEVEL: Record<AutocheckLevel, [string, "success" | "warning" | "danger"]> = {
+  clean: ["Чисто", "success"],
+  doubt: ["Сомнение", "warning"],
+  stop: ["Стоп", "danger"],
+};
+
+export const CHECK_LABEL: Record<string, string> = {
+  completeness: "Полнота карточки",
+  prohibited_text: "Запрещённые термины",
+  military: "Военное назначение",
+  medical: "Медицинское изделие",
+  trademark: "Товарные знаки",
+  export_hint: "Экспортный контроль",
+  duplicate_exact: "Точная копия геометрии",
+  duplicate_shape: "Похожая форма",
+  author_rights: "Права автора",
+};
+
+export const DICTIONARIES: { id: TermDictionary; label: string; hint: string; level: AutocheckLevel }[] = [
+  { id: "prohibited", label: "Запрещённое", hint: "Термин в карточке или параметрах — «Стоп»", level: "stop" },
+  { id: "military", label: "Военное", hint: "«Стоп», подсказка класса «Запрещено»", level: "stop" },
+  { id: "medical", label: "Медицинское", hint: "«Сомнение»: медизделия без регистрации не размещаются (12.6)", level: "doubt" },
+  { id: "trademark", label: "Товарные знаки", hint: "«Сомнение»: чужой товарный знак", level: "doubt" },
+  { id: "export_lrd", label: "ЖРД и экспорт", hint: "«Сомнение», заявка уходит в экспортный контроль (4.6, 7.4)", level: "doubt" },
+];
+export const dictionaryLabel = (d: string) => DICTIONARIES.find((x) => x.id === d)?.label ?? d;
+
+const LEVEL_RANK: Record<string, number> = { clean: 0, doubt: 1, stop: 2 };
+export const maxLevel = (levels: (string | null | undefined)[]): AutocheckLevel | null =>
+  (levels.filter(Boolean).sort((a, b) => (LEVEL_RANK[b!] ?? 0) - (LEVEL_RANK[a!] ?? 0))[0] as AutocheckLevel | undefined) ?? null;
+
+/* ---------- Срок проверки в рабочих днях ---------- */
+
+/** 1 рабочий день, 2 рабочих дня, 5 рабочих дней */
+export function workdaysText(n: number, short = false) {
+  const a = Math.abs(n) % 100;
+  const b = a % 10;
+  const form = a > 10 && a < 20 ? 2 : b === 1 ? 0 : b >= 2 && b <= 4 ? 1 : 2;
+  if (short) return `${n} раб. ${["день", "дня", "дней"][form]}`;
+  return `${n} ${["рабочий день", "рабочих дня", "рабочих дней"][form]}`;
+}
+
+/** Дата по Москве (YYYY-MM-DD) — сроки модерации считаются по производственному календарю РФ. */
+const mskDate = (t: number) => new Date(t + 3 * 3600_000).toISOString().slice(0, 10);
+const isWeekend = (ymd: string) => {
+  const d = new Date(`${ymd}T00:00:00Z`).getUTCDay();
+  return d === 0 || d === 6;
+};
+
+/** Запасной счёт, если сервер не прислал due_workdays_left: только будни, без праздников и переносов. */
+export function weekdaysBetween(fromMs: number, toMs: number) {
+  const sign = toMs >= fromMs ? 1 : -1;
+  const [a, b] = sign > 0 ? [mskDate(fromMs), mskDate(toMs)] : [mskDate(toMs), mskDate(fromMs)];
+  let n = 0;
+  for (let d = new Date(`${a}T00:00:00Z`); ; ) {
+    d.setUTCDate(d.getUTCDate() + 1);
+    const ymd = d.toISOString().slice(0, 10);
+    if (ymd > b) break;
+    if (!isWeekend(ymd)) n++;
+  }
+  return sign * n;
+}
+
+/** «осталось 2 рабочих дня» / «срок сегодня, до 16:42» / «просрочено на 1 рабочий день». */
+export function dueLabel(due: string, now = Date.now(), workdaysLeft?: number | null, short = false) {
+  const dueMs = new Date(due).getTime();
+  const ms = dueMs - now;
+  const overdue = ms < 0;
+  const exact = typeof workdaysLeft === "number";
+  const n = exact ? Math.trunc(workdaysLeft) : weekdaysBetween(now, dueMs);
+  const time = new Date(dueMs).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Moscow" });
+  let text: string;
+  if (overdue) {
+    const late = Math.max(1, Math.abs(n));
+    const hours = Math.floor(-ms / 3600_000);
+    text = Math.abs(n) === 0 ? `просрочено на ${hours > 0 ? `${hours} ч` : `${Math.max(1, Math.floor(-ms / 60_000))} мин`}` : `просрочено на ${workdaysText(late, short)}`;
+  } else if (n <= 0) {
+    text = `срок сегодня, до ${time}`;
+  } else {
+    text = `осталось ${workdaysText(n, short)}`;
+  }
+  return { overdue, text, soon: !overdue && n <= 0, exact };
 }
 
 /** Тикает раз в минуту — таймеры срока обновляются без перезагрузки. */

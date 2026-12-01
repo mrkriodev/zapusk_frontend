@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
-  Activity, Banknote, BookText, Bot, Boxes, ClipboardList, Factory, Gauge, Lightbulb, ListChecks, LogOut, Menu, ScrollText, ShieldCheck, Store, Users, X, Library,
+  Activity, Banknote, BookText, Bot, Boxes, ClipboardList, Factory, Gauge, Lightbulb, ListChecks, LogOut, Menu, ScrollText, ShieldCheck, SpellCheck, Store, Users, X, Library,
 } from "lucide-react";
 import logoMark from "../../../src/assets/logo-mark.png";
 import { api } from "../api";
@@ -18,6 +18,7 @@ const ITEMS: Item[] = [
   { to: "/jobs", label: "Очередь заданий", icon: ListChecks, section: "jobs" },
   { to: "/moderation", label: "Модерация", icon: Store, section: "moderation" },
   { to: "/reasons", label: "Причины модерации", icon: BookText, section: "reasons" },
+  { to: "/terms", label: "Словари автопроверки", icon: SpellCheck, section: "terms" },
   { to: "/members", label: "Администраторы", icon: ShieldCheck, section: "members" },
   { to: "/audit", label: "Журнал", icon: ScrollText, section: "audit" },
 ];
@@ -61,9 +62,9 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
               <span className="min-w-0 flex-1 truncate">{label}</span>
               {to === "/moderation" && counts && counts.pending > 0 && (
                 <span
-                  title={`На проверке: ${counts.pending}${counts.overdue ? `, просрочено: ${counts.overdue}` : ""}`}
+                  title={`На проверке: ${counts.pending}${counts.overdue ? `, просрочено: ${counts.overdue}` : ""}${counts.stop ? `, стоп по автопроверке: ${counts.stop}` : ""}`}
                   aria-label={`На проверке: ${counts.pending}`}
-                  className={`ml-auto shrink-0 rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums ${counts.overdue ? "bg-danger text-white" : "bg-accent text-white"}`}
+                  className={`ml-auto shrink-0 rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums ${counts.overdue || counts.stop ? "bg-danger text-white" : "bg-accent text-white"}`}
                 >
                   {counts.pending}
                 </span>

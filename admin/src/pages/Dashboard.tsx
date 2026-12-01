@@ -152,6 +152,9 @@ export default function Dashboard() {
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                 <StatCard label="Заявок на проверке" value={fmtNum(data.moderation_pending)} />
                 <StatCard label="Просрочено" value={fmtNum(data.moderation_overdue ?? 0)} tone={data.moderation_overdue ? "danger" : undefined} sub="срок — 3 рабочих дня" />
+                {data.moderation_stop !== undefined && (
+                  <StatCard label="Стоп по автопроверке" value={fmtNum(data.moderation_stop)} tone={data.moderation_stop ? "danger" : undefined} sub="ждут решения человека" />
+                )}
               </div>
             </div>
           )}

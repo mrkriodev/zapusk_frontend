@@ -1,14 +1,14 @@
 import { useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { AlertTriangle, BookText, Clock, Flag, RefreshCw, ShieldAlert, Star } from "lucide-react";
+import { AlertTriangle, BookText, CircleCheck, CircleHelp, Clock, Flag, OctagonAlert, RefreshCw, ShieldAlert, SpellCheck, Star } from "lucide-react";
 import { buildPath } from "../api";
 import { useApi } from "../useApi";
 import { useQueryState } from "../useQueryState";
 import { useSession } from "../session";
 import { canAccess } from "../roles";
-import type { QueueItem, QueueList } from "../types";
+import type { AutocheckLevel, QueueItem, QueueList } from "../types";
 import { fmtDateTime, fmtNum } from "../format";
-import { LISTING_STATUS, dueLabel, refreshModerationCounts, useNow } from "../moderation";
+import { AUTOCHECK_LEVEL, CHECK_LABEL, LISTING_STATUS, dueLabel, refreshModerationCounts, useNow } from "../moderation";
 import SearchInput from "../components/SearchInput";
 import { selectCls } from "../components/selectCls";
 import { Badge, Button, Card, Empty, ErrorBox, PageHeader, Pagination, Spinner, Table, td } from "../components/ui";
@@ -20,15 +20,37 @@ export function ListingStatusBadge({ status }: { status: string }) {
   return <Badge tone={tone}>{label}</Badge>;
 }
 
-export function DueTimer({ due, status, compact }: { due: string; status: string; compact?: boolean }) {
+export function DueTimer({ due, status, workdays, compact }: { due: string; status: string; workdays?: number | null; compact?: boolean }) {
   const now = useNow();
   if (status !== "pending") return <span className="text-subtle">—</span>;
-  const d = dueLabel(due, now);
+  const d = dueLabel(due, now, workdays, compact);
   return (
-    <span className={`inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium ${d.overdue ? "text-danger" : d.soon ? "text-warning" : "text-ink-2"}`} title={`Срок: ${fmtDateTime(due)}`}>
+    <span
+      className={`inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium ${d.overdue ? "text-danger" : d.soon ? "text-warning" : "text-ink-2"}`}
+      title={`Срок: ${fmtDateTime(due)} — по производственному календарю${d.exact ? "" : " (счёт в браузере: только будни, без праздников)"}`}
+    >
       {d.overdue ? <AlertTriangle className="h-3.5 w-3.5" /> : <Clock className="h-3.5 w-3.5" />}
-      {compact ? d.text.replace("осталось ", "") : d.text}
+      {d.text}
     </span>
+  );
+}
+
+export function AutocheckBadge({ level, codes, lrd }: { level?: AutocheckLevel | null; codes?: string[]; lrd?: boolean }) {
+  if (!level) return <span className="text-xs text-subtle">не проверялась</span>;
+  const [label, tone] = AUTOCHECK_LEVEL[level] ?? [level, "warning" as const];
+  const Icon = level === "stop" ? OctagonAlert : level === "doubt" ? CircleHelp : CircleCheck;
+  return (
+    <div className="min-w-0">
+      <Badge tone={tone}>
+        <Icon className="mr-0.5 h-3 w-3" /> {label}
+      </Badge>
+      {lrd && <span className="ml-1"><Badge tone="warning" title="Параметры ЖРД: заявка поднята в очереди">ЖРД</Badge></span>}
+      {level !== "clean" && codes && codes.length > 0 && (
+        <div className="mt-1 line-clamp-2 text-xs text-muted" title={codes.join(", ")}>
+          {codes.map((c) => CHECK_LABEL[c] ?? c).join(", ")}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -73,6 +95,9 @@ function Row({ it }: { it: QueueItem }) {
           )}
         </div>
       </td>
+      <td className={`${td} max-w-[190px]`}>
+        <AutocheckBadge level={it.autocheck_level} codes={it.autocheck_codes} lrd={it.lrd_priority} />
+      </td>
       <td className={`${td} max-w-[200px]`}>
         <div className="truncate" title={it.author.email}>{it.author.name || it.author.email}</div>
         {it.author.name && <div className="truncate text-xs text-muted">{it.author.email}</div>}
@@ -82,7 +107,7 @@ function Row({ it }: { it: QueueItem }) {
       </td>
       <td className={`${td} tabular text-ink-2`}>{fmtDateTime(it.submitted_at)}</td>
       <td className={td}>
-        <DueTimer due={it.due_at} status={it.status} />
+        <DueTimer due={it.due_at} status={it.status} workdays={it.due_workdays_left} compact />
       </td>
       <td className={`${td} max-w-[160px]`}>
         {it.assignee ? <span className="block truncate" title={it.assignee.email}>{it.assignee.name || it.assignee.email}</span> : <span className="text-subtle">не назначен</span>}
@@ -92,7 +117,7 @@ function Row({ it }: { it: QueueItem }) {
 }
 
 export default function Moderation() {
-  const [qs, set] = useQueryState(["status", "assignee", "overdue", "export_review", "q", "offset"] as const);
+  const [qs, set] = useQueryState(["status", "assignee", "overdue", "export_review", "autocheck", "q", "offset"] as const);
   const offset = Number(qs.offset) || 0;
   const status = qs.status || "pending";
   const { me } = useSession();
@@ -101,6 +126,7 @@ export default function Moderation() {
     assignee: qs.assignee || undefined,
     overdue: qs.overdue ? 1 : undefined,
     export_review: qs.export_review ? 1 : undefined,
+    autocheck: qs.autocheck || undefined,
     q: qs.q || undefined,
     limit: LIMIT,
     offset,
@@ -123,9 +149,14 @@ export default function Moderation() {
     <>
       <PageHeader
         title="Модерация Моделплейса"
-        subtitle="Заявки на размещение моделей. Срок проверки — 3 рабочих дня, для платных тарифов — 1 рабочий день."
+        subtitle="Заявки на размещение моделей. Срок проверки — 3 рабочих дня, для платных тарифов — 1 рабочий день (по производственному календарю)."
         actions={
           <>
+            {canAccess(me?.roles, "terms") && (
+              <Link to="/terms" className="inline-flex h-10 items-center gap-1.5 rounded-full bg-card px-4 text-sm font-medium text-ink ring-1 ring-line-strong hover:bg-panel-2">
+                <SpellCheck className="h-4 w-4" /> Словари
+              </Link>
+            )}
             {canAccess(me?.roles, "reasons") && (
               <Link to="/reasons" className="inline-flex h-10 items-center gap-1.5 rounded-full bg-card px-4 text-sm font-medium text-ink ring-1 ring-line-strong hover:bg-panel-2">
                 <BookText className="h-4 w-4" /> Причины
@@ -138,15 +169,16 @@ export default function Moderation() {
         }
       />
 
-      <div className="mb-4 grid grid-cols-3 gap-3">
+      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
           ["На проверке", counts?.pending, "", ""],
           ["Просрочено", counts?.overdue, "danger", ""],
+          ["Стоп по автопроверке", counts?.stop, "danger", ""],
           ["Мои в работе", counts?.mine, "", ""],
         ].map(([label, n, tone]) => (
           <div key={label as string} className="rounded-2xl border border-line bg-card px-4 py-3">
             <div className="text-xs text-muted sm:text-sm">{label}</div>
-            <div className={`tabular mt-0.5 text-2xl font-semibold ${tone === "danger" && Number(n) > 0 ? "text-danger" : "text-ink"}`}>{n === undefined ? "…" : fmtNum(n as number)}</div>
+            <div className={`tabular mt-0.5 text-2xl font-semibold ${tone === "danger" && Number(n) > 0 ? "text-danger" : "text-ink"}`}>{n === undefined ? (counts ? "—" : "…") : fmtNum(n as number)}</div>
           </div>
         ))}
       </div>
@@ -161,6 +193,12 @@ export default function Moderation() {
             <option value="published">Опубликованные</option>
             <option value="withdrawn">Отозванные</option>
             <option value="all">Все статусы</option>
+          </select>
+          <select aria-label="Автопроверка" className={selectCls} value={qs.autocheck} onChange={(e) => set({ autocheck: e.target.value })}>
+            <option value="">Автопроверка: любая</option>
+            <option value="stop">Стоп</option>
+            <option value="doubt">Сомнение</option>
+            <option value="clean">Чисто</option>
           </select>
           <div className="flex flex-wrap gap-2">
             <Chip active={qs.assignee === "me"} onClick={() => set({ assignee: qs.assignee === "me" ? "" : "me" })}>
@@ -186,9 +224,9 @@ export default function Moderation() {
         {data && (
           <>
             {data.items.length === 0 ? (
-              <Empty>{status === "pending" && !qs.q && !qs.assignee && !qs.overdue && !qs.export_review ? "Очередь пуста — все заявки проверены" : "Заявок не найдено"}</Empty>
+              <Empty>{status === "pending" && !qs.q && !qs.assignee && !qs.overdue && !qs.export_review && !qs.autocheck ? "Очередь пуста — все заявки проверены" : "Заявок не найдено"}</Empty>
             ) : (
-              <Table head={["Заявка", "Автор", "Статус", "Подана", "Срок", "Исполнитель"]} minWidth={900}>
+              <Table head={["Заявка", "Автопроверка", "Автор", "Статус", "Подана", "Срок", "Исполнитель"]} minWidth={1060}>
                 {data.items.map((it) => (
                   <Row key={it.id} it={it} />
                 ))}
@@ -198,7 +236,7 @@ export default function Moderation() {
           </>
         )}
       </Card>
-      <p className="mt-3 text-xs text-muted">Порядок: сначала просроченные, затем приоритетные, затем по дате подачи.</p>
+      <p className="mt-3 text-xs text-muted">Порядок: сначала просроченные, затем «Стоп» по автопроверке, затем приоритетные, затем по дате подачи. Срок — 3 рабочих дня по производственному календарю РФ.</p>
     </>
   );
 }

@@ -26,6 +26,7 @@ export type Stats = {
   registrations_by_day: { date: string; count: number }[];
   moderation_pending?: number;
   moderation_overdue?: number;
+  moderation_stop?: number;
 };
 
 export type AdminUser = {
@@ -146,9 +147,16 @@ export type QueueItem = {
   export_review: boolean;
   export_class?: ExportClass | null;
   is_update: boolean;
+  /** Шаг 2: итог автопроверки текущей ревизии и коды сработавших проверок */
+  autocheck_level?: AutocheckLevel | null;
+  autocheck_codes?: string[];
+  /** Параметры ЖРД в export_hint: заявка поднята в очереди */
+  lrd_priority?: boolean;
+  /** Рабочих дней до срока по производственному календарю (если сервер прислал) */
+  due_workdays_left?: number | null;
 };
 
-export type QueueCounts = { pending: number; overdue: number; mine: number };
+export type QueueCounts = { pending: number; overdue: number; mine: number; stop?: number };
 export type QueueList = { total: number; items: QueueItem[]; counters: QueueCounts };
 
 export type ReasonRef = { code: string; text: string };
@@ -216,7 +224,53 @@ export type ListingDetail = {
   author_history: AuthorHistoryItem[];
   preview_url: string | null;
   can_decide: boolean;
+  /** Шаг 2 */
+  autocheck_level?: AutocheckLevel | null;
+  checks?: ListingCheck[];
+  similar?: SimilarListing[];
+  due_workdays_left?: number | null;
+  can_recheck?: boolean;
 };
+
+/* ---------- Модерация, шаг 2: автопроверка и словари ---------- */
+
+export type AutocheckLevel = "clean" | "doubt" | "stop";
+
+export type ListingCheck = {
+  code: string;
+  level: AutocheckLevel;
+  message: string;
+  details?: Record<string, unknown> | null;
+  created_at?: string;
+};
+
+export type SimilarListing = {
+  listing_id: string;
+  title: string;
+  author: PersonRef;
+  status: ListingStatus;
+  version: number;
+  preview_url: string | null;
+  /** Совпадение: доля 0..1, «exact» или объект с подробностями */
+  match: "exact" | "shape" | number | string | Record<string, unknown> | null;
+  /** Наибольшее расхождение подписи формы, % (0 для exact) */
+  max_diff_pct?: number | null;
+  revision_id?: string | number;
+  conversation_id?: string;
+};
+
+export type TermDictionary = "prohibited" | "military" | "medical" | "trademark" | "export_lrd";
+
+export type ModerationTerm = {
+  id: string | number;
+  dictionary: TermDictionary;
+  term: string;
+  lang: ListingLang;
+  active: boolean;
+  created_by: PersonRef | string | null;
+  created_at: string;
+};
+export type TermList = { items: ModerationTerm[] } | ModerationTerm[];
 
 export type NoticePreview = { kind: string; lang: ListingLang; title: string; body: string; link: string };
 
