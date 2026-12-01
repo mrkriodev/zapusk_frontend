@@ -15,6 +15,9 @@ import ObjectCard from "./pages/ObjectCard";
 import Jobs from "./pages/Jobs";
 import Members from "./pages/Members";
 import Audit from "./pages/Audit";
+import Moderation from "./pages/Moderation";
+import ModerationCard from "./pages/ModerationCard";
+import Reasons from "./pages/Reasons";
 
 function Guard({ section, children }: { section: Section; children: ReactNode }) {
   const { me } = useSession();
@@ -46,6 +49,9 @@ export default function App() {
           <Route path="jobs" element={<Guard section="jobs"><Jobs /></Guard>} />
           <Route path="members" element={<Guard section="members"><Members /></Guard>} />
           <Route path="audit" element={<Guard section="audit"><Audit /></Guard>} />
+          <Route path="moderation" element={<Guard section="moderation"><Moderation /></Guard>} />
+          <Route path="moderation/:id" element={<Guard section="moderation"><ModerationCard /></Guard>} />
+          <Route path="reasons" element={<Guard section="reasons"><Reasons /></Guard>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

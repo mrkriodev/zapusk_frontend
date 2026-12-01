@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
-  Activity, Banknote, Bot, Boxes, ClipboardList, Factory, Gauge, Lightbulb, ListChecks, LogOut, Menu, ScrollText, ShieldCheck, Store, Users, X, Library,
+  Activity, Banknote, BookText, Bot, Boxes, ClipboardList, Factory, Gauge, Lightbulb, ListChecks, LogOut, Menu, ScrollText, ShieldCheck, Store, Users, X, Library,
 } from "lucide-react";
 import logoMark from "../../../src/assets/logo-mark.png";
 import { api } from "../api";
 import { canAccess, roleLabel, type Section } from "../roles";
 import { session, useSession } from "../session";
+import { useModerationCounts } from "../moderation";
 
 type Item = { to: string; label: string; icon: typeof Users; section: Section; end?: boolean };
 
@@ -15,12 +16,13 @@ const ITEMS: Item[] = [
   { to: "/users", label: "Пользователи", icon: Users, section: "users" },
   { to: "/objects", label: "Объекты", icon: Boxes, section: "objects" },
   { to: "/jobs", label: "Очередь заданий", icon: ListChecks, section: "jobs" },
+  { to: "/moderation", label: "Модерация", icon: Store, section: "moderation" },
+  { to: "/reasons", label: "Причины модерации", icon: BookText, section: "reasons" },
   { to: "/members", label: "Администраторы", icon: ShieldCheck, section: "members" },
   { to: "/audit", label: "Журнал", icon: ScrollText, section: "audit" },
 ];
 
 const SOON: { label: string; icon: typeof Users }[] = [
-  { label: "Модерация Моделплейса", icon: Store },
   { label: "Фабрика", icon: Factory },
   { label: "Экспортный контроль", icon: ClipboardList },
   { label: "Финансы", icon: Banknote },
@@ -41,6 +43,7 @@ async function logout() {
 function Nav({ onNavigate }: { onNavigate?: () => void }) {
   const { me } = useSession();
   const items = ITEMS.filter((i) => canAccess(me?.roles, i.section));
+  const counts = useModerationCounts(canAccess(me?.roles, "moderation"));
   return (
     <nav aria-label="Разделы" className="thin-scroll flex-1 overflow-y-auto px-3 pb-3">
       <ul className="space-y-0.5">
@@ -55,7 +58,16 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
               }
             >
               <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.8} />
-              <span className="truncate">{label}</span>
+              <span className="min-w-0 flex-1 truncate">{label}</span>
+              {to === "/moderation" && counts && counts.pending > 0 && (
+                <span
+                  title={`На проверке: ${counts.pending}${counts.overdue ? `, просрочено: ${counts.overdue}` : ""}`}
+                  aria-label={`На проверке: ${counts.pending}`}
+                  className={`ml-auto shrink-0 rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums ${counts.overdue ? "bg-danger text-white" : "bg-accent text-white"}`}
+                >
+                  {counts.pending}
+                </span>
+              )}
             </NavLink>
           </li>
         ))}

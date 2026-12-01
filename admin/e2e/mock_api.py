@@ -9,6 +9,8 @@ import re
 from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlparse
 
+import mock_moderation
+
 NOW = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
 
 
@@ -20,6 +22,9 @@ def ago(**kw):
     return iso(NOW - timedelta(**kw))
 
 
+MODERATOR = {"user_id": "u-3001", "email": "moderator@zapusk.io", "name": "Павел Никитин", "roles": ["moderator"], "is_bootstrap": False}
+SUPPORT = {"user_id": "u-1004", "email": "support@zapusk.io", "name": "Ольга Кузнецова", "roles": ["support"], "is_bootstrap": False}
+EXPORT = {"user_id": "u-2002", "email": "finance@zapusk.io", "name": "Анна Морозова", "roles": ["finance", "export_control"], "is_bootstrap": False}
 ME = {"user_id": "u-root", "email": "igor@zapusk.io", "name": "Игорь Лоскутов", "roles": ["superadmin"], "is_bootstrap": True}
 
 USERS = [
@@ -54,6 +59,7 @@ MEMBERS = [
     {"user_id": "u-1004", "email": "support@zapusk.io", "name": "Ольга Кузнецова", "roles": ["support"], "is_bootstrap": False, "totp_enabled": True, "added_by_email": "igor@zapusk.io", "created_at": ago(days=20)},
     {"user_id": "u-root2", "email": "cto@zapusk.io", "name": None, "roles": ["superadmin"], "is_bootstrap": True, "totp_enabled": False, "added_by_email": None, "created_at": None},
     {"user_id": "u-2001", "email": "techno@zapusk.io", "name": "Сергей Белов", "roles": ["technologist", "core_engineer"], "is_bootstrap": False, "totp_enabled": False, "added_by_email": "igor@zapusk.io", "created_at": ago(days=2)},
+    {"user_id": "u-3001", "email": "moderator@zapusk.io", "name": "Павел Никитин", "roles": ["moderator"], "is_bootstrap": False, "totp_enabled": True, "added_by_email": "igor@zapusk.io", "created_at": ago(days=5)},
     {"user_id": "u-2002", "email": "finance@zapusk.io", "name": "Анна Морозова", "roles": ["finance", "export_control"], "is_bootstrap": False, "totp_enabled": True, "added_by_email": "igor@zapusk.io", "created_at": ago(days=7)},
 ]
 
@@ -192,7 +198,10 @@ def install_mocks(page, stl_path, me=ME, log=None, total_users=None):
         if path == "/admin/me":
             return ok(route, state["me"])
         if path == "/admin/stats":
-            return ok(route, stats())
+            return ok(route, {**stats(), **mock_moderation.stats_extra(state["me"])})
+        res = mock_moderation.handle(path, method, q, body, state["me"], lambda d, s=200: ok(route, d, s), lambda s, c, msg: err(route, s, c, msg))
+        if res is not None or path.startswith("/admin/moderation"):
+            return res
         if path == "/admin/users":
             items = USERS
             if q.get("status"):

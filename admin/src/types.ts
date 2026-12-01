@@ -24,6 +24,8 @@ export type Stats = {
   jobs: { queued: number; running: number; failed_24h: number; done_24h: number; avg_wait_s_24h: number | null; avg_run_s_24h: number | null };
   fem_runs: { total: number; failed_24h: number };
   registrations_by_day: { date: string; count: number }[];
+  moderation_pending?: number;
+  moderation_overdue?: number;
 };
 
 export type AdminUser = {
@@ -115,3 +117,117 @@ export type AuditItem = {
   ip: string | null;
 };
 export type AuditList = { total: number; items: AuditItem[] };
+
+/* ---------- Модерация Моделплейса (ТЗ 12.10.1, шаг 1) ---------- */
+
+export type ListingStatus = "pending" | "changes_requested" | "rejected" | "published" | "withdrawn" | "unpublished" | "hidden_claim";
+export type ListingLicense = "personal" | "commercial" | "exclusive";
+export type ListingLang = "ru" | "en" | "zh";
+export type Decision = "publish" | "changes" | "reject" | "export_review";
+export type ExportClass = "ordinary" | "controlled" | "lrd" | "forbidden";
+export type FieldKey = "title" | "description" | "license" | "price" | "preview";
+
+export type PersonRef = { user_id: string; email: string; name?: string | null };
+
+export type QueueItem = {
+  id: string;
+  title: string;
+  author: PersonRef;
+  conversation_id: string;
+  conversation_title?: string | null;
+  version: number;
+  status: ListingStatus;
+  priority: boolean;
+  submitted_at: string;
+  due_at: string;
+  overdue: boolean;
+  assignee: PersonRef | null;
+  revision_n: number;
+  export_review: boolean;
+  export_class?: ExportClass | null;
+  is_update: boolean;
+};
+
+export type QueueCounts = { pending: number; overdue: number; mine: number };
+export type QueueList = { total: number; items: QueueItem[]; counters: QueueCounts };
+
+export type ReasonRef = { code: string; text: string };
+
+export type Revision = {
+  id: string;
+  n: number;
+  version: number;
+  geometry_sha256: string | null;
+  title: string;
+  description: string;
+  license: ListingLicense;
+  price_rub: number;
+  lang: ListingLang;
+  params: Record<string, unknown> | null;
+  submitted_at: string;
+  decision: Exclude<Decision, "export_review"> | null;
+  reason_codes: string[];
+  reasons?: ReasonRef[];
+  comment: string | null;
+  field_comments: Partial<Record<FieldKey, string>> | null;
+  decided_by_email?: string | null;
+  decided_at: string | null;
+};
+
+export type DiffField = { field: string; published: unknown; current: unknown };
+export type ListingDiff = { has_published: boolean; geometry_changed: boolean; fields: DiffField[] };
+
+export type LastDecision = {
+  decision: Decision;
+  reasons: ReasonRef[];
+  comment: string | null;
+  field_comments: Partial<Record<FieldKey, string>> | null;
+  decided_at: string;
+};
+
+export type AuthorHistoryItem = {
+  id: string;
+  conversation_id: string;
+  title: string;
+  status: ListingStatus;
+  submitted_at: string;
+  last_decision: LastDecision | null;
+};
+
+export type ListingDetail = {
+  id: string;
+  conversation_id: string;
+  conversation_title?: string | null;
+  status: ListingStatus;
+  priority: boolean;
+  submitted_at: string;
+  due_at: string;
+  overdue: boolean;
+  assignee: PersonRef | null;
+  assigned_at: string | null;
+  export_review: boolean;
+  export_class: ExportClass | null;
+  author: PersonRef;
+  current: Revision;
+  published: Revision | null;
+  revisions: Revision[];
+  diff: ListingDiff | null;
+  last_decision: LastDecision | null;
+  author_history: AuthorHistoryItem[];
+  preview_url: string | null;
+  can_decide: boolean;
+};
+
+export type NoticePreview = { kind: string; lang: ListingLang; title: string; body: string; link: string };
+
+export type ModerationReason = {
+  code: string;
+  kind: "changes" | "reject" | "both";
+  text_ru: string;
+  text_en: string;
+  text_zh: string;
+  rule_ref: string | null;
+  active: boolean;
+  sort: number;
+};
+export type ReasonList = { items: ModerationReason[] };
