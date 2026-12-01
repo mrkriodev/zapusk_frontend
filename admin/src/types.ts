@@ -127,6 +127,8 @@ export type AuditItem = {
   reason: string | null;
   details: unknown;
   ip: string | null;
+  /** session | api_token — действие по служебному токену */
+  via?: string | null;
 };
 export type AuditList = { total: number; items: AuditItem[] };
 
