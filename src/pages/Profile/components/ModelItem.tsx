@@ -1,4 +1,5 @@
-import { ArrowUpRight, Download, Factory, PenLine, Rotate3d, Store, Trash2, Undo2 } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ArrowUpRight, Download, ExternalLink, Factory, PenLine, Rotate3d, Store, Trash2, Undo2 } from "lucide-react";
 import ModelThumbnail from "../../../viewer/ModelThumbnail";
 import ListingStatus, { ListingStatusBadge } from "./ListingStatus";
 import type { ModelItemProps } from "../../../types/UITypes/profileTypes";
@@ -93,6 +94,13 @@ export default function ModelItem({ model, isDownloading, listing, listingBusy, 
           <Store className="h-4 w-4" strokeWidth={1.7} />
           {t("Разместить в Моделплейсе")}
         </button>
+      )}
+
+      {active?.published && (
+        <Link to={`/modelplace/${encodeURIComponent(active.id)}`} aria-label={t("Открыть «{title}» в Моделплейсе", { title })} className={secondary}>
+          <ExternalLink className="h-4 w-4" strokeWidth={1.7} />
+          {t("Открыть в Моделплейсе")}
+        </Link>
       )}
 
       {active && canResubmit(active) && (

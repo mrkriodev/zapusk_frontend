@@ -1,10 +1,12 @@
+import type { ListingCatalogFields } from "./ModelplaceTypes";
+
 // Моделплейс: заявки на размещение и уведомления автора (ТЗ 6.68, 12.10.1; moderation-api-contract.md)
 
 export type ListingStatus = "pending" | "changes_requested" | "rejected" | "published" | "withdrawn" | "unpublished" | "hidden_claim";
 export type ListingLicense = "personal" | "commercial" | "exclusive";
 export type ListingLang = "ru" | "en" | "zh";
 export type ListingDecision = "publish" | "changes" | "reject";
-export type ListingFieldKey = "title" | "description" | "license" | "price" | "preview";
+export type ListingFieldKey = "title" | "description" | "license" | "price" | "preview" | "category" | "summary" | "tags" | "tech_specs" | "distribution";
 
 export type ListingRevision = {
   id: string;
@@ -20,7 +22,7 @@ export type ListingRevision = {
   decision: ListingDecision | null;
   decided_at: string | null;
   withdrawn_at?: string | null;
-};
+} & Partial<ListingCatalogFields>;
 
 export type ListingLastDecision = {
   decision: ListingDecision | "export_review";
@@ -49,12 +51,12 @@ export type ListingFields = {
   license: ListingLicense;
   price_rub: number;
   lang: ListingLang;
-};
+} & Partial<ListingCatalogFields>;
 
 export type CreateListingArgs = ListingFields & { conversation_id: string; version: number };
 export type UpdateListingArgs = ListingFields & { id: string; version?: number };
 
-export type NotificationKind = "listing.published" | "listing.changes" | "listing.rejected";
+export type NotificationKind = "listing.published" | "listing.changes" | "listing.rejected" | "listing.unpublished" | "purchase_request";
 
 export type AppNotification = {
   id: string;

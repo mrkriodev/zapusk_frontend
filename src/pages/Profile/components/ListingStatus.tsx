@@ -9,6 +9,11 @@ const FIELD: Record<ListingFieldKey, string> = {
   license: "Лицензия",
   price: "Цена",
   preview: "Превью",
+  category: "Категория",
+  summary: "Краткое описание",
+  tags: "Теги",
+  tech_specs: "Характеристики",
+  distribution: "Условия распространения",
 };
 
 type Tone = "warning" | "success" | "danger" | "neutral";

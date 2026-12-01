@@ -50,7 +50,7 @@ export default function SidebarRail({ onExpand, onNewChat }: { onExpand: () => v
         )}
         {items.map(({ path, label, icon: Icon }) => (
           <RailTooltip key={path} label={t(label)}>
-            <NavLink to={path} end aria-label={t(label)} className={railNav}>
+            <NavLink to={path} end={path === "/" || accountMode} aria-label={t(label)} className={railNav}>
               <Icon className="h-[18px] w-[18px]" strokeWidth={1.6} />
             </NavLink>
           </RailTooltip>
