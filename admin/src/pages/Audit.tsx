@@ -26,6 +26,7 @@ const ACTIONS: Record<string, string> = {
   "user.sessions.delete": "Завершение сессий",
   "conversation.view": "Просмотр объекта",
   "model.download": "Скачивание модели",
+  "model.view": "3D-просмотр модели",
   "member.add": "Добавление администратора",
   "member.update": "Изменение ролей",
   "member.remove": "Удаление администратора",

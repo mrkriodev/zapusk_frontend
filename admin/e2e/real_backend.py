@@ -190,9 +190,25 @@ with sync_playwright() as p:
     expect(page.get_by_text("Габариты:")).to_be_visible(timeout=20000)
     page.wait_for_timeout(800)
     page.screenshot(path=str(OUT / "e2e_03_object_3d.png"), full_page=True)
+    admin_token = page.evaluate("sessionStorage.getItem('zapusk.admin.token')")
+
+    def audit_count(action):
+        st, body = call("GET", f"/admin/audit?action={action}&target={cid}&limit=100", token=admin_token)
+        assert st == 200, (st, body)
+        return body["total"]
+
+    views, downloads = audit_count("model.view"), audit_count("model.download")
+    print("after open: model.view", views, "model.download", downloads)
+    check(views >= 1, f"3D-просмотр не записал model.view ({views})")
+    check(downloads == 0, f"3D-просмотр записал model.download ({downloads})")
     with page.expect_download() as dl:
         page.get_by_role("button", name="Скачать STL").click()
     print("download:", dl.value.suggested_filename)
+    page.wait_for_timeout(500)
+    v2, d2 = audit_count("model.view"), audit_count("model.download")
+    print("after click: model.view", v2, "model.download", d2)
+    check(d2 == 1, f"скачивание: model.download = {d2}, ожидалось 1")
+    check(v2 == views, f"скачивание добавило model.view ({views} → {v2})")
 
     # Очередь: фильтр по роду
     page.get_by_role("link", name="Очередь заданий").click()
@@ -220,7 +236,7 @@ with sync_playwright() as p:
 
     # Журнал
     page.get_by_role("link", name="Журнал").click()
-    for action in ["Блокировка пользователя", "Разблокировка пользователя", "Добавление администратора", "Просмотр объекта", "Скачивание модели", "Вход"]:
+    for action in ["Блокировка пользователя", "Разблокировка пользователя", "Добавление администратора", "Просмотр объекта", "3D-просмотр модели", "Скачивание модели", "Вход"]:
         expect(page.get_by_text(action, exact=True).first).to_be_visible()
     page.wait_for_timeout(500)  # дождаться анимации подсветки пункта меню
     page.screenshot(path=str(OUT / "e2e_04_audit.png"))

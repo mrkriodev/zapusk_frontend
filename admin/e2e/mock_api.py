@@ -60,6 +60,7 @@ MEMBERS = [
 AUDIT = [
     {"id": 1290, "at": ago(minutes=2), "actor_email": "igor@zapusk.io", "action": "conversation.view", "target_type": "conversation", "target_id": "c-7f3a9e21-chamber", "reason": None, "details": None, "ip": "185.12.44.7"},
     {"id": 1289, "at": ago(minutes=9), "actor_email": "support@zapusk.io", "action": "user.block", "target_type": "user", "target_id": "u-1003", "reason": "Массовая генерация спам-объектов, обращение №4512", "details": {"sessions_deleted": 3}, "ip": "91.204.11.2"},
+    {"id": 1289, "at": ago(minutes=32), "actor_email": "igor@zapusk.io", "action": "model.view", "target_type": "conversation", "target_id": "c-7f3a9e21-chamber", "reason": None, "details": {"format": "stl", "version": 3}, "ip": "185.12.44.7"},
     {"id": 1288, "at": ago(minutes=31), "actor_email": "igor@zapusk.io", "action": "model.download", "target_type": "cad_version", "target_id": "c-7f3a9e21-chamber/v3", "reason": None, "details": {"format": "stl", "bytes": 102484}, "ip": "185.12.44.7"},
     {"id": 1287, "at": ago(hours=1), "actor_email": "igor@zapusk.io", "action": "member.add", "target_type": "user", "target_id": "u-2001", "reason": None, "details": {"roles": ["technologist", "core_engineer"]}, "ip": "185.12.44.7"},
     {"id": 1286, "at": ago(hours=2), "actor_email": "unknown@evil.example", "action": "auth.login_failed", "target_type": None, "target_id": None, "reason": None, "details": {"reason": "not_admin"}, "ip": "45.155.205.99"},

@@ -63,7 +63,7 @@ function VersionPanel({ v, title }: { v: Version; title: string }) {
     <div className="space-y-4">
       {stl ? (
         <Suspense fallback={<Spinner label="Загрузка просмотрщика…" />}>
-          <StlPreview path={stl} label={`3D-просмотр модели v${v.version}`} />
+          <StlPreview path={`${stl}${stl.includes("?") ? "&" : "?"}purpose=preview`} label={`3D-просмотр модели v${v.version}`} />
         </Suspense>
       ) : (
         <div className="rounded-xl border border-dashed border-line-strong px-4 py-10 text-center text-sm text-muted">Для этой версии нет STL-файла</div>

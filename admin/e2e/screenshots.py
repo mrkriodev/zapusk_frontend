@@ -107,13 +107,17 @@ with sync_playwright() as p:
     page.goto(BASE + "/objects")
     expect(page.get_by_text("Сопло Лаваля для стенда")).to_be_visible()
     shot(page, "07_objects")
+    stl_requests: list[str] = []
+    page.on("request", lambda r: "/stl" in r.url and stl_requests.append(r.url.split("/versions/")[-1]))
     page.get_by_role("link", name="Камера сгорания ЖРД 2 кН, регенеративное охлаждение").click()
     expect(page.get_by_text("Габариты:")).to_be_visible(timeout=15000)
+    assert stl_requests and all(u.endswith("?purpose=preview") for u in stl_requests), stl_requests
     page.wait_for_timeout(800)
     shot(page, "08_object_card_3d")
     with page.expect_download() as dl:
         page.get_by_role("button", name="Скачать STL").click()
     assert dl.value.suggested_filename == "chamber_v3.stl", dl.value.suggested_filename
+    assert stl_requests[-1].endswith("/stl"), stl_requests  # скачивание — без purpose
 
     # 5. Очередь
     page.goto(BASE + "/jobs")
