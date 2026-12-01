@@ -34,11 +34,25 @@ const ACTIONS: Record<string, string> = {
 
 function Details({ value }: { value: unknown }) {
   if (value === null || value === undefined || (typeof value === "object" && !Object.keys(value as object).length)) return <span className="text-subtle">—</span>;
-  const text = typeof value === "string" ? value : JSON.stringify(value);
+  const full = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+  if (typeof value !== "object" || Array.isArray(value)) {
+    return (
+      <code className="line-clamp-2 block max-w-[220px] break-all font-mono text-[11.5px] text-ink-2" title={full}>
+        {typeof value === "string" ? value : JSON.stringify(value)}
+      </code>
+    );
+  }
+  const entries = Object.entries(value as Record<string, unknown>);
   return (
-    <code className="line-clamp-2 block max-w-[200px] break-all font-mono text-[11.5px] text-ink-2" title={typeof value === "string" ? value : JSON.stringify(value, null, 2)}>
-      {text}
-    </code>
+    <dl className="max-w-[190px] space-y-0.5 font-mono text-[11.5px] leading-snug" title={full}>
+      {entries.slice(0, 4).map(([k, v]) => (
+        <div key={k} className="flex min-w-0 gap-1">
+          <dt className="shrink-0 text-subtle">{k}:</dt>
+          <dd className="min-w-0 truncate text-ink-2">{typeof v === "string" ? v : JSON.stringify(v)}</dd>
+        </div>
+      ))}
+      {entries.length > 4 && <div className="text-subtle">… ещё {entries.length - 4}</div>}
+    </dl>
   );
 }
 
@@ -66,20 +80,27 @@ export default function Audit() {
             {data.items.length === 0 ? (
               <Empty>Записей нет</Empty>
             ) : (
-              <Table head={["Время", "Кто", "Действие", "Объект", "Причина", "Детали", "IP"]} minWidth={1000}>
+              <Table head={["Время · IP", "Кто", "Действие", "Объект", "Причина", "Детали"]} minWidth={1000}>
                 {data.items.map((a) => (
                   <tr key={a.id} className="hover:bg-panel">
-                    <td className={`${td} tabular whitespace-nowrap text-ink-2`}>{fmtDateTime(a.at)}</td>
+                    <td className={`${td} tabular whitespace-nowrap text-ink-2`}>
+                      {fmtDateTime(a.at)}
+                      {a.ip && <div className="font-mono text-[11px] text-muted" title="IP-адрес">{a.ip}</div>}
+                    </td>
                     <td className={`${td} whitespace-nowrap`}>{a.actor_email || <span className="text-muted">—</span>}</td>
                     <td className={td}>
                       <div className="whitespace-nowrap">{ACTIONS[a.action] ?? a.action}</div>
                       {ACTIONS[a.action] && <div className="font-mono text-[11px] text-muted">{a.action}</div>}
                     </td>
-                    <td className={`${td} max-w-[180px]`}>
+                    <td className={`${td} whitespace-nowrap`}>
                       {a.target_type || a.target_id ? (
                         <>
                           <div className="text-xs text-muted">{a.target_type}</div>
-                          <div className="break-all font-mono text-xs">{a.target_id}</div>
+                          {a.target_id && (
+                            <button type="button" className="font-mono text-xs text-ink hover:text-accent hover:underline" title={`${a.target_id} — показать все записи по объекту`} onClick={() => set({ target: a.target_id ?? "", offset: "" })}>
+                              {a.target_id.length > 13 ? `${a.target_id.slice(0, 8)}…` : a.target_id}
+                            </button>
+                          )}
                         </>
                       ) : (
                         <span className="text-subtle">—</span>
@@ -87,7 +108,6 @@ export default function Audit() {
                     </td>
                     <td className={`${td} max-w-[200px] break-words`}>{a.reason || <span className="text-subtle">—</span>}</td>
                     <td className={td}><Details value={a.details} /></td>
-                    <td className={`${td} whitespace-nowrap font-mono text-xs text-ink-2`}>{a.ip || "—"}</td>
                   </tr>
                 ))}
               </Table>

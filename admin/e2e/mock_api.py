@@ -46,7 +46,7 @@ JOBS = [
     {"id": "j-2b3c4d5e6f7a", "conversation_id": "c-7f3a9e21-chamber", "kind": "fem", "status": "done", "created_at": ago(minutes=50), "started_at": ago(minutes=49), "finished_at": ago(minutes=41), "wait_s": 12.0, "run_s": 486.0, "error": None},
     {"id": "j-3c4d5e6f7a8b", "conversation_id": "c-21bd44aa-nozzle", "kind": "cad", "status": "error", "created_at": ago(hours=2), "started_at": ago(hours=2), "finished_at": ago(hours=2), "wait_s": 3.1, "run_s": 27.4, "error": "CadQuery: StdFail_NotDone — не удалось построить оболочку (толщина стенки 0,2 мм меньше минимальной)"},
     {"id": "j-4d5e6f7a8b9c", "conversation_id": "c-7f3a9e21-chamber", "kind": "cad", "status": "done", "created_at": ago(hours=3), "started_at": ago(hours=3), "finished_at": ago(hours=3), "wait_s": 2.4, "run_s": 38.9, "error": None},
-    {"id": "j-5e6f7a8b9c0d", "conversation_id": "c-7f3a9e21-chamber", "kind": "render", "status": "done", "created_at": ago(hours=3), "started_at": ago(hours=3), "finished_at": ago(hours=3), "wait_s": 0.6, "run_s": 4.2, "error": None},
+    {"id": "j-5e6f7a8b9c0d", "conversation_id": "c-7f3a9e21-chamber", "kind": "fem", "status": "done", "created_at": ago(hours=3), "started_at": ago(hours=3), "finished_at": ago(hours=3), "wait_s": 0.6, "run_s": 4.2, "error": None},
 ]
 
 MEMBERS = [

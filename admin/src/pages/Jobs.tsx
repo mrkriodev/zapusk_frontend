@@ -13,7 +13,11 @@ import { Button, Card, Empty, ErrorBox, PageHeader, Pagination, Spinner, StatusB
 
 const LIMIT = 50;
 const REFRESH_MS = 10_000;
-const KINDS = ["cad", "fem", "render", "export"];
+// Роды заданий в бэкенде: cad — генерация геометрии, fem — прочностной расчёт
+const KINDS: [string, string][] = [
+  ["cad", "CAD-генерация"],
+  ["fem", "FEM-расчёт"],
+];
 
 const timeFmt = new Intl.DateTimeFormat("ru-RU", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
@@ -32,8 +36,6 @@ export default function Jobs() {
     }, REFRESH_MS);
     return () => clearInterval(t);
   }, [auto, reload]);
-
-  const kinds = Array.from(new Set([...KINDS, ...(data?.items.map((j) => j.kind) ?? []), ...(qs.kind ? [qs.kind] : [])]));
 
   return (
     <>
@@ -63,9 +65,9 @@ export default function Jobs() {
           </select>
           <select aria-label="Тип" className={selectCls} value={qs.kind} onChange={(e) => set({ kind: e.target.value })}>
             <option value="">Все типы</option>
-            {kinds.map((k) => (
+            {KINDS.map(([k, label]) => (
               <option key={k} value={k}>
-                {k}
+                {label}
               </option>
             ))}
           </select>

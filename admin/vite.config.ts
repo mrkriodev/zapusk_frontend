@@ -7,6 +7,12 @@ import tailwindcss from '@tailwindcss/vite'
 // Сборка: npm run build:admin → admin/dist
 const root = fileURLToPath(new URL('.', import.meta.url))
 
+// Локальная разработка с настоящим API: /api → <ADMIN_API_PROXY>/v1 (как nginx на admin.zapusk.io)
+const apiTarget = process.env.ADMIN_API_PROXY || 'http://localhost:8089'
+const proxy = {
+  '/api': { target: apiTarget, changeOrigin: true, rewrite: (p: string) => p.replace(/^\/api/, '/v1') },
+}
+
 export default defineConfig({
   root,
   base: '/',
@@ -20,6 +26,6 @@ export default defineConfig({
     // three.js в чанке 3D-просмотра (грузится лениво)
     chunkSizeWarningLimit: 700,
   },
-  server: { port: 5174 },
-  preview: { port: 4174 },
+  server: { port: 5174, proxy },
+  preview: { port: 4174, proxy },
 })

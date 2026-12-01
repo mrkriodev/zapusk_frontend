@@ -40,3 +40,22 @@ python3 admin/e2e/screenshots.py /path/to/out   # сценарии + скрин�
 ```
 
 Моки — `admin/e2e/mock_api.py` (вход: пароль `secret`, код `123456`; почта, начинающаяся с `new`, — первичная настройка 2FA).
+
+## Сквозная проверка на настоящем бэкенде
+
+`vite` (dev и preview) проксирует `/api/*` → `${ADMIN_API_PROXY:-http://localhost:8089}/v1/*`.
+
+1. Поднять API из репозитория бэкенда (ветка `feature/admin`) на отдельной базе, например:
+   ```bash
+   createdb rocket_admin_e2e
+   ROCKET_DATABASE_URL=postgresql+asyncpg://rocket:rocket_dev@localhost:5432/rocket_admin_e2e \
+   ROCKET_ADMIN_EMAILS=root-e2e@zapusk.io ROCKET_OUTPUT_ROOT=/tmp/e2e_output \
+   uvicorn api.main:app --port 8089
+   ```
+2. `npm run build:admin && npx vite preview -c admin/vite.config.ts --port 4174 --strictPort`
+3. `python3 admin/e2e/real_backend.py <папка_для_скриншотов> [postgresql://…/rocket_admin_e2e]`
+
+Скрипт регистрирует пользователей через `/v1/auth/register`, создаёт объект с CAD-версией (через psql),
+проходит вход с TOTP, блокировку/разблокировку, добавление администратора с ролью «Поддержка»,
+проверяет меню и права поддержки и записи журнала. Секреты TOTP хранятся в
+`/tmp/admin_e2e_totp_secrets.json`, поэтому скрипт можно запускать повторно на той же базе.
