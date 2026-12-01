@@ -1,0 +1,5 @@
+/* Те же дизайн-токены, шрифты и цвета, что у основного сайта */
+@import "../../src/index.css";
+@source "./";
+
+.tabular { font-variant-numeric: tabular-nums; }
