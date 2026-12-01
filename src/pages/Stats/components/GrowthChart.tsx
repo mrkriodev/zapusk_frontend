@@ -1,0 +1,138 @@
+import { useEffect, useRef, useState } from 'react';
+import { getLocale } from '../../../i18n/i18n';
+
+export type GrowthPoint = { day: string; value: number | null };
+
+function useWidth<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, width] as const;
+}
+
+const shortDay = (day: string) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString(getLocale(), { day: '2-digit', month: '2-digit', timeZone: 'UTC' });
+
+/** Линия по дням: пропуски (null) не соединяются, подписи дат не накладываются. */
+export default function GrowthChart({
+  data,
+  label,
+  format,
+  color = 'var(--color-accent)',
+  height = 180,
+}: {
+  data: GrowthPoint[];
+  label: string;
+  format: (v: number) => string;
+  color?: string;
+  height?: number;
+}) {
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const [hover, setHover] = useState<number | null>(null);
+  const vals = data.map((d) => d.value).filter((v): v is number => v != null);
+  const padR = 12;
+  const padT = 10;
+  const padB = 26;
+  const w = Math.max(width, 200);
+  const innerH = height - padT - padB;
+  let min = vals.length ? Math.min(...vals) : 0;
+  let max = vals.length ? Math.max(...vals) : 1;
+  if (min === max) {
+    const d = Math.abs(min) * 0.05 || 1;
+    min -= d;
+    max += d;
+  } else {
+    const d = (max - min) * 0.08;
+    min -= d;
+    max += d;
+  }
+  let ticks = [0, 0.5, 1].map((k) => min + (max - min) * k);
+  // Почти ровный ряд: подписи совпадают после округления — оставляем одну, по центру
+  if (new Set(ticks.map((t) => format(t))).size < ticks.length) ticks = [(min + max) / 2];
+  // Ширина левой оси — по самой длинной подписи (≈6,5 px на символ при 11 px)
+  const padL = Math.max(36, Math.ceil(Math.max(...ticks.map((t) => format(t).length)) * 6.5) + 12);
+  const n = data.length;
+  const innerW = w - padL - padR;
+  const x = (i: number) => padL + (n <= 1 ? innerW / 2 : (i / (n - 1)) * innerW);
+  const y = (v: number) => padT + innerH - ((v - min) / (max - min)) * innerH;
+
+  // Отрезки без пропусков
+  const segs: string[] = [];
+  let cur = '';
+  data.forEach((d, i) => {
+    if (d.value == null) {
+      if (cur) segs.push(cur);
+      cur = '';
+      return;
+    }
+    cur += `${cur ? 'L' : 'M'}${x(i).toFixed(1)},${y(d.value).toFixed(1)}`;
+  });
+  if (cur) segs.push(cur);
+  const single = data.map((d, i) => ({ d, i })).filter(({ d }) => d.value != null);
+
+  const labelEvery = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(innerW / 64))));
+  const h = hover != null ? data[hover] : null;
+
+  return (
+    <div ref={ref} className="relative w-full">
+      {width > 0 && (
+        <svg
+          role="img"
+          aria-label={label}
+          width={w}
+          height={height}
+          className="block"
+          onMouseLeave={() => setHover(null)}
+          onMouseMove={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            const i = Math.round(((e.clientX - r.left - padL) / Math.max(1, innerW)) * (n - 1));
+            setHover(i >= 0 && i < n ? i : null);
+          }}
+        >
+          {ticks.map((t) => (
+            <g key={t}>
+              <line x1={padL} x2={w - padR} y1={y(t)} y2={y(t)} stroke="var(--color-line)" />
+              <text x={padL - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="var(--color-muted)">
+                {format(t)}
+              </text>
+            </g>
+          ))}
+          {data.map((d, i) =>
+            i % labelEvery === 0 || i === n - 1 ? (
+              i === n - 1 || n - 1 - i >= labelEvery * 0.6 ? (
+                <text key={d.day} x={x(i)} y={height - 8} textAnchor={i === n - 1 ? 'end' : i === 0 ? 'start' : 'middle'} fontSize="11" fill="var(--color-muted)">
+                  {shortDay(d.day)}
+                </text>
+              ) : null
+            ) : null,
+          )}
+          {segs.map((p) => (
+            <path key={p} d={p} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+          ))}
+          {single.length <= 3 && single.map(({ d, i }) => <circle key={d.day} cx={x(i)} cy={y(d.value as number)} r="3.5" fill={color} />)}
+          {h && h.value != null && hover != null && (
+            <>
+              <line x1={x(hover)} x2={x(hover)} y1={padT} y2={padT + innerH} stroke="var(--color-line-strong)" strokeDasharray="3 3" />
+              <circle cx={x(hover)} cy={y(h.value)} r="4" fill={color} stroke="var(--color-card)" strokeWidth="2" />
+            </>
+          )}
+        </svg>
+      )}
+      {h && h.value != null && hover != null && (
+        <div
+          className="pointer-events-none absolute top-0 rounded-lg bg-card px-2.5 py-1.5 text-xs shadow-[0_6px_20px_rgb(0_0_0/0.12)] ring-1 ring-line"
+          style={{ left: Math.min(Math.max(0, x(hover) - 60), w - 130) }}
+        >
+          <div className="text-muted">{shortDay(h.day)}</div>
+          <div className="font-medium tabular-nums text-ink">{format(h.value)}</div>
+        </div>
+      )}
+    </div>
+  );
+}

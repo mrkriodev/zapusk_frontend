@@ -141,6 +141,43 @@ def localize_idea_notification(n, lang):
     return {**n, "title": title, "body": body}
 
 
+def knowledge_stats(status="ok"):
+    """Ответ GET /knowledge/stats в формате бэкенда (knowledge-admin-api-shapes.json)."""
+    import random
+    from datetime import date, timedelta
+    rnd = random.Random(5)
+    coll = [("general", "Общие сведения", 270483, 108700, 172), ("structural", "Прочность", 173167, 58120, 214),
+            ("thermodynamics", "Термодинамика", 147765, 64503, 231), ("hydraulics", "Гидравлика", 86440, 48500, 223),
+            ("geometry", "Геометрия", 12152, 6318, 208)]
+    total = sum(c[2] for c in coll)
+    series, pts = [], total - 9000
+    for i in range(90):
+        d = date(2026, 12, 1) - timedelta(days=89 - i)
+        if i in (40, 62, 81, 84, 88):
+            pts += {40: 2100, 62: 1700, 81: 3160, 84: 2210, 88: 1284}[i]
+        has_eval = i >= 6
+        series.append({"day": d.isoformat(), "points_total": pts,
+                       "hit_at_k": round(0.70 + i * 0.0007 + rnd.uniform(-0.006, 0.006), 3) if has_eval else None,
+                       "mrr": round(0.52 + i * 0.0005, 3) if has_eval else None})
+    series[-1]["points_total"] = total
+    return {
+        "updated_at": "2026-12-01T09:55:00Z",
+        "points_total": total,
+        "latex_chunks": sum(c[3] for c in coll),
+        "collections": [{"key": k, "name_ru": n, "points": p, "latex": l, "sources": s} for k, n, p, l, s in coll],
+        "sources_total": 284,
+        "sources_added_30d": 5,
+        "recent_public_sources": [
+            {"title": "Теплообмен в каналах охлаждения ЖРД с аддитивной структурой стенки", "year": 2024, "domain": "thermodynamics", "activated_at": "2026-11-29T09:00:00Z"},
+            {"title": "NASA SP-125: Design of Liquid Propellant Rocket Engines", "year": 1967, "domain": "general", "activated_at": "2026-11-22T09:00:00Z"},
+            {"title": "ГОСТ Р 57558-2017 Аддитивные технологические процессы", "year": 2017, "domain": "general", "activated_at": "2026-11-19T09:00:00Z"},
+            {"title": "Гидравлические потери в каналах сложной формы", "year": 2021, "domain": "hydraulics", "activated_at": "2026-10-31T09:00:00Z"},
+        ],
+        "quality": {"hit_at_k": series[-1]["hit_at_k"], "mrr": series[-1]["mrr"], "top_k": 5, "measured_at": "2026-12-01T03:10:00Z", "series": series},
+        "status": status,
+    }
+
+
 class SiteMock:
     def __init__(self, stl_path, listings=None, notifications=None, ideas=None):
         self.stl = open(stl_path, "rb").read()
@@ -153,6 +190,8 @@ class SiteMock:
         self.ideas = [] if ideas is None else ideas
         self.ideas_today = 0
         self.idea_posts = []
+        # Публичная статистика ядра знаний: None — сервер отвечает 503 (проверка запасного варианта)
+        self.knowledge_stats = knowledge_stats()
 
     def convs(self):
         return [{"id": cid, "user_id": USER["id"], "title": t, "current_version": v, "message_count": 6, "created_at": ago(days=10 + i), "updated_at": ago(hours=2 + i * 7)} for i, (cid, t, v) in enumerate(CONVS)]
@@ -194,6 +233,11 @@ class SiteMock:
             if (q.get("format") or [""])[0] == "stl":
                 return route.fulfill(status=200, body=self.stl, headers={"Content-Type": "model/stl"})
             return self.ok(route, {})
+
+        if path == "/knowledge/stats":
+            if self.knowledge_stats is None:
+                return self.err(route, 503, "knowledge_unavailable", "Сервис ядра знаний недоступен")
+            return self.ok(route, self.knowledge_stats)
 
         if path.startswith("/ideas"):
             if not authed:

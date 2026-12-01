@@ -22,6 +22,7 @@ const ITEMS: Item[] = [
   { to: "/terms", label: "Словари автопроверки", icon: SpellCheck, section: "terms" },
   { to: "/ideas", label: "Идеи", icon: Lightbulb, section: "ideas" },
   { to: "/idea-templates", label: "Шаблоны ответов", icon: MessageSquareText, section: "idea_templates" },
+  { to: "/knowledge", label: "Ядро знаний", icon: Library, section: "knowledge" },
   { to: "/members", label: "Администраторы", icon: ShieldCheck, section: "members" },
   { to: "/audit", label: "Журнал", icon: ScrollText, section: "audit" },
 ];
@@ -31,7 +32,6 @@ const SOON: { label: string; icon: typeof Users }[] = [
   { label: "Экспортный контроль", icon: ClipboardList },
   { label: "Финансы", icon: Banknote },
   { label: "ИИ-агенты", icon: Bot },
-  { label: "Ядро знаний", icon: Library },
 ];
 
 async function logout() {
