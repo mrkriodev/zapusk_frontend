@@ -1,6 +1,7 @@
 import { Download, FileText, Package, Rotate3d, X } from "lucide-react";
 import type { CadModel, CadModalListProps } from "../../../../../types/UITypes/creatingTypes";
 import { t, getLocale } from "../../../../../i18n/i18n";
+import ModelThumbnail from "../../../../../viewer/ModelThumbnail";
 
 const downloadModel = (model: CadModalListProps["models"][number], format: "stl" | "step" | "model_params"): CadModel => ({
   id: `${model.id}-${format}`,
@@ -26,7 +27,9 @@ export default function CadModalList({ models, isLoading, isDownloadingId, onDow
           {isLoading && <div className="px-2 py-3 text-sm text-muted">{t("Загрузка моделей...")}</div>}
           {!isLoading && models.length === 0 && <div className="px-2 py-3 text-sm text-muted">{t("У этого чата пока нет CAD-файлов")}</div>}
           {!isLoading && models.map((model) => (
-            <section key={model.id} className="rounded-xl bg-panel p-3">
+            <section key={model.id} className="flex gap-3 rounded-xl bg-panel p-3">
+              {model.hasStl && <button type="button" onClick={() => onView(model)} aria-label={t("Просмотр 3D: версия {version}", { version: model.version })} title={t("Просмотр 3D")} className="group h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-[radial-gradient(circle_at_50%_40%,var(--color-card),var(--color-panel-3))] ring-1 ring-line/60 hover:ring-accent [&_svg]:h-7 [&_svg]:w-7 [&_img]:p-1"><ModelThumbnail conversationId={model.conversationId} version={model.version} title={t("Версия {version}", { version: model.version })} /></button>}
+              <div className="min-w-0 flex-1">
               <div className="mb-2 flex items-baseline justify-between gap-2"><span className="text-sm font-medium text-ink">{t("Версия {version}", { version: model.version })}</span><span className="text-xs text-muted">{new Date(model.createdAt).toLocaleString(getLocale())}</span></div>
               <div className="flex flex-wrap gap-1.5">
                 <button type="button" onClick={() => onReport(model)} className={`${btn} bg-card text-ink ring-1 ring-line hover:bg-panel-2`}><FileText className="h-3 w-3" />{t("Отчёт")}</button>
@@ -34,6 +37,7 @@ export default function CadModalList({ models, isLoading, isDownloadingId, onDow
                 {model.hasStl && <button type="button" onClick={() => onDownload(downloadModel(model, "stl"))} disabled={isDownloadingId === `${model.id}-stl`} className={`${btn} bg-accent text-white hover:bg-accent-hover`}><Download className="h-3 w-3" />STL</button>}
                 {model.hasStep && <button type="button" onClick={() => onDownload(downloadModel(model, "step"))} disabled={isDownloadingId === `${model.id}-step`} className={`${btn} bg-accent text-white hover:bg-accent-hover`}><Download className="h-3 w-3" />STEP</button>}
                 {model.hasModelParams && <button type="button" onClick={() => onDownload(downloadModel(model, "model_params"))} disabled={isDownloadingId === `${model.id}-model_params`} className={`${btn} bg-panel-3 text-ink hover:bg-line-strong`}><Download className="h-3 w-3" />JSON</button>}
+              </div>
               </div>
             </section>
           ))}
