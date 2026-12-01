@@ -1,0 +1,194 @@
+"""Мок API основного сайта для Playwright: объекты, вход, заявки в Моделплейс и уведомления.
+
+    from site_mock_api import SiteMock
+    mock = SiteMock(stl_path="/tmp/test_chamber.stl")
+    mock.install(page)
+
+Перехватывает запросы на https://zapusk.io/api/** (база API по умолчанию в сборке) и /api/**.
+"""
+import json
+import re
+from datetime import datetime, timedelta, timezone
+from urllib.parse import parse_qs, urlparse
+
+NOW = datetime.now(timezone.utc).replace(microsecond=0)
+
+
+def iso(dt):
+    return dt.isoformat().replace("+00:00", "Z")
+
+
+def ago(**kw):
+    return iso(NOW - timedelta(**kw))
+
+
+USER = {"id": "u-1001", "email": "a.smirnov@rocketlab.ru", "name": "Алексей Смирнов", "created_at": ago(days=41), "last_login_at": ago(hours=2)}
+
+CONVS = [
+    ("c-chamber", "Камера сгорания ЖРД 2 кН", 3),
+    ("c-nozzle", "Сопло Лаваля 1:8", 1),
+    ("c-bracket", "Кронштейн маховика", 4),
+    ("c-cube", "Калибровочный куб", 1),
+    ("c-copy", "Корпус фильтра", 2),
+    ("c-manifold", "Коллектор форсунок", 2),
+    ("c-new", "Крыльчатка ТНА", 2),
+]
+
+REASONS = {
+    "incomplete_card": {"ru": "Карточка заполнена не полностью: добавьте описание назначения и условий работы детали.", "en": "The listing is incomplete: describe the part's purpose and operating conditions.", "zh": "商品信息不完整：请补充零件的用途和工作条件。"},
+    "bad_preview": {"ru": "Превью не показывает модель целиком — смените ракурс или версию.", "en": "The preview does not show the whole model — change the view or version.", "zh": "预览未完整显示模型，请更换视角或版本。"},
+    "rights_violation": {"ru": "Есть признаки нарушения чужих прав на модель.", "en": "There are signs of infringement of third-party rights.", "zh": "存在侵犯他人权利的迹象。"},
+    "geometry_defect": {"ru": "Геометрия содержит дефекты: незамкнутые оболочки или самопересечения.", "en": "The geometry has defects: open shells or self-intersections.", "zh": "几何存在缺陷：壳体未闭合或自相交。"},
+}
+
+
+def rev(lid, n, version, title, lic="personal", price=0, lang="ru", desc="", decision=None, decided=None, submitted=None):
+    return {"id": f"{lid}-r{n}", "n": n, "version": version, "geometry_sha256": "ab" * 32, "title": title, "description": desc, "license": lic,
+            "price_rub": price, "lang": lang, "submitted_at": submitted or ago(days=2), "decision": decision, "decided_at": decided, "withdrawn_at": None}
+
+
+def decision(d, codes, comment=None, fc=None, lang="ru", at=None):
+    return {"decision": d, "reasons": [{"code": c, "text": REASONS[c][lang]} for c in codes], "comment": comment, "field_comments": fc, "decided_at": at or ago(hours=3)}
+
+
+def initial_listings():
+    return [
+        {"id": "lst-1", "conversation_id": "c-chamber", "status": "changes_requested", "priority": False, "submitted_at": ago(days=2), "due_at": ago(days=-1),
+         "current": rev("lst-1", 1, 3, "Камера сгорания ЖРД 2 кН", "commercial", 14500, desc="Камера сгорания.", decision="changes", decided=ago(hours=3)),
+         "published": None,
+         "last_decision": decision("changes", ["incomplete_card", "bad_preview"], "Опишите материал и давление, покажите модель целиком.", {"description": "Добавьте материал, давление и компоненты топлива.", "price": "Для коммерческой лицензии укажите цену с учётом STEP."})},
+        {"id": "lst-2", "conversation_id": "c-nozzle", "status": "pending", "priority": False, "submitted_at": ago(hours=5), "due_at": ago(days=-3),
+         "current": rev("lst-2", 1, 1, "Сопло Лаваля 1:8, нержавеющая сталь", submitted=ago(hours=5)), "published": None, "last_decision": None},
+        {"id": "lst-3", "conversation_id": "c-cube", "status": "published", "priority": False, "submitted_at": ago(days=20), "due_at": None,
+         "current": rev("lst-3", 1, 1, "Калибровочный куб 20 мм", decision="publish", decided=ago(days=19)), "published": rev("lst-3", 1, 1, "Калибровочный куб 20 мм", decision="publish", decided=ago(days=19)),
+         "last_decision": decision("publish", [], None, None, at=ago(days=19))},
+        {"id": "lst-4", "conversation_id": "c-copy", "status": "rejected", "priority": False, "submitted_at": ago(days=6), "due_at": None,
+         "current": rev("lst-4", 1, 2, "Корпус фильтра (копия)", "commercial", 900, decision="reject", decided=ago(days=5)), "published": None,
+         "last_decision": decision("reject", ["rights_violation"], "Модель совпадает с опубликованной на внешнем ресурсе.", at=ago(days=5))},
+        {"id": "lst-5", "conversation_id": "c-manifold", "status": "pending", "priority": False, "submitted_at": ago(hours=20), "due_at": ago(days=-2),
+         "current": rev("lst-5", 2, 2, "Коллектор форсунок, усиленный фланец", submitted=ago(hours=20)), "published": rev("lst-5", 1, 1, "Коллектор форсунок", decision="publish", decided=ago(days=30)),
+         "last_decision": decision("publish", [], at=ago(days=30))},
+    ]
+
+
+def initial_notifications():
+    return [
+        {"id": "n-3", "kind": "listing.changes", "title": "Заявка на доработке", "created_at": ago(hours=3), "read_at": None, "link": "/profile#listing-lst-1",
+         "body": "Модель «Камера сгорания ЖРД 2 кН» нужно доработать перед публикацией.\nПричина: " + REASONS["incomplete_card"]["ru"] + "\nПричина: " + REASONS["bad_preview"]["ru"] + "\nКомментарий модератора: Опишите материал и давление, покажите модель целиком.",
+         "payload": {"listing_id": "lst-1", "decision": "changes", "revision_n": 1, "reason_codes": ["incomplete_card", "bad_preview"]}},
+        {"id": "n-2", "kind": "listing.rejected", "title": "Заявка отклонена", "created_at": ago(days=5), "read_at": None, "link": "/profile#listing-lst-4",
+         "body": "Модель «Корпус фильтра (копия)» не прошла проверку.\nПричина: " + REASONS["rights_violation"]["ru"] + "\nКомментарий модератора: Модель совпадает с опубликованной на внешнем ресурсе.",
+         "payload": {"listing_id": "lst-4", "decision": "reject", "revision_n": 1, "reason_codes": ["rights_violation"]}},
+        {"id": "n-1", "kind": "listing.published", "title": "Модель опубликована", "created_at": ago(days=19), "read_at": ago(days=18), "link": "/profile#listing-lst-3",
+         "body": "Модель «Калибровочный куб 20 мм» опубликована в Моделплейсе.", "payload": {"listing_id": "lst-3", "decision": "publish", "revision_n": 1, "reason_codes": []}},
+    ]
+
+
+class SiteMock:
+    def __init__(self, stl_path, listings=None, notifications=None):
+        self.stl = open(stl_path, "rb").read()
+        self.listings = initial_listings() if listings is None else listings
+        self.notifications = initial_notifications() if notifications is None else notifications
+        self.log = []
+        self.unmatched = []
+
+    def convs(self):
+        return [{"id": cid, "user_id": USER["id"], "title": t, "current_version": v, "message_count": 6, "created_at": ago(days=10 + i), "updated_at": ago(hours=2 + i * 7)} for i, (cid, t, v) in enumerate(CONVS)]
+
+    def install(self, page):
+        page.route(re.compile(r"^https://zapusk\.io/api/.*"), self.handle)
+
+    def ok(self, route, data, status=200):
+        if data is None:
+            return route.fulfill(status=204, body="")
+        return route.fulfill(status=status, content_type="application/json", body=json.dumps(data, ensure_ascii=False))
+
+    def err(self, route, status, code, message=""):
+        return route.fulfill(status=status, content_type="application/json", body=json.dumps({"detail": {"code": code, "message": message}}, ensure_ascii=False))
+
+    def handle(self, route):
+        req = route.request
+        url = urlparse(req.url)
+        path = re.sub(r"^/api", "", url.path)
+        q = parse_qs(url.query)
+        body = {}
+        if req.post_data:
+            try:
+                body = json.loads(req.post_data)
+            except Exception:
+                body = {}
+        authed = req.headers.get("authorization", "").startswith("Bearer ")
+        self.log.append((req.method, path, body, authed))
+
+        if path == "/auth/login" and req.method == "POST":
+            return self.ok(route, {"token": "site-token", "expires_at": ago(days=-30), "user": USER, "claimed_conversations": 0})
+        if path == "/users/me":
+            return self.ok(route, USER) if authed else self.err(route, 401, "auth_required")
+        if path == "/conversations" and req.method == "GET":
+            items = self.convs()
+            return self.ok(route, {"items": items, "total": len(items)})
+        m = re.fullmatch(r"/conversations/([^/]+)/cad/(\d+)/download", path)
+        if m:
+            if (q.get("format") or [""])[0] == "stl":
+                return route.fulfill(status=200, body=self.stl, headers={"Content-Type": "model/stl"})
+            return self.ok(route, {})
+
+        if path.startswith("/listings") or path.startswith("/notifications"):
+            if not authed:
+                return self.err(route, 401, "auth_required", "Требуется вход")
+            return self.listings_api(route, req.method, path, body)
+
+        self.unmatched.append((req.method, path))
+        return self.err(route, 404, "not_found")
+
+    def listings_api(self, route, method, path, body):
+        if path == "/listings" and method == "GET":
+            return self.ok(route, self.listings)
+        if path == "/listings" and method == "POST":
+            if any(l["conversation_id"] == body.get("conversation_id") and l["status"] != "withdrawn" for l in self.listings):
+                return self.err(route, 409, "listing_exists")
+            title = (body.get("title") or "").strip()
+            if not 3 <= len(title) <= 120:
+                return self.err(route, 422, "invalid_title")
+            lid = f"lst-{len(self.listings) + 10}"
+            r = rev(lid, 1, body["version"], title, body["license"], body["price_rub"], body["lang"], body.get("description", ""), submitted=iso(NOW))
+            l = {"id": lid, "conversation_id": body["conversation_id"], "status": "pending", "priority": False, "submitted_at": iso(NOW), "due_at": ago(days=-3), "current": r, "published": None, "last_decision": None}
+            self.listings.append(l)
+            return self.ok(route, l, 201)
+        m = re.fullmatch(r"/listings/([^/]+)(/withdraw)?", path)
+        if m:
+            l = next((x for x in self.listings if x["id"] == m.group(1)), None)
+            if not l:
+                return self.err(route, 404, "listing_not_found")
+            if m.group(2):
+                if l["status"] not in ("pending", "changes_requested"):
+                    return self.err(route, 409, "invalid_status")
+                if l["published"]:
+                    l["status"] = "published"
+                    l["current"] = l["published"]
+                else:
+                    l["status"] = "withdrawn"
+                return self.ok(route, l)
+            if method == "PUT":
+                if l["status"] not in ("changes_requested", "rejected", "published"):
+                    return self.err(route, 409, "invalid_status")
+                n = l["current"]["n"] + 1
+                l["current"] = rev(l["id"], n, body.get("version") or l["current"]["version"], body["title"], body["license"], body["price_rub"], body["lang"], body.get("description", ""), submitted=iso(NOW))
+                l["status"] = "pending"
+                l["submitted_at"] = iso(NOW)
+                l["due_at"] = ago(days=-3)
+                return self.ok(route, l)
+            return self.ok(route, l)
+        if path == "/notifications":
+            return self.ok(route, {"items": self.notifications, "unread": sum(1 for n in self.notifications if not n["read_at"])})
+        if path == "/notifications/read-all":
+            for n in self.notifications:
+                n["read_at"] = n["read_at"] or iso(NOW)
+            return self.ok(route, None)
+        m = re.fullmatch(r"/notifications/([^/]+)/read", path)
+        if m:
+            for n in self.notifications:
+                if n["id"] == m.group(1):
+                    n["read_at"] = n["read_at"] or iso(NOW)
+            return self.ok(route, None)
+        return self.err(route, 404, "not_found")

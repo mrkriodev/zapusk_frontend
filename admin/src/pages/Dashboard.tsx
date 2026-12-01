@@ -146,6 +146,15 @@ export default function Dashboard() {
               <StatCard label="Среднее выполнение" value={fmtDuration(data.jobs.avg_run_s_24h)} sub="за сутки" />
             </div>
           </div>
+          {data.moderation_pending !== undefined && (
+            <div>
+              <h2 className="mb-2 text-sm font-medium text-ink-2">Модерация Моделплейса</h2>
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                <StatCard label="Заявок на проверке" value={fmtNum(data.moderation_pending)} />
+                <StatCard label="Просрочено" value={fmtNum(data.moderation_overdue ?? 0)} tone={data.moderation_overdue ? "danger" : undefined} sub="срок — 3 рабочих дня" />
+              </div>
+            </div>
+          )}
           <Card title="Регистрации за 30 дней">
             {data.registrations_by_day?.length ? <RegistrationsChart data={data.registrations_by_day} /> : <p className="text-sm text-muted">Нет данных</p>}
           </Card>

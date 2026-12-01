@@ -1,61 +1,72 @@
-import { useSyncExternalStore } from "react";
+import type { ListingLicense } from "../types/apiTypes/ListingTypes";
 
-// Заявки на размещение моделей в Моделплейсе. Ручек Моделплейса на сервере пока нет,
-// поэтому заявки хранятся в этом браузере (localStorage). Когда backend появится — заменить на API.
-// По ТЗ (раздел 6, решение 17) модель попадает в каталог только после проверки: статус «на проверке».
-export type ListingLicense = "personal" | "commercial" | "exclusive";
-export type ListingStatus = "review";
+export type { ListingLicense };
 
-export type Listing = {
+// Заявки в Моделплейс живут на сервере (POST /listings). Раньше, до появления ручек, они сохранялись
+// в этом браузере (localStorage «zapusk.listings»). Здесь — чтение и очистка этих старых заявок:
+// после входа ListingsSync отправляет их на сервер и удаляет из браузера.
+export type LegacyListing = {
   conversationId: string;
   version: number;
   title: string;
   description: string;
   license: ListingLicense;
   price: number;
-  status: ListingStatus;
-  submittedAt: string;
+  status?: string;
+  submittedAt?: string;
 };
-
-type Listings = Record<string, Listing>;
 
 const STORAGE_KEY = "zapusk.listings";
 
-function read(): Listings {
+export function readLegacyListings(): LegacyListing[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    const parsed = raw ? (JSON.parse(raw) as Listings) : {};
-    return typeof parsed === "object" && parsed ? parsed : {};
+    const parsed = raw ? (JSON.parse(raw) as Record<string, LegacyListing>) : {};
+    if (!parsed || typeof parsed !== "object") return [];
+    return Object.values(parsed).filter((l) => l && typeof l.conversationId === "string" && Number.isFinite(l.version));
   } catch {
-    return {};
+    return [];
   }
 }
 
-let current: Listings = read();
-const listeners = new Set<() => void>();
-
-function save(next: Listings) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-  current = next;
-  listeners.forEach((l) => l());
+export function removeLegacyListing(conversationId: string) {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Record<string, LegacyListing>) : {};
+    delete parsed[conversationId];
+    if (Object.keys(parsed).length) localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+    else localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    localStorage.removeItem(STORAGE_KEY);
+  }
 }
 
-const subscribe = (cb: () => void) => {
-  listeners.add(cb);
-  return () => {
-    listeners.delete(cb);
-  };
+// Пользователь без входа нажал «Разместить в Моделплейсе»: открываем окно входа и запоминаем объект,
+// чтобы после входа сразу открыть окно размещения.
+const INTENT_KEY = "zapusk.publishAfterLogin";
+
+export const rememberPublishIntent = (conversationId: string) => {
+  try {
+    sessionStorage.setItem(INTENT_KEY, conversationId);
+  } catch {
+    /* sessionStorage недоступен */
+  }
 };
 
-export const useListings = () => useSyncExternalStore(subscribe, () => current);
+export const peekPublishIntent = (): string | null => {
+  try {
+    return sessionStorage.getItem(INTENT_KEY);
+  } catch {
+    return null;
+  }
+};
 
-export const submitListing = (listing: Omit<Listing, "status" | "submittedAt">) =>
-  save({ ...current, [listing.conversationId]: { ...listing, status: "review", submittedAt: new Date().toISOString() } });
-
-export const withdrawListing = (conversationId: string) => {
-  const next = { ...current };
-  delete next[conversationId];
-  save(next);
+export const clearPublishIntent = () => {
+  try {
+    sessionStorage.removeItem(INTENT_KEY);
+  } catch {
+    /* sessionStorage недоступен */
+  }
 };
 
 export const LICENSES: { value: ListingLicense; label: string; hint: string }[] = [

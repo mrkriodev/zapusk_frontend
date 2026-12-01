@@ -1,4 +1,5 @@
 import type { Conversation } from "../apiTypes/ConversationTypes";
+import type { Listing } from "../apiTypes/ListingTypes";
 
 export type ModelItemProps = {
     model: Conversation
@@ -6,9 +7,13 @@ export type ModelItemProps = {
     onOpen: (model: Conversation) => void
     onDownload: (model: Conversation) => void
     onDelete: (model: Conversation) => void
-    isListed: boolean
+    /** Заявка в Моделплейс по этому объекту (последняя), если есть */
+    listing?: Listing | null
+    /** Действие с заявкой выполняется */
+    listingBusy?: boolean
     onPublish: (model: Conversation) => void
-    onWithdraw: (model: Conversation) => void
+    onEditListing: (model: Conversation, listing: Listing) => void
+    onWithdraw: (model: Conversation, listing: Listing) => void
     onView: (model: Conversation) => void
     onOrder: (model: Conversation) => void
 }

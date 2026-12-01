@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Plus } from "lucide-react";
 import Layout from "../../components/Layout";
 import ModelItem from "./components/ModelItem";
@@ -7,7 +7,19 @@ import ProfileCard from "./components/ProfileCard";
 import DeleteObjectModal from "./components/DeleteObjectModal";
 import LazyStlViewer from "../../viewer/LazyStlViewer";
 import PublishModelModal, { type PublishFormValues } from "./components/PublishModelModal";
-import { submitListing, useListings, withdrawListing } from "../../modelplace/listingStore";
+import NotificationsPanel from "./components/NotificationsPanel";
+import { clearPublishIntent, peekPublishIntent, rememberPublishIntent } from "../../modelplace/listingStore";
+import { latestByConversation } from "../../modelplace/listingStatus";
+import {
+  errorCode,
+  errorStatus,
+  useCreateListingMutation,
+  useGetMyListingsQuery,
+  useUpdateListingMutation,
+  useWithdrawListingMutation,
+} from "../../api/repository/ListingsApi";
+import type { Listing } from "../../types/apiTypes/ListingTypes";
+import { authStore, useAuth } from "../../auth/authStore";
 import { useDeleteConversationMutation, useGetConversationsQuery } from "../../api/repository/ConversationsApi";
 import { useLazyDownloadCadFileQuery } from "../../api/repository/CadApi";
 import type { Conversation } from "../../types/apiTypes/ConversationTypes";
@@ -39,10 +51,37 @@ export default function Profile() {
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   const [toView, setToView] = useState<Conversation | null>(null);
-  const listings = useListings();
-  const [toPublish, setToPublish] = useState<Conversation | null>(null);
+  const { token } = useAuth();
+  const location = useLocation();
+  // Заявки в Моделплейс — только у вошедшего пользователя
+  const { data: listingItems } = useGetMyListingsQuery(undefined, { skip: !token });
+  const listings = useMemo(() => latestByConversation(listingItems ?? []), [listingItems]);
+  const [createListing, { isLoading: creating }] = useCreateListingMutation();
+  const [updateListing, { isLoading: updating }] = useUpdateListingMutation();
+  const [withdrawListing] = useWithdrawListingMutation();
+  const [toPublish, setToPublish] = useState<{ item: Conversation; listing: Listing | null } | null>(null);
   const [publishError, setPublishError] = useState<string | null>(null);
+  const [busyListing, setBusyListing] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  // Без входа нажали «Разместить»: после входа снова открываем окно размещения для этого объекта
+  const [intentId, setIntentId] = useState<string | null>(() => peekPublishIntent());
+  const intentItem = token && intentId && listingItems ? objects.find((o) => o.id === intentId && o.current_version != null) : undefined;
+  const publishTarget = toPublish ?? (intentItem && !listings[intentItem.id] ? { item: intentItem, listing: null } : null);
+  const closePublish = () => {
+    setToPublish(null);
+    setIntentId(null);
+    clearPublishIntent();
+  };
+
+  // Переход из уведомления: /profile#listing-<id> — прокрутить к карточке объекта
+  useEffect(() => {
+    const id = location.hash.slice(1);
+    if (!id.startsWith("listing-") || !listingItems) return;
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [location.hash, listingItems]);
 
   const titleOf = (item: Conversation) => item.title?.trim() || t("Без названия");
 
@@ -76,21 +115,73 @@ export default function Profile() {
     }
   };
 
-  const handlePublish = (values: PublishFormValues) => {
-    if (!toPublish || toPublish.current_version == null) return;
+  const listingErrorText = (err: unknown) => {
+    const code = errorCode(err);
+    const status = errorStatus(err);
+    if (status === 401) return t("Войдите в аккаунт, чтобы разместить модель.");
+    if (code === "listing_exists") return t("На этот объект уже подана заявка.");
+    if (code === "model_not_ready") return t("У этой версии ещё нет модели STL. Дождитесь окончания построения.");
+    if (code === "conversation_not_found" || code === "version_not_found") return t("Объект или версия модели не найдены. Обновите страницу.");
+    if (code === "invalid_title") return t("Название — от 3 до 120 символов.");
+    if (code === "invalid_description") return t("Описание — не длиннее 5000 символов.");
+    if (code === "invalid_price") return t("Цена — число от 0. 0 — бесплатно.");
+    if (code === "invalid_license" || code === "invalid_lang") return t("Проверьте лицензию и язык карточки.");
+    if (code === "invalid_status") return t("Статус заявки изменился. Обновите страницу.");
+    if (code === "account_blocked") return t("Аккаунт заблокирован. Обратитесь в поддержку.");
+    if (status === "FETCH_ERROR" || status === "TIMEOUT_ERROR") return t("Нет связи с сервером. Попробуйте ещё раз.");
+    return t("Не удалось отправить заявку. Попробуйте ещё раз.");
+  };
+
+  const startPublish = (item: Conversation) => {
+    setPublishError(null);
+    setNotice(null);
+    setActionError(null);
+    // Размещение — только из аккаунта: без входа открываем окно входа и возвращаемся после него
+    if (!token) {
+      rememberPublishIntent(item.id);
+      setIntentId(item.id);
+      authStore.openDialog("login");
+      return;
+    }
+    setToPublish({ item, listing: null });
+  };
+
+  const handlePublish = async (values: PublishFormValues) => {
+    if (!publishTarget || publishTarget.item.current_version == null) return;
+    const { item, listing } = publishTarget;
     try {
-      submitListing({ conversationId: toPublish.id, version: toPublish.current_version, ...values });
-      setToPublish(null);
-      setNotice(t("Модель «{title}» отправлена на проверку. После проверки она появится в Моделплейсе.", { title: values.title }));
+      setPublishError(null);
+      if (listing) await updateListing({ id: listing.id, version: item.current_version ?? undefined, ...values }).unwrap();
+      else await createListing({ conversation_id: item.id, version: item.current_version!, ...values }).unwrap();
+      closePublish();
+      setNotice(
+        listing
+          ? t("Исправленная заявка «{title}» отправлена на проверку.", { title: values.title })
+          : t("Модель «{title}» отправлена на проверку. После проверки она появится в Моделплейсе.", { title: values.title }),
+      );
     } catch (error) {
-      console.error("Ошибка сохранения заявки:", error);
-      setPublishError(t("Не удалось сохранить. Попробуйте ещё раз."));
+      console.error("Ошибка отправки заявки:", error);
+      setPublishError(listingErrorText(error));
     }
   };
 
-  const handleWithdraw = (item: Conversation) => {
-    withdrawListing(item.id);
-    setNotice(t("Заявка на размещение «{title}» отозвана.", { title: titleOf(item) }));
+  const handleWithdraw = async (item: Conversation, listing: Listing) => {
+    setNotice(null);
+    setActionError(null);
+    try {
+      setBusyListing(listing.id);
+      await withdrawListing(listing.id).unwrap();
+      setNotice(
+        listing.published
+          ? t("Правка «{title}» отозвана. В каталоге остаётся опубликованная версия.", { title: titleOf(item) })
+          : t("Заявка на размещение «{title}» отозвана.", { title: titleOf(item) }),
+      );
+    } catch (error) {
+      console.error("Ошибка отзыва заявки:", error);
+      setActionError(listingErrorText(error));
+    } finally {
+      setBusyListing(null);
+    }
   };
 
   return (
@@ -99,12 +190,17 @@ export default function Profile() {
         <div className="mx-auto max-w-6xl">
           <ProfileCard total={total} isLoading={isLoading} />
 
+          {token && <NotificationsPanel onOpenListing={(id) => navigate({ hash: `listing-${id}` })} />}
+
           <h2 className="mb-4 mt-8 text-lg font-medium tracking-tight text-ink sm:text-xl">
             {t("Ваши объекты")}
           </h2>
 
           {notice && (
             <p role="status" className="mb-4 rounded-2xl bg-success-soft px-4 py-3 text-sm text-success">{notice}</p>
+          )}
+          {actionError && (
+            <p role="alert" className="mb-4 rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger">{actionError}</p>
           )}
 
           {isLoading && <p className="text-sm text-muted">{t("Загрузка объектов…")}</p>}
@@ -140,9 +236,11 @@ export default function Profile() {
                   onOpen={handleOpen}
                   onDownload={handleDownload}
                   onDelete={(target) => { setDeleteError(null); setToDelete(target); }}
-                  isListed={Boolean(listings[item.id])}
-                  onPublish={(target) => { setPublishError(null); setNotice(null); setToPublish(target); }}
-                  onWithdraw={handleWithdraw}
+                  listing={listings[item.id] ?? null}
+                  listingBusy={busyListing === listings[item.id]?.id}
+                  onPublish={startPublish}
+                  onEditListing={(target, listing) => { setPublishError(null); setNotice(null); setActionError(null); setToPublish({ item: target, listing }); }}
+                  onWithdraw={(target, listing) => void handleWithdraw(target, listing)}
                   onView={setToView}
                   onOrder={handleOrder}
                 />
@@ -172,12 +270,17 @@ export default function Profile() {
         />
       )}
 
-      {toPublish && toPublish.current_version != null && (
+      {publishTarget && publishTarget.item.current_version != null && (
         <PublishModelModal
-          initialTitle={titleOf(toPublish)}
-          version={toPublish.current_version}
+          key={`${publishTarget.item.id}-${publishTarget.listing?.id ?? "new"}`}
+          initialTitle={titleOf(publishTarget.item)}
+          version={publishTarget.item.current_version}
+          mode={publishTarget.listing ? "edit" : "create"}
+          initial={publishTarget.listing ? publishTarget.listing.current : undefined}
+          fieldComments={publishTarget.listing?.last_decision?.field_comments}
+          busy={creating || updating}
           error={publishError}
-          onCancel={() => setToPublish(null)}
+          onCancel={closePublish}
           onSubmit={handlePublish}
         />
       )}

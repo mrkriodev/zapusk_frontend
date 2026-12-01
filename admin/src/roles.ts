@@ -13,7 +13,7 @@ export const ROLES: { id: Role; label: string }[] = [
 
 export const roleLabel = (r: string) => ROLES.find((x) => x.id === r)?.label ?? r;
 
-export type Section = "dashboard" | "users" | "objects" | "jobs" | "members" | "audit";
+export type Section = "dashboard" | "users" | "objects" | "jobs" | "members" | "audit" | "moderation" | "reasons";
 
 /** Права этапа 1 — по контракту API. */
 const ACCESS: Record<Section, Role[] | "any"> = {
@@ -23,10 +23,21 @@ const ACCESS: Record<Section, Role[] | "any"> = {
   objects: ["superadmin", "support"],
   members: ["superadmin"],
   audit: ["superadmin"],
+  // Модерация Моделплейса (12.10.1): support — только чтение
+  moderation: ["superadmin", "moderator", "export_control", "support"],
+  reasons: ["superadmin"],
 };
 
 export function canAccess(roles: readonly string[] | undefined, section: Section) {
   const need = ACCESS[section];
   if (!roles?.length) return false;
   return need === "any" ? true : roles.some((r) => (need as string[]).includes(r));
+}
+
+/** Может ли принимать решения (запасной вариант, если сервер не прислал can_decide).
+ *  Заявки с export_review решают только export_control и superadmin; прочие — moderator и superadmin. */
+export function canDecide(roles: readonly string[] | undefined, exportReview: boolean) {
+  if (!roles?.length) return false;
+  if (roles.includes("superadmin")) return true;
+  return exportReview ? roles.includes("export_control") : roles.includes("moderator");
 }

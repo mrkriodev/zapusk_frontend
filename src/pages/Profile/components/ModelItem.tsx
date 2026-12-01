@@ -1,17 +1,23 @@
-import { ArrowUpRight, Clock, Download, Factory, Rotate3d, Store, Trash2 } from "lucide-react";
+import { ArrowUpRight, Download, Factory, PenLine, Rotate3d, Store, Trash2, Undo2 } from "lucide-react";
 import ModelThumbnail from "../../../viewer/ModelThumbnail";
+import ListingStatus, { ListingStatusBadge } from "./ListingStatus";
 import type { ModelItemProps } from "../../../types/UITypes/profileTypes";
+import { canResubmit, canWithdraw, hasPendingEdit } from "../../../modelplace/listingStatus";
 import { getLocale, t } from "../../../i18n/i18n";
 
 const formatDate = (value: string) =>
   new Date(value).toLocaleDateString(getLocale(), { day: "2-digit", month: "2-digit", year: "numeric" });
 
-export default function ModelItem({ model, isDownloading, isListed, onOpen, onDownload, onDelete, onPublish, onWithdraw, onView, onOrder }: ModelItemProps) {
+const secondary = "mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-panel-2 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-panel-3 disabled:opacity-60";
+
+export default function ModelItem({ model, isDownloading, listing, listingBusy, onOpen, onDownload, onDelete, onPublish, onEditListing, onWithdraw, onView, onOrder }: ModelItemProps) {
   const title = model.title?.trim() || t("Без названия");
   const hasModel = model.current_version != null;
+  // Отозванная заявка не мешает подать новую
+  const active = listing && listing.status !== "withdrawn" ? listing : null;
 
   return (
-    <div className="group relative overflow-hidden rounded-2xl bg-panel p-3 ring-1 ring-line/70 transition-shadow hover:shadow-[0_8px_24px_rgb(0_0_0/0.06)]">
+    <div id={listing ? `listing-${listing.id}` : undefined} className="group relative scroll-mt-6 overflow-hidden rounded-2xl bg-panel p-3 ring-1 ring-line/70 transition-shadow hover:shadow-[0_8px_24px_rgb(0_0_0/0.06)] target:ring-2 target:ring-accent/60">
       <button
         type="button"
         onClick={() => onDelete(model)}
@@ -22,12 +28,7 @@ export default function ModelItem({ model, isDownloading, isListed, onOpen, onDo
         <Trash2 className="h-4 w-4" strokeWidth={1.8} />
       </button>
 
-      {isListed && (
-        <span className="absolute left-5 top-5 z-10 flex items-center gap-1 rounded-full bg-warning-soft px-2.5 py-1 text-xs font-medium text-warning">
-          <Clock className="h-3.5 w-3.5" strokeWidth={1.8} />
-          {t("На проверке в Моделплейсе")}
-        </span>
-      )}
+      {active && <ListingStatusBadge listing={active} className="absolute left-5 top-5 z-10 max-w-[calc(100%-5.5rem)]" />}
 
       <button
         type="button"
@@ -70,6 +71,8 @@ export default function ModelItem({ model, isDownloading, isListed, onOpen, onDo
         </dl>
       </div>
 
+      {active && <ListingStatus listing={active} />}
+
       <button
         type="button"
         onClick={() => onDownload(model)}
@@ -80,15 +83,41 @@ export default function ModelItem({ model, isDownloading, isListed, onOpen, onDo
         {isDownloading ? t("Скачивание…") : hasModel ? t("Скачать STL") : t("Модели ещё нет")}
       </button>
 
-      {hasModel && (
+      {hasModel && !active && (
         <button
           type="button"
-          onClick={() => (isListed ? onWithdraw(model) : onPublish(model))}
-          aria-label={isListed ? t("Отозвать «{title}» с проверки", { title }) : t("Разместить «{title}» в Моделплейсе", { title })}
-          className="mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-panel-2 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-panel-3"
+          onClick={() => onPublish(model)}
+          aria-label={t("Разместить «{title}» в Моделплейсе", { title })}
+          className={secondary}
         >
           <Store className="h-4 w-4" strokeWidth={1.7} />
-          {isListed ? t("Отозвать с проверки") : t("Разместить в Моделплейсе")}
+          {t("Разместить в Моделплейсе")}
+        </button>
+      )}
+
+      {active && canResubmit(active) && (
+        <button
+          type="button"
+          disabled={listingBusy}
+          onClick={() => onEditListing(model, active)}
+          aria-label={t("Исправить и отправить «{title}»", { title })}
+          className={secondary}
+        >
+          <PenLine className="h-4 w-4" strokeWidth={1.7} />
+          {t("Исправить и отправить")}
+        </button>
+      )}
+
+      {active && canWithdraw(active) && (
+        <button
+          type="button"
+          disabled={listingBusy}
+          onClick={() => onWithdraw(model, active)}
+          aria-label={hasPendingEdit(active) ? t("Отозвать правку «{title}»", { title }) : t("Отозвать «{title}» с проверки", { title })}
+          className={secondary}
+        >
+          <Undo2 className="h-4 w-4" strokeWidth={1.7} />
+          {hasPendingEdit(active) ? t("Отозвать правку") : t("Отозвать")}
         </button>
       )}
 
@@ -97,7 +126,7 @@ export default function ModelItem({ model, isDownloading, isListed, onOpen, onDo
           type="button"
           onClick={() => onOrder(model)}
           aria-label={t("Разместить заказ на производство «{title}»", { title })}
-          className="mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-panel-2 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-panel-3"
+          className={secondary}
         >
           <Factory className="h-4 w-4" strokeWidth={1.7} />
           {t("Разместить заказ на производство")}
