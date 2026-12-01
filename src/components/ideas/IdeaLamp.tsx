@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { t } from "../../i18n/i18n";
 import { useGetMyIdeasQuery } from "../../api/repository/IdeasApi";
-import { ideasUi, useIdeasUi } from "./ideasUi";
+import { useAuth } from "../../auth/authStore";
+import { hasUnseenStatus, ideasUi, useIdeasSeen, useIdeasUi } from "./ideasUi";
 import RailTooltip from "../RailTooltip";
 
 const PENDING = new Set(["submitted", "in_review"]);
@@ -40,9 +41,14 @@ function LampIcon({ lit, ignite }: { lit: boolean; ignite: boolean }) {
 function LampButton({ ignitedAt, lastNumber }: { ignitedAt: number | null; lastNumber: string | null }) {
   // Анимация только в момент подтверждения, не при каждом переходе между страницами
   const [ignite] = useState(() => ignitedAt != null && Date.now() - ignitedAt < IGNITE_MS);
-  const { data } = useGetMyIdeasQuery();
-  const hasPending = (data?.items ?? []).some((idea) => PENDING.has(idea.status));
+  const { token } = useAuth();
+  // Статусы меняются в админке — раз в 2 минуты сверяемся с сервером, чтобы зажечь точку
+  const { data } = useGetMyIdeasQuery(undefined, { skip: !token, pollingInterval: 120_000 });
+  const ideas = (token && data?.items) || [];
+  const hasPending = ideas.some((idea) => PENDING.has(idea.status));
   const lit = ignitedAt != null || hasPending;
+  useIdeasSeen();
+  const fresh = hasUnseenStatus(ideas);
 
   useEffect(() => {
     if (!lastNumber) return;
@@ -56,12 +62,25 @@ function LampButton({ ignitedAt, lastNumber }: { ignitedAt: number | null; lastN
       <button
         type="button"
         onClick={ideasUi.open}
-        aria-label={lit ? t("Идеи и предложения: идея отправлена") : t("Идеи и предложения")}
+        aria-label={
+          fresh
+            ? t("Идеи и предложения: новый статус идеи")
+            : lit
+              ? t("Идеи и предложения: идея отправлена")
+              : t("Идеи и предложения")
+        }
         className={`flex h-9 w-9 items-center justify-center rounded-full ring-1 ring-line transition-colors hover:bg-panel-2 ${lit ? "" : "text-ink-2"}`}
       >
         <LampIcon lit={lit} ignite={ignite} />
       </button>
       </RailTooltip>
+      {fresh && (
+        <span
+          data-testid="idea-status-dot"
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-danger ring-2 ring-surface"
+        />
+      )}
       {lastNumber && (
         <div role="status" className="absolute right-0 top-11 z-30 w-max max-w-64 rounded-xl bg-ink px-3 py-2 text-sm text-surface shadow-lg">
           {t("Идея отправлена. Спасибо")}

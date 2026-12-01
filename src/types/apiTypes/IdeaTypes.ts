@@ -6,15 +6,24 @@ export type IdeaStatus = "submitted" | "in_review" | "planned" | "done" | "rejec
 
 export type Idea = {
   id: string;
-  /** Номер идеи для пользователя, если сервер его присваивает */
-  number?: number | string | null;
+  /** Номер идеи для пользователя */
+  number: number;
   title: string;
   description?: string;
   section: IdeaSection;
   type: IdeaType;
   status: IdeaStatus;
-  /** Ответ платформы */
+  contact_allowed?: boolean;
+  /** Последний опубликованный ответ платформы */
   reply?: string | null;
+  reply_at?: string | null;
+  /** Ориентировочный этап для «Принята в план» */
+  planned_stage?: string | null;
+  /** Где посмотреть реализованную идею */
+  done_link?: string | null;
+  /** Номер идеи, с которой объединена эта */
+  merged_into_number?: number | null;
+  has_attachment?: boolean;
   submitted_by_agent?: boolean;
   created_at: string;
   updated_at?: string;
