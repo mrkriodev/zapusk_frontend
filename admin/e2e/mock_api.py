@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, urlparse
 
 import mock_moderation
 import mock_ideas
+import mock_knowledge
 
 NOW = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
 
@@ -26,6 +27,8 @@ def ago(**kw):
 MODERATOR = {"user_id": "u-3001", "email": "moderator@zapusk.io", "name": "Павел Никитин", "roles": ["moderator"], "is_bootstrap": False}
 SUPPORT = {"user_id": "u-1004", "email": "support@zapusk.io", "name": "Ольга Кузнецова", "roles": ["support"], "is_bootstrap": False}
 EXPORT = {"user_id": "u-2002", "email": "finance@zapusk.io", "name": "Анна Морозова", "roles": ["finance", "export_control"], "is_bootstrap": False}
+TRAINER = {"user_id": "u-2101", "email": "trainer@zapusk.io", "name": "Анна Соколова", "roles": ["knowledge_trainer"], "is_bootstrap": False}
+ENGINEER = {"user_id": "u-1003", "email": "core@zapusk.io", "name": "Павел Орлов", "roles": ["core_engineer"], "is_bootstrap": False}
 ME = {"user_id": "u-root", "email": "igor@zapusk.io", "name": "Игорь Лоскутов", "roles": ["superadmin"], "is_bootstrap": True}
 
 USERS = [
@@ -60,6 +63,7 @@ MEMBERS = [
     {"user_id": "u-1004", "email": "support@zapusk.io", "name": "Ольга Кузнецова", "roles": ["support"], "is_bootstrap": False, "totp_enabled": True, "added_by_email": "igor@zapusk.io", "created_at": ago(days=20)},
     {"user_id": "u-root2", "email": "cto@zapusk.io", "name": None, "roles": ["superadmin"], "is_bootstrap": True, "totp_enabled": False, "added_by_email": None, "created_at": None},
     {"user_id": "u-2001", "email": "techno@zapusk.io", "name": "Сергей Белов", "roles": ["technologist", "core_engineer"], "is_bootstrap": False, "totp_enabled": False, "added_by_email": "igor@zapusk.io", "created_at": ago(days=2)},
+    {"user_id": "u-2101", "email": "trainer@zapusk.io", "name": "Анна Соколова", "roles": ["knowledge_trainer"], "is_bootstrap": False, "totp_enabled": True, "added_by_email": "igor@zapusk.io", "created_at": ago(days=1)},
     {"user_id": "u-3001", "email": "moderator@zapusk.io", "name": "Павел Никитин", "roles": ["moderator"], "is_bootstrap": False, "totp_enabled": True, "added_by_email": "igor@zapusk.io", "created_at": ago(days=5)},
     {"user_id": "u-2002", "email": "finance@zapusk.io", "name": "Анна Морозова", "roles": ["finance", "export_control"], "is_bootstrap": False, "totp_enabled": True, "added_by_email": "igor@zapusk.io", "created_at": ago(days=7)},
 ]
@@ -168,7 +172,7 @@ def install_mocks(page, stl_path, me=ME, log=None, total_users=None):
         q = parse_qs(url.query)
         method = req.method
         body = {}
-        if req.post_data:
+        if req.post_data_buffer and "multipart" not in (req.headers.get("content-type") or ""):
             try:
                 body = json.loads(req.post_data)
             except Exception:
@@ -202,6 +206,9 @@ def install_mocks(page, stl_path, me=ME, log=None, total_users=None):
             return ok(route, {**stats(), **mock_moderation.stats_extra(state["me"]), **mock_ideas.stats_extra(state["me"])})
         def raw(data, ctype, name):
             return route.fulfill(status=200, body=data, headers={"Content-Type": ctype, "Content-Disposition": f'attachment; filename="{name}"', "Access-Control-Allow-Origin": "*"})
+        res = mock_knowledge.handle(path, method, q, body, state["me"], lambda d, s=200: ok(route, d, s), lambda s, c, msg: err(route, s, c, msg), req.post_data_buffer if method == "POST" else None)
+        if res is not None or path.startswith("/admin/knowledge"):
+            return res
         res = mock_ideas.handle(path, method, q, body, state["me"], lambda d, s=200: ok(route, d, s), lambda s, c, msg: err(route, s, c, msg), raw)
         if res is not None or path.startswith("/admin/ideas"):
             return res

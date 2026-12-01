@@ -8,12 +8,13 @@ export const ROLES: { id: Role; label: string }[] = [
   { id: "export_control", label: "Экспортный контроль и комплаенс" },
   { id: "finance", label: "Финансовый контролёр" },
   { id: "core_engineer", label: "Инженер ядра" },
+  { id: "knowledge_trainer", label: "Обучение ядра знаний" },
   { id: "agent_owner", label: "Владелец агентов" },
 ];
 
 export const roleLabel = (r: string) => ROLES.find((x) => x.id === r)?.label ?? r;
 
-export type Section = "dashboard" | "users" | "objects" | "jobs" | "members" | "audit" | "moderation" | "reasons" | "terms" | "ideas" | "idea_templates";
+export type Section = "dashboard" | "users" | "objects" | "jobs" | "members" | "audit" | "moderation" | "reasons" | "terms" | "ideas" | "idea_templates" | "knowledge";
 
 /** Права этапа 1 — по контракту API. */
 const ACCESS: Record<Section, Role[] | "any"> = {
@@ -32,6 +33,8 @@ const ACCESS: Record<Section, Role[] | "any"> = {
   ideas: ["superadmin", "support"],
   // Шаблоны ответов: support читает, редактирует superadmin
   idea_templates: ["superadmin", "support"],
+  // Ядро знаний (модуль 3): мониторинг — трейнер, инженер ядра и superadmin; права на действия — в knowledge.ts
+  knowledge: ["superadmin", "knowledge_trainer", "core_engineer"],
 };
 
 /** Может ли запустить автопроверку заново (POST .../recheck) */

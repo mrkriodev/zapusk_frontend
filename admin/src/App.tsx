@@ -22,6 +22,12 @@ import Terms from "./pages/Terms";
 import Ideas from "./pages/Ideas";
 import IdeaCard from "./pages/IdeaCard";
 import IdeaTemplates from "./pages/IdeaTemplates";
+import KnowledgeMonitor from "./pages/knowledge/Monitor";
+import KnowledgeSources from "./pages/knowledge/Sources";
+import KnowledgeSourceCard from "./pages/knowledge/SourceCard";
+import KnowledgeUpload from "./pages/knowledge/Upload";
+import KnowledgeJobs from "./pages/knowledge/Jobs";
+import KnowledgeQuality from "./pages/knowledge/Quality";
 
 function Guard({ section, children }: { section: Section; children: ReactNode }) {
   const { me } = useSession();
@@ -60,6 +66,12 @@ export default function App() {
           <Route path="ideas" element={<Guard section="ideas"><Ideas /></Guard>} />
           <Route path="ideas/:id" element={<Guard section="ideas"><IdeaCard /></Guard>} />
           <Route path="idea-templates" element={<Guard section="idea_templates"><IdeaTemplates /></Guard>} />
+          <Route path="knowledge" element={<Guard section="knowledge"><KnowledgeMonitor /></Guard>} />
+          <Route path="knowledge/sources" element={<Guard section="knowledge"><KnowledgeSources /></Guard>} />
+          <Route path="knowledge/sources/:id" element={<Guard section="knowledge"><KnowledgeSourceCard /></Guard>} />
+          <Route path="knowledge/upload" element={<Guard section="knowledge"><KnowledgeUpload /></Guard>} />
+          <Route path="knowledge/jobs" element={<Guard section="knowledge"><KnowledgeJobs /></Guard>} />
+          <Route path="knowledge/quality" element={<Guard section="knowledge"><KnowledgeQuality /></Guard>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
