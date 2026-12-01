@@ -1,12 +1,15 @@
 import { baseApi } from "../baseApi";
+import type { Lang } from "../../i18n/i18n";
 import type { CreateListingArgs, Listing, NotificationsResponse, UpdateListingArgs } from "../../types/apiTypes/ListingTypes";
 
 // Моделплейс: заявки автора (POST/GET/PUT /listings, withdraw) и уведомления (ТЗ 12.10.1).
 // Все ручки — только для вошедшего пользователя (иначе 401 auth_required).
+// GET-ручки принимают язык интерфейса (?lang=): на нём сервер отдаёт тексты причин и уведомлений.
+// Язык входит в ключ кэша, поэтому при смене языка данные запрашиваются заново.
 export const listingsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    getMyListings: builder.query<Listing[], void>({
-      query: () => ({ url: "/listings" }),
+    getMyListings: builder.query<Listing[], Lang>({
+      query: (lang) => ({ url: "/listings", params: { lang } }),
       transformResponse: (res: Listing[] | { items: Listing[] }) => (Array.isArray(res) ? res : (res?.items ?? [])),
       providesTags: ["Listings"],
     }),
@@ -26,8 +29,8 @@ export const listingsApi = baseApi.injectEndpoints({
       invalidatesTags: ["Listings"],
     }),
 
-    getNotifications: builder.query<NotificationsResponse, void>({
-      query: () => ({ url: "/notifications", params: { limit: 50, offset: 0 } }),
+    getNotifications: builder.query<NotificationsResponse, Lang>({
+      query: (lang) => ({ url: "/notifications", params: { lang, limit: 50, offset: 0 } }),
       providesTags: ["Notifications"],
     }),
 

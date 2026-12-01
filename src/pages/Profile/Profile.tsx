@@ -23,7 +23,7 @@ import { authStore, useAuth } from "../../auth/authStore";
 import { useDeleteConversationMutation, useGetConversationsQuery } from "../../api/repository/ConversationsApi";
 import { useLazyDownloadCadFileQuery } from "../../api/repository/CadApi";
 import type { Conversation } from "../../types/apiTypes/ConversationTypes";
-import { t } from "../../i18n/i18n";
+import { getLang, t } from "../../i18n/i18n";
 
 const saveBlob = (blob: Blob, fileName: string) => {
   const fileUrl = window.URL.createObjectURL(blob);
@@ -54,7 +54,7 @@ export default function Profile() {
   const { token } = useAuth();
   const location = useLocation();
   // Заявки в Моделплейс — только у вошедшего пользователя
-  const { data: listingItems } = useGetMyListingsQuery(undefined, { skip: !token });
+  const { data: listingItems } = useGetMyListingsQuery(getLang(), { skip: !token });
   const listings = useMemo(() => latestByConversation(listingItems ?? []), [listingItems]);
   const [createListing, { isLoading: creating }] = useCreateListingMutation();
   const [updateListing, { isLoading: updating }] = useUpdateListingMutation();
