@@ -52,7 +52,9 @@ export default function GrowthChart({
     min -= d;
     max += d;
   }
-  const ticks = [0, 0.5, 1].map((k) => min + (max - min) * k);
+  let ticks = [0, 0.5, 1].map((k) => min + (max - min) * k);
+  // Почти ровный ряд: подписи совпадают после округления — оставляем одну, по центру
+  if (new Set(ticks.map((t) => format(t))).size < ticks.length) ticks = [(min + max) / 2];
   // Ширина левой оси — по самой длинной подписи (≈6,5 px на символ при 11 px)
   const padL = Math.max(36, Math.ceil(Math.max(...ticks.map((t) => format(t).length)) * 6.5) + 12);
   const n = data.length;
