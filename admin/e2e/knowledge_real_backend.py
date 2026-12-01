@@ -76,7 +76,7 @@ def make_xlsx(name):
 
 def broken_pdf(name):
     p = FILES / name
-    p.write_bytes(b"%PDF-1.7\n" + b"\x00garbage" * 4000)
+    p.write_bytes(b"%PDF-1.7\n" + name.encode() + b"\x00garbage" * 4000)  # имя — чтобы не совпал хеш
     return p
 
 

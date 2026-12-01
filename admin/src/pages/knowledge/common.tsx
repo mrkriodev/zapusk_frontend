@@ -65,14 +65,16 @@ const dayLabel = (d: string) => {
   return `${day}.${m}`;
 };
 
-function niceScale(min: number, max: number, ticks = 4) {
+function niceScale(min: number, max: number, ticks = 4, integer = false) {
   if (max === min) {
     max = min + 1;
     if (min > 0) min = Math.max(0, min - 1);
   }
   const raw = (max - min) / ticks;
   const mag = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? raw;
+  let step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? raw;
+  // Счётчики (точки, источники, обращения) — без дробных подписей оси
+  if (integer) step = Math.max(1, Math.ceil(step));
   const lo = Math.floor(min / step) * step;
   const hi = Math.ceil(max / step) * step;
   const out: number[] = [];
@@ -107,7 +109,7 @@ export function LineChart({
   const [hover, setHover] = useState<number | null>(null);
   const H = height ?? (W < 500 ? 180 : 220);
   const vals = data.map((d) => d.value).filter((v): v is number => typeof v === "number");
-  const scale = niceScale(zeroBase ? 0 : vals.length ? Math.min(...vals) : 0, vals.length ? Math.max(...vals) : 1);
+  const scale = niceScale(zeroBase ? 0 : vals.length ? Math.min(...vals) : 0, vals.length ? Math.max(...vals) : 1, 4, vals.length > 0 && vals.every(Number.isInteger));
   const tickW = Math.max(...scale.ticks.map((t) => format(t).length)) * 6.6 + 10;
   const L = Math.max(30, Math.min(80, tickW)), R = 8, T = 12, B = 24;
   const plotW = W - L - R, plotH = H - T - B;
@@ -158,6 +160,12 @@ export function LineChart({
           );
         })}
         <path d={d} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+        {/* Одиночные значения (соседи без данных) линия не рисует — показываем точкой */}
+        {data.map((p, i) =>
+          typeof p.value === "number" && typeof data[i - 1]?.value !== "number" && typeof data[i + 1]?.value !== "number" ? (
+            <circle key={`pt-${p.day}`} cx={x(i)} cy={y(p.value)} r={3.5} fill={color} />
+          ) : null,
+        )}
         {data.map((p, i) => (
           <g key={p.day}>
             <rect x={x(i) - plotW / Math.max(1, n - 1) / 2} y={T} width={plotW / Math.max(1, n - 1)} height={plotH} fill="transparent" onMouseEnter={() => setHover(i)} />
