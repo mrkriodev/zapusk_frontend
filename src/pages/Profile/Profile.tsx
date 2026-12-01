@@ -274,6 +274,7 @@ export default function Profile() {
         <PublishModelModal
           key={`${publishTarget.item.id}-${publishTarget.listing?.id ?? "new"}`}
           initialTitle={titleOf(publishTarget.item)}
+          conversationId={publishTarget.item.id}
           version={publishTarget.item.current_version}
           mode={publishTarget.listing ? "edit" : "create"}
           initial={publishTarget.listing ? publishTarget.listing.current : undefined}

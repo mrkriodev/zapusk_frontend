@@ -1,11 +1,8 @@
-import { useEffect, useRef, useState } from "react";
-import * as THREE from "three";
-import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { useEffect, useRef } from "react";
 import { Download, Grid3x3, Loader2, RotateCcw, X } from "lucide-react";
 import { fetchStl } from "./stlSource";
-import { buildScene, frameCamera, parseStl, readColors, type ModelInfo } from "./stlScene";
+import { useStlViewer } from "./useStlViewer";
 import { getLocale, t } from "../i18n/i18n";
-import { useTheme } from "../theme/theme";
 
 export type StlViewerProps = {
   conversationId: string;
@@ -20,117 +17,13 @@ const fmt = (n: number) => n.toLocaleString(getLocale(), { maximumFractionDigits
 /** Просмотр STL модели прямо на платформе: вращение, масштаб, сдвиг, каркас, размеры. */
 export default function StlViewerModal({ conversationId, version, title, onClose, onDownload }: StlViewerProps) {
   const mountRef = useRef<HTMLDivElement>(null);
-  const api = useRef<{ reset: () => void; wireframe: (on: boolean) => void } | null>(null);
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
-  const [info, setInfo] = useState<ModelInfo | null>(null);
-  const [wire, setWire] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const theme = useTheme();
+  const { status, info, wire, setWire, reset, retry } = useStlViewer(mountRef, () => fetchStl(conversationId, version), `${conversationId}:${version}`);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
-
-  useEffect(() => {
-    const mount = mountRef.current;
-    if (!mount) return;
-    let disposed = false;
-    let cleanup = () => {};
-    fetchStl(conversationId, version)
-      .then((data) => {
-        if (disposed) return;
-        const { geometry, info: modelInfo } = parseStl(data);
-        const colors = readColors();
-        const { scene, material } = buildScene(geometry, colors);
-        const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 25), new THREE.LineBasicMaterial({ color: colors.edges, transparent: true, opacity: 0.55 }));
-        edges.visible = false;
-        scene.add(edges);
-        const grid = new THREE.GridHelper((geometry.boundingSphere?.radius || 1) * 4, 20, colors.grid, colors.grid);
-        grid.position.y = -(modelInfo.size.z / 2) - 0.001;
-        (grid.material as THREE.Material).transparent = true;
-        (grid.material as THREE.Material).opacity = 0.5;
-        scene.add(grid);
-
-        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-        renderer.outputColorSpace = THREE.SRGBColorSpace;
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-        renderer.setClearColor(0x000000, 0);
-        mount.appendChild(renderer.domElement);
-        renderer.domElement.className = "block h-full w-full touch-none outline-none";
-
-        const camera = new THREE.PerspectiveCamera(35, 1);
-        const controls = new OrbitControls(camera, renderer.domElement);
-        controls.enableDamping = true;
-        controls.dampingFactor = 0.1;
-
-        const resize = () => {
-          const w = mount.clientWidth || 1;
-          const h = mount.clientHeight || 1;
-          renderer.setSize(w, h, false);
-          camera.aspect = w / h;
-          camera.updateProjectionMatrix();
-        };
-        resize();
-        const reset = () => {
-          frameCamera(camera, geometry);
-          controls.target.set(0, 0, 0);
-          controls.update();
-        };
-        reset();
-        const ro = new ResizeObserver(resize);
-        ro.observe(mount);
-
-        let frame = 0;
-        const loop = () => {
-          frame = requestAnimationFrame(loop);
-          controls.update();
-          renderer.render(scene, camera);
-        };
-        loop();
-
-        api.current = {
-          reset,
-          wireframe: (on) => {
-            material.wireframe = false;
-            material.opacity = on ? 0.25 : 1;
-            material.transparent = on;
-            material.depthWrite = !on;
-            edges.visible = on;
-          },
-        };
-        setInfo(modelInfo);
-        setStatus("ready");
-
-        cleanup = () => {
-          cancelAnimationFrame(frame);
-          ro.disconnect();
-          controls.dispose();
-          geometry.dispose();
-          material.dispose();
-          edges.geometry.dispose();
-          (edges.material as THREE.Material).dispose();
-          grid.geometry.dispose();
-          (grid.material as THREE.Material).dispose();
-          renderer.dispose();
-          renderer.domElement.remove();
-          api.current = null;
-        };
-      })
-      .catch((error) => {
-        console.error("Ошибка загрузки STL:", error);
-        if (!disposed) setStatus("error");
-      });
-    return () => {
-      disposed = true;
-      cleanup();
-    };
-  }, [conversationId, version, attempt, theme]);
-
-  useEffect(() => {
-    if (status === "ready") api.current?.wireframe(wire);
-  }, [wire, status]);
 
   const toolBase = "flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium ring-1 transition-colors disabled:opacity-50";
   const tool = `${toolBase} bg-card text-ink ring-line hover:bg-panel-3`;
@@ -161,7 +54,7 @@ export default function StlViewerModal({ conversationId, version, title, onClose
           {status === "error" && (
             <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center text-sm text-danger">
               {t("Не удалось загрузить STL-файл.")}
-              <button type="button" onClick={() => { setStatus("loading"); setAttempt((n) => n + 1); }} className="rounded-full bg-card px-4 py-1.5 font-medium text-ink ring-1 ring-line">{t("Повторить")}</button>
+              <button type="button" onClick={retry} className="rounded-full bg-card px-4 py-1.5 font-medium text-ink ring-1 ring-line">{t("Повторить")}</button>
             </div>
           )}
           {status === "ready" && (
@@ -179,7 +72,7 @@ export default function StlViewerModal({ conversationId, version, title, onClose
             </dl>
           )}
           {!info && <span className="mr-auto" />}
-          <button type="button" className={tool} onClick={() => api.current?.reset()} disabled={status !== "ready"}>
+          <button type="button" className={tool} onClick={reset} disabled={status !== "ready"}>
             <RotateCcw className="h-4 w-4" strokeWidth={1.8} />
             {t("Исходный вид")}
           </button>

@@ -1,23 +1,8 @@
-import { Box, CreditCard, Factory, History, Library, ShoppingCart, Store } from "lucide-react";
+import { Box, CreditCard, Factory, History, Library, ShoppingCart } from "lucide-react";
 import ComingSoon from "./ComingSoon";
 import FactoryOrderObject from "./FactoryOrderObject";
 
 /* Русские строки — ключи перевода; t() применяется внутри ComingSoon */
-
-export const ModelplacePage = () => (
-  <ComingSoon
-    title="Моделплейс"
-    icon={Store}
-    heading="Хорошие идеи уже обрели форму"
-    subtitle="Готовые инженерные решения, созданные сообществом"
-    features={[
-      { title: "Каталог моделей", text: "Кронштейны, турбины, сопла и радиаторы с фильтрами по категориям." },
-      { title: "Поиск", text: "Поиск моделей по названию, автору и характеристикам." },
-      { title: "Карточка модели", text: "Форматы STEP/IGES, материал, масса, габариты, статус проверки и цена лицензии." },
-      { title: "Публикация", text: "Публикация своей модели с выбором лицензий и цены." },
-    ]}
-  />
-);
 
 export const FactoryPage = () => (
   <ComingSoon

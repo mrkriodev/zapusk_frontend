@@ -73,7 +73,7 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
           {accountSections.map((section) => (
             <div key={section.title} className="space-y-0.5">
               {section.items.map(({ path, label, icon: Icon }) => (
-                <NavLink key={path} to={path} end onClick={onNavigate} className={navClass}>
+                <NavLink key={path} to={path} end={path === "/"} onClick={onNavigate} className={navClass}>
                   <Icon className="h-[18px] w-[18px]" strokeWidth={1.6} />
                   {t(label)}
                 </NavLink>
@@ -90,7 +90,7 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
           {t("Новый объект")}
         </button>
         {navItems.map(({ path, label, icon: Icon }) => (
-          <NavLink key={path} to={path} end onClick={onNavigate} className={navClass}>
+          <NavLink key={path} to={path} end={path === "/"} onClick={onNavigate} className={navClass}>
             <Icon className="h-[18px] w-[18px]" strokeWidth={1.6} />
             {t(label)}
           </NavLink>

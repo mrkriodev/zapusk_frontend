@@ -14,7 +14,7 @@ export const ROLES: { id: Role; label: string }[] = [
 
 export const roleLabel = (r: string) => ROLES.find((x) => x.id === r)?.label ?? r;
 
-export type Section = "dashboard" | "users" | "objects" | "jobs" | "members" | "audit" | "moderation" | "reasons" | "terms" | "ideas" | "idea_templates" | "knowledge";
+export type Section = "dashboard" | "users" | "objects" | "jobs" | "members" | "audit" | "moderation" | "reasons" | "terms" | "ideas" | "idea_templates" | "knowledge" | "modelplace";
 
 /** Права этапа 1 — по контракту API. */
 const ACCESS: Record<Section, Role[] | "any"> = {
@@ -35,7 +35,14 @@ const ACCESS: Record<Section, Role[] | "any"> = {
   idea_templates: ["superadmin", "support"],
   // Ядро знаний (модуль 3): мониторинг — трейнер, инженер ядра и superadmin; права на действия — в knowledge.ts
   knowledge: ["superadmin", "knowledge_trainer", "core_engineer"],
+  // Каталог Моделплейса (T45): support — только чтение; тексты лицензий правит superadmin
+  modelplace: ["superadmin", "moderator", "support"],
 };
+
+/** Снять модель с публикации / сменить статус запроса — moderator и superadmin */
+export const canManageCatalog = (roles: readonly string[] | undefined) => !!roles?.some((r) => r === "superadmin" || r === "moderator");
+/** Редактировать тексты лицензий — только superadmin */
+export const canEditLicenses = (roles: readonly string[] | undefined) => !!roles?.includes("superadmin");
 
 /** Может ли запустить автопроверку заново (POST .../recheck) */
 export const canRecheck = (roles: readonly string[] | undefined) => !!roles?.some((r) => r === "superadmin" || r === "moderator");
