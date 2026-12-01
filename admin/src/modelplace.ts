@@ -14,6 +14,18 @@ export const CATEGORY_LABEL: Record<string, string> = {
 };
 export const categoryLabel = (c: string | null | undefined) => (c ? (CATEGORY_LABEL[c] ?? c) : "—");
 
+/** Технологии изготовления — коды справочника сервера (api/modelplace_specs.py: TECHNOLOGIES) */
+export const TECHNOLOGY_LABEL: Record<string, string> = {
+  slm: "SLM — селективное лазерное сплавление",
+  ebm: "EBM — электронно-лучевое сплавление",
+  ded: "DED — прямое подведение энергии",
+  cnc: "Обработка на станках с ЧПУ",
+  casting: "Литьё",
+  fdm: "FDM — печать пластиком",
+  sla: "SLA — фотополимерная печать",
+};
+export const technologyLabel = (c: string) => TECHNOLOGY_LABEL[c] ?? c;
+
 const num = (n: number) => n.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
 
 /** Характеристики в строки «название — значение» */
@@ -21,12 +33,12 @@ export function specRows(s: TechSpecs | null | undefined): [string, string][] {
   if (!s) return [];
   const rows: [string, string][] = [];
   if (s.material) rows.push(["Материал", s.material]);
-  if (s.technology) rows.push(["Технология", s.technology]);
+  if (s.technology) rows.push(["Технология", technologyLabel(s.technology)]);
   if (s.dims_mm) rows.push(["Габариты", `${num(s.dims_mm.x)} × ${num(s.dims_mm.y)} × ${num(s.dims_mm.z)} мм`]);
   if (s.mass_g != null) rows.push(["Масса", `${num(s.mass_g)} г`]);
   if (s.volume_cm3 != null) rows.push(["Объём", `${num(s.volume_cm3)} см³`]);
   if (s.purpose) rows.push(["Назначение", s.purpose]);
-  if (s.recommended_tech?.length) rows.push(["Рекомендованные технологии", s.recommended_tech.join(", ")]);
+  if (s.recommended_tech?.length) rows.push(["Рекомендованные технологии", s.recommended_tech.map(technologyLabel).join(", ")]);
   for (const p of s.params ?? []) rows.push([p.label || p.key, `${typeof p.value === "number" ? num(p.value) : p.value}${p.unit ? ` ${p.unit}` : ""}`]);
   return rows;
 }

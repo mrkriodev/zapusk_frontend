@@ -4,6 +4,7 @@ import type { DictPart } from ".";
 const modelplace: DictPart = {
   en: {
     // Каталог Моделплейса (T45)
+    "Сколько изделий планируете изготовить по этой лицензии.": "How many parts you plan to make under this license.",
     "Модель снята с каталога администратором": "The model was removed from the catalog by an administrator",
     "Причина:": "Reason:",
     "Комментарий:": "Comment:",
@@ -227,6 +228,7 @@ const modelplace: DictPart = {
   },
   zh: {
     // Каталог Моделплейса (T45)
+    "Сколько изделий планируете изготовить по этой лицензии.": "您计划按此许可证制造的零件数量。",
     "Модель снята с каталога администратором": "该模型已被管理员从目录中下架",
     "Причина:": "原因：",
     "Комментарий:": "备注：",

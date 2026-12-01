@@ -6,6 +6,8 @@ import { fmtPrice, licenseLabel } from "../../../modelplace/catalog";
 import { t } from "../../../i18n/i18n";
 import type { CatalogCard } from "../../../types/apiTypes/ModelplaceTypes";
 
+const MAX_UNITS = 1_000_000;
+
 const field = "w-full rounded-2xl bg-card px-4 py-3 text-[15px] text-ink ring-1 ring-line placeholder:text-subtle focus:outline-none focus:ring-accent/60";
 
 /** Окно «Запрос на покупку»: оплаты пока нет — автор получает запрос в уведомлениях. */
@@ -26,9 +28,10 @@ export default function PurchaseModal({ card, onClose, onDone }: { card: Catalog
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isLoading) return;
-    const n = personal ? Number(units) : null;
-    if (personal && (!Number.isInteger(n) || (n as number) < 1 || (maxUnits != null && (n as number) > maxUnits))) {
-      setError(maxUnits ? t("Количество — от 1 до {n} шт.", { n: maxUnits }) : t("Количество — целое число от 1."));
+    const n = Number(units);
+    const cap = personal && maxUnits != null ? maxUnits : MAX_UNITS;
+    if (!units || !Number.isInteger(n) || n < 1 || n > cap) {
+      setError(t("Количество — от 1 до {n} шт.", { n: cap.toLocaleString("ru-RU") }));
       return;
     }
     setError(null);
@@ -41,7 +44,7 @@ export default function PurchaseModal({ card, onClose, onDone }: { card: Catalog
       if (status === 401) setError(t("Войдите в аккаунт, чтобы отправить запрос."));
       else if (code === "purchase_exists" || status === 409) setError(t("Вы уже отправили запрос на эту модель. Дождитесь ответа автора."));
       else if (code === "own_listing") setError(t("Это ваша модель — купить её нельзя."));
-      else if (code === "invalid_units") setError(maxUnits ? t("Количество — от 1 до {n} шт.", { n: maxUnits }) : t("Количество — целое число от 1."));
+      else if (code === "invalid_units") setError(t("Количество — от 1 до {n} шт.", { n: (personal && maxUnits != null ? maxUnits : MAX_UNITS).toLocaleString("ru-RU") }));
       else if (code === "invalid_license") setError(t("Эта лицензия для модели недоступна. Обновите страницу."));
       else if (code === "listing_not_found" || status === 404) setError(t("Модель сняли с публикации. Обновите страницу."));
       else if (status === "FETCH_ERROR" || status === "TIMEOUT_ERROR") setError(t("Нет связи с сервером. Попробуйте ещё раз."));
@@ -70,13 +73,11 @@ export default function PurchaseModal({ card, onClose, onDone }: { card: Catalog
           <p className="shrink-0 text-lg font-semibold tabular-nums text-ink">{fmtPrice(card.price_rub)}</p>
         </div>
 
-        {personal && (
-          <>
-            <label htmlFor="purchase-units" className="mb-2 block text-sm text-muted">{t("Количество изделий, шт.")}</label>
-            <input id="purchase-units" type="text" inputMode="numeric" value={units} onChange={(e) => setUnits(e.target.value.replace(/[^\d]/g, ""))} className={`${field} mb-1`} />
-            <p className="mb-4 text-xs text-muted">{maxUnits ? t("Личная лицензия — не больше {n} шт.", { n: maxUnits }) : t("Для личной лицензии укажите, сколько изделий планируете изготовить.")}</p>
-          </>
-        )}
+        <label htmlFor="purchase-units" className="mb-2 block text-sm text-muted">{t("Количество изделий, шт.")}</label>
+        <input id="purchase-units" type="text" inputMode="numeric" maxLength={7} value={units} onChange={(e) => setUnits(e.target.value.replace(/[^\d]/g, ""))} className={`${field} mb-1`} />
+        <p className="mb-4 text-xs text-muted">
+          {personal && maxUnits ? t("Личная лицензия — не больше {n} шт.", { n: maxUnits }) : t("Сколько изделий планируете изготовить по этой лицензии.")}
+        </p>
 
         <label htmlFor="purchase-comment" className="mb-2 block text-sm text-muted">{t("Комментарий автору")}</label>
         <textarea id="purchase-comment" rows={3} maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} placeholder={t("Для чего нужна модель, сроки, вопросы…")} className={`${field} mb-4 resize-none`} />

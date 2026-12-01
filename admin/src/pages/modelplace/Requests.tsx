@@ -147,7 +147,7 @@ export default function Requests() {
                       </td>
                       <td className={`${td} max-w-[180px]`}>
                         <Badge tone={st.tone}>{st.label}</Badge>
-                        {r.admin_comment && <div className="mt-1 line-clamp-2 break-words text-xs text-muted" title={r.admin_comment}>{r.admin_comment}</div>}
+                        {r.admin_comment && <div className="mt-1 line-clamp-3 break-words text-xs text-muted" title={r.admin_comment}>{r.admin_comment}</div>}
                         {r.updated_at && r.updated_at.slice(0, 16) !== r.created_at.slice(0, 16) && <div className="mt-0.5 text-xs text-subtle tabular">изм. {fmtDateTime(r.updated_at)}</div>}
                       </td>
                       <td className={`${td} text-right`}>

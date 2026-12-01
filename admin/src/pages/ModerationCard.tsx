@@ -124,7 +124,13 @@ function CatalogFields({ r }: { r: Revision }) {
 
 /** Облегчённое превью, которое увидит покупатель до покупки (у каждой ревизии своё) */
 function LitePreviewCard({ l, canBuild, onBuilt }: { l: ListingDetail; canBuild: boolean; onBuilt: () => void }) {
-  const p = l.current.lite_preview ?? l.published?.lite_preview ?? l.lite_preview ?? null;
+  // Превью строится при публикации; пересборка (POST …/preview) — для опубликованной версии.
+  // У правки на проверке своего превью ещё нет — показываем опубликованное с пометкой.
+  const cur = l.current.lite_preview ?? l.lite_preview ?? null;
+  const pub = l.published?.lite_preview ?? null;
+  const curReady = cur?.status === "ready" && !!cur.mesh_url;
+  const usePub = !curReady && !!pub && !!l.published;
+  const p = usePub ? pub : cur;
   const ready = p?.status === "ready" && !!p.mesh_url;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -140,21 +146,28 @@ function LitePreviewCard({ l, canBuild, onBuilt }: { l: ListingDetail; canBuild:
       setBusy(false);
     }
   };
-  const buildBtn = canBuild && (!p || p.status === "missing" || p.status === "failed") ? (
+  const canRebuild = canBuild && !!l.published && (!pub || pub.status === "missing" || pub.status === "failed");
+  const buildBtn = canRebuild ? (
     <Button size="sm" disabled={busy} onClick={build}>
       <RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} /> {busy ? "Собираем…" : "Собрать превью"}
     </Button>
   ) : null;
+  const note = usePub
+    ? `Показано превью опубликованной версии v${l.published?.version ?? ""}. Для этой правки оно соберётся автоматически после одобрения.`
+    : !l.published && !curReady
+      ? "Превью соберётся автоматически после публикации; до этого покупатель модель не видит."
+      : null;
   return (
     <Card
       title={<span className="inline-flex items-center gap-1.5"><Eye className="h-4 w-4 text-muted" /> Облегчённое превью для каталога</span>}
-      actions={p?.triangles ? <span className="text-xs text-muted">{p.triangles.toLocaleString("ru-RU")} треугольников</span> : buildBtn ?? undefined}
+      actions={ready && p?.triangles ? <span className="text-xs text-muted">{p.triangles.toLocaleString("ru-RU")} треугольников</span> : buildBtn ?? undefined}
     >
+      {note && <p className="mb-3 text-xs text-muted">{note}</p>}
       {!ready ? (
         <div className="flex h-48 flex-col items-center justify-center gap-1 rounded-xl bg-panel px-4 text-center text-sm text-muted">
           <span>
             {!p || p.status === "missing"
-              ? "Превью ещё не собрано — покупатель увидит заглушку вместо 3D."
+              ? l.published ? "Превью ещё не собрано — покупатель видит заглушку вместо 3D." : "Превью ещё не собрано."
               : p.status === "failed"
                 ? "Не удалось построить облегчённое превью."
                 : "Превью готовится…"}
@@ -165,12 +178,12 @@ function LitePreviewCard({ l, canBuild, onBuilt }: { l: ListingDetail; canBuild:
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_220px]">
           <div className="min-w-0">
             <Suspense fallback={<Spinner label="Загрузка просмотрщика…" />}>
-              <StlPreview path={apiPath(p.mesh_url!)} label="Облегчённое превью модели" compact />
+              <StlPreview path={apiPath(p!.mesh_url!)} label="Облегчённое превью модели" compact />
             </Suspense>
           </div>
           <div>
             <div className="mb-1.5 text-xs font-medium text-muted">Картинка плитки</div>
-            {p.png_url ? <AuthImage path={apiPath(p.png_url)} /> : <div className="flex aspect-[4/3] items-center justify-center rounded-xl bg-panel text-xs text-muted">Нет картинки</div>}
+            {p!.png_url ? <AuthImage path={apiPath(p!.png_url)} /> : <div className="flex aspect-[4/3] items-center justify-center rounded-xl bg-panel text-xs text-muted">Нет картинки</div>}
           </div>
         </div>
       )}

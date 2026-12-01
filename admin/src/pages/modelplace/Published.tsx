@@ -102,7 +102,7 @@ function StateCell({ m, reasonText }: { m: MpListing; reasonText: (code: string)
       <div className="space-y-0.5">
         <Badge tone="neutral">Снята с публикации</Badge>
         {m.unpublish_reason_code && <div className="text-xs text-ink-2">{reasonText(m.unpublish_reason_code)}</div>}
-        {m.unpublish_comment && <div className="line-clamp-2 text-xs text-muted" title={m.unpublish_comment}>{m.unpublish_comment}</div>}
+        {m.unpublish_comment && <div className="line-clamp-4 break-words text-xs text-muted" title={m.unpublish_comment}>{m.unpublish_comment}</div>}
         {m.unpublished_at && <div className="text-xs text-muted tabular">{fmtDateTime(m.unpublished_at)}</div>}
       </div>
     );

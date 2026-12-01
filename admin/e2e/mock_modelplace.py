@@ -49,10 +49,10 @@ def _listings():
 def _requests():
     return [
         {"id": "pr-7a1c3e", "listing_id": "mp-chamber", "listing_title": "Камера сгорания ЖРД 2 кН, кислород-керосин", "revision_id": "r-mp-chamber", "buyer": B1, "author": A1,
-         "license": "commercial", "units": None, "comment": "Нужна для стендовых испытаний в январе, изготовим на своём SLM-принтере.", "status": "new", "admin_comment": None,
+         "license": "commercial", "units": 10, "comment": "Нужна для стендовых испытаний в январе, изготовим на своём SLM-принтере.", "status": "new", "admin_comment": None,
          "created_at": ago(hours=3), "updated_at": ago(hours=3)},
         {"id": "pr-5b2d90", "listing_id": "mp-chamber", "listing_title": "Камера сгорания ЖРД 2 кН, кислород-керосин", "revision_id": "r-mp-chamber", "buyer": B2, "author": A1,
-         "license": "commercial", "units": None, "comment": None, "status": "contacted", "admin_comment": "Автор ответил покупателю через платформу",
+         "license": "commercial", "units": 1, "comment": None, "status": "contacted", "admin_comment": "Автор ответил покупателю через платформу",
          "created_at": ago(days=2), "updated_at": ago(days=1)},
         {"id": "pr-3e9f12", "listing_id": "mp-manifold", "listing_title": "Коллектор форсунок кольцевой, 8 отводов", "revision_id": "r-mp-manifold", "buyer": B1, "author": A1,
          "license": "personal", "units": 4, "comment": "Четыре штуки для учебной группы.", "status": "closed", "admin_comment": "Сделка состоялась вне платформы",
@@ -101,6 +101,11 @@ CATALOG = {
                  "tech_specs": {"material": "Inconel 625", "technology": "slm", "dims_mm": {"x": 138.0, "y": 138.0, "z": 48.0}, "mass_g": 690, "volume_cm3": 81.2, "purpose": "Смесительная головка", "recommended_tech": ["slm"], "params": [{"key": "n", "label": "Число отводов", "value": 12, "unit": ""}]},
                  "distribution": {"factory_serial_allowed": False, "max_units": 5, "modification_allowed": True, "attribution_required": True, "resale_forbidden": True, "territory": "ru", "term": "years:3", "notes": ""},
                  "lre_label": True, "_preview": "ready", "_asset": "manifold"},
+    # опубликованная модель, у которой превью не собралось — для кнопки «Собрать превью»
+    "lst-1030": {"category": "other", "summary": "Тестовый куб для настройки принтера", "tags": ["калибровка"],
+                 "tech_specs": {"material": "AlSi10Mg", "technology": "slm", "dims_mm": {"x": 20.0, "y": 20.0, "z": 20.0}, "mass_g": 21.6, "volume_cm3": 8.0, "purpose": None, "recommended_tech": ["slm"], "params": []},
+                 "distribution": {"factory_serial_allowed": False, "max_units": 1, "modification_allowed": True, "attribution_required": True, "resale_forbidden": True, "territory": "ru", "term": "perpetual", "notes": None},
+                 "lre_label": False, "_preview": "missing", "_asset": "bracket"},
 }
 
 STATE = {}

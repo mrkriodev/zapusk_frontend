@@ -98,7 +98,7 @@ export type CatalogCard = CatalogTile & {
   tags?: string[];
 };
 
-export type CreatePurchaseArgs = { id: string; license: ListingLicense; units: number | null; comment: string };
+export type CreatePurchaseArgs = { id: string; license: ListingLicense; units: number; comment: string };
 
 /** Поля размещения (POST/PUT /listings), шаг каталога */
 export type TechSpecsInput = {

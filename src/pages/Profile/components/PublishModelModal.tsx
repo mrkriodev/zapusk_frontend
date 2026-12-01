@@ -111,12 +111,12 @@ function PublishForm({ initialTitle, version, conversationId, initial, draft, fi
   const [summary, setSummary] = useState(base.summary ?? "");
   const [tags, setTags] = useState((base.tags ?? []).join(", "));
   const [material, setMaterial] = useState(ts.material ?? "");
-  const [technology, setTechnology] = useState(ts.technology ?? "");
+  const [technology, setTechnology] = useState(techText(ts.technology));
   const [dims, setDims] = useState({ x: str(ts.dims_mm?.x), y: str(ts.dims_mm?.y), z: str(ts.dims_mm?.z) });
   const [mass, setMass] = useState(str(ts.mass_g));
   const [volume, setVolume] = useState(str(ts.volume_cm3));
   const [purpose, setPurpose] = useState(ts.purpose ?? "");
-  const [recommended, setRecommended] = useState((ts.recommended_tech ?? []).join(", "));
+  const [recommended, setRecommended] = useState((ts.recommended_tech ?? []).map(techText).join(", "));
   const [params, setParams] = useState<SpecRow[]>((ts.params ?? []).map((p: SpecItem) => ({ key: p.key, label: p.label ?? p.key ?? "", value: String(p.value ?? ""), unit: p.unit ?? "" })));
   const [dist, setDist] = useState<Distribution>(base.distribution ?? defaultDistribution(initial?.license ?? "personal"));
   const [distTouched, setDistTouched] = useState(!!base.distribution);
@@ -413,6 +413,10 @@ function PublishForm({ initialTitle, version, conversationId, initial, draft, fi
 }
 
 /** Окно «Разместить в Моделплейсе»: характеристики предзаполняются сервером из параметров версии модели. */
+/** Код технологии из справочника сервера (slm, cnc…) → то, что удобно читать и править; сервер нормализует обратно. */
+const TECH_TEXT: Record<string, string> = { slm: "SLM", ebm: "EBM", ded: "DED", cnc: "ЧПУ", casting: "Литьё", fdm: "FDM", sla: "SLA" };
+const techText = (v: string | null | undefined) => (v ? TECH_TEXT[v] ?? v : "");
+
 export default function PublishModelModal(props: PublishModelModalProps) {
   // Черновик нужен и при правке: из него — актуальные поля модели и список заблокированных ключей
   const needDraft = !!props.conversationId;
