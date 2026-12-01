@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Bot, Download, FileText, Hand, Layers, Lock, MailCheck, MailX, Paperclip, Undo2 } from "lucide-react";
+import { Download, FileText, Hand, Layers, Lock, MailCheck, MailX, Paperclip, Undo2 } from "lucide-react";
 import { ApiError, api, apiBlob, apiPath, downloadFile } from "../api";
 import { useApi } from "../useApi";
 import { useSession } from "../session";
@@ -13,6 +13,7 @@ import ReasonModal from "../components/ReasonModal";
 import { Badge, Button, Card, ErrorBox, PageHeader, Spinner, inputCls } from "../components/ui";
 import { IdeaStatusBadge, ReplyTimer } from "./Ideas";
 import DecisionPanel from "./ideas/DecisionPanel";
+import TriagePanel, { AgentLabel, type ReplyDraft } from "./ideas/TriagePanel";
 
 const CONTEXT_LABEL: Record<string, string> = {
   path: "Страница",
@@ -76,7 +77,7 @@ function Attachment({ idea }: { idea: IdeaDetail }) {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {isImage ? <Paperclip className="h-4 w-4 text-muted" /> : <FileText className="h-4 w-4 text-muted" />}
-        <span className="min-w-0 break-all text-ink">{name}</span>
+        <span className="min-w-0 [overflow-wrap:anywhere] text-ink">{name}</span>
         <span className="text-xs text-muted">{fmtSize(a.size)}</span>
       </div>
       {isImage && !open && (
@@ -118,9 +119,20 @@ function eventText(e: IdeaEvent): string {
       return "Взята в работу";
     case "release":
       return "Снята с исполнителя";
+    case "classify":
+      return "Изменены раздел и тип";
+    case "triage":
+      return "Разбор агентом";
     default:
       return kind || "Событие";
   }
+}
+
+function classifyText(details: Record<string, unknown>) {
+  const before = details.before as { section?: string; type?: string } | undefined;
+  const after = details.after as { section?: string; type?: string } | undefined;
+  const sections = IDEA_SECTION as Record<string, string>, types = IDEA_TYPE as Record<string, string>;
+  return [before?.section && after?.section && before.section !== after.section ? `${sections[before.section] ?? before.section} → ${sections[after.section] ?? after.section}` : "", before?.type && after?.type && before.type !== after.type ? `${types[before.type] ?? before.type} → ${types[after.type] ?? after.type}` : ""].filter(Boolean).join(" · ");
 }
 
 function History({ events }: { events: IdeaEvent[] }) {
@@ -136,6 +148,8 @@ function History({ events }: { events: IdeaEvent[] }) {
             <span className="text-xs text-muted">{actorName(e.actor)}</span>
             {e.kind === "status" && e.notified === false && <Badge tone="warning">без уведомления</Badge>}
           </div>
+          {e.kind === "classify" && e.details && <p className="mt-1 text-xs text-muted">{classifyText(e.details)}</p>}
+          {e.kind === "triage" && <p className="mt-1 text-xs text-muted">{e.details?.status === "ok" ? "Разбор готов" : e.details?.status === "failed" ? "Разбор завершился ошибкой" : "Разбор запущен"}{e.details?.manual ? " · вручную" : " · автоматически"}</p>}
           {e.reply && <p className="mt-1 whitespace-pre-wrap break-words text-sm text-ink-2">Ответ: {e.reply}</p>}
           {e.note && <p className="mt-1 whitespace-pre-wrap break-words text-sm text-ink-2">{e.note}</p>}
           {e.reason && <p className="mt-1 break-words text-xs text-muted">Основание: {e.reason}</p>}
@@ -288,9 +302,17 @@ export default function IdeaCard() {
   const { data: tplData } = useApi<IdeaTemplate[] | { items: IdeaTemplate[] }>("/admin/ideas/templates");
   const templates: IdeaTemplate[] = Array.isArray(tplData) ? tplData : (tplData?.items ?? []);
   const [notice, setNotice] = useState<string | null>(null);
+  const [noticeWarning, setNoticeWarning] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [mergeInto, setMergeInto] = useState<IdeaRef | null>(null);
+  const [draft, setDraft] = useState<(ReplyDraft & { ideaId: string }) | null>(null);
+  const waiting = !idea?.triage || idea.triage.status === "pending";
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => { if (document.visibilityState === "visible") reload(); }, 5000);
+    return () => clearInterval(timer);
+  }, [waiting, reload]);
 
   if (error && !idea) return (<><BackLink to="/ideas" label="Идеи" /><ErrorBox error={error} onRetry={reload} /></>);
   if (!idea) return loading ? <Spinner /> : null;
@@ -298,8 +320,9 @@ export default function IdeaCard() {
   const handle = canHandleIdeas(roles);
   const mine = !!idea.assignee && personId(idea.assignee) === me?.user_id;
   const open = idea.status === "submitted" || idea.status === "in_review" || idea.status === "planned";
-  const done = (msg: string) => {
+  const done = (msg: string, warning = false) => {
     setNotice(msg);
+    setNoticeWarning(warning);
     setActionError(null);
     reload();
   };
@@ -335,6 +358,7 @@ export default function IdeaCard() {
   const authorId = personId(idea.author);
   const authorLang = idea.lang;
   const evCount = idea.history.length + idea.notes.length;
+  const activeDraft = draft?.ideaId === idea.id ? draft : null;
 
   return (
     <>
@@ -348,7 +372,7 @@ export default function IdeaCard() {
         subtitle={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <IdeaStatusBadge status={idea.status} />
-            {idea.submitted_by_agent && <Badge><Bot className="mr-0.5 h-3 w-3" /> От агента</Badge>}
+            {idea.submitted_by_agent && <AgentLabel name={idea.agent_name} />}
             <ReplyTimer due={idea.first_reply_due} repliedAt={idea.first_reply_at} status={idea.status} daysLeft={idea.days_left} />
             <span>Подана {fmtDateTime(idea.created_at)}</span>
           </span>
@@ -378,7 +402,7 @@ export default function IdeaCard() {
         }
       />
 
-      {notice && <div role="status" className="mb-4 rounded-xl border border-success/30 bg-success-soft px-4 py-3 text-sm text-success">{notice}</div>}
+      {notice && <div role="status" className={`mb-4 rounded-xl border px-4 py-3 text-sm ${noticeWarning ? "border-warning/30 bg-warning-soft text-ink-2" : "border-success/30 bg-success-soft text-success"}`}>{notice}</div>}
       {actionError && <div className="mb-4"><ErrorBox error={actionError} /></div>}
       {mergedInto && (
         <div className="mb-4 rounded-xl border border-line bg-panel px-4 py-3 text-sm text-ink">
@@ -424,6 +448,13 @@ export default function IdeaCard() {
               </dl>
             )}
           </Card>
+
+          <TriagePanel idea={idea} editable={handle && idea.can_act !== false} mayMerge={handle && canMerge(idea.status)} mayReply={handle && idea.can_act !== false && idea.status !== "merged"} onDone={done} onMerge={setMergeInto} onDraft={(text, lang) => {
+            setDraft({ text, lang, nonce: Date.now(), ideaId: idea.id });
+            setNoticeWarning(false);
+            setNotice("Черновик подставлен в решение. Проверьте текст — ответ ещё не отправлен.");
+            requestAnimationFrame(() => document.getElementById("idea-decision")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+          }} />
 
           <div className="grid gap-5 2xl:grid-cols-2">
             <Card title="Вложение">
@@ -496,7 +527,7 @@ export default function IdeaCard() {
           </Card>
 
           {handle && idea.can_act !== false ? (
-            <DecisionPanel key={`${idea.id}:${idea.status}:${evCount}`} idea={idea} roles={roles} templates={templates} onDone={done} />
+            <div id="idea-decision" className="scroll-mt-5"><DecisionPanel key={`${idea.id}:${idea.status}:${evCount}:${activeDraft?.nonce ?? 0}`} idea={idea} roles={roles} templates={templates} draft={activeDraft} onDone={(msg) => { setDraft(null); done(msg); }} /></div>
           ) : (
             <Card title="Решение">
               <p className="text-sm text-muted">Только просмотр.</p>

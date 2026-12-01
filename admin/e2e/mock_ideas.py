@@ -89,6 +89,7 @@ def _idea(n, title, desc, section, typ, status, author, created_h, **kw):
     d = {
         "id": f"idea-{n}", "number": n, "title": title, "description": desc, "section": section, "type": typ,
         "status": status, "author": copy.deepcopy(AUTHORS[author]), "submitted_by_agent": kw.pop("agent", False),
+        "agent_name": kw.pop("agent_name", None), "restricted": False, "triage": None, "triage_history": [],
         "created_at": iso(created), "updated_at": iso(created), "first_reply_due": iso(created + timedelta(days=14)),
         "first_reply_at": kw.pop("replied", None), "assignee": kw.pop("assignee", None), "contact_allowed": kw.pop("contact", True),
         "page_context": kw.pop("ctx", {"url": f"https://zapusk.io/{section}", "user_agent": "Mozilla/5.0 (Macintosh) Chrome/131", "ui_version": "6.39"}),
@@ -224,6 +225,8 @@ def _ref(i, score=None):
 
 def _queue_item(i):
     return {k: i[k] for k in ("id", "number", "title", "section", "type", "status", "author", "submitted_by_agent", "created_at", "first_reply_due", "first_reply_at", "assignee", "updated_at", "lang")} | {
+        "agent_name": i.get("agent_name"), "restricted": i.get("restricted", False),
+        "triage": {"status": i["triage"]["status"], "flags": [f["code"] for f in i["triage"]["flags"]], "duplicate_number": i["triage"].get("duplicate_number")} if i.get("triage") else None,
         "days_left": _days_left(i), "overdue": _due_overdue(i), "merged_count": len(_merged(i)), "has_attachment": bool(i["attachment"])}
 
 
@@ -236,6 +239,7 @@ def counters(me):
         "mine": sum(bool(i["assignee"]) and i["assignee"]["id"] == me["user_id"] and i["status"] in ("submitted", "in_review") for i in items),
         "planned": sum(i["status"] == "planned" for i in items),
         "done": sum(i["status"] == "done" for i in items),
+        "flagged": sum(i["status"] in ("submitted", "in_review") and bool((i.get("triage") or {}).get("flags")) for i in items),
     }
 
 
@@ -243,7 +247,7 @@ def stats_extra(me):
     if not set(me["roles"]) & HANDLE:
         return {}
     c = counters(me)
-    return {"ideas_open": c["submitted"] + c["in_review"], "ideas_overdue": c["overdue"], "ideas_month": {"people": 23, "agents": 6}, "ideas_replied_14d_share": 0.86}
+    return {"ideas_open": c["submitted"] + c["in_review"], "ideas_overdue": c["overdue"], "ideas_month": {"people": 23, "agents": 6}, "ideas_replied_14d_share": 0.86, "ideas_triage": {"share": 0.89, "avg_ms": 4100, "drafts_exact": 3, "drafts_edited": 5, "failed": 1}}
 
 
 WORDS = re.compile(r"[\wа-яё]+", re.I)
@@ -350,6 +354,9 @@ def handle(path, method, q, body, me, ok, err, raw=None):
             items = [i for i in items if not i["assignee"]]
         if q.get("overdue"):
             items = [i for i in items if _due_overdue(i)]
+        if q.get("flag"):
+            flag = q["flag"][0]
+            items = [i for i in items if (i.get("triage") or {}).get("flags") and (flag == "any" or any(f["code"] == flag for f in i["triage"]["flags"]))]
         if q.get("q"):
             s = q["q"][0].lower().lstrip("№#")
             items = [i for i in items if s in i["title"].lower() or s in i["description"].lower() or s == str(i["number"]) or s in i["author"]["email"]]
@@ -375,6 +382,26 @@ def handle(path, method, q, body, me, ok, err, raw=None):
             return err(404, "not_found", "Нет вложения")
         data = PNG if i["attachment"]["mime"].startswith("image/") else b"STEP import log\nbody names lost: 12\n"
         return raw(data, i["attachment"]["mime"], i["attachment"]["name"])
+    if action == "classify":
+        if not (body.get("reason") or "").strip():
+            return err(422, "reason_required", "Укажите причину")
+        before = {"section": i["section"], "type": i["type"]}
+        for k in ("section", "type"):
+            if body.get(k):
+                i[k] = body[k]
+        _event(i, me, kind="classify", reason=body["reason"], details={"before": before, "after": {"section": i["section"], "type": i["type"]}})
+        STATE["audit"].append(("idea.classify", i["id"], body))
+        return ok(_detail(i, me))
+    if action == "triage":
+        if not (body.get("reason") or "").strip():
+            return err(422, "reason_required", "Укажите причину")
+        if i.get("triage"):
+            i["triage_history"].insert(0, copy.deepcopy(i["triage"]))
+        mode = STATE.get("triage_mode", "ok")
+        i["triage"] = triage_fixture(i, status="failed" if mode == "failed" else "ok", manual=True)
+        i["restricted"] = any(f["code"] == "lrd" for f in i["triage"]["flags"])
+        _event(i, me, kind="triage", reason=body["reason"], details={"triage_id": i["triage"]["id"], "status": i["triage"]["status"], "flags": [f["code"] for f in i["triage"]["flags"]], "manual": True})
+        return ok(_detail(i, me))
     if action == "claim":
         i["assignee"] = person
         _event(i, me, kind="claim")
@@ -444,3 +471,35 @@ def handle(path, method, q, body, me, ok, err, raw=None):
         into["events"].append({"id": f"ev-{STATE['next_event']}", "created_at": iso(NOW), "actor": {"id": me["user_id"], "email": me["email"]}, "kind": "merged_in", "details": {"number": i["number"]}})
         return ok(_detail(i, me))
     return err(404, "not_found", "Не найдено")
+
+
+def triage_fixture(i, status="ok", manual=False):
+    source = next(x for x in STATE["ideas"] if x["number"] == 41)
+    duplicate = next(x for x in STATE["ideas"] if x["number"] == 42)
+    flags = [{"code": "lrd", "source": "rules", "detail": "Термин словаря export_lrd: камера сгорания"}] if i["number"] in (41, 42, 45) else []
+    if i["number"] == 44:
+        flags = [{"code": "bug_report", "source": "rules", "detail": "При импорте STEP возникает ошибка платформы"}, {"code": "hidden_instructions", "source": "model", "detail": "В тексте найдены инструкции для агента"}]
+    dup = dict(_ref(duplicate if i["number"] == 41 else source, 0.86), is_duplicate=True) if i["number"] in (41, 42) else None
+    failed = status != "ok"
+    return {"id": 100 + i["number"] + len(i.get("triage_history", [])), "status": status, "manual": manual,
+            "summary": None if failed else "Предлагается добавить распределение теплового потока по сечениям и экспорт результатов. Нужно проверить область применения и совпадение с ранее поданной идеей.",
+            "suggested_section": None if failed else ("core" if i["number"] == 41 else i["section"]),
+            "suggested_type": None if failed else ("knowledge_source" if i["number"] == 41 else i["type"]),
+            "duplicates": [dup] if dup else [], "duplicate_number": dup["number"] if dup else None, "flags": flags,
+            "draft_reply": None if failed else {"ru": "Спасибо за идею. Мы проверим возможность добавить распределение теплового потока и выгрузку по сечениям.", "en": "Thank you for the idea. We will review the option to add heat flux plots and export by section.", "zh": "感谢您的想法。我们将评估增加各截面热流分布及导出功能的可行性。"}[i["lang"]],
+            "draft_lang": i["lang"], "draft_template": "thanks_review", "confidence": None if failed else 0.87,
+            "model": "qwen3:4b", "duration_ms": 4200, "error": "invalid_model_output: Ответ модели — не JSON" if status == "failed" else None,
+            "created_by": {"id": "u-root", "email": "igor@zapusk.io"} if manual else None, "created_at": iso(NOW)}
+
+
+def setup_triage():
+    reset()
+    for i in STATE["ideas"]:
+        if i["number"] in (41, 42, 43, 44):
+            i["triage"] = triage_fixture(i)
+            i["restricted"] = any(f["code"] == "lrd" for f in i["triage"]["flags"])
+        if i["number"] == 45:
+            i["triage"] = triage_fixture(i, status="failed")
+            i["restricted"] = True
+        if i["number"] == 44:
+            i["agent_name"] = "Инженерный помощник — проверка импорта STEP"
