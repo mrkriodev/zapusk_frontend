@@ -47,6 +47,9 @@ export default function Profile() {
   const titleOf = (item: Conversation) => item.title?.trim() || t("Без названия");
 
   const handleOpen = (item: Conversation) => navigate("/", { state: { chatId: item.id } });
+  // Заказ на производство: переход в Фабрику с выбранным объектом и версией модели
+  const handleOrder = (item: Conversation) =>
+    navigate(`/factory?object=${encodeURIComponent(item.id)}&version=${item.current_version}`);
 
   const handleDownload = async (item: Conversation) => {
     if (item.current_version == null) return;
@@ -141,6 +144,7 @@ export default function Profile() {
                   onPublish={(target) => { setPublishError(null); setNotice(null); setToPublish(target); }}
                   onWithdraw={handleWithdraw}
                   onView={setToView}
+                  onOrder={handleOrder}
                 />
               ))}
             </div>

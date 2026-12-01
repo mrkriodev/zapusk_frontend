@@ -1,18 +1,26 @@
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { Camera, Check, Pencil, Trash2, X } from "lucide-react";
+import { Camera, Check, LogIn, LogOut, Pencil, Trash2, UserPlus, X } from "lucide-react";
 import UserAvatar from "../../../components/UserAvatar";
-import { EMAIL_RE, MAX_SOURCE_BYTES, imageFileToAvatar, removeAvatar, setAvatar, setEmail, useProfile } from "../../../profile/profileStore";
+import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
+import { EMAIL_RE, MAX_SOURCE_BYTES, imageFileToAvatar, removeAvatar, setAvatar, useProfile } from "../../../profile/profileStore";
+import { authStore, displayName, useAuth } from "../../../auth/authStore";
+import { useLogoutMutation, useUpdateMeMutation } from "../../../api/repository/AuthApi";
+import { baseApi } from "../../../api/baseApi";
+import { store } from "../../../store/store";
 import { t } from "../../../i18n/i18n";
 
 const linkButton = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium text-ink-2 ring-1 ring-line-strong transition-colors hover:bg-panel-3 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50";
 
 export default function ProfileCard({ total, isLoading }: { total: number; isLoading: boolean }) {
   const profile = useProfile();
+  const { user, notice: authNotice } = useAuth();
+  const [updateMe, { isLoading: saving }] = useUpdateMeMutation();
+  const [logout] = useLogoutMutation();
+  const [editing, setEditing] = useState<null | "email" | "name">(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
-  const [editingEmail, setEditingEmail] = useState(false);
   const [draft, setDraft] = useState("");
   const [emailError, setEmailError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -44,24 +52,37 @@ export default function ProfileCard({ total, isLoading }: { total: number; isLoa
     setNotice(t("Фото профиля удалено."));
   };
 
-  const startEmail = () => {
-    setDraft(profile.email ?? "");
+  const startEdit = (field: "email" | "name") => {
+    setDraft(field === "email" ? user?.email ?? "" : user?.name ?? "");
     setEmailError(null);
     setNotice(null);
-    setEditingEmail(true);
+    setEditing(field);
   };
 
-  const submitEmail = (event: FormEvent) => {
+  // Почта и имя хранятся в аккаунте на сервере (PATCH /users/me)
+  const submitEdit = async (event: FormEvent) => {
     event.preventDefault();
     const value = draft.trim();
-    if (!EMAIL_RE.test(value)) return setEmailError(t("Введите почту в формате name@example.com."));
+    if (editing === "email" && !EMAIL_RE.test(value)) return setEmailError(t("Введите почту в формате name@example.com."));
     try {
-      setEmail(value);
-      setEditingEmail(false);
-      setNotice(t("Почта сохранена."));
-    } catch {
-      setEmailError(t("Не удалось сохранить. Попробуйте ещё раз."));
+      const next = await updateMe(editing === "email" ? { email: value } : { name: value }).unwrap();
+      authStore.setUser(next);
+      setNotice(editing === "email" ? t("Почта сохранена.") : t("Имя сохранено."));
+      setEditing(null);
+    } catch (err) {
+      const code = ((err as FetchBaseQueryError).data as { detail?: { code?: string } } | undefined)?.detail?.code;
+      setEmailError(code === "email_taken" ? t("Эта почта уже зарегистрирована.") : t("Не удалось сохранить. Попробуйте ещё раз."));
     }
+  };
+
+  const onLogout = async () => {
+    try {
+      await logout().unwrap();
+    } catch {
+      // Токен всё равно забываем в этом браузере
+    }
+    authStore.signOut();
+    store.dispatch(baseApi.util.resetApiState());
   };
 
   return (
@@ -85,33 +106,36 @@ export default function ProfileCard({ total, isLoading }: { total: number; isLoa
         <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={(e) => onPhoto(e.target.files?.[0])} />
 
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-lg font-medium tracking-tight text-ink sm:text-2xl">Username</h1>
-          {editingEmail ? (
-            <form noValidate onSubmit={submitEmail} className="mt-1 flex flex-wrap items-center gap-2">
+          {editing !== "name" && <h1 className="truncate text-lg font-medium tracking-tight text-ink sm:text-2xl">{displayName(user) ?? t("Гость")}</h1>}
+          {!user ? (
+            <p className="mt-0.5 truncate text-sm text-subtle">{t("Вход не выполнен")}</p>
+          ) : editing ? (
+            <form noValidate onSubmit={submitEdit} className="mt-1 flex flex-wrap items-center gap-2">
               <input
-                type="email"
+                type={editing === "email" ? "email" : "text"}
                 autoFocus
                 value={draft}
+                maxLength={editing === "email" ? 254 : 120}
                 onChange={(e) => { setDraft(e.target.value); setEmailError(null); }}
-                onKeyDown={(e) => { if (e.key === "Escape") setEditingEmail(false); }}
-                placeholder="name@example.com"
-                aria-label={t("Новая почта")}
+                onKeyDown={(e) => { if (e.key === "Escape") setEditing(null); }}
+                placeholder={editing === "email" ? "name@example.com" : t("Как к вам обращаться")}
+                aria-label={editing === "email" ? t("Новая почта") : t("Имя")}
                 aria-invalid={Boolean(emailError)}
                 className="h-9 w-full min-w-0 rounded-xl bg-card px-3 text-sm text-ink ring-1 ring-line-strong outline-none placeholder:text-subtle focus:ring-2 focus:ring-accent sm:w-72"
               />
-              <button type="submit" className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-medium text-white hover:bg-accent-hover">
+              <button type="submit" disabled={saving} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-medium text-white hover:bg-accent-hover">
                 <Check className="h-4 w-4" />
                 {t("Сохранить")}
               </button>
-              <button type="button" onClick={() => setEditingEmail(false)} className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm text-ink-2 ring-1 ring-line-strong hover:bg-panel-3">
+              <button type="button" onClick={() => setEditing(null)} className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm text-ink-2 ring-1 ring-line-strong hover:bg-panel-3">
                 <X className="h-4 w-4" />
                 {t("Отмена")}
               </button>
             </form>
           ) : (
             <div className="mt-0.5 flex min-w-0 items-center gap-2">
-              <p className={`truncate text-sm ${profile.email ? "text-muted" : "text-subtle"}`}>{profile.email || t("Почта не указана")}</p>
-              <button type="button" onClick={startEmail} aria-label={profile.email ? t("Изменить почту") : t("Указать почту")} className="shrink-0 rounded-full p-1 text-muted hover:bg-panel-3 hover:text-ink">
+              <p className="truncate text-sm text-muted">{user.email}</p>
+              <button type="button" onClick={() => startEdit("email")} aria-label={t("Изменить почту")} className="shrink-0 rounded-full p-1 text-muted hover:bg-panel-3 hover:text-ink">
                 <Pencil className="h-3.5 w-3.5" strokeWidth={1.8} />
               </button>
             </div>
@@ -135,11 +159,33 @@ export default function ProfileCard({ total, isLoading }: { total: number; isLoa
             {t("Удалить фото")}
           </button>
         )}
-        {!editingEmail && (
-          <button type="button" onClick={startEmail} className={linkButton}>
-            <Pencil className="h-3.5 w-3.5" strokeWidth={1.8} />
-            {profile.email ? t("Сменить почту") : t("Указать почту")}
-          </button>
+        {user && !editing && (
+          <>
+            <button type="button" onClick={() => startEdit("name")} className={linkButton}>
+              <Pencil className="h-3.5 w-3.5" strokeWidth={1.8} />
+              {user.name ? t("Изменить имя") : t("Указать имя")}
+            </button>
+            <button type="button" onClick={() => startEdit("email")} className={linkButton}>
+              <Pencil className="h-3.5 w-3.5" strokeWidth={1.8} />
+              {t("Сменить почту")}
+            </button>
+            <button type="button" onClick={onLogout} className={linkButton}>
+              <LogOut className="h-3.5 w-3.5" strokeWidth={1.8} />
+              {t("Выйти")}
+            </button>
+          </>
+        )}
+        {!user && (
+          <>
+            <button type="button" onClick={() => authStore.openDialog("login")} className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-accent-hover">
+              <LogIn className="h-3.5 w-3.5" strokeWidth={1.8} />
+              {t("Войти")}
+            </button>
+            <button type="button" onClick={() => authStore.openDialog("register")} className={linkButton}>
+              <UserPlus className="h-3.5 w-3.5" strokeWidth={1.8} />
+              {t("Зарегистрироваться")}
+            </button>
+          </>
         )}
         <span className="ml-auto text-sm text-muted sm:hidden">{t("Объектов")}: {isLoading ? "…" : total}</span>
       </div>
@@ -147,8 +193,13 @@ export default function ProfileCard({ total, isLoading }: { total: number; isLoa
       <div aria-live="polite" className="mt-3 space-y-1 text-xs">
         {photoError && <p role="alert" className="text-danger">{photoError}</p>}
         {emailError && <p role="alert" className="text-danger">{emailError}</p>}
+        {authNotice && !notice && <p className="text-success">{authNotice}</p>}
         {notice && !photoError && !emailError && <p className="text-success">{notice}</p>}
-        <p className="text-muted">{t("Фото и почта пока сохраняются только в этом браузере: на сервере профиль ещё не поддерживается.")}</p>
+        <p className="text-muted">
+          {user
+            ? t("Имя и почта хранятся в аккаунте. Фото пока сохраняется только в этом браузере.")
+            : t("Без входа объекты привязаны к этому браузеру. Войдите или зарегистрируйтесь — они перейдут в аккаунт.")}
+        </p>
       </div>
     </section>
   );

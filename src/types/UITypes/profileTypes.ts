@@ -10,4 +10,5 @@ export type ModelItemProps = {
     onPublish: (model: Conversation) => void
     onWithdraw: (model: Conversation) => void
     onView: (model: Conversation) => void
+    onOrder: (model: Conversation) => void
 }

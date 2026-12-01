@@ -1,5 +1,5 @@
 import { API_BASE_URL } from "../api/baseApi";
-import { tokenStorage } from "../store/tokenStore";
+import { authHeaders } from "../api/authHeaders";
 
 // Загрузка STL модели объекта для просмотра на платформе.
 // Используется та же ручка, что и для «Скачать STL»: GET /conversations/{id}/cad/{version}/download?format=stl
@@ -18,9 +18,8 @@ export function fetchStl(conversationId: string, version: number): Promise<Array
     return hit;
   }
   const request = (async () => {
-    const token = await tokenStorage.getToken();
     const url = `${API_BASE_URL}/conversations/${encodeURIComponent(conversationId)}/cad/${version}/download?format=stl`;
-    const response = await fetch(url, { headers: { "X-User-Id": token } });
+    const response = await fetch(url, { headers: await authHeaders() });
     if (!response.ok) throw new Error(`STL ${response.status}`);
     return response.arrayBuffer();
   })();
