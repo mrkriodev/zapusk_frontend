@@ -137,7 +137,7 @@ export default function MyIdeas() {
                   <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted">
                     <span>{labelOf(IDEA_SECTIONS, idea.section)}</span>·<span>{labelOf(IDEA_TYPES, idea.type)}</span>·
                     <span>{new Date(idea.created_at).toLocaleDateString(getLocale())}</span>
-                    {idea.submitted_by_agent && <span className="inline-flex items-center gap-1"><Bot className="h-3.5 w-3.5" />{t("отправлена агентом")}</span>}
+                    {idea.submitted_by_agent && <span className="inline-flex min-w-0 max-w-full items-start gap-1"><Bot className="h-3.5 w-3.5 shrink-0" /><span className="min-w-0 [overflow-wrap:anywhere]">{t("отправлена агентом")}{idea.agent_name ? ` · ${idea.agent_name}` : ""}</span></span>}
                   </p>
                   <IdeaAnswer idea={idea} />
                 </li>

@@ -36,6 +36,7 @@ export type Stats = {
   ideas_month_agents?: number;
   /** Доля идей с первым ответом в пределах 14 дней, 0..1 */
   ideas_replied_14d_share?: number | null;
+  ideas_triage?: { share: number | null; avg_ms: number | null; drafts_exact: number; drafts_edited: number; failed: number };
 };
 
 export type AdminUser = {
@@ -314,6 +315,9 @@ export type IdeaQueueItem = {
   status: IdeaStatus;
   author: IdeaPerson | null;
   submitted_by_agent: boolean;
+  agent_name?: string | null;
+  restricted?: boolean;
+  triage?: { status: IdeaTriageStatus; flags: IdeaFlagCode[]; duplicate_number: number | null } | null;
   created_at: string;
   updated_at?: string | null;
   first_reply_due: string | null;
@@ -328,7 +332,7 @@ export type IdeaQueueItem = {
   lang?: IdeaLang | null;
 };
 
-export type IdeaCounters = { submitted: number; in_review: number; overdue: number; mine: number; planned: number; done: number };
+export type IdeaCounters = { submitted: number; in_review: number; overdue: number; mine: number; planned: number; done: number; flagged?: number };
 export type IdeaList = { total: number; items: IdeaQueueItem[]; counters: IdeaCounters };
 
 export type IdeaRef = { id: string; number: number; title: string; status: IdeaStatus; score?: number | null; created_at?: string };
@@ -350,7 +354,9 @@ export type IdeaEvent = {
 
 export type IdeaAttachment = { name: string; mime: string; size: number; url: string; is_image?: boolean };
 
-export type IdeaDetail = Omit<IdeaQueueItem, "has_attachment"> & {
+export type IdeaDetail = Omit<IdeaQueueItem, "has_attachment" | "triage"> & {
+  triage?: IdeaTriage | null;
+  triage_history?: IdeaTriage[];
   description: string;
   contact_allowed: boolean;
   page_context: Record<string, unknown> | null;
@@ -386,3 +392,26 @@ export type IdeaTemplate = {
 };
 
 export type IdeaNoticePreview = { lang: IdeaLang; title: string; body: string; reply: string | null };
+
+export type IdeaFlagCode = "lrd" | "personal_data" | "hidden_instructions" | "bug_report" | "offensive";
+export type IdeaTriageStatus = "pending" | "ok" | "failed" | "skipped";
+export type IdeaTriage = {
+  id: number;
+  status: IdeaTriageStatus;
+  manual: boolean;
+  summary: string | null;
+  suggested_section: IdeaSection | null;
+  suggested_type: IdeaType | null;
+  duplicates: (IdeaRef & { is_duplicate: boolean | null })[];
+  duplicate_number: number | null;
+  flags: { code: IdeaFlagCode; source: "rules" | "model"; detail: string }[];
+  draft_reply: string | null;
+  draft_lang: IdeaLang | null;
+  draft_template: string | null;
+  confidence: number | null;
+  model: string | null;
+  duration_ms: number | null;
+  error: string | null;
+  created_by: { id: string; email: string } | null;
+  created_at: string;
+};

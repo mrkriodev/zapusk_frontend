@@ -47,6 +47,16 @@ function IdeasStats({ data }: { data: Stats }) {
           />
         )}
       </div>
+      {data.ideas_triage && <div className="mt-3">
+        <h3 className="mb-2 text-sm font-medium text-ink-2">Разбор агентом · за 30 дней</h3>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+          <StatCard label="С успешным разбором" value={data.ideas_triage.share === null ? "—" : `${Math.round(data.ideas_triage.share * 100)}%`} sub="доля поданных идей" />
+          <StatCard label="Среднее время разбора" value={data.ideas_triage.avg_ms === null ? "—" : `${(data.ideas_triage.avg_ms / 1000).toLocaleString("ru-RU", { maximumFractionDigits: 1 })} с`} />
+          <StatCard label="Черновиков без правки" value={fmtNum(data.ideas_triage.drafts_exact)} sub="точное совпадение с ответом" />
+          <StatCard label="Черновиков с правкой" value={fmtNum(data.ideas_triage.drafts_edited)} sub="ответ отличается от черновика" />
+          <StatCard label="Ошибок разбора" value={fmtNum(data.ideas_triage.failed)} tone={data.ideas_triage.failed ? "warning" : undefined} />
+        </div>
+      </div>}
     </div>
   );
 }

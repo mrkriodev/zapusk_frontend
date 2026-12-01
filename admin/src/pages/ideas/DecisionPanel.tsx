@@ -7,6 +7,8 @@ import type { IdeaAction } from "../../ideas";
 import { selectCls } from "../../components/selectCls";
 import { Button, Card, ErrorBox, inputCls } from "../../components/ui";
 
+import type { ReplyDraft } from "./TriagePanel";
+
 type Action = IdeaAction;
 
 const ACTION_LABEL: Record<Action, string> = {
@@ -32,13 +34,13 @@ const SUBMIT_LABEL: Record<Action, string> = {
 const textareaCls =
   "w-full resize-y rounded-xl border border-line-strong bg-card px-3 py-2 text-sm text-ink outline-none placeholder:text-subtle focus:border-accent focus:ring-2 focus:ring-accent/20";
 
-export default function DecisionPanel({ idea, roles, templates, onDone }: { idea: IdeaDetail; roles: string[]; templates: IdeaTemplate[]; onDone: (msg: string) => void }) {
+export default function DecisionPanel({ idea, roles, templates, draft, onDone }: { idea: IdeaDetail; roles: string[]; templates: IdeaTemplate[]; draft?: ReplyDraft | null; onDone: (msg: string) => void }) {
   const next = nextStatuses(idea.status, roles, idea.allowed_statuses);
   const closed = idea.status === "merged" || idea.status === "done";
-  const [action, setAction] = useState<Action>(() => next.find((n) => n.allowed)?.status ?? "reply");
-  const [lang, setLang] = useState<IdeaLang>(idea.lang ?? "ru");
+  const [action, setAction] = useState<Action>(() => draft ? "reply" : next.find((n) => n.allowed)?.status ?? "reply");
+  const [lang, setLang] = useState<IdeaLang>(draft?.lang ?? idea.lang ?? "ru");
   const [templateId, setTemplateId] = useState("");
-  const [reply, setReply] = useState("");
+  const [reply, setReply] = useState(draft?.text ?? "");
   const [stage, setStage] = useState(idea.planned_stage ?? "");
   const [link, setLink] = useState(idea.done_link ?? "");
   const [notify, setNotify] = useState(true);
@@ -140,7 +142,7 @@ export default function DecisionPanel({ idea, roles, templates, onDone }: { idea
         <p className="text-sm text-ink-2">
           {idea.status === "done" ? "Идея реализована — решение окончательное." : "Идея объединена с другой — отвечайте в карточке основной идеи."}
         </p>
-        {idea.status === "done" && <ReplyOnly idea={idea} templates={templates} onDone={onDone} />}
+        {idea.status === "done" && <ReplyOnly idea={idea} templates={templates} draft={draft} onDone={onDone} />}
       </Card>
     );
   }
@@ -278,8 +280,8 @@ export default function DecisionPanel({ idea, roles, templates, onDone }: { idea
 }
 
 /** Для реализованной идеи — можно дописать ответ без смены статуса. */
-function ReplyOnly({ idea, templates, onDone }: { idea: IdeaDetail; templates: IdeaTemplate[]; onDone: (msg: string) => void }) {
-  const [text, setText] = useState("");
+function ReplyOnly({ idea, templates, draft, onDone }: { idea: IdeaDetail; templates: IdeaTemplate[]; draft?: ReplyDraft | null; onDone: (msg: string) => void }) {
+  const [text, setText] = useState(draft?.text ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   void templates;

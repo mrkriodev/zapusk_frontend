@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { AlertTriangle, Bot, Clock, Layers, MessageSquareText, Paperclip, RefreshCw } from "lucide-react";
+import { AlertTriangle, Clock, Layers, MessageSquareText, Paperclip, RefreshCw } from "lucide-react";
 import { buildPath } from "../api";
 import { useApi } from "../useApi";
 import { useQueryState } from "../useQueryState";
@@ -8,10 +8,12 @@ import { useSession } from "../session";
 import { canAccess } from "../roles";
 import type { IdeaList, IdeaQueueItem, IdeaSection, IdeaStatus, IdeaType } from "../types";
 import { fmtDateTime, fmtNum } from "../format";
-import { IDEA_SECTION, IDEA_STATUS, IDEA_TYPE, personName, refreshIdeaCounts, replyDue } from "../ideas";
+import { FLAGS, IDEA_SECTION, IDEA_STATUS, IDEA_TYPE, personName, refreshIdeaCounts, replyDue } from "../ideas";
 import SearchInput from "../components/SearchInput";
 import { selectCls } from "../components/selectCls";
 import { Badge, Button, Card, Empty, ErrorBox, PageHeader, Pagination, Spinner, Table, td } from "../components/ui";
+
+import { AgentLabel, TriageLabels } from "./ideas/TriagePanel";
 
 const LIMIT = 50;
 
@@ -58,9 +60,7 @@ function Row({ it }: { it: IdeaQueueItem }) {
         <div className="mt-1 flex flex-wrap gap-1 empty:hidden">
           {it.overdue && <Badge tone="danger">Без ответа 14 дней</Badge>}
           {it.submitted_by_agent && (
-            <Badge tone="neutral" title="Идею отправил ИИ-агент от имени пользователя">
-              <Bot className="mr-0.5 h-3 w-3" /> От агента
-            </Badge>
+            <AgentLabel name={it.agent_name} />
           )}
           {it.has_attachment && (
             <Badge tone="neutral" title="Есть вложение">
@@ -73,6 +73,7 @@ function Row({ it }: { it: IdeaQueueItem }) {
             </Badge>
           )}
         </div>
+        <TriageLabels triage={it.triage} restricted={it.restricted} />
       </td>
       <td className={`${td} max-w-[200px]`}>
         <div>{IDEA_SECTION[it.section] ?? it.section}</div>
@@ -108,10 +109,11 @@ function MobileItem({ it }: { it: IdeaQueueItem }) {
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           <IdeaStatusBadge status={it.status} />
           {it.overdue && <Badge tone="danger">Без ответа 14 дней</Badge>}
-          {it.submitted_by_agent && <Badge><Bot className="mr-0.5 h-3 w-3" /> От агента</Badge>}
+          {it.submitted_by_agent && <AgentLabel name={it.agent_name} />}
           {it.has_attachment && <Badge><Paperclip className="mr-0.5 h-3 w-3" /> Вложение</Badge>}
           {it.merged_count > 0 && <Badge tone="accent"><Layers className="mr-0.5 h-3 w-3" /> +{it.merged_count}</Badge>}
         </div>
+        <TriageLabels triage={it.triage} restricted={it.restricted} />
         <div className="mt-1.5 text-xs text-muted">
           {IDEA_SECTION[it.section] ?? it.section} · {IDEA_TYPE[it.type] ?? it.type}
         </div>
@@ -127,7 +129,7 @@ function MobileItem({ it }: { it: IdeaQueueItem }) {
 }
 
 export default function Ideas() {
-  const [qs, set] = useQueryState(["status", "section", "type", "assignee", "overdue", "q", "offset"] as const);
+  const [qs, set] = useQueryState(["status", "section", "type", "assignee", "overdue", "flag", "q", "offset"] as const);
   const offset = Number(qs.offset) || 0;
   const { me } = useSession();
   const path = buildPath("/admin/ideas", {
@@ -137,6 +139,7 @@ export default function Ideas() {
     assignee: qs.assignee || undefined,
     overdue: qs.overdue ? 1 : undefined,
     q: qs.q || undefined,
+    flag: qs.flag || undefined,
     limit: LIMIT,
     offset,
   });
@@ -153,15 +156,16 @@ export default function Ideas() {
     return () => clearInterval(id);
   }, [reload]);
 
-  const tiles: [string, number | undefined, Partial<Record<"status" | "assignee" | "overdue", string>>, boolean?][] = [
+  const tiles: [string, number | undefined, Partial<Record<"status" | "assignee" | "overdue" | "flag", string>>, boolean?][] = [
     ["Новые", counts?.submitted, { status: "submitted" }],
     ["На рассмотрении", counts?.in_review, { status: "in_review" }],
     ["Без ответа 14 дней", counts?.overdue, { overdue: "1" }, true],
     ["Мои", counts?.mine, { assignee: "me" }],
     ["В плане", counts?.planned, { status: "planned" }],
     ["Реализовано", counts?.done, { status: "done" }],
+    ["С флагами", counts?.flagged, { flag: "any", status: "open" }, true],
   ];
-  const filtered = !!(qs.status || qs.section || qs.type || qs.assignee || qs.overdue || qs.q);
+  const filtered = !!(qs.status || qs.section || qs.type || qs.assignee || qs.overdue || qs.flag || qs.q);
 
   return (
     <>
@@ -182,7 +186,7 @@ export default function Ideas() {
         }
       />
 
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
         {tiles.map(([label, n, patch, danger]) => {
           const active = Object.entries(patch).every(([k, v]) => qs[k as keyof typeof qs] === v);
           return (
@@ -190,7 +194,7 @@ export default function Ideas() {
               key={label}
               type="button"
               aria-pressed={active}
-              onClick={() => set(active ? { status: "", assignee: "", overdue: "" } : { status: "", assignee: "", overdue: "", ...patch })}
+              onClick={() => set(active ? { status: "", assignee: "", overdue: "", flag: "" } : { status: "", assignee: "", overdue: "", flag: "", ...patch })}
               className={`rounded-2xl border bg-card px-4 py-3 text-left transition-colors hover:bg-panel ${active ? "border-accent ring-2 ring-accent/20" : "border-line"}`}
             >
               <div className="text-xs text-muted sm:text-sm">{label}</div>
@@ -221,6 +225,10 @@ export default function Ideas() {
             {(Object.keys(IDEA_TYPE) as IdeaType[]).map((s) => (
               <option key={s} value={s}>{IDEA_TYPE[s]}</option>
             ))}
+          </select>
+          <select aria-label="Флаг разбора" className={selectCls} value={qs.flag} onChange={(e) => set({ flag: e.target.value })}>
+            <option value="">Все флаги</option><option value="any">С любыми флагами</option>
+            {Object.entries(FLAGS).map(([v, [label]]) => <option key={v} value={v}>{label}</option>)}
           </select>
           <div className="flex flex-wrap gap-2">
             <Chip active={qs.assignee === "me"} onClick={() => set({ assignee: qs.assignee === "me" ? "" : "me" })}>Мои</Chip>

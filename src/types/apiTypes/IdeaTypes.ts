@@ -25,6 +25,7 @@ export type Idea = {
   merged_into_number?: number | null;
   has_attachment?: boolean;
   submitted_by_agent?: boolean;
+  agent_name?: string | null;
   created_at: string;
   updated_at?: string;
 };
