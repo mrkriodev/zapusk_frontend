@@ -4,11 +4,12 @@ import shell from "./shell";
 import lab from "./lab";
 import cad from "./cad";
 import ideas from "./ideas";
+import modelplace from "./modelplace";
 
 type Dict = Record<string, string>;
 export type DictPart = { en: Dict; zh: Dict };
 
-const parts: DictPart[] = [core, shell, lab, cad, ideas];
+const parts: DictPart[] = [core, shell, lab, cad, ideas, modelplace];
 
 export const dictionaries: Record<Exclude<Lang, "ru">, Dict> = {
   en: Object.assign({}, ...parts.map((p) => p.en)),

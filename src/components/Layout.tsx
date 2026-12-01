@@ -8,6 +8,7 @@ import LangButton from "./LangButton";
 import IdeaPanel from "./ideas/IdeaPanel";
 import AccountButton from "./auth/AccountButton";
 import AuthDialog from "./auth/AuthDialog";
+import ListingsSync from "./modelplace/ListingsSync";
 import { t } from "../i18n/i18n";
 
 type LayoutProps = {
@@ -71,6 +72,7 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
       </div>
       <IdeaPanel />
       <AuthDialog />
+      <ListingsSync />
     </div>
   );
 }
