@@ -68,7 +68,24 @@ MEMBERS = [
     {"user_id": "u-2002", "email": "finance@zapusk.io", "name": "Анна Морозова", "roles": ["finance", "export_control"], "is_bootstrap": False, "totp_enabled": True, "added_by_email": "igor@zapusk.io", "created_at": ago(days=7)},
 ]
 
+TOKENS = []
+
+
+def reset_tokens():
+    TOKENS.clear()
+    TOKENS.extend([
+        {"id": "tk-1", "name": "Агент-Исследователь", "prefix": "zk_kt_Q7fA2mXc", "member": {"user_id": "u-2101", "email": "trainer@zapusk.io", "name": "Анна Соколова"}, "roles": ["knowledge_trainer"], "scopes": ["knowledge"], "expires_at": iso(NOW + timedelta(days=52)), "created_at": ago(days=8), "created_by": {"id": "u-root", "email": "igor@zapusk.io"}, "last_used_at": ago(minutes=14), "last_used_ip": "10.8.0.12", "revoked_at": None, "revoked_by": None},
+        {"id": "tk-2", "name": "Ночная загрузка ГОСТов", "prefix": "zk_kt_b3Kd9PqW", "member": {"user_id": "u-2101", "email": "trainer@zapusk.io", "name": "Анна Соколова"}, "roles": ["knowledge_trainer"], "scopes": ["knowledge"], "expires_at": iso(NOW + timedelta(days=4)), "created_at": ago(days=26), "created_by": {"id": "u-root", "email": "igor@zapusk.io"}, "last_used_at": ago(days=1, hours=3), "last_used_ip": "10.8.0.12", "revoked_at": None, "revoked_by": None},
+        {"id": "tk-3", "name": "Тест интеграции", "prefix": "zk_kt_Lm4sTz8R", "member": {"user_id": "u-2101", "email": "trainer@zapusk.io", "name": "Анна Соколова"}, "roles": ["knowledge_trainer"], "scopes": ["knowledge"], "expires_at": iso(NOW + timedelta(days=20)), "created_at": ago(days=10), "created_by": {"id": "u-root", "email": "igor@zapusk.io"}, "last_used_at": None, "last_used_ip": None, "revoked_at": ago(days=9), "revoked_by": {"id": "u-root", "email": "igor@zapusk.io"}},
+        {"id": "tk-4", "name": "Пилот Исследователя", "prefix": "zk_kt_x0Vn1GhE", "member": {"user_id": "u-2101", "email": "trainer@zapusk.io", "name": "Анна Соколова"}, "roles": ["knowledge_trainer"], "scopes": ["knowledge"], "expires_at": ago(days=2), "created_at": ago(days=32), "created_by": {"id": "u-root", "email": "igor@zapusk.io"}, "last_used_at": ago(days=3), "last_used_ip": "10.8.0.9", "revoked_at": None, "revoked_by": None},
+    ])
+
+
+reset_tokens()
+
 AUDIT = [
+    {"id": 1292, "at": ago(minutes=14), "actor_email": "trainer@zapusk.io", "action": "knowledge.upload", "target_type": "knowledge_source", "target_id": "ks-0161", "reason": None, "details": {"via": "api_token", "token_prefix": "zk_kt_Q7fA2mXc", "file_name": "gost_r_57558.pdf"}, "ip": "10.8.0.12", "via": "api_token"},
+    {"id": 1291, "at": ago(minutes=15), "actor_email": "igor@zapusk.io", "action": "admin_token.create", "target_type": "admin_api_token", "target_id": "tk-1", "reason": None, "details": {"token_prefix": "zk_kt_Q7fA2mXc", "member_email": "trainer@zapusk.io", "name": "Агент-Исследователь", "days": 60}, "ip": "185.12.44.7", "via": "session"},
     {"id": 1290, "at": ago(minutes=2), "actor_email": "igor@zapusk.io", "action": "conversation.view", "target_type": "conversation", "target_id": "c-7f3a9e21-chamber", "reason": None, "details": None, "ip": "185.12.44.7"},
     {"id": 1289, "at": ago(minutes=9), "actor_email": "support@zapusk.io", "action": "user.block", "target_type": "user", "target_id": "u-1003", "reason": "Массовая генерация спам-объектов, обращение №4512", "details": {"sessions_deleted": 3}, "ip": "91.204.11.2"},
     {"id": 1289, "at": ago(minutes=32), "actor_email": "igor@zapusk.io", "action": "model.view", "target_type": "conversation", "target_id": "c-7f3a9e21-chamber", "reason": None, "details": {"format": "stl", "version": 3}, "ip": "185.12.44.7"},
@@ -265,8 +282,43 @@ def install_mocks(page, stl_path, me=ME, log=None, total_users=None):
             if q.get("kind"):
                 items = [j for j in items if j["kind"] == q["kind"][0]]
             return ok(route, page_of(items, q))
-        if "superadmin" not in state["me"]["roles"] and (path.startswith("/admin/members") or path.startswith("/admin/audit")):
+        if "superadmin" not in state["me"]["roles"] and (path.startswith("/admin/members") or path.startswith("/admin/audit") or path.startswith("/admin/api-tokens")):
             return err(route, 403, "forbidden", "Недостаточно прав")
+        if path == "/admin/api-tokens" and method == "GET":
+            def st(t):
+                return "revoked" if t["revoked_at"] else ("expired" if t["expires_at"] <= iso(NOW) else "active")
+            items = [{**t, "status": st(t)} for t in TOKENS]
+            if q.get("status"):
+                items = [t for t in items if t["status"] == q["status"][0]]
+            return ok(route, {"items": items, "total": len(items)})
+        if path == "/admin/api-tokens" and method == "POST":
+            mem = next((x for x in MEMBERS if x["user_id"] == body.get("member_user_id")), None)
+            if not mem:
+                return err(route, 404, "member_not_found", "Сотрудник не найден")
+            if "knowledge_trainer" not in mem["roles"]:
+                return err(route, 422, "member_not_trainer", "Токен выдаётся только сотруднику с ролью «Обучение ядра знаний»")
+            if not 1 <= int(body.get("days") or 0) <= 90:
+                return err(route, 422, "invalid_field", "Срок: от 1 до 90 дней")
+            now_ = NOW
+            active = [t for t in TOKENS if t["member"]["user_id"] == mem["user_id"] and not t["revoked_at"] and t["expires_at"] > iso(now_)]
+            if len(active) >= 3:
+                return err(route, 409, "token_limit", "У сотрудника уже 3 действующих токена. Отзовите один из них")
+            tok = "zk_kt_" + "R8mX2vQ9pL4tN7wK1cZ5bH3jF6sD0aYeUiOgTqWr"
+            item = {"id": f"tk-{len(TOKENS) + 1}", "name": body["name"], "prefix": tok[:14], "member": {"user_id": mem["user_id"], "email": mem["email"], "name": mem["name"]}, "roles": ["knowledge_trainer"], "scopes": ["knowledge"], "expires_at": iso(NOW + timedelta(days=int(body["days"]))), "created_at": iso(NOW), "created_by": {"id": state["me"]["user_id"], "email": state["me"]["email"]}, "last_used_at": None, "last_used_ip": None, "revoked_at": None, "revoked_by": None, "status": "active"}
+            TOKENS.insert(0, item)
+            AUDIT.insert(0, {"id": 1300 + len(TOKENS), "at": iso(NOW), "actor_email": state["me"]["email"], "action": "admin_token.create", "target_type": "admin_api_token", "target_id": item["id"], "reason": None, "details": {"token_prefix": item["prefix"], "member_email": mem["email"], "name": item["name"], "days": body["days"]}, "ip": "185.12.44.7", "via": "session"})
+            return ok(route, {"token": tok, "item": item}, 201)
+        m = re.fullmatch(r"/admin/api-tokens/([^/]+)/revoke", path)
+        if m and method == "POST":
+            t = next((x for x in TOKENS if x["id"] == m.group(1)), None)
+            if not t:
+                return err(route, 404, "not_found", "Токен не найден")
+            if t["revoked_at"]:
+                return err(route, 409, "already_revoked", "Токен уже отозван")
+            t["revoked_at"] = iso(NOW)
+            t["revoked_by"] = {"id": state["me"]["user_id"], "email": state["me"]["email"]}
+            AUDIT.insert(0, {"id": 1400 + len(AUDIT), "at": iso(NOW), "actor_email": state["me"]["email"], "action": "admin_token.revoke", "target_type": "admin_api_token", "target_id": t["id"], "reason": None, "details": {"token_prefix": t["prefix"], "member_email": t["member"]["email"], "name": t["name"]}, "ip": "185.12.44.7", "via": "session"})
+            return ok(route, {**t, "status": "revoked"})
         if path == "/admin/members" and method == "GET":
             return ok(route, MEMBERS)
         if path == "/admin/members" and method == "POST":
