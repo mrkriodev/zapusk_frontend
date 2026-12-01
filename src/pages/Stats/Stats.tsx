@@ -1,65 +1,97 @@
 import { useEffect, useRef, useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { BookMarked, Brain, ChevronDown, FolderTree, Plus, ServerOff, Sigma, Waypoints } from 'lucide-react';
+import { AlertTriangle, BookMarked, Brain, CalendarPlus, ChevronDown, FolderTree, Plus, ServerOff, Sigma, Waypoints } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import Layout from '../../components/Layout';
 import KnowledgeChat from './KnowledgeChat';
 import { getLocale, t } from '../../i18n/i18n';
+import { useGetKnowledgeStatsQuery, type KnowledgeStats } from '../../api/repository/KnowledgeApi';
+import GrowthChart from './components/GrowthChart';
 
-/* Актуальные данные векторной базы (статичные, отдельного API статистики нет) */
-const collections = [
-  { name: 'Общая инженерия', points: 269227, latex: 108274, pdfs: 170 },
-  { name: 'Прочность и конструкции', points: 170957, latex: 57283, pdfs: 212 },
-  { name: 'Термодинамика', points: 146733, latex: 64111, pdfs: 229 },
-  { name: 'Гидравлика', points: 86244, latex: 48428, pdfs: 222 },
-  { name: 'Геометрия', points: 12152, latex: 6318, pdfs: 208 },
+/* Запасной вариант: снимок векторной базы на 26.11.2026 — показываем, если API статистики недоступен */
+const COLLECTION_NAME: Record<string, string> = {
+  general: 'Общая инженерия',
+  structural: 'Прочность и конструкции',
+  thermodynamics: 'Термодинамика',
+  hydraulics: 'Гидравлика',
+  geometry: 'Геометрия',
+};
+const COLLECTION_ORDER = ['general', 'structural', 'thermodynamics', 'hydraulics', 'geometry'];
+
+type CollectionRow = { key: string; points: number; latex: number; sources: number };
+
+const FALLBACK_COLLECTIONS: CollectionRow[] = [
+  { key: 'general', points: 269227, latex: 108274, sources: 170 },
+  { key: 'structural', points: 170957, latex: 57283, sources: 212 },
+  { key: 'thermodynamics', points: 146733, latex: 64111, sources: 229 },
+  { key: 'hydraulics', points: 86244, latex: 48428, sources: 222 },
+  { key: 'geometry', points: 12152, latex: 6318, sources: 208 },
 ];
-const TOTAL_POINTS = collections.reduce((sum, collection) => sum + collection.points, 0);
+const FALLBACK = {
+  sources_total: 279,
+  points_total: FALLBACK_COLLECTIONS.reduce((sum, c) => sum + c.points, 0),
+  latex_chunks: FALLBACK_COLLECTIONS.reduce((sum, c) => sum + c.latex, 0),
+  sources_added_30d: null as number | null,
+};
 
 type Metric = {
   icon: LucideIcon;
   label: string;
-  value: number;
+  value: number | null;
   sub: string;
   info: { what: string; how: string; read: string };
 };
 
-const metrics: Metric[] = [
-  {
-    icon: BookMarked, label: 'Уникальных PDF', value: 279, sub: 'документов-источников в базе',
-    info: {
-      what: 'Сколько разных PDF-документов загружено в ядро знаний.',
-      how: 'Количество уникальных файлов по всем коллекциям, без повторов.',
-      read: 'Больше источников — шире охват тем. Это количество, а не оценка качества.',
+function buildMetrics(v: { sources_total: number; points_total: number; collections: number; latex_chunks: number; sources_added_30d: number | null }): Metric[] {
+  return [
+    {
+      icon: BookMarked, label: 'Источников', value: v.sources_total, sub: 'документов в ядре знаний',
+      info: {
+        what: 'Сколько разных документов загружено в ядро знаний: книги, статьи, стандарты, отчёты.',
+        how: 'Количество источников, которые сейчас участвуют в поиске, без повторов.',
+        read: 'Больше источников — шире охват тем. Это количество, а не оценка качества.',
+      },
     },
-  },
-  {
-    icon: Waypoints, label: 'Чанков в индексе', value: 685313, sub: 'фрагментов для поиска',
-    info: {
-      what: 'Фрагменты текста, на которые разбиты документы для поиска.',
-      how: 'Сумма чанков (points) во всех коллекциях векторной базы.',
-      read: 'Чем больше фрагментов, тем точнее поиск находит нужное место в документе.',
+    {
+      icon: Waypoints, label: 'Чанков в индексе', value: v.points_total, sub: 'фрагментов для поиска',
+      info: {
+        what: 'Фрагменты текста, на которые разбиты документы для поиска.',
+        how: 'Сумма чанков (points) во всех коллекциях векторной базы.',
+        read: 'Чем больше фрагментов, тем точнее поиск находит нужное место в документе.',
+      },
     },
-  },
-  {
-    icon: FolderTree, label: 'Коллекций', value: 5, sub: 'инженерных разделов',
-    info: {
-      what: 'Тематические разделы, по которым разложены документы.',
-      how: 'Количество коллекций в векторной базе.',
-      read: 'Коллекции помогают искать в нужной инженерной области.',
+    {
+      icon: FolderTree, label: 'Коллекций', value: v.collections, sub: 'инженерных разделов',
+      info: {
+        what: 'Тематические разделы, по которым разложены документы.',
+        how: 'Количество коллекций в векторной базе.',
+        read: 'Коллекции помогают искать в нужной инженерной области.',
+      },
     },
-  },
-  {
-    icon: Sigma, label: 'Чанков с LaTeX', value: 284414, sub: 'фрагментов с формулами',
-    info: {
-      what: 'Фрагменты, в которых есть математические формулы в LaTeX.',
-      how: 'Количество чанков с LaTeX-разметкой по всем коллекциям.',
-      read: 'Показывает, сколько расчётного материала доступно ИИ-инженеру.',
+    {
+      icon: Sigma, label: 'Чанков с LaTeX', value: v.latex_chunks, sub: 'фрагментов с формулами',
+      info: {
+        what: 'Фрагменты, в которых есть математические формулы в LaTeX.',
+        how: 'Количество чанков с LaTeX-разметкой по всем коллекциям.',
+        read: 'Показывает, сколько расчётного материала доступно ИИ-инженеру.',
+      },
     },
-  },
-];
+    {
+      icon: CalendarPlus, label: 'Добавлено за 30 дней', value: v.sources_added_30d, sub: 'новых источников',
+      info: {
+        what: 'Сколько источников вошло в ядро за последние 30 дней.',
+        how: 'Источники, активированные за 30 дней и до сих пор участвующие в поиске.',
+        read: 'Показывает, как быстро растёт ядро знаний.',
+      },
+    },
+  ];
+}
 
-const fmt = (value: number) => value.toLocaleString(getLocale());
+const fmt = (value: number | null | undefined) => (value == null ? '—' : value.toLocaleString(getLocale()));
+const fmtDateTime = (iso: string) => new Date(iso).toLocaleString(getLocale(), { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(getLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
+const fmtQ = (v: number) => v.toLocaleString(getLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtCompact = (v: number) => (Math.abs(v) >= 10000 ? new Intl.NumberFormat(getLocale(), { notation: 'compact', maximumFractionDigits: 1 }).format(v) : Math.round(v).toLocaleString(getLocale()));
 
 function NoBackend({ text, className = '' }: { text: string; className?: string }) {
   return (
@@ -129,7 +161,89 @@ function GraphSkeleton() {
   );
 }
 
+function CoreGrowth({ stats, unavailable }: { stats: KnowledgeStats | undefined; unavailable: boolean }) {
+  const series = stats?.quality?.series ?? [];
+  const recent = stats?.recent_public_sources ?? [];
+  const k = stats?.quality?.top_k ?? 5;
+  return (
+    <section className="mt-12" aria-labelledby="core-growth">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 id="core-growth" className="text-lg font-medium tracking-tight text-ink sm:text-xl">{t('Развитие ядра')}</h2>
+        {stats?.updated_at && <p className="text-xs text-muted">{t('Обновлено {date}', { date: fmtDateTime(stats.updated_at) })}</p>}
+      </div>
+      {unavailable || !stats ? (
+        <div className="rounded-2xl bg-panel p-5">
+          <NoBackend text={unavailable ? t('Сервер статистики сейчас недоступен. График роста и последние источники появятся, когда он ответит.') : t('Загружаем статистику…')} />
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_365px]">
+          <div className="grid min-w-0 grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+            <div className="min-w-0 rounded-2xl bg-panel p-4">
+              <p className="text-sm font-medium text-ink">{t('Чанков в индексе')}</p>
+              <p className="mt-0.5 text-xs text-muted">{t('за 90 дней')}</p>
+              <div className="mt-3">
+                {series.some((p) => p.points_total != null) ? (
+                  <GrowthChart label={t('Чанков в индексе за 90 дней')} data={series.map((p) => ({ day: p.day, value: p.points_total }))} format={fmtCompact} />
+                ) : (
+                  <p className="py-10 text-center text-sm text-muted">{t('Пока нет ежедневных срезов')}</p>
+                )}
+              </div>
+            </div>
+            <div className="min-w-0 rounded-2xl bg-panel p-4">
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="text-sm font-medium text-ink">{t('Качество поиска')} · hit@{k}</p>
+                {stats.quality?.hit_at_k != null && <span className="text-lg font-semibold tabular-nums text-ink">{fmtQ(stats.quality.hit_at_k)}</span>}
+              </div>
+              <p className="mt-0.5 text-xs text-muted">
+                {t('доля контрольных вопросов, на которые нужный фрагмент нашёлся в первых {k} результатах', { k })}
+              </p>
+              <div className="mt-3">
+                {series.some((p) => p.hit_at_k != null) ? (
+                  <GrowthChart label={t('Качество поиска за 90 дней')} data={series.map((p) => ({ day: p.day, value: p.hit_at_k }))} format={fmtQ} color="var(--color-success)" />
+                ) : (
+                  <p className="py-10 text-center text-sm text-muted">{t('Оценок качества ещё не было')}</p>
+                )}
+              </div>
+            </div>
+          </div>
+          <div className="rounded-2xl bg-panel p-4">
+            <p className="text-sm font-medium text-ink">{t('Последние источники')}</p>
+            {recent.length ? (
+              <ul className="mt-3 divide-y divide-line">
+                {recent.slice(0, 6).map((src) => (
+                  <li key={`${src.title}-${src.activated_at}`} className="py-2.5 first:pt-0 last:pb-0">
+                    <p className="break-words text-sm leading-snug text-ink">{src.title}</p>
+                    <p className="mt-0.5 text-xs text-muted">
+                      {t(COLLECTION_NAME[src.domain] ?? src.domain)}
+                      {src.year ? ` · ${src.year}` : ''} · {t('добавлен {date}', { date: fmtDate(src.activated_at) })}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-3 text-sm text-muted">{t('Новых публичных источников пока нет')}</p>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function Stats() {
+  const { data, isError, isLoading } = useGetKnowledgeStatsQuery();
+  const live = !!data && !isError;
+  const rows: CollectionRow[] = live
+    ? [...data.collections]
+        .sort((a, b) => COLLECTION_ORDER.indexOf(a.key) - COLLECTION_ORDER.indexOf(b.key))
+        .map((c) => ({ key: c.key, points: c.points, latex: c.latex, sources: c.sources }))
+    : FALLBACK_COLLECTIONS;
+  const totalPoints = rows.reduce((sum, c) => sum + c.points, 0) || 1;
+  const metrics = buildMetrics(
+    live
+      ? { sources_total: data.sources_total, points_total: data.points_total, collections: data.collections.length, latex_chunks: data.latex_chunks, sources_added_30d: data.sources_added_30d }
+      : { ...FALLBACK, collections: FALLBACK_COLLECTIONS.length },
+  );
   return (
     <Layout
       title={t("Ядро знаний")}
@@ -152,10 +266,19 @@ export default function Stats() {
 
           {/* Показатели */}
           <section>
-            <h2 className="mb-3 text-lg font-medium tracking-tight text-ink sm:text-xl">{t("Зрелость платформы")}</h2>
-            <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
-              {metrics.map(({ icon: Icon, label, value, sub, info }) => (
-                <div key={label} className="relative rounded-2xl bg-panel p-4">
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <h2 className="text-lg font-medium tracking-tight text-ink sm:text-xl">{t("Зрелость платформы")}</h2>
+              {isError && <p role="status" className="text-xs text-muted">{t("Сервер статистики недоступен — данные на 26.11.2026")}</p>}
+              {live && data.status === 'degraded' && (
+                <p role="status" className="flex items-center gap-1.5 text-xs text-warning">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
+                  {t("Часть сервисов отвечает с перебоями — данные могут быть неполными")}
+                </p>
+              )}
+            </div>
+            <div className={`grid grid-cols-2 gap-3 transition-opacity sm:gap-5 lg:grid-cols-5 ${isLoading ? 'opacity-60' : ''}`} aria-busy={isLoading}>
+              {metrics.map(({ icon: Icon, label, value, sub, info }, i) => (
+                <div key={label} className={`relative rounded-2xl bg-panel p-4 ${i === metrics.length - 1 ? 'col-span-2 lg:col-span-1' : ''}`}>
                   <InfoTip info={info} />
                   <div className="flex min-h-10 items-center gap-2 pr-6 text-[13px] text-ink sm:gap-2.5 sm:text-sm">
                     <Icon className="h-5 w-5 shrink-0 sm:h-6 sm:w-6" strokeWidth={1.7} />
@@ -178,19 +301,19 @@ export default function Stats() {
                     <th className="px-4 py-4 font-normal">{t("Коллекция")}</th>
                     <th className="px-4 py-4 font-normal">{t("Проиндексировано чанков")}</th>
                     <th className="px-4 py-4 font-normal">{t("С LaTeX")}</th>
-                    <th className="px-4 py-4 font-normal">{t("PDF-источников")}</th>
+                    <th className="px-4 py-4 font-normal">{t("Источников")}</th>
                     <th className="w-[30%] px-4 py-4"><span className="sr-only">{t("Доля")}</span></th>
                   </tr>
                 </thead>
                 <tbody>
-                  {collections.map((collection) => {
-                    const share = Math.round((collection.points / TOTAL_POINTS) * 100);
+                  {rows.map((collection) => {
+                    const share = Math.round((collection.points / totalPoints) * 100);
                     return (
-                      <tr key={collection.name} className="border-t border-line first:border-t-0">
-                        <td className="px-4 py-4 font-medium text-ink">{t(collection.name)}</td>
+                      <tr key={collection.key} className="border-t border-line first:border-t-0">
+                        <td className="px-4 py-4 font-medium text-ink">{t(COLLECTION_NAME[collection.key] ?? collection.key)}</td>
                         <td className="px-4 py-4 tabular-nums text-ink">{fmt(collection.points)}</td>
                         <td className="px-4 py-4 tabular-nums text-ink">{fmt(collection.latex)}</td>
-                        <td className="px-4 py-4 tabular-nums text-ink">{fmt(collection.pdfs)}</td>
+                        <td className="px-4 py-4 tabular-nums text-ink">{fmt(collection.sources)}</td>
                         <td className="px-4 py-4">
                           <div className="flex items-center gap-4">
                             <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
@@ -207,25 +330,27 @@ export default function Stats() {
             </div>
 
             <div className="divide-y divide-line overflow-hidden rounded-2xl bg-panel sm:hidden">
-              {collections.map((collection) => {
-                const share = Math.round((collection.points / TOTAL_POINTS) * 100);
+              {rows.map((collection) => {
+                const share = Math.round((collection.points / totalPoints) * 100);
                 return (
-                  <div key={collection.name} className="space-y-3 p-4">
+                  <div key={collection.key} className="space-y-3 p-4">
                     <div className="flex items-center justify-between gap-3">
-                      <span className="text-sm font-medium text-ink">{t(collection.name)}</span>
+                      <span className="text-sm font-medium text-ink">{t(COLLECTION_NAME[collection.key] ?? collection.key)}</span>
                       <span className="text-sm tabular-nums text-ink">{share}%</span>
                     </div>
                     <div className="h-1.5 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-accent" style={{ width: `${share}%` }} /></div>
                     <dl className="grid grid-cols-3 gap-2 text-xs">
                       <div><dt className="text-muted">{t("Чанков")}</dt><dd className="tabular-nums text-ink">{fmt(collection.points)}</dd></div>
                       <div><dt className="text-muted">{t("С LaTeX")}</dt><dd className="tabular-nums text-ink">{fmt(collection.latex)}</dd></div>
-                      <div><dt className="text-muted">PDF</dt><dd className="tabular-nums text-ink">{fmt(collection.pdfs)}</dd></div>
+                      <div><dt className="text-muted">{t("Источников")}</dt><dd className="tabular-nums text-ink">{fmt(collection.sources)}</dd></div>
                     </dl>
                   </div>
                 );
               })}
             </div>
           </section>
+
+          <CoreGrowth stats={live ? data : undefined} unavailable={isError} />
 
           {/* Граф концептов */}
           <section className="mt-12">
