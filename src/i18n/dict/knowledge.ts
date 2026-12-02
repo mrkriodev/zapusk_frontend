@@ -1,6 +1,6 @@
 import type { DictPart } from ".";
 
-// Раздел «Ядро знаний» (/statistics): данные из GET /knowledge/stats и блок «Развитие ядра».
+// Раздел «Ядро знаний» (/knowledge; старый адрес /statistics перенаправляется): данные из GET /knowledge/stats и блок «Развитие ядра».
 const knowledge: DictPart = {
   en: {
     "Источников": "Sources",

@@ -1,7 +1,7 @@
 import { lazy, Suspense } from "react";
 import MyIdeas from "../pages/Ideas/MyIdeas";
 import Activity from "../pages/Activity/Activity";
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Profile from '../pages/Profile/Profile';
 import NotFound from '../pages/NotFound/NotFound';
 import Creating from '../pages/Home/Creating/Creating';
@@ -24,6 +24,12 @@ const LegalIndex = lazy(() => import("../pages/Legal/LegalIndex"));
 const LegalDoc = lazy(() => import("../pages/Legal/LegalDoc"));
 
 
+/** /statistics → /knowledge с сохранением query и hash */
+function StatisticsRedirect() {
+    const { search, hash } = useLocation();
+    return <Navigate to={{ pathname: '/knowledge', search, hash }} replace />;
+}
+
 export default function AppRouter(){
     return(
         <>
@@ -34,7 +40,9 @@ export default function AppRouter(){
                     <Route path="/" element={<Creating />} />
                     <Route path="/profile" element={<Profile />} />
                     {/* <Route path="/creating" element={<Creating />} /> */}
-                    <Route path="/statistics" element={<Stats />} />
+                    <Route path="/knowledge" element={<Stats />} />
+                    {/* S19: старый адрес раздела «Ядро знаний» */}
+                    <Route path="/statistics" element={<StatisticsRedirect />} />
                     {/* Разделы из дизайна, для которых пока нет backend API */}
                     <Route path="/modelplace" element={<Catalog />} />
                     <Route path="/modelplace/:id" element={<ListingPage />} />
