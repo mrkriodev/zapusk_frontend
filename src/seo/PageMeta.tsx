@@ -16,7 +16,7 @@ function metaFor(pathname: string): Meta {
   if (path.startsWith("/modelplace/")) return { title: "Моделплейс", description: "Карточка инженерной 3D-модели: характеристики, лицензия и 3D-просмотр." };
   if (path === "/factory") return { title: "Фабрика", description: "Изготовление деталей на производствах-партнёрах и подключение фабрикантов к платформе." };
   if (path.startsWith("/factory/")) return { title: "Фабрика", description: "Кабинет фабриканта: заявка на подключение производства к платформе.", noindex: true };
-  if (path === "/statistics") return { title: "Ядро знаний", description: "Ядро инженерных знаний платформы: источники, коллекции и рост базы." };
+  if (path === "/knowledge") return { title: "Ядро знаний", description: "Ядро инженерных знаний платформы: источники, коллекции и рост базы." };
   if (path === "/legal") return { title: "Документы", description: "Юридические документы платформы: соглашение, лицензионные условия, политики и согласие." };
   const legal = LEGAL_DOCS.find((d) => path === `/legal/${d.slug}`);
   if (legal) return { title: legal.title, description: legal.description };

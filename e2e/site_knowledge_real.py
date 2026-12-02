@@ -1,4 +1,4 @@
-"""Сайт /statistics против настоящего стенда ядра знаний (после admin/e2e/knowledge_real_backend.py).
+"""Сайт /knowledge против настоящего стенда ядра знаний (после admin/e2e/knowledge_real_backend.py).
 
 GET /knowledge/stats кешируется на сервере 5 минут — ждём, пока кеш обновится после загрузок.
 python3 e2e/site_knowledge_real.py [OUT_DIR]   (сайт собран с VITE_API_URL=http://localhost:8089/v1 на :4195)
@@ -58,7 +58,7 @@ with sync_playwright() as p:
         sp = ctx.new_page()
         errs = []
         sp.on("pageerror", lambda e: errs.append(str(e)))
-        sp.goto(SITE + "/statistics")
+        sp.goto(SITE + "/knowledge")
         sp.locator("#core-growth").wait_for(timeout=15000)
         expect(sp.get_by_text(re.compile("Сервер статистики недоступен|Statistics server"))).to_have_count(0)
         expect(sp.get_by_text(f"{stats['sources_total']}", exact=True).first).to_be_visible()
@@ -68,4 +68,4 @@ with sync_playwright() as p:
         assert not errs, errs
         ctx.close()
     browser.close()
-print("OK — сайт /statistics, настоящий стенд")
+print("OK — сайт /knowledge, настоящий стенд")

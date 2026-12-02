@@ -1,4 +1,4 @@
-"""Сайт /statistics: данные из GET /knowledge/stats, блок «Развитие ядра» (пропуски дней, методика hit@k),
+"""Сайт /knowledge (бывший /statistics): данные из GET /knowledge/stats, блок «Развитие ядра» (пропуски дней, методика hit@k),
 последние известные данные при недоступном API, тёмная тема, телефон, EN/ZH — на мок-API.
 
     npm run build && npx vite preview --port 4193 --strictPort &
@@ -85,7 +85,10 @@ with sync_playwright() as p:
 
     # ── светлая тема, данные из API ──────────────────────────────────────────
     page, errors = new_page(browser, mock)
-    page.goto(BASE + "/statistics")
+    # S19: старый адрес /statistics перенаправляет на /knowledge (query и hash сохраняются)
+    page.goto(BASE + "/statistics?from=old#top")
+    expect(page).to_have_url(BASE + "/knowledge?from=old#top")
+    page.goto(BASE + "/knowledge")
     check_live(page)
     expect(page.get_by_text("Добавлено за 30 дней")).to_be_visible()
     expect(page.get_by_text("новых публичных источников")).to_be_visible()
@@ -121,24 +124,24 @@ with sync_playwright() as p:
 
     # ── тёмная тема ──────────────────────────────────────────────────────────
     page, errors_d = new_page(browser, mock, dark=True)
-    page.goto(BASE + "/statistics")
+    page.goto(BASE + "/knowledge")
     check_live(page)
     shot(page, "s02_statistics_dark")
 
     # ── телефон, светлая и тёмная ────────────────────────────────────────────
     ph, e2 = new_page(browser, mock, width=390, height=844)
-    ph.goto(BASE + "/statistics")
+    ph.goto(BASE + "/knowledge")
     check_live(ph)
     expect(ph.get_by_text("сумма по столбцу «Источников»", exact=False)).to_be_visible()
     shot(ph, "s03_statistics_phone", max_h=6500)
     phd, e2d = new_page(browser, mock, width=390, height=844, dark=True)
-    phd.goto(BASE + "/statistics")
+    phd.goto(BASE + "/knowledge")
     check_live(phd)
     shot(phd, "s03b_statistics_phone_dark", max_h=6500)
 
     # ── английский и китайский ───────────────────────────────────────────────
     en, e3 = new_page(browser, mock, lang="en")
-    en.goto(BASE + "/statistics")
+    en.goto(BASE + "/knowledge")
     expect(en.get_by_role("heading", name="Core growth")).to_be_visible(timeout=15000)
     expect(en.get_by_text("Added in 30 days")).to_be_visible()
     expect(en.get_by_text("Latest sources")).to_be_visible()
@@ -148,14 +151,14 @@ with sync_playwright() as p:
     expect(en.get_by_role("img", name="Indexed chunks by day")).to_be_visible()
     shot(en, "s04_statistics_en")
     zh, e4 = new_page(browser, mock, lang="zh")
-    zh.goto(BASE + "/statistics")
+    zh.goto(BASE + "/knowledge")
     expect(zh.get_by_role("heading", name="核心发展")).to_be_visible(timeout=15000)
     expect(zh.get_by_text("近 30 天新增")).to_be_visible()
     shot(zh, "s05_statistics_zh")
 
     # ── API недоступен: последние известные данные из кэша браузера с датой ──
     ctx_page, e5 = new_page(browser, mock)            # первый визит: API жив, ответ сохраняется
-    ctx_page.goto(BASE + "/statistics")
+    ctx_page.goto(BASE + "/knowledge")
     check_live(ctx_page)
     ctx_page.wait_for_function("!!localStorage.getItem('zapusk.knowledgeStats.v1')")
     mock.knowledge_stats = None                       # сервер статистики упал
@@ -174,7 +177,7 @@ with sync_playwright() as p:
 
     # API недоступен и кэша нет: прочерки и честная пометка
     fb, e6 = new_page(browser, mock)
-    fb.goto(BASE + "/statistics")
+    fb.goto(BASE + "/knowledge")
     expect(fb.get_by_text("Сервер статистики недоступен, сохранённых данных пока нет")).to_be_visible(timeout=20000)
     expect(fb.get_by_text("Сервер статистики сейчас недоступен", exact=False)).to_be_visible()
     expect(fb.get_by_text("279", exact=True)).to_have_count(0)
@@ -190,7 +193,7 @@ with sync_playwright() as p:
     mock.knowledge_stats = knowledge_stats(status="degraded")
     mock.knowledge_stats["quality"] = None
     dg, e7 = new_page(browser, mock)
-    dg.goto(BASE + "/statistics")
+    dg.goto(BASE + "/knowledge")
     expect(dg.get_by_text("Часть сервисов отвечает с перебоями", exact=False)).to_be_visible(timeout=15000)
     expect(dg.get_by_text("Оценок качества ещё не было")).to_be_visible()
     shot(dg, "s08_statistics_degraded", full=False)
@@ -198,7 +201,7 @@ with sync_playwright() as p:
     # ── смена контрольного набора: линия рвётся, метка с пояснением ───────────
     mock.knowledge_stats = knowledge_stats(switch_at=80)
     sw, e8 = new_page(browser, mock)
-    sw.goto(BASE + "/statistics")
+    sw.goto(BASE + "/knowledge")
     mark = sw.get_by_role("note", name=re.compile(r"новый контрольный набор \(90 вопросов\)"))
     expect(mark).to_be_visible(timeout=15000)
     expect(sw.get_by_text("Как считается: контрольный набор из 90 вопросов", exact=False)).to_be_visible()
