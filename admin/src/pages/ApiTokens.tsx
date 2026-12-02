@@ -7,7 +7,6 @@ import { fmtDate, fmtDateTime } from "../format";
 import { selectCls } from "../components/selectCls";
 import { Badge, Button, Card, Empty, ErrorBox, Field, Modal, Spinner, Table, inputCls, td } from "../components/ui";
 import ReasonModal from "../components/ReasonModal";
-import { LOCAL_REASON_HINT, logLocalReason } from "../localAudit";
 
 /** Служебный API-токен роли «Обучение ядра знаний» (для агента-Исследователя). */
 export type ApiToken = {
@@ -171,14 +170,14 @@ function TokenShown({ created, onClose }: { created: Created; onClose: () => voi
 }
 
 function RevokeDialog({ token, onClose, onDone }: { token: ApiToken; onClose: () => void; onDone: () => void }) {
-  // Отзыв — с причиной (A4). POST .../revoke тела не принимает: причина уходит в теле на будущее и пишется в журнал браузера
+  // Отзыв — с причиной (A4): 3–500 символов, сервер пишет её в журнал аудита
   return (
     <ReasonModal
       title="Отозвать токен?"
       description={`Токен «${token.name}» (${token.prefix}…) для ${memberEmail(token)} перестанет работать сразу. Агент получит ошибку входа; для продолжения работы выпустите новый токен.`}
       confirmLabel="Отозвать"
       danger
-      hint={LOCAL_REASON_HINT}
+      minLength={3}
       onClose={onClose}
       onSubmit={async (reason) => {
         try {
@@ -186,7 +185,6 @@ function RevokeDialog({ token, onClose, onDone }: { token: ApiToken; onClose: ()
         } catch (e) {
           throw new Error(errorText(e), { cause: e });
         }
-        logLocalReason("admin_token.revoke", `${token.name} (${token.prefix}…)`, reason);
         onDone();
       }}
     />
