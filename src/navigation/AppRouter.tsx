@@ -1,5 +1,6 @@
 import Settings from "../pages/Settings/Settings";
 import MyIdeas from "../pages/Ideas/MyIdeas";
+import Activity from "../pages/Activity/Activity";
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import Profile from '../pages/Profile/Profile';
 import About from '../pages/About/About';
@@ -14,7 +15,7 @@ import MyPurchases from '../pages/Modelplace/MyPurchases';
 import LegalIndex from '../pages/Legal/LegalIndex';
 import LegalDoc from '../pages/Legal/LegalDoc';
 import {
-    ActivityPage, FactoryPage, OrdersPage, PersonalCorePage, PlanPage, StudioPage,
+    FactoryPage, OrdersPage, PersonalCorePage, PlanPage, StudioPage,
 } from '../pages/ComingSoon/sections';
 
 
@@ -37,7 +38,7 @@ export default function AppRouter(){
                     <Route path="/factory/vendor" element={<FactoryVendor />} />
                     <Route path="/factory/vendor/invite" element={<FactoryInvite />} />
                     <Route path="/studio" element={<StudioPage />} />
-                    <Route path="/account/activity" element={<ActivityPage />} />
+                    <Route path="/account/activity" element={<Activity />} />
                     <Route path="/account/orders" element={<OrdersPage />} />
                     <Route path="/account/knowledge" element={<PersonalCorePage />} />
                     <Route path="/account/plan" element={<PlanPage />} />
