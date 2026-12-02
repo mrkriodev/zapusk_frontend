@@ -1,0 +1,22 @@
+/** Версии юридических документов, которые пользователь принимает при регистрации.
+ *  При выпуске новой редакции документа поднимите версию и пересоберите HTML (scripts/build-legal.sh). */
+export const LEGAL_TERMS_VERSION = "1";
+export const LEGAL_PDN_CONSENT_VERSION = "1";
+
+export const LEGAL_ACCEPTANCE = {
+  terms_version: LEGAL_TERMS_VERSION,
+  pdn_consent_version: LEGAL_PDN_CONSENT_VERSION,
+} as const;
+
+export type LegalDocSlug = "terms" | "license" | "aup" | "privacy" | "consent";
+
+/** Документы платформы: адрес страницы /legal/<slug>, файл public/legal-docs/<slug>.html (не public/legal: каталог перекрыл бы SPA-роут /legal в nginx и vite preview). Названия — ключи t(). */
+export const LEGAL_DOCS: { slug: LegalDocSlug; title: string; description: string }[] = [
+  { slug: "terms", title: "Пользовательское соглашение", description: "Правила использования платформы, права и обязанности сторон." },
+  { slug: "license", title: "Лицензионные условия", description: "Права на модели, результаты работы ИИ и материалы платформы." },
+  { slug: "aup", title: "Политика допустимого использования", description: "Что запрещено размещать и делать на платформе." },
+  { slug: "privacy", title: "Политика обработки персональных данных", description: "Какие данные мы обрабатываем, зачем и как их защищаем." },
+  { slug: "consent", title: "Согласие на обработку персональных данных", description: "Текст согласия, которое пользователь даёт при регистрации." },
+];
+
+export const legalPath = (slug: LegalDocSlug) => `/legal/${slug}`;

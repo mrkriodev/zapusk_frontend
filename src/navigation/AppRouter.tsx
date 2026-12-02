@@ -11,6 +11,8 @@ import FactoryInvite from '../pages/Factory/Invite';
 import Catalog from '../pages/Modelplace/Catalog';
 import ListingPage from '../pages/Modelplace/ListingPage';
 import MyPurchases from '../pages/Modelplace/MyPurchases';
+import LegalIndex from '../pages/Legal/LegalIndex';
+import LegalDoc from '../pages/Legal/LegalDoc';
 import {
     ActivityPage, FactoryPage, OrdersPage, PersonalCorePage, PlanPage, StudioPage,
 } from '../pages/ComingSoon/sections';
@@ -41,6 +43,8 @@ export default function AppRouter(){
                     <Route path="/account/plan" element={<PlanPage />} />
                     <Route path="/account/settings" element={<Settings />} />
                     <Route path="/account/ideas" element={<MyIdeas />} />
+                    <Route path="/legal" element={<LegalIndex />} />
+                    <Route path="/legal/:doc" element={<LegalDoc />} />
                 </Routes>
             </BrowserRouter>
         </>

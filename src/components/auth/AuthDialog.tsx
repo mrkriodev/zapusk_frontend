@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Eye, EyeOff, X } from "lucide-react";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import { t } from "../../i18n/i18n";
@@ -7,10 +7,29 @@ import { baseApi } from "../../api/baseApi";
 import { useGetMeQuery, useLoginMutation, useRegisterMutation } from "../../api/repository/AuthApi";
 import { store } from "../../store/store";
 import { EMAIL_RE, useProfile } from "../../profile/profileStore";
+import { LEGAL_ACCEPTANCE, legalPath, type LegalDocSlug } from "../../constants/legal";
 
 const PASSWORD_MIN = 8;
 const field = "h-11 w-full rounded-xl bg-card px-3 text-[15px] text-ink ring-1 ring-line-strong outline-none placeholder:text-subtle focus:ring-2 focus:ring-accent";
 const label = "mb-1.5 block text-sm font-medium text-ink-2";
+
+const docLink = "font-medium text-accent underline-offset-2 hover:underline";
+
+/** Переведённая строка с подстановкой ссылок на документы: t("… {terms} …") + { terms: ["terms", "Пользовательского соглашения"] } */
+function withDocLinks(template: string, links: Record<string, [LegalDocSlug, string]>): ReactNode[] {
+  return t(template).split(/(\{\w+\})/).map((part, i) => {
+    const link = /^\{(\w+)\}$/.exec(part)?.[1];
+    const target = link ? links[link] : undefined;
+    if (!target) return <Fragment key={i}>{part}</Fragment>;
+    return (
+      <a key={i} href={legalPath(target[0])} target="_blank" rel="noopener noreferrer" className={docLink}>
+        {t(target[1])}
+      </a>
+    );
+  });
+}
+
+const checkbox = "mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded accent-[var(--color-accent)]";
 
 const errorText = (error: unknown, mode: "login" | "register") => {
   const e = error as FetchBaseQueryError | undefined;
@@ -36,6 +55,10 @@ function AuthForm({ mode }: { mode: "login" | "register" }) {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Оба согласия по умолчанию сняты: пользователь отмечает их сам
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [acceptPdn, setAcceptPdn] = useState(false);
+  const legalMissing = mode === "register" && (!acceptTerms || !acceptPdn);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -44,11 +67,13 @@ function AuthForm({ mode }: { mode: "login" | "register" }) {
     if (!EMAIL_RE.test(cleanEmail)) return setError(t("Введите почту в формате name@example.com."));
     if (mode === "register" && password.length < PASSWORD_MIN) return setError(t("Пароль — не короче 8 символов."));
     if (!password) return setError(t("Введите пароль."));
+    if (mode === "register" && !acceptTerms) return setError(t("Чтобы зарегистрироваться, примите условия Пользовательского соглашения, Лицензионных условий и Политики допустимого использования."));
+    if (mode === "register" && !acceptPdn) return setError(t("Чтобы зарегистрироваться, дайте согласие на обработку персональных данных."));
     setError(null);
     try {
       const result = mode === "login"
         ? await login({ email: cleanEmail, password }).unwrap()
-        : await register({ email: cleanEmail, password, name: name.trim() || undefined }).unwrap();
+        : await register({ email: cleanEmail, password, name: name.trim() || undefined, legal_acceptance: { ...LEGAL_ACCEPTANCE } }).unwrap();
       const moved = result.claimed_conversations;
       authStore.signIn(result.token, result.user, moved > 0 ? t("Объекты этого браузера перенесены в аккаунт: {n}.", { n: moved }) : null);
       // Списки объектов и чатов перечитываются уже от имени аккаунта
@@ -93,11 +118,49 @@ function AuthForm({ mode }: { mode: "login" | "register" }) {
         {t("Объекты и диалоги, созданные в этом браузере до входа, перейдут в аккаунт и будут доступны с любого устройства.")}
       </p>
 
+      {mode === "register" && (
+        <div className="space-y-3">
+          <label className="flex items-start gap-2.5 text-[13px] leading-relaxed text-ink-2">
+            <input type="checkbox" checked={acceptTerms} onChange={(e) => { setAcceptTerms(e.target.checked); setError(null); }} className={checkbox} />
+            <span>
+              {withDocLinks("Принимаю условия {terms}, {license} и {aup}", {
+                terms: ["terms", "Пользовательского соглашения"],
+                license: ["license", "Лицензионных условий"],
+                aup: ["aup", "Политики допустимого использования"],
+              })}
+            </span>
+          </label>
+          <label className="flex items-start gap-2.5 text-[13px] leading-relaxed text-ink-2">
+            <input type="checkbox" checked={acceptPdn} onChange={(e) => { setAcceptPdn(e.target.checked); setError(null); }} className={checkbox} />
+            <span>
+              {withDocLinks("Даю {consent} на условиях {privacy}", {
+                consent: ["consent", "согласие на обработку персональных данных"],
+                privacy: ["privacy", "Политики обработки персональных данных"],
+              })}
+            </span>
+          </label>
+        </div>
+      )}
+
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
 
-      <button type="submit" disabled={busy} className="w-full rounded-full bg-accent py-3 text-sm font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-50">
+      {/* Без обоих согласий кнопка выглядит неактивной, но нажатие показывает, чего не хватает */}
+      <button
+        type="submit"
+        disabled={busy}
+        aria-disabled={legalMissing || undefined}
+        className={`w-full rounded-full bg-accent py-3 text-sm font-medium text-white transition-colors disabled:opacity-50 ${legalMissing ? "cursor-not-allowed opacity-50" : "hover:bg-accent-hover"}`}
+      >
         {busy ? t("Подождите…") : mode === "login" ? t("Войти") : t("Зарегистрироваться")}
       </button>
+      {mode === "login" && (
+        <p className="text-center text-xs leading-relaxed text-muted">
+          {withDocLinks("Пользуясь платформой, вы соглашаетесь с {terms} и {privacy}.", {
+            terms: ["terms", "Пользовательским соглашением"],
+            privacy: ["privacy", "Политикой обработки персональных данных"],
+          })}
+        </p>
+      )}
       <p className="text-center text-sm text-muted">
         {mode === "login" ? t("Нет аккаунта?") : t("Уже есть аккаунт?")}{" "}
         <button type="button" onClick={() => authStore.openDialog(mode === "login" ? "register" : "login")} className="font-medium text-accent hover:underline">
