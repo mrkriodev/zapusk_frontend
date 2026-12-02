@@ -47,6 +47,49 @@ export type KnowledgeStats = {
   status: "ok" | "degraded" | "unavailable";
 };
 
+/** Граф понятий ядра (GET /knowledge/graph): только агрегаты, без текстов и имён файлов. */
+export type KnowledgeConceptType = "law" | "material" | "method" | "parameter";
+
+export type KnowledgeGraphNode = {
+  id: string;
+  name_ru: string;
+  name_en: string;
+  name_zh?: string | null;
+  type: KnowledgeConceptType;
+  domain: string;
+  /** Фрагментов ядра с понятием */
+  fragments: number;
+  sources: number;
+  /** Коллекция → фрагментов */
+  collections: Record<string, number>;
+  /** Понятие ядра ZAPUSK, показанное ниже общего порога узла (от 3 фрагментов) */
+  rare?: boolean;
+  core?: boolean;
+};
+
+export type KnowledgeGraphEdge = { source: string; target: string; fragments: number; pmi: number; npmi: number; jaccard: number };
+
+export type KnowledgeGraph = {
+  /** empty — среза графа ещё нет */
+  status: "ok" | "empty";
+  meta: {
+    /** Дата среза (МСК), YYYY-MM-DD */
+    snapshot?: string;
+    built_at?: string;
+    dictionary_version?: string;
+    dictionary_size?: number;
+    fragments_scanned?: number;
+    fragments_with_concept?: number;
+    coverage?: number | null;
+    coverage_by_collection?: Record<string, number | null>;
+    sources?: number;
+    min_node_fragments?: number;
+    rare_min_fragments?: number;
+  } | null;
+  nodes: KnowledgeGraphNode[];
+  edges: KnowledgeGraphEdge[];
+};
+
 export const knowledgeApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getKnowledgeStats: builder.query<KnowledgeStats, void>({
@@ -54,7 +97,12 @@ export const knowledgeApi = baseApi.injectEndpoints({
       // Сервер кэширует ответ на 5 минут — чаще спрашивать незачем
       keepUnusedDataFor: 300,
     }),
+    getKnowledgeGraph: builder.query<KnowledgeGraph, void>({
+      query: () => ({ url: "/knowledge/graph" }),
+      // Граф меняется раз в сутки (ночной срез); сервер отдаёт ETag и кэш на 5 минут
+      keepUnusedDataFor: 600,
+    }),
   }),
 });
 
-export const { useGetKnowledgeStatsQuery } = knowledgeApi;
+export const { useGetKnowledgeStatsQuery, useGetKnowledgeGraphQuery } = knowledgeApi;

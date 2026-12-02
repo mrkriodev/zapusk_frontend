@@ -9,6 +9,7 @@ export default function ReasonModal({
   confirmLabel,
   danger,
   hint = "Причина сохраняется в журнале действий администраторов.",
+  minLength = 1,
   onSubmit,
   onClose,
 }: {
@@ -17,6 +18,8 @@ export default function ReasonModal({
   confirmLabel: string;
   danger?: boolean;
   hint?: string;
+  /** Минимум символов после обрезки пробелов (отзыв токена, удаление сотрудника, сброс 2FA — 3) */
+  minLength?: number;
   onSubmit: (reason: string) => Promise<void>;
   onClose: () => void;
 }) {
@@ -25,10 +28,12 @@ export default function ReasonModal({
   const [error, setError] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
   const empty = !reason.trim();
+  const short = !empty && reason.trim().length < minLength;
+  const invalid = empty || short;
 
   const submit = async () => {
     setTouched(true);
-    if (empty) return;
+    if (invalid) return;
     setBusy(true);
     setError(null);
     try {
@@ -61,12 +66,13 @@ export default function ReasonModal({
           onBlur={() => setTouched(true)}
           rows={3}
           maxLength={500}
-          aria-invalid={touched && empty}
+          aria-invalid={touched && invalid}
           placeholder="Например: обращение в поддержку №123"
-          className={`w-full resize-y rounded-xl border bg-card px-3 py-2 text-sm text-ink outline-none placeholder:text-subtle focus:ring-2 focus:ring-accent/20 ${touched && empty ? "border-danger" : "border-line-strong focus:border-accent"}`}
+          className={`w-full resize-y rounded-xl border bg-card px-3 py-2 text-sm text-ink outline-none placeholder:text-subtle focus:ring-2 focus:ring-accent/20 ${touched && invalid ? "border-danger" : "border-line-strong focus:border-accent"}`}
         />
       </Field>
       {touched && empty && <p className="mt-1 text-xs text-danger">Укажите причину</p>}
+      {touched && short && <p className="mt-1 text-xs text-danger">Причина — не короче {minLength} символов</p>}
       {error && (
         <div className="mt-3">
           <ErrorBox error={error} />
