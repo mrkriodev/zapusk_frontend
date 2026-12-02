@@ -1,4 +1,5 @@
-"""Сайт /statistics: данные из GET /knowledge/stats, блок «Развитие ядра», запасной вариант, тёмная тема, телефон, EN/ZH — на мок-API.
+"""Сайт /statistics: данные из GET /knowledge/stats, блок «Развитие ядра» (пропуски дней, методика hit@k),
+последние известные данные при недоступном API, тёмная тема, телефон, EN/ZH — на мок-API.
 
     npm run build && npx vite preview --port 4193 --strictPort &
     python3 e2e/site_knowledge_screens.py [OUT_DIR] [BASE]
@@ -65,6 +66,18 @@ def tiles(page):
     return page.locator("section").filter(has=page.get_by_role("heading", name="Зрелость платформы"))
 
 
+CHUNKS = "Чанков в индексе по дням"
+QUALITY = "Качество поиска по дням"
+
+
+def check_live(page):
+    expect(page.get_by_role("heading", name="Развитие ядра")).to_be_visible(timeout=15000)
+    expect(page.get_by_text("690 007", exact=True).first).to_be_visible()  # чанков из API
+    expect(page.get_by_text("284", exact=True).first).to_be_visible()
+    expect(page.get_by_role("img", name=CHUNKS)).to_be_visible()
+    expect(page.get_by_role("img", name=QUALITY)).to_be_visible()
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch(args=ARGS)
     mock = SiteMock(STL)
@@ -72,34 +85,55 @@ with sync_playwright() as p:
     # ── светлая тема, данные из API ──────────────────────────────────────────
     page, errors = new_page(browser, mock)
     page.goto(BASE + "/statistics")
-    expect(page.get_by_role("heading", name="Развитие ядра")).to_be_visible(timeout=15000)
-    expect(page.get_by_text("690 007", exact=True).first).to_be_visible()  # чанков из API, не статичные 685 313
-    expect(page.get_by_text("284", exact=True).first).to_be_visible()
+    check_live(page)
     expect(page.get_by_text("Добавлено за 30 дней")).to_be_visible()
-    expect(page.get_by_role("img", name="Чанков в индексе за 90 дней")).to_be_visible()
-    expect(page.get_by_role("img", name="Качество поиска за 90 дней")).to_be_visible()
+    expect(page.get_by_text("новых публичных источников")).to_be_visible()
     expect(page.get_by_text("Теплообмен в каналах охлаждения ЖРД", exact=False)).to_be_visible()
-    expect(page.get_by_text("Обновлено 1 декабря 2026", exact=False)).to_be_visible()
+    # «Обновлено» — по времени изменения данных (data_updated_at 09:55Z = 12:55 МСК), не времени ответа
+    expect(page.get_by_text("Обновлено 1 декабря 2026 г. в 12:55", exact=False)).to_be_visible()
     expect(page.get_by_role("columnheader", name="Источников")).to_be_visible()
+    # п. 2: сумма по коллекциям больше числа источников — пояснение
+    expect(page.get_by_text("сумма по столбцу «Источников» (1 048) больше числа источников в ядре (284)", exact=False)).to_be_visible()
+    # п. 4: период — по фактическому диапазону ряда, пропуски названы
+    expect(page.get_by_text("3 сентября – 1 декабря 2026 г.", exact=False).first).to_be_visible()
+    expect(page.get_by_text("дней без среза: 3", exact=False)).to_be_visible()
+    expect(page.get_by_text("дней без замера: 10", exact=False)).to_be_visible()
+    expect(page.get_by_text("за 90 дней")).to_have_count(0)
+    # п. 7: дата замера отдельно и методика
+    expect(page.get_by_text("замер 1 декабря 2026 г. в 03:30", exact=False)).to_be_visible()
+    expect(page.get_by_text("контрольный набор из 90 вопросов", exact=False)).to_be_visible()
     expect(page.get_by_text("данные на 26.11.2026", exact=False)).to_have_count(0)
     assert any(path == "/knowledge/stats" for _, path, _, _ in mock.log), mock.log
-    page.get_by_role("img", name="Качество поиска за 90 дней").hover(position={"x": 300, "y": 60})
+    # п. 3: точки по датам — в пропущенные дни линия рвётся (у графика чанков 2 отрезка)
+    assert page.get_by_role("img", name=CHUNKS).locator("path").count() == 2
+    assert page.get_by_role("img", name=QUALITY).locator("path").count() >= 3
+    chunks_box = page.get_by_role("img", name=CHUNKS).bounding_box()
+    for frac in [0.70 + i * 0.005 for i in range(30)]:   # найти пропущенный день наведением
+        page.get_by_role("img", name=CHUNKS).hover(position={"x": chunks_box["width"] * frac, "y": 60})
+        if page.get_by_text("нет данных за день").count():
+            break
+    expect(page.get_by_text("нет данных за день")).to_be_visible()
     shot(page, "s01_statistics_light")
+    page.get_by_role("img", name=QUALITY).hover(position={"x": 300, "y": 60})
+    shot(page, "s01b_statistics_light_hover", full=False)
     assert not errors, errors
 
     # ── тёмная тема ──────────────────────────────────────────────────────────
-    page, errors = new_page(browser, mock, dark=True)
+    page, errors_d = new_page(browser, mock, dark=True)
     page.goto(BASE + "/statistics")
-    expect(page.get_by_role("heading", name="Развитие ядра")).to_be_visible(timeout=15000)
-    expect(page.get_by_role("img", name="Чанков в индексе за 90 дней")).to_be_visible()
+    check_live(page)
     shot(page, "s02_statistics_dark")
 
-    # ── телефон ──────────────────────────────────────────────────────────────
+    # ── телефон, светлая и тёмная ────────────────────────────────────────────
     ph, e2 = new_page(browser, mock, width=390, height=844)
     ph.goto(BASE + "/statistics")
-    expect(ph.get_by_role("heading", name="Развитие ядра")).to_be_visible(timeout=15000)
-    expect(ph.get_by_role("img", name="Качество поиска за 90 дней")).to_be_visible()
-    shot(ph, "s03_statistics_phone", max_h=6000)
+    check_live(ph)
+    expect(ph.get_by_text("сумма по столбцу «Источников»", exact=False)).to_be_visible()
+    shot(ph, "s03_statistics_phone", max_h=6500)
+    phd, e2d = new_page(browser, mock, width=390, height=844, dark=True)
+    phd.goto(BASE + "/statistics")
+    check_live(phd)
+    shot(phd, "s03b_statistics_phone_dark", max_h=6500)
 
     # ── английский и китайский ───────────────────────────────────────────────
     en, e3 = new_page(browser, mock, lang="en")
@@ -109,6 +143,8 @@ with sync_playwright() as p:
     expect(en.get_by_text("Latest sources")).to_be_visible()
     expect(en.get_by_text("Updated December 1, 2026", exact=False)).to_be_visible()
     expect(en.get_by_role("columnheader", name="Sources")).to_be_visible()
+    expect(en.get_by_text("benchmark of 90 questions", exact=False)).to_be_visible()
+    expect(en.get_by_role("img", name="Indexed chunks by day")).to_be_visible()
     shot(en, "s04_statistics_en")
     zh, e4 = new_page(browser, mock, lang="zh")
     zh.goto(BASE + "/statistics")
@@ -116,24 +152,48 @@ with sync_playwright() as p:
     expect(zh.get_by_text("近 30 天新增")).to_be_visible()
     shot(zh, "s05_statistics_zh")
 
-    # ── сервер статистики недоступен: прежние статичные цифры с пометкой ─────
-    mock.knowledge_stats = None
-    fb, e5 = new_page(browser, mock)
+    # ── API недоступен: последние известные данные из кэша браузера с датой ──
+    ctx_page, e5 = new_page(browser, mock)            # первый визит: API жив, ответ сохраняется
+    ctx_page.goto(BASE + "/statistics")
+    check_live(ctx_page)
+    ctx_page.wait_for_function("!!localStorage.getItem('zapusk.knowledgeStats.v1')")
+    mock.knowledge_stats = None                       # сервер статистики упал
+    ctx_page.reload()
+    expect(ctx_page.get_by_text("Сервер статистики недоступен — последние известные данные на 1 декабря 2026 г. в 12:55", exact=False)).to_be_visible(timeout=20000)
+    expect(ctx_page.get_by_text("690 007", exact=True).first).to_be_visible()
+    expect(ctx_page.get_by_role("img", name=CHUNKS)).to_be_visible()
+    expect(ctx_page.get_by_text("685 313", exact=True)).to_have_count(0)   # зашитого снимка 26.11 больше нет
+    expect(ctx_page.get_by_text("279", exact=True)).to_have_count(0)
+    shot(ctx_page, "s06_statistics_unavailable_cached")
+    for w, name in ((390, "s06b_statistics_unavailable_cached_phone"),):
+        ctx_page.set_viewport_size({"width": w, "height": 844})
+        ctx_page.reload()
+        expect(ctx_page.get_by_text("последние известные данные", exact=False)).to_be_visible(timeout=20000)
+        shot(ctx_page, name, max_h=6500)
+
+    # API недоступен и кэша нет: прочерки и честная пометка
+    fb, e6 = new_page(browser, mock)
     fb.goto(BASE + "/statistics")
-    expect(fb.get_by_text("Сервер статистики недоступен — данные на 26.11.2026")).to_be_visible(timeout=15000)
-    expect(fb.get_by_text("685 313", exact=True).first).to_be_visible()
-    expect(fb.get_by_text("279", exact=True).first).to_be_visible()
+    expect(fb.get_by_text("Сервер статистики недоступен, сохранённых данных пока нет")).to_be_visible(timeout=20000)
     expect(fb.get_by_text("Сервер статистики сейчас недоступен", exact=False)).to_be_visible()
-    shot(fb, "s06_statistics_fallback")
+    expect(fb.get_by_text("279", exact=True)).to_have_count(0)
+    shot(fb, "s07_statistics_unavailable_empty")
+
+    # бэкенд ответил status=unavailable — тоже последние известные данные
+    mock.knowledge_stats = knowledge_stats(status="unavailable")
+    ctx_page.set_viewport_size({"width": 1440, "height": 900})
+    ctx_page.reload()
+    expect(ctx_page.get_by_text("последние известные данные на", exact=False)).to_be_visible(timeout=20000)
 
     # ── degraded: пометка о перебоях ─────────────────────────────────────────
     mock.knowledge_stats = knowledge_stats(status="degraded")
     mock.knowledge_stats["quality"] = None
-    dg, e6 = new_page(browser, mock)
+    dg, e7 = new_page(browser, mock)
     dg.goto(BASE + "/statistics")
     expect(dg.get_by_text("Часть сервисов отвечает с перебоями", exact=False)).to_be_visible(timeout=15000)
     expect(dg.get_by_text("Оценок качества ещё не было")).to_be_visible()
-    shot(dg, "s07_statistics_degraded", full=False)
+    shot(dg, "s08_statistics_degraded", full=False)
 
-    assert not errors + e2 + e3 + e4 + e5 + e6, errors + e2 + e3 + e4 + e5 + e6
+    all_errors = errors + errors_d + e2 + e2d + e3 + e4 + e5 + e6 + e7
+    assert not all_errors, all_errors
     print("OK")

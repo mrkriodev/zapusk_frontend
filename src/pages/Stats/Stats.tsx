@@ -5,10 +5,9 @@ import { Link } from 'react-router-dom';
 import Layout from '../../components/Layout';
 import KnowledgeChat from './KnowledgeChat';
 import { getLocale, t } from '../../i18n/i18n';
-import { useGetKnowledgeStatsQuery, type KnowledgeStats } from '../../api/repository/KnowledgeApi';
+import { useGetKnowledgeStatsQuery, type KnowledgeSeriesPoint, type KnowledgeStats } from '../../api/repository/KnowledgeApi';
 import GrowthChart from './components/GrowthChart';
 
-/* Запасной вариант: снимок векторной базы на 26.11.2026 — показываем, если API статистики недоступен */
 const COLLECTION_NAME: Record<string, string> = {
   general: 'Общая инженерия',
   structural: 'Прочность и конструкции',
@@ -18,21 +17,31 @@ const COLLECTION_NAME: Record<string, string> = {
 };
 const COLLECTION_ORDER = ['general', 'structural', 'thermodynamics', 'hydraulics', 'geometry'];
 
-type CollectionRow = { key: string; points: number; latex: number; sources: number };
+type CollectionRow = { key: string; points: number | null; latex: number | null; sources: number | null };
 
-const FALLBACK_COLLECTIONS: CollectionRow[] = [
-  { key: 'general', points: 269227, latex: 108274, sources: 170 },
-  { key: 'structural', points: 170957, latex: 57283, sources: 212 },
-  { key: 'thermodynamics', points: 146733, latex: 64111, sources: 229 },
-  { key: 'hydraulics', points: 86244, latex: 48428, sources: 222 },
-  { key: 'geometry', points: 12152, latex: 6318, sources: 208 },
-];
-const FALLBACK = {
-  sources_total: 279,
-  points_total: FALLBACK_COLLECTIONS.reduce((sum, c) => sum + c.points, 0),
-  latex_chunks: FALLBACK_COLLECTIONS.reduce((sum, c) => sum + c.latex, 0),
-  sources_added_30d: null as number | null,
-};
+/* Последний успешный ответ API — показываем его с датой, если сервер статистики недоступен (ТЗ 12.10.2) */
+const CACHE_KEY = 'zapusk.knowledgeStats.v1';
+
+function readCache(): KnowledgeStats | null {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const v = JSON.parse(raw) as KnowledgeStats;
+    return v && Array.isArray(v.collections) && typeof v.updated_at === 'string' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCache(v: KnowledgeStats) {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(v));
+  } catch {
+    /* переполнение или запрет хранилища — не критично */
+  }
+}
+
+const dataDate = (v: KnowledgeStats) => v.data_updated_at ?? v.updated_at;
 
 type Metric = {
   icon: LucideIcon;
@@ -42,7 +51,7 @@ type Metric = {
   info: { what: string; how: string; read: string };
 };
 
-function buildMetrics(v: { sources_total: number; points_total: number; collections: number; latex_chunks: number; sources_added_30d: number | null }): Metric[] {
+function buildMetrics(v: { sources_total: number | null; points_total: number | null; collections: number | null; latex_chunks: number | null; sources_added_30d: number | null }): Metric[] {
   return [
     {
       icon: BookMarked, label: 'Источников', value: v.sources_total, sub: 'документов в ядре знаний',
@@ -77,10 +86,10 @@ function buildMetrics(v: { sources_total: number; points_total: number; collecti
       },
     },
     {
-      icon: CalendarPlus, label: 'Добавлено за 30 дней', value: v.sources_added_30d, sub: 'новых источников',
+      icon: CalendarPlus, label: 'Добавлено за 30 дней', value: v.sources_added_30d, sub: 'новых публичных источников',
       info: {
-        what: 'Сколько источников вошло в ядро за последние 30 дней.',
-        how: 'Источники, активированные за 30 дней и до сих пор участвующие в поиске.',
+        what: 'Сколько публичных источников вошло в ядро за последние 30 дней — те же, что в списке «Последние источники».',
+        how: 'Публичные источники, впервые добавленные за 30 дней и до сих пор участвующие в поиске. Переиндексация не считается добавлением; внутренние источники и личные ядра фабрикантов не входят.',
         read: 'Показывает, как быстро растёт ядро знаний.',
       },
     },
@@ -90,6 +99,11 @@ function buildMetrics(v: { sources_total: number; points_total: number; collecti
 const fmt = (value: number | null | undefined) => (value == null ? '—' : value.toLocaleString(getLocale()));
 const fmtDateTime = (iso: string) => new Date(iso).toLocaleString(getLocale(), { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(getLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
+const fmtRange = (from: string, to: string) => {
+  const f = new Intl.DateTimeFormat(getLocale(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const a = new Date(`${from}T00:00:00Z`);
+  return from === to ? f.format(a) : f.formatRange(a, new Date(`${to}T00:00:00Z`));
+};
 const fmtQ = (v: number) => v.toLocaleString(getLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmtCompact = (v: number) => (Math.abs(v) >= 10000 ? new Intl.NumberFormat(getLocale(), { notation: 'compact', maximumFractionDigits: 1 }).format(v) : Math.round(v).toLocaleString(getLocale()));
 
@@ -161,15 +175,33 @@ function GraphSkeleton() {
   );
 }
 
+/* Подпись периода — по фактическому диапазону ряда, а не «за 90 дней» */
+function PeriodNote({ series, missing, missingLabel }: { series: KnowledgeSeriesPoint[]; missing: number; missingLabel: string }) {
+  if (!series.length) return null;
+  return (
+    <p className="mt-0.5 text-xs text-muted">
+      {fmtRange(series[0].day, series[series.length - 1].day)}
+      {missing > 0 ? ` · ${t(missingLabel, { n: missing })}` : ''}
+    </p>
+  );
+}
+
 function CoreGrowth({ stats, unavailable }: { stats: KnowledgeStats | undefined; unavailable: boolean }) {
   const series = stats?.quality?.series ?? [];
   const recent = stats?.recent_public_sources ?? [];
   const k = stats?.quality?.top_k ?? 5;
+  const queries = stats?.quality?.queries ?? null;
+  const measuredAt = stats?.quality?.measured_at ?? null;
+  // Старый ответ без флагов: срез есть, если есть число; замер — если есть hit@k
+  const hasSnap = (p: KnowledgeSeriesPoint) => p.snapshot ?? p.points_total != null;
+  const measured = (p: KnowledgeSeriesPoint) => (p.quality_measured ?? p.hit_at_k != null) && p.hit_at_k != null;
+  const noSnap = series.filter((p) => !hasSnap(p)).length;
+  const noEval = series.filter((p) => !measured(p)).length;
   return (
     <section className="mt-12" aria-labelledby="core-growth">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id="core-growth" className="text-lg font-medium tracking-tight text-ink sm:text-xl">{t('Развитие ядра')}</h2>
-        {stats?.updated_at && <p className="text-xs text-muted">{t('Обновлено {date}', { date: fmtDateTime(stats.updated_at) })}</p>}
+        {stats && <p className="text-xs text-muted">{t('Обновлено {date}', { date: fmtDateTime(dataDate(stats)) })}</p>}
       </div>
       {unavailable || !stats ? (
         <div className="rounded-2xl bg-panel p-5">
@@ -180,10 +212,10 @@ function CoreGrowth({ stats, unavailable }: { stats: KnowledgeStats | undefined;
           <div className="grid min-w-0 grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
             <div className="min-w-0 rounded-2xl bg-panel p-4">
               <p className="text-sm font-medium text-ink">{t('Чанков в индексе')}</p>
-              <p className="mt-0.5 text-xs text-muted">{t('за 90 дней')}</p>
+              <PeriodNote series={series} missing={noSnap} missingLabel="дней без среза: {n}" />
               <div className="mt-3">
                 {series.some((p) => p.points_total != null) ? (
-                  <GrowthChart label={t('Чанков в индексе за 90 дней')} data={series.map((p) => ({ day: p.day, value: p.points_total }))} format={fmtCompact} />
+                  <GrowthChart label={t('Чанков в индексе по дням')} data={series.map((p) => ({ day: p.day, value: hasSnap(p) ? p.points_total : null }))} format={fmtCompact} />
                 ) : (
                   <p className="py-10 text-center text-sm text-muted">{t('Пока нет ежедневных срезов')}</p>
                 )}
@@ -194,16 +226,25 @@ function CoreGrowth({ stats, unavailable }: { stats: KnowledgeStats | undefined;
                 <p className="text-sm font-medium text-ink">{t('Качество поиска')} · hit@{k}</p>
                 {stats.quality?.hit_at_k != null && <span className="text-lg font-semibold tabular-nums text-ink">{fmtQ(stats.quality.hit_at_k)}</span>}
               </div>
-              <p className="mt-0.5 text-xs text-muted">
-                {t('доля контрольных вопросов, на которые нужный фрагмент нашёлся в первых {k} результатах', { k })}
-              </p>
+              {measuredAt && (
+                <p className="mt-0.5 text-xs text-muted">
+                  {stats.quality?.mrr != null ? `MRR ${fmtQ(stats.quality.mrr)} · ` : ''}
+                  {t('замер {date}', { date: fmtDateTime(measuredAt) })}
+                </p>
+              )}
+              <PeriodNote series={series} missing={noEval} missingLabel="дней без замера: {n}" />
               <div className="mt-3">
-                {series.some((p) => p.hit_at_k != null) ? (
-                  <GrowthChart label={t('Качество поиска за 90 дней')} data={series.map((p) => ({ day: p.day, value: p.hit_at_k }))} format={fmtQ} color="var(--color-success)" />
+                {series.some(measured) ? (
+                  <GrowthChart label={t('Качество поиска по дням')} data={series.map((p) => ({ day: p.day, value: measured(p) ? p.hit_at_k : null }))} format={fmtQ} color="var(--color-success)" />
                 ) : (
                   <p className="py-10 text-center text-sm text-muted">{t('Оценок качества ещё не было')}</p>
                 )}
               </div>
+              <p className="mt-3 border-t border-line pt-3 text-xs leading-snug text-muted">
+                {queries
+                  ? t('Как считается: контрольный набор из {n} вопросов по разделам ядра. hit@{k} — доля вопросов, для которых среди первых {k} найденных фрагментов есть фрагмент из ожидаемого источника; MRR — среднее 1/место первого такого фрагмента. Замер — каждую ночь и после добавления источника; в дни без замера точки нет.', { n: queries, k })
+                  : t('Как считается: hit@{k} — доля контрольных вопросов, для которых среди первых {k} найденных фрагментов есть фрагмент из ожидаемого источника; MRR — среднее 1/место первого такого фрагмента. Замер — каждую ночь и после добавления источника; в дни без замера точки нет.', { k })}
+              </p>
             </div>
           </div>
           <div className="rounded-2xl bg-panel p-4">
@@ -232,17 +273,25 @@ function CoreGrowth({ stats, unavailable }: { stats: KnowledgeStats | undefined;
 
 export default function Stats() {
   const { data, isError, isLoading } = useGetKnowledgeStatsQuery();
-  const live = !!data && !isError;
-  const rows: CollectionRow[] = live
-    ? [...data.collections]
+  const fresh = !!data && !isError && data.status !== 'unavailable';
+  const [cached] = useState(readCache);
+  useEffect(() => {
+    if (fresh && data) writeCache(data);
+  }, [fresh, data]);
+  // Сервер не ответил или ответил «unavailable» — последние известные значения из кэша браузера
+  const offline = !isLoading && !fresh;
+  const view: KnowledgeStats | undefined = fresh ? data : cached ?? undefined;
+  const rows: CollectionRow[] = view
+    ? [...view.collections]
         .sort((a, b) => COLLECTION_ORDER.indexOf(a.key) - COLLECTION_ORDER.indexOf(b.key))
         .map((c) => ({ key: c.key, points: c.points, latex: c.latex, sources: c.sources }))
-    : FALLBACK_COLLECTIONS;
-  const totalPoints = rows.reduce((sum, c) => sum + c.points, 0) || 1;
+    : COLLECTION_ORDER.map((key) => ({ key, points: null, latex: null, sources: null }));
+  const totalPoints = rows.reduce((sum, c) => sum + (c.points ?? 0), 0) || 1;
+  const sourcesSum = rows.reduce((sum, c) => sum + (c.sources ?? 0), 0);
   const metrics = buildMetrics(
-    live
-      ? { sources_total: data.sources_total, points_total: data.points_total, collections: data.collections.length, latex_chunks: data.latex_chunks, sources_added_30d: data.sources_added_30d }
-      : { ...FALLBACK, collections: FALLBACK_COLLECTIONS.length },
+    view
+      ? { sources_total: view.sources_total, points_total: view.points_total, collections: view.collections.length, latex_chunks: view.latex_chunks, sources_added_30d: view.sources_added_30d }
+      : { sources_total: null, points_total: null, collections: null, latex_chunks: null, sources_added_30d: null },
   );
   return (
     <Layout
@@ -268,8 +317,15 @@ export default function Stats() {
           <section>
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
               <h2 className="text-lg font-medium tracking-tight text-ink sm:text-xl">{t("Зрелость платформы")}</h2>
-              {isError && <p role="status" className="text-xs text-muted">{t("Сервер статистики недоступен — данные на 26.11.2026")}</p>}
-              {live && data.status === 'degraded' && (
+              {offline && (
+                <p role="status" className="flex items-center gap-1.5 text-xs text-warning">
+                  <ServerOff className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
+                  {view
+                    ? t('Сервер статистики недоступен — последние известные данные на {date}', { date: fmtDateTime(dataDate(view)) })
+                    : t('Сервер статистики недоступен, сохранённых данных пока нет')}
+                </p>
+              )}
+              {fresh && data?.status === 'degraded' && (
                 <p role="status" className="flex items-center gap-1.5 text-xs text-warning">
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
                   {t("Часть сервисов отвечает с перебоями — данные могут быть неполными")}
@@ -307,7 +363,7 @@ export default function Stats() {
                 </thead>
                 <tbody>
                   {rows.map((collection) => {
-                    const share = Math.round((collection.points / totalPoints) * 100);
+                    const share = Math.round(((collection.points ?? 0) / totalPoints) * 100);
                     return (
                       <tr key={collection.key} className="border-t border-line first:border-t-0">
                         <td className="px-4 py-4 font-medium text-ink">{t(COLLECTION_NAME[collection.key] ?? collection.key)}</td>
@@ -331,7 +387,7 @@ export default function Stats() {
 
             <div className="divide-y divide-line overflow-hidden rounded-2xl bg-panel sm:hidden">
               {rows.map((collection) => {
-                const share = Math.round((collection.points / totalPoints) * 100);
+                const share = Math.round(((collection.points ?? 0) / totalPoints) * 100);
                 return (
                   <div key={collection.key} className="space-y-3 p-4">
                     <div className="flex items-center justify-between gap-3">
@@ -348,9 +404,14 @@ export default function Stats() {
                 );
               })}
             </div>
+            {view && sourcesSum > view.sources_total && (
+              <p className="mt-3 text-xs leading-snug text-muted">
+                {t('Один источник может входить в несколько коллекций: его фрагменты раскладываются по разделам. Поэтому сумма по столбцу «Источников» ({sum}) больше числа источников в ядре ({total}).', { sum: fmt(sourcesSum), total: fmt(view.sources_total) })}
+              </p>
+            )}
           </section>
 
-          <CoreGrowth stats={live ? data : undefined} unavailable={isError} />
+          <CoreGrowth stats={view} unavailable={offline && !view} />
 
           {/* Граф концептов */}
           <section className="mt-12">
