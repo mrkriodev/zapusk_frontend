@@ -1,9 +1,10 @@
 import { useEffect } from "react";
-import { Bot, ExternalLink, Layers, Lightbulb, Milestone, Plus, ServerOff } from "lucide-react";
+import { Bot, ExternalLink, Layers, Lightbulb, LogIn, Milestone, Plus, ServerOff, UserPlus } from "lucide-react";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import Layout from "../../components/Layout";
 import { getLocale, t } from "../../i18n/i18n";
 import { useGetMyIdeasQuery } from "../../api/repository/IdeasApi";
+import { authStore, useAuth } from "../../auth/authStore";
 import { IDEA_SECTIONS, IDEA_TYPES, clearIdeasHighlight, getIdeasHighlight, ideaReply, ideasUi, markIdeasSeen, useIdeasSeen } from "../../components/ideas/ideasUi";
 import type { Idea, IdeaStatus } from "../../types/apiTypes/IdeaTypes";
 
@@ -59,8 +60,31 @@ function IdeaAnswer({ idea }: { idea: Idea }) {
   );
 }
 
+/** Гость: вместо ошибки 401 — приглашение войти, как в «Истории активности» (S12). */
+function GuestState() {
+  return (
+    <div data-testid="ideas-guest" className="mt-6 flex flex-col items-center rounded-2xl bg-panel p-6 text-center ring-1 ring-line/70">
+      <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-panel-2 text-ink-2"><Lightbulb className="h-6 w-6" strokeWidth={1.6} /></span>
+      <p className="mt-4 text-lg font-medium text-ink">{t("Войдите, чтобы увидеть свои идеи")}</p>
+      <p className="mt-1 max-w-md text-sm text-muted">{t("После входа здесь появятся ваши идеи, их статусы и ответы платформы.")}</p>
+      <div className="mt-4 flex flex-wrap justify-center gap-2">
+        <button type="button" onClick={() => authStore.openDialog("login")} className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-hover">
+          <LogIn className="h-4 w-4" strokeWidth={1.8} />
+          {t("Войти")}
+        </button>
+        <button type="button" onClick={() => authStore.openDialog("register")} className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-ink-2 ring-1 ring-line-strong transition-colors hover:bg-panel-3">
+          <UserPlus className="h-4 w-4" strokeWidth={1.8} />
+          {t("Зарегистрироваться")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function MyIdeas() {
-  const { data, isLoading, isFetching, isError, error, refetch } = useGetMyIdeasQuery();
+  const { token } = useAuth();
+  const guest = !token;
+  const { data, isLoading, isFetching, isError, error, refetch } = useGetMyIdeasQuery(undefined, { skip: guest });
   const ideas = data?.items ?? [];
   const status = (error as FetchBaseQueryError | undefined)?.status;
   const notConnected = isError && (status === 404 || status === 405 || status === 501);
@@ -88,6 +112,8 @@ export default function MyIdeas() {
         <div className="mx-auto max-w-3xl pt-4">
           <p className="text-[15px] text-muted">{t("Ваши идеи и идеи ваших ИИ-агентов, их статусы и ответы платформы.")}</p>
 
+          {guest && <GuestState />}
+
           {isLoading && <p className="mt-8 text-sm text-muted">{t("Загрузка…")}</p>}
 
           {notConnected && (
@@ -107,7 +133,7 @@ export default function MyIdeas() {
             </p>
           )}
 
-          {!isLoading && !isError && ideas.length === 0 && (
+          {!guest && !isLoading && !isError && ideas.length === 0 && (
             <div className="mt-10 flex flex-col items-center text-center">
               <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-panel-2 text-ink-2">
                 <Lightbulb className="h-6 w-6" strokeWidth={1.6} />

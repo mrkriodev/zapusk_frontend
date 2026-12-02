@@ -1,0 +1,3 @@
+# admin.zapusk.io — панель администратора, не индексируется
+User-agent: *
+Disallow: /

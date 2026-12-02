@@ -22,7 +22,8 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
-    sourcemap: true,
+    // S8: карты исходников в прод-сборку не попадают (admin/dist выкладывается целиком)
+    sourcemap: false,
     // three.js в чанке 3D-просмотра (грузится лениво)
     chunkSizeWarningLimit: 700,
   },

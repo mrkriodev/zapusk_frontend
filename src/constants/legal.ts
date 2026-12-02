@@ -7,6 +7,10 @@ export const LEGAL_PDN_CONSENT_VERSION = "1";
  *  а legal_acceptance не отправляется. Включить (true) после публикации финальных редакций и сохранения согласий на бэкенде. */
 export const LEGAL_CONSENT_REQUIRED = false;
 
+/** Плашка «Проект документа» на /legal и /legal/*: true, пока тексты не финальные.
+ *  Снять (false) вместе с публикацией финальных редакций — тот же момент, что и LEGAL_CONSENT_REQUIRED = true. */
+export const LEGAL_DOCS_DRAFT = true;
+
 export const LEGAL_ACCEPTANCE = {
   terms_version: LEGAL_TERMS_VERSION,
   pdn_consent_version: LEGAL_PDN_CONSENT_VERSION,

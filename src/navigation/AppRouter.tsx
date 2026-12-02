@@ -3,7 +3,7 @@ import MyIdeas from "../pages/Ideas/MyIdeas";
 import Activity from "../pages/Activity/Activity";
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import Profile from '../pages/Profile/Profile';
-import About from '../pages/About/About';
+import NotFound from '../pages/NotFound/NotFound';
 import Creating from '../pages/Home/Creating/Creating';
 import Stats from '../pages/Stats/Stats';
 import FactoryJoin from '../pages/Factory/Join';
@@ -14,6 +14,7 @@ import ListingPage from '../pages/Modelplace/ListingPage';
 import MyPurchases from '../pages/Modelplace/MyPurchases';
 import LegalIndex from '../pages/Legal/LegalIndex';
 import LegalDoc from '../pages/Legal/LegalDoc';
+import PageMeta from '../seo/PageMeta';
 import {
     FactoryPage, OrdersPage, PersonalCorePage, PlanPage, StudioPage,
 } from '../pages/ComingSoon/sections';
@@ -23,11 +24,11 @@ export default function AppRouter(){
     return(
         <>
             <BrowserRouter>
+                <PageMeta />
                 <Routes>
                     <Route path="/" element={<Creating />} />
                     <Route path="/profile" element={<Profile />} />
                     {/* <Route path="/creating" element={<Creating />} /> */}
-                    <Route path="/about" element={<About />} />
                     <Route path="/statistics" element={<Stats />} />
                     {/* Разделы из дизайна, для которых пока нет backend API */}
                     <Route path="/modelplace" element={<Catalog />} />
@@ -46,6 +47,7 @@ export default function AppRouter(){
                     <Route path="/account/ideas" element={<MyIdeas />} />
                     <Route path="/legal" element={<LegalIndex />} />
                     <Route path="/legal/:doc" element={<LegalDoc />} />
+                    <Route path="*" element={<NotFound />} />
                 </Routes>
             </BrowserRouter>
         </>

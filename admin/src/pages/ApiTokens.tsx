@@ -6,6 +6,8 @@ import type { Member } from "../types";
 import { fmtDate, fmtDateTime } from "../format";
 import { selectCls } from "../components/selectCls";
 import { Badge, Button, Card, Empty, ErrorBox, Field, Modal, Spinner, Table, inputCls, td } from "../components/ui";
+import ReasonModal from "../components/ReasonModal";
+import { LOCAL_REASON_HINT, logLocalReason } from "../localAudit";
 
 /** Служебный API-токен роли «Обучение ядра знаний» (для агента-Исследователя). */
 export type ApiToken = {
@@ -169,34 +171,25 @@ function TokenShown({ created, onClose }: { created: Created; onClose: () => voi
 }
 
 function RevokeDialog({ token, onClose, onDone }: { token: ApiToken; onClose: () => void; onDone: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const submit = async () => {
-    setBusy(true);
-    try {
-      await api(`/admin/api-tokens/${encodeURIComponent(token.id)}/revoke`, { method: "POST" });
-      onDone();
-    } catch (e) {
-      setError(errorText(e));
-      setBusy(false);
-    }
-  };
+  // Отзыв — с причиной (A4). POST .../revoke тела не принимает: причина уходит в теле на будущее и пишется в журнал браузера
   return (
-    <Modal
+    <ReasonModal
       title="Отозвать токен?"
+      description={`Токен «${token.name}» (${token.prefix}…) для ${memberEmail(token)} перестанет работать сразу. Агент получит ошибку входа; для продолжения работы выпустите новый токен.`}
+      confirmLabel="Отозвать"
+      danger
+      hint={LOCAL_REASON_HINT}
       onClose={onClose}
-      footer={
-        <>
-          <Button onClick={onClose}>Отмена</Button>
-          <Button variant="danger" disabled={busy} onClick={submit}>{busy ? "Отзываем…" : "Отозвать"}</Button>
-        </>
-      }
-    >
-      <p className="text-sm text-ink-2">
-        Токен «{token.name}» ({token.prefix}…) для {memberEmail(token)} перестанет работать сразу. Агент получит ошибку входа; для продолжения работы выпустите новый токен.
-      </p>
-      {error && <div className="mt-3"><ErrorBox error={error} /></div>}
-    </Modal>
+      onSubmit={async (reason) => {
+        try {
+          await api(`/admin/api-tokens/${encodeURIComponent(token.id)}/revoke`, { method: "POST", body: { reason } });
+        } catch (e) {
+          throw new Error(errorText(e), { cause: e });
+        }
+        logLocalReason("admin_token.revoke", `${token.name} (${token.prefix}…)`, reason);
+        onDone();
+      }}
+    />
   );
 }
 

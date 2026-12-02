@@ -5,7 +5,7 @@ import type { IdeaDetail, IdeaLang, IdeaNoticePreview, IdeaTemplate } from "../.
 import { IDEA_STATUS, LANG_NAME, fillTemplate, nextStatuses, noticePreview, reasonRequired, refreshIdeaCounts, replyRequired, templatesFor } from "../../ideas";
 import type { IdeaAction } from "../../ideas";
 import { selectCls } from "../../components/selectCls";
-import { Button, Card, ErrorBox, inputCls } from "../../components/ui";
+import { Button, Card, ConfirmModal, ErrorBox, inputCls } from "../../components/ui";
 
 import type { ReplyDraft } from "./TriagePanel";
 
@@ -93,9 +93,17 @@ export default function DecisionPanel({ idea, roles, templates, draft, onDone }:
     setError(null);
   };
 
-  const submit = async () => {
+  // Отклонение идеи — с отдельным подтверждением (A9)
+  const [confirmReject, setConfirmReject] = useState(false);
+  const submit = () => {
     setTouched(true);
     if (missing) return;
+    if (action === "rejected") return setConfirmReject(true);
+    void send();
+  };
+
+  const send = async () => {
+    setConfirmReject(false);
     setBusy(true);
     setError(null);
     try {
@@ -274,6 +282,11 @@ export default function DecisionPanel({ idea, roles, templates, draft, onDone }:
             {busy ? "Отправка…" : SUBMIT_LABEL[action]}
           </Button>
         </div>
+        {confirmReject && (
+          <ConfirmModal title={`Отклонить идею №${idea.number}?`} confirmLabel="Отклонить" onConfirm={() => void send()} onClose={() => setConfirmReject(false)}>
+            Идея получит статус «Отклонена».{notify ? " Автор получит уведомление с вашим ответом." : " Автор не получит уведомления."} Вернуть идею на рассмотрение сможет только суперадминистратор.
+          </ConfirmModal>
+        )}
       </div>
     </Card>
   );

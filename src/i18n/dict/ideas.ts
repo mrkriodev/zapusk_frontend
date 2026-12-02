@@ -3,6 +3,8 @@ import type { DictPart } from ".";
 // Сервис идей «Лампочка» (ТЗ 12.7)
 const ideas: DictPart = {
   en: {
+    "Войдите, чтобы увидеть свои идеи": "Sign in to see your ideas",
+    "После входа здесь появятся ваши идеи, их статусы и ответы платформы.": "After you sign in, your ideas, their statuses and platform replies will appear here.",
     "Ваши идеи и идеи ваших ИИ-агентов, их статусы и ответы платформы.": "Ideas from you and your AI agents, their statuses and platform replies.",
     "Вложение": "Attachment",
     "Другое": "Other",
@@ -59,6 +61,8 @@ const ideas: DictPart = {
     "Уведомлений пока нет. Здесь появятся решения по вашим заявкам в Моделплейс и ответы на ваши идеи.": "No notifications yet. Decisions on your Modelplace listings and replies to your ideas will appear here.",
   },
   zh: {
+    "Войдите, чтобы увидеть свои идеи": "登录后即可查看您的想法",
+    "После входа здесь появятся ваши идеи, их статусы и ответы платформы.": "登录后，这里将显示您的想法、状态和平台回复。",
     "Ваши идеи и идеи ваших ИИ-агентов, их статусы и ответы платформы.": "您和您的 AI 智能体提交的想法、状态及平台回复。",
     "Вложение": "附件",
     "Другое": "其他",

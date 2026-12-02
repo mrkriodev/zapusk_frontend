@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { AlertTriangle, ChevronLeft, ChevronRight, Loader2, ShieldOff, X } from "lucide-react";
 import type { ApiError } from "../api";
+import type { FemStatus } from "../types";
 
 type Variant = "primary" | "secondary" | "danger" | "ghost";
 const VARIANTS: Record<Variant, string> = {
@@ -53,6 +54,23 @@ const STATUS: Record<string, [string, Tone]> = {
   cancelled: ["Отменено", "warning"],
   canceled: ["Отменено", "warning"],
 };
+
+/** Человеческие метки статусов FEM-прогона; Record по FemStatus — новый статус в типе не останется без метки. */
+const FEM_STATUS: Record<FemStatus, [string, Tone]> = {
+  queued: ["В очереди", "neutral"],
+  running: ["Выполняется", "accent"],
+  ok: ["Готово", "success"],
+  failed: ["Ошибка", "danger"],
+  timed_out: ["Превышено время", "danger"],
+  cancelling: ["Отменяется", "warning"],
+  cancelled: ["Отменено", "warning"],
+};
+
+export function FemStatusBadge({ status }: { status: FemStatus | null | undefined }) {
+  if (!status) return <span className="text-subtle">—</span>;
+  const [label, tone] = FEM_STATUS[status] ?? [status, "neutral" as Tone];
+  return <Badge tone={tone}>{label}</Badge>;
+}
 
 export function StatusBadge({ status }: { status: string | null | undefined }) {
   if (!status) return <span className="text-subtle">—</span>;
@@ -109,11 +127,13 @@ export function Forbidden() {
 export function ErrorBox({ error, onRetry }: { error: ApiError | Error | string; onRetry?: () => void }) {
   if (typeof error !== "string" && "status" in error && error.status === 403) return <Forbidden />;
   const message = typeof error === "string" ? error : error.message;
+  // 404 — запись не существует, повтор запроса ничего не изменит (A8)
+  const canRetry = onRetry && !(typeof error !== "string" && "status" in error && error.status === 404);
   return (
     <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger">
       <AlertTriangle className="h-4 w-4 shrink-0" />
       <span className="min-w-0 flex-1">{message}</span>
-      {onRetry && (
+      {canRetry && (
         <Button size="sm" onClick={onRetry}>
           Повторить
         </Button>
@@ -169,6 +189,24 @@ export function Pagination({ total, limit, offset, onChange }: { total: number; 
         </Button>
       </div>
     </div>
+  );
+}
+
+/** Подтверждение необратимого шага без дополнительных полей. */
+export function ConfirmModal({ title, children, confirmLabel, onConfirm, onClose }: { title: ReactNode; children: ReactNode; confirmLabel: string; onConfirm: () => void; onClose: () => void }) {
+  return (
+    <Modal
+      title={title}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Отмена</Button>
+          <Button variant="danger" onClick={onConfirm}>{confirmLabel}</Button>
+        </>
+      }
+    >
+      <div className="text-sm text-ink-2">{children}</div>
+    </Modal>
   );
 }
 

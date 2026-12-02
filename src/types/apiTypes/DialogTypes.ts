@@ -27,6 +27,8 @@ export interface DialogDraft {
 export interface DialogGeneration {
   active_job_id?: string | null;
   active_draft_revision?: number | null;
+  /** Ревизия черновика последнего запуска генерации; сохраняется после завершения задачи. */
+  launched_draft_revision?: number | null;
   pending?: boolean;
 }
 export interface DialogState {
