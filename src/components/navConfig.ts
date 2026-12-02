@@ -5,7 +5,7 @@ export const navItems = [
   { path: "/", label: "Лаборатория", icon: Atom },
   { path: "/modelplace", label: "Моделплейс", icon: Store },
   { path: "/factory", label: "Фабрика", icon: Factory },
-  { path: "/statistics", label: "Ядро знаний", icon: Brain },
+  { path: "/knowledge", label: "Ядро знаний", icon: Brain },
 ];
 
 /** Меню раздела аккаунта (по дизайну открывается из блока профиля) */
@@ -19,7 +19,7 @@ export const accountSections = [
     { path: "/account/ideas", label: "Мои идеи", icon: Lightbulb },
   ] },
   { title: "Знания", items: [
-    { path: "/account/knowledge", label: "Личное ядро", icon: Library },
+    { path: "/account/knowledge", label: "Личное ядро знаний", icon: Library },
   ] },
   { title: "Аккаунт", items: [
     { path: "/account/plan", label: "Тарифный план", icon: CreditCard },

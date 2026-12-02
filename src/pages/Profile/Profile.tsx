@@ -185,7 +185,7 @@ export default function Profile() {
   };
 
   return (
-    <Layout title={t("Профиль")}>
+    <Layout title={t("Мои объекты")}>
       <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-8 lg:px-6">
         <div className="mx-auto max-w-6xl">
           <ProfileCard total={total} isLoading={isLoading} />
@@ -193,7 +193,7 @@ export default function Profile() {
           {token && <NotificationsPanel onOpenListing={(id) => navigate({ hash: `listing-${id}` })} />}
 
           <h2 className="mb-4 mt-8 text-lg font-medium tracking-tight text-ink sm:text-xl">
-            {t("Ваши объекты")}
+            {t("Мои объекты")}
           </h2>
 
           {notice && (

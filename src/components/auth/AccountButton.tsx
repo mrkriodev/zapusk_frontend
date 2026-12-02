@@ -10,6 +10,7 @@ export default function AccountButton() {
     <button
       type="button"
       onClick={() => authStore.openDialog("login")}
+      aria-label={t("Войти")}
       className="flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-ink-2 ring-1 ring-line transition-colors hover:bg-panel-2 hover:text-ink"
     >
       <LogIn className="h-4 w-4" strokeWidth={1.8} />
