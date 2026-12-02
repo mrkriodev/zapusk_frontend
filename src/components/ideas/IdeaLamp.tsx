@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { t } from "../../i18n/i18n";
 import { useGetMyIdeasQuery } from "../../api/repository/IdeasApi";
 import { useAuth } from "../../auth/authStore";
@@ -42,13 +43,27 @@ function LampButton({ ignitedAt, lastNumber }: { ignitedAt: number | null; lastN
   // Анимация только в момент подтверждения, не при каждом переходе между страницами
   const [ignite] = useState(() => ignitedAt != null && Date.now() - ignitedAt < IGNITE_MS);
   const { token } = useAuth();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
   // Статусы меняются в админке — раз в 2 минуты сверяемся с сервером, чтобы зажечь точку
-  const { data } = useGetMyIdeasQuery(undefined, { skip: !token, pollingInterval: 120_000 });
+  const { data, refetch } = useGetMyIdeasQuery(undefined, { skip: !token, pollingInterval: 120_000 });
   const ideas = (token && data?.items) || [];
   const hasPending = ideas.some((idea) => PENDING.has(idea.status));
   const lit = ignitedAt != null || hasPending;
   useIdeasSeen();
   const fresh = hasUnseenStatus(ideas);
+  const updatesLabel = t("Посмотреть обновления идей");
+
+  const handleClick = () => {
+    if (!fresh) {
+      ideasUi.open();
+    } else if (pathname === "/account/ideas") {
+      // Точка может остаться на этой странице, если обновление списка завершилось ошибкой.
+      void refetch();
+    } else {
+      navigate("/account/ideas");
+    }
+  };
 
   useEffect(() => {
     if (!lastNumber) return;
@@ -58,13 +73,13 @@ function LampButton({ ignitedAt, lastNumber }: { ignitedAt: number | null; lastN
 
   return (
     <div className="relative">
-      <RailTooltip label={t("Предложить идею")} side="bottom-end">
+      <RailTooltip label={fresh ? updatesLabel : t("Предложить идею")} side="bottom-end">
       <button
         type="button"
-        onClick={ideasUi.open}
+        onClick={handleClick}
         aria-label={
           fresh
-            ? t("Идеи и предложения: новый статус идеи")
+            ? updatesLabel
             : lit
               ? t("Идеи и предложения: идея отправлена")
               : t("Идеи и предложения")

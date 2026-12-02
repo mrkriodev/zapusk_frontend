@@ -3,8 +3,12 @@
     npm run build
     npx vite preview --port 4173 &
     python3 e2e/site_ideas_screens.py [OUT_DIR]
+
+    SITE_E2E_URL can override the local preview URL.
 """
 import json
+import os
+import re
 import sys
 from pathlib import Path
 
@@ -13,11 +17,11 @@ from playwright.sync_api import expect, sync_playwright
 sys.path.insert(0, str(Path(__file__).parent))
 from site_mock_api import NOW, USER, SiteMock, iso  # noqa: E402
 
-BASE = "http://localhost:4173"
+BASE = os.environ.get("SITE_E2E_URL", "http://localhost:4173").rstrip("/")
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "/tmp/site_ideas_out")
 OUT.mkdir(parents=True, exist_ok=True)
-STL = "/tmp/test_chamber.stl"
 ARGS = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
+DEMO_USER = {**USER, "name": "Демо-профиль", "email": "demo@example.test"}
 
 
 def shot(page, name, full=True, max_h=4200):
@@ -45,10 +49,13 @@ def no_clip(page):
     assert not bad, f"обрезанный текст: {bad}"
 
 
-def new_page(browser, mock, width=1440, height=900, dark=False, lang="ru", seen=None):
-    ctx = browser.new_context(viewport={"width": width, "height": height}, locale="ru-RU", timezone_id="Europe/Moscow")
+def new_page(browser, mock, width=1440, height=900, dark=False, lang="ru", seen=None, authenticated=True):
+    ctx = browser.new_context(viewport={"width": width, "height": height}, locale="ru-RU", timezone_id="Europe/Moscow", service_workers="block")
+    # Мок API устанавливается на page и имеет приоритет; всё остальное вне тестового сайта запрещено.
+    ctx.route("**/*", lambda route: route.continue_() if route.request.url.startswith(BASE + "/") else route.abort())
     init = f"localStorage.setItem('zapusk.lang','{lang}');"
-    init += "localStorage.setItem('zapusk.authToken','site-token');localStorage.setItem('zapusk.authUser',JSON.stringify(%s));" % json.dumps(USER, ensure_ascii=False)
+    if authenticated:
+        init += "localStorage.setItem('zapusk.authToken','site-token');localStorage.setItem('zapusk.authUser',JSON.stringify(%s));" % json.dumps(DEMO_USER, ensure_ascii=False)
     if dark:
         init += "localStorage.setItem('zapusk.theme','dark');"
     if seen is not None:
@@ -58,6 +65,8 @@ def new_page(browser, mock, width=1440, height=900, dark=False, lang="ru", seen=
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     mock.install(page)
+    if authenticated:
+        page.route("https://zapusk.io/api/users/me", lambda route: mock.ok(route, DEMO_USER))
     return page, errors
 
 
@@ -80,24 +89,14 @@ def seeds():
 SEEN0 = {"idea-41": "submitted", "idea-46": "submitted", "idea-38": f"done|{iso(NOW)}"}
 
 
-def go(page, path):
-    """Сборка с base './' не открывает вложенные адреса напрямую — переходим внутри приложения."""
-    if path.count("/") > 1:
-        if not page.url.startswith(BASE):
-            page.goto(BASE + "/")
-            expect(lamp(page)).to_be_visible(timeout=15000)
-        page.evaluate("p => { history.pushState({}, '', p); dispatchEvent(new PopStateEvent('popstate')); }", path)
-    else:
-        page.goto(BASE + path)
-
-
 def lamp(page):
     return page.locator("header button:has(.lamp-bulb)")
 
 
 with sync_playwright() as p:
     browser = p.chromium.launch(args=ARGS)
-    mock = SiteMock(STL, listings=[], notifications=[], ideas=seeds())
+    # В этих сценариях запросов STL нет.
+    mock = SiteMock(os.devnull, listings=[], notifications=[], ideas=seeds())
 
     # 1. Отправка идеи из Лаборатории: форма, POST /ideas с lang, подтверждение и горящая лампочка
     page, errors = new_page(browser, mock, seen=SEEN0)
@@ -134,14 +133,20 @@ with sync_playwright() as p:
     # 3. Админка приняла №41 в план с ответом, №46 объединила с №41 — на лампочке точка
     mock.set_idea_status("idea-41", "planned", reply="Спасибо! Сделаем выгрузку по сечениям с шагом от 1 мм.", stage="этап 2, I квартал 2027")
     mock.set_idea_status("idea-46", "merged", reply="Похожая идея уже есть — следите за №41.", into=41)
-    page.reload()
+    page.goto(BASE + "/studio")
     expect(page.get_by_test_id("idea-status-dot")).to_be_visible(timeout=15000)
-    expect(page.get_by_role("button", name="Идеи и предложения: новый статус идеи")).to_be_visible()
+    updates = page.get_by_role("button", name="Посмотреть обновления идей")
+    updates.hover()
+    expect(page.get_by_role("tooltip", name="Посмотреть обновления идей")).to_be_visible()
     shot(page, "s04_lamp_dot", full=False)
 
     # 4. «Мои идеи»: ответ, ориентировочный этап, «Объединена с №41», «Где посмотреть»
-    go(page, "/account/ideas")
+    updates.click()
+    expect(page).to_have_url(BASE + "/account/ideas")
+    expect(page.get_by_role("dialog", name="Предложить идею")).to_have_count(0)
     items = page.locator("main li")
+    expect(items.nth(0)).to_contain_text("Тепловой поток в сопле — экспорт")
+    expect(items.nth(1)).to_contain_text("Расчёт теплового потока в сопле по сечениям")
     i41 = items.filter(has_text="Расчёт теплового потока в сопле по сечениям")
     expect(i41).to_be_visible(timeout=15000)
     expect(i41).to_contain_text("Принята в план")
@@ -157,6 +162,11 @@ with sync_playwright() as p:
     expect(i38).not_to_contain_text("Новый статус")
     expect(page.get_by_test_id("idea-status-dot")).to_have_count(0)
     shot(page, "s05_my_ideas")
+    lamp(page).click()
+    dlg = page.get_by_role("dialog", name="Предложить идею")
+    expect(dlg).to_be_visible()
+    expect(dlg.get_by_label("Раздел платформы")).to_have_value("cabinet")
+    dlg.get_by_role("button", name="Закрыть").click()
 
     # 5. Ответ без смены статуса (idea_reply) снова зажигает точку
     page.goto(BASE + "/")
@@ -165,20 +175,27 @@ with sync_playwright() as p:
     mock.reply_idea("idea-38", "Добавили ещё и сравнение по массе.")
     page.reload()
     expect(page.get_by_test_id("idea-status-dot")).to_be_visible(timeout=15000)
+    page.get_by_role("button", name="Посмотреть обновления идей").click()
+    expect(page).to_have_url(BASE + "/account/ideas")
+    expect(page.locator("main li").first).to_contain_text("Новый ответ")
+    expect(page.locator("main li").first).to_contain_text("Добавили ещё и сравнение по массе.")
+    expect(page.get_by_test_id("idea-status-dot")).to_have_count(0)
 
     # 6. Уведомления в профиле (ru): idea_status и idea_reply, переход в «Мои идеи»
+    mock.reply_idea("idea-38", "Новый ответ для проверки перехода из профиля.")
     page.goto(BASE + "/profile")
     notes = page.locator("section[aria-labelledby='notifications-title']")
     expect(notes.get_by_text("Идея №41: Принята в план")).to_be_visible(timeout=15000)
-    expect(notes.get_by_text("Ответ по идее №38")).to_be_visible()
+    profile_reply = notes.get_by_role("button", name=re.compile("Ответ по идее №38.*Новый ответ для проверки"))
+    expect(profile_reply).to_be_visible()
     expect(notes.get_by_text("Идея №46: Объединена")).to_be_visible()
     expect(notes).to_contain_text("Объединена с идеей №41.")
     notes.scroll_into_view_if_needed()
     shot(page, "s06_notifications_ru")
-    notes.get_by_text("Ответ по идее №38").click()
+    profile_reply.click()
     expect(page).to_have_url(BASE + "/account/ideas")
     i38 = page.locator("main li").filter(has_text="Сравнение двух версий модели")
-    expect(i38).to_contain_text("Добавили ещё и сравнение по массе.")
+    expect(i38).to_contain_text("Новый ответ для проверки перехода из профиля.")
     expect(i38).to_contain_text("Новый ответ")
     assert not errors, errors
     page.context.close()
@@ -190,10 +207,11 @@ with sync_playwright() as p:
     expect(notes.get_by_text("Idea #41: Planned")).to_be_visible(timeout=15000)
     expect(notes).to_contain_text("Estimated stage: этап 2, I квартал 2027")
     expect(notes).to_contain_text("Merged into idea #41.")
-    expect(notes.get_by_text("Reply to idea #38")).to_be_visible()
+    expect(notes.get_by_text("Reply to idea #38").first).to_be_visible()
     assert mock.lang == "en", "GET /notifications?lang=en"
     shot(page, "s07_notifications_en")
-    go(page, "/account/ideas")
+    page.get_by_role("button", name="View idea updates").click()
+    expect(page).to_have_url(BASE + "/account/ideas")
     expect(page.locator("main li").filter(has_text="Расчёт теплового потока")).to_contain_text("Estimated stage")
     expect(page.locator("main li").filter(has_text="Тепловой поток в сопле — экспорт")).to_contain_text("Merged with #41")
     shot(page, "s08_my_ideas_en")
@@ -210,13 +228,18 @@ with sync_playwright() as p:
 
     # 8. Тёмная тема и телефон
     page, errors = new_page(browser, mock, dark=True)
-    go(page, "/account/ideas")
+    page.goto(BASE + "/account/ideas")
     expect(page.locator("main li").first).to_be_visible(timeout=15000)
     shot(page, "s09_dark_my_ideas")
     page.context.close()
-    page, errors = new_page(browser, mock, width=390, height=844)
-    go(page, "/account/ideas")
-    expect(page.locator("main li").first).to_be_visible(timeout=15000)
+    page, errors = new_page(browser, mock, width=390, height=844, seen=SEEN0)
+    page.goto(BASE + "/")
+    expect(page.get_by_test_id("idea-status-dot")).to_be_visible(timeout=15000)
+    page.get_by_role("button", name="Посмотреть обновления идей").click()
+    expect(page).to_have_url(BASE + "/account/ideas")
+    expect(page.locator("main li").first.get_by_text("Новый статус", exact=True)).to_be_in_viewport()
+    expect(page.get_by_test_id("idea-status-dot")).to_have_count(0)
+    assert page.evaluate("document.documentElement.scrollWidth === window.innerWidth")
     shot(page, "s10_phone_my_ideas")
     page.goto(BASE + "/")
     lamp(page).click()
@@ -226,6 +249,41 @@ with sync_playwright() as p:
     expect(page.locator("section[aria-labelledby='notifications-title']").get_by_text("Идея №41: Принята в план")).to_be_visible(timeout=15000)
     page.locator("section[aria-labelledby='notifications-title']").scroll_into_view_if_needed()
     shot(page, "s12_phone_notifications")
+    assert not errors, errors
+    page.context.close()
+
+    # 9. Успешный GET в кэше, затем ошибка очередного опроса: переход не гасит точку.
+    page, errors = new_page(browser, mock, seen=SEEN0)
+    page.clock.install()
+    page.goto(BASE + "/")
+    expect(page.get_by_test_id("idea-status-dot")).to_be_visible(timeout=15000)
+    ideas_endpoint = re.compile(r"^https://zapusk\.io/api/ideas\?")
+    page.route(ideas_endpoint, lambda route: mock.err(route, 503, "ideas_unavailable"))
+    with page.expect_response(lambda response: ideas_endpoint.match(response.url) and response.status == 503):
+        page.clock.fast_forward(120_001)
+    updates = page.get_by_role("button", name="Посмотреть обновления идей")
+    updates.click()
+    expect(page).to_have_url(BASE + "/account/ideas")
+    expect(page.get_by_role("alert")).to_contain_text("Не удалось загрузить идеи.")
+    expect(page.get_by_test_id("idea-status-dot")).to_be_visible()
+    page.unroute(ideas_endpoint)
+    updates.click()
+    expect(page.get_by_role("alert")).to_have_count(0)
+    expect(page.locator("main li").first).to_contain_text("Новый статус")
+    expect(page.get_by_test_id("idea-status-dot")).to_have_count(0)
+    expect(page.get_by_role("dialog", name="Предложить идею")).to_have_count(0)
+    assert not errors, errors
+    page.context.close()
+
+    # 10. У гостя клик без точки по-прежнему открывает форму и не запрашивает «Мои идеи».
+    page, errors = new_page(browser, mock, authenticated=False)
+    mock.log.clear()
+    page.goto(BASE + "/")
+    page.get_by_role("button", name="Идеи и предложения", exact=True).click()
+    expect(page.get_by_role("dialog", name="Предложить идею")).to_be_visible()
+    expect(page).to_have_url(BASE + "/")
+    expect(page.get_by_test_id("idea-status-dot")).to_have_count(0)
+    assert not any(path == "/ideas" for _, path, _, _ in mock.log)
     assert not errors, errors
     page.context.close()
     browser.close()

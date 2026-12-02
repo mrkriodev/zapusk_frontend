@@ -1,4 +1,4 @@
-import { Box, CreditCard, Factory, History, Library, ShoppingCart } from "lucide-react";
+import { Box, CreditCard, Factory, Library, ShoppingCart } from "lucide-react";
 import ComingSoon from "./ComingSoon";
 import FactoryOrderObject from "./FactoryOrderObject";
 import VendorEntry from "../Factory/VendorEntry";
@@ -36,19 +36,6 @@ export const StudioPage = () => (
       { title: "Редактирование", text: "Изменение параметров и геометрии без нового запроса в чат." },
       { title: "Версии", text: "Сравнение ревизий модели и возврат к предыдущим." },
       { title: "Экспорт", text: "Выгрузка в STL, STEP и IGES." },
-    ]}
-  />
-);
-
-export const ActivityPage = () => (
-  <ComingSoon
-    title="История активности"
-    icon={History}
-    heading="История активности"
-    subtitle="Ваши модели, публикации и заказы в одном месте"
-    features={[
-      { title: "Показатели", text: "Число ваших моделей, публикаций в Моделплейсе и заказов." },
-      { title: "Последние действия", text: "Созданные и купленные модели, добавленные источники знаний." },
     ]}
   />
 );
