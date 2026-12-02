@@ -4,6 +4,7 @@ import Layout from "../../components/Layout";
 import { brandName, t } from "../../i18n/i18n";
 import { LEGAL_DOCS, legalPath } from "../../constants/legal";
 import RussianOnlyNote from "./RussianOnlyNote";
+import DraftNote from "./DraftNote";
 
 export default function LegalIndex() {
   return (
@@ -12,6 +13,7 @@ export default function LegalIndex() {
         <div className="mx-auto max-w-2xl pt-6 sm:pt-10">
           <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[36px]">{t("Документы")}</h1>
           <p className="mt-2 text-[15px] text-muted">{t("Правовые документы платформы {brand}.", { brand: brandName() })}</p>
+          <DraftNote many className="mt-4" />
           <RussianOnlyNote className="mt-4" />
           <ul className="mt-6 divide-y divide-line overflow-hidden rounded-2xl bg-panel ring-1 ring-line/70">
             {LEGAL_DOCS.map((doc) => (
