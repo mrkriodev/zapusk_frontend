@@ -182,5 +182,10 @@ summary { list-style-position: outside; }
 }
 .legal-doc th, .legal-doc thead td { background: var(--color-panel-2); font-weight: 600; }
 .legal-doc td > p, .legal-doc th > p { margin: 0; }
+/* Выравнивание по ширине с переносами (lang="ru" на <article>); в таблицах и на узких экранах — по левому краю */
+@media (min-width: 640px) {
+  .legal-doc p, .legal-doc li { text-align: justify; hyphens: auto; -webkit-hyphens: auto; }
+  .legal-doc td p, .legal-doc th p, .legal-doc td li, .legal-doc th li { text-align: left; hyphens: manual; -webkit-hyphens: manual; }
+}
 .legal-doc blockquote { border-left: 3px solid var(--color-line-strong); padding-left: 1em; color: var(--color-ink-2); }
 .legal-doc hr { border: 0; border-top: 1px solid var(--color-line); }
