@@ -33,9 +33,12 @@ const checkbox = "mt-0.5 h-4 w-4 shrink-0 cursor-pointer disabled:cursor-not-all
 
 const errorText = (error: unknown, mode: "login" | "register") => {
   const e = error as FetchBaseQueryError | undefined;
-  const code = (e?.data as { detail?: { code?: string } } | undefined)?.detail?.code;
+  const detail = (e?.data as { detail?: { code?: string; reason?: string } } | undefined)?.detail;
+  const code = detail?.code;
   if (code === "email_taken") return t("Эта почта уже зарегистрирована. Войдите в аккаунт.");
   if (code === "invalid_email") return t("Введите почту в формате name@example.com.");
+  if (code === "weak_password" && detail?.reason === "common") return t("Этот пароль есть в списках утёкших паролей. Придумайте другой.");
+  if (code === "weak_password" && detail?.reason === "trivial") return t("Пароль слишком простой: не используйте один символ или последовательность вроде 12345678 или qwertyui.");
   if (code === "weak_password") return t("Пароль — не короче 8 символов.");
   if (e?.status === 401) return t("Неверная почта или пароль.");
   if (e?.status === 429) return t("Слишком много попыток. Попробуйте через 15 минут.");

@@ -9,7 +9,6 @@ import { fmtDate } from "../format";
 import RoleChecks from "../components/RoleChecks";
 import ApiTokens from "./ApiTokens";
 import ReasonModal from "../components/ReasonModal";
-import { LOCAL_REASON_HINT, logLocalReason } from "../localAudit";
 import { Badge, Button, Card, Empty, ErrorBox, Field, Modal, PageHeader, Spinner, Table, inputCls, td } from "../components/ui";
 
 const errorText = (e: unknown) => {
@@ -72,7 +71,7 @@ function MemberDialog({ dialog, selfId, onClose, onDone }: { dialog: Dialog; sel
   const [error, setError] = useState<string | null>(null);
   const path = `/admin/members/${encodeURIComponent(member.user_id)}`;
 
-  // Удаление и сброс 2FA — с причиной (A4). Сервер её пока не принимает: шлём в теле на будущее и пишем в журнал браузера
+  // Удаление и сброс 2FA — с причиной (A4): 3–500 символов, сервер пишет её в журнал аудита
   if (kind !== "roles") {
     const remove = kind === "remove";
     return (
@@ -85,7 +84,7 @@ function MemberDialog({ dialog, selfId, onClose, onDone }: { dialog: Dialog; sel
         }
         confirmLabel={remove ? "Удалить" : "Сбросить 2FA"}
         danger
-        hint={LOCAL_REASON_HINT}
+        minLength={3}
         onClose={onClose}
         onSubmit={async (reason) => {
           try {
@@ -94,7 +93,6 @@ function MemberDialog({ dialog, selfId, onClose, onDone }: { dialog: Dialog; sel
           } catch (e) {
             throw new Error(errorText(e), { cause: e });
           }
-          logLocalReason(remove ? "member.remove" : "member.reset_totp", member.email, reason);
           onDone(remove ? `${member.email} больше не администратор` : `2FA для ${member.email} сброшена`);
         }}
       />

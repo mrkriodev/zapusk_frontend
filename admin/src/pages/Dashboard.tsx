@@ -69,7 +69,7 @@ const dayLabel = (iso: string) => {
 };
 
 /** Регистрации за 30 дней — простая SVG-гистограмма. */
-function RegistrationsChart({ data }: { data: Stats["registrations_by_day"] }) {
+function RegistrationsChart({ data }: { data: NonNullable<Stats["registrations_by_day"]> }) {
   const [hover, setHover] = useState<number | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const [W, setW] = useState(720);
@@ -147,8 +147,8 @@ function RegistrationsChart({ data }: { data: Stats["registrations_by_day"] }) {
 
 export default function Dashboard() {
   const { data, error, loading, reload } = useApi<Stats>("/admin/stats");
-  // Блоки сводки — только по разделам, доступным роли (A5). /admin/stats пока отдаёт всё любой роли:
-  // фильтровать ответ по ролям должен бэкенд, здесь — только отображение.
+  // Блоки сводки — только по разделам, доступным роли (A5). /admin/stats отдаёт только их
+  // (та же матрица, что canAccess); проверка роли здесь — на случай старого сервера.
   const { me } = useSession();
   const can = (s: Parameters<typeof canAccess>[1]) => canAccess(me?.roles, s);
   return (
@@ -166,7 +166,7 @@ export default function Dashboard() {
       {!data && loading && <Spinner />}
       {data && (
         <div className="space-y-6">
-          {can("users") && <div>
+          {can("users") && data.users && <div>
             <h2 className="mb-2 text-sm font-medium text-ink-2">Пользователи</h2>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
               <StatCard label="Всего" value={fmtNum(data.users.total)} />
@@ -177,16 +177,16 @@ export default function Dashboard() {
               <StatCard label="Заблокировано" value={fmtNum(data.users.blocked)} tone={data.users.blocked ? "warning" : undefined} />
             </div>
           </div>}
-          {can("objects") && <div>
+          {can("objects") && data.conversations && data.cad_versions && data.fem_runs && <div>
             <h2 className="mb-2 text-sm font-medium text-ink-2">Объекты и расчёты</h2>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <StatCard label="Объекты (диалоги)" value={fmtNum(data.conversations.total)} sub={`+${fmtNum(data.conversations.new_7d)} за 7 дней`} />
               <StatCard label="CAD-версии" value={fmtNum(data.cad_versions.total)} sub={`+${fmtNum(data.cad_versions.new_7d)} за 7 дней`} />
               <StatCard label="FEM-расчёты" value={fmtNum(data.fem_runs.total)} sub={`ошибок за сутки: ${fmtNum(data.fem_runs.failed_24h)}`} />
-              <StatCard label="Анонимные владельцы" value={fmtNum(data.anonymous_owners)} sub="без регистрации" />
+              <StatCard label="Анонимные владельцы" value={fmtNum(data.anonymous_owners ?? 0)} sub="без регистрации" />
             </div>
           </div>}
-          <div>
+          {data.jobs && <div>
             <h2 className="mb-2 text-sm font-medium text-ink-2">Очередь заданий</h2>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
               <StatCard label="В очереди" value={fmtNum(data.jobs.queued)} />
@@ -196,7 +196,7 @@ export default function Dashboard() {
               <StatCard label="Среднее ожидание" value={fmtDuration(data.jobs.avg_wait_s_24h)} sub="за сутки" />
               <StatCard label="Среднее выполнение" value={fmtDuration(data.jobs.avg_run_s_24h)} sub="за сутки" />
             </div>
-          </div>
+          </div>}
           {data.moderation_pending !== undefined && can("moderation") && (
             <div>
               <h2 className="mb-2 text-sm font-medium text-ink-2">Модерация Моделплейса</h2>
@@ -210,7 +210,7 @@ export default function Dashboard() {
             </div>
           )}
           {data.ideas_open !== undefined && can("ideas") && <IdeasStats data={data} />}
-          {can("users") && <Card title="Регистрации за 30 дней">
+          {can("users") && data.registrations_by_day && <Card title="Регистрации за 30 дней">
             {data.registrations_by_day?.length ? <RegistrationsChart data={data.registrations_by_day} /> : <p className="text-sm text-muted">Нет данных</p>}
           </Card>}
         </div>

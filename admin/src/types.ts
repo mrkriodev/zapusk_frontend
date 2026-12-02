@@ -18,14 +18,16 @@ export type LoginResponse =
 
 export type TotpResponse = { token: string; expires_at: string; me: AdminMe };
 
+/** /admin/stats: сервер отдаёт только блоки разделов, доступных роли (sections), остальных ключей нет. */
 export type Stats = {
-  users: { total: number; new_1d: number; new_7d: number; new_30d: number; active_7d: number; blocked: number };
-  anonymous_owners: number;
-  conversations: { total: number; new_7d: number };
-  cad_versions: { total: number; new_7d: number };
-  jobs: { queued: number; running: number; failed_24h: number; done_24h: number; avg_wait_s_24h: number | null; avg_run_s_24h: number | null };
-  fem_runs: { total: number; failed_24h: number };
-  registrations_by_day: { date: string; count: number }[];
+  sections?: ("users" | "objects" | "jobs" | "moderation" | "ideas" | "factory")[];
+  users?: { total: number; new_1d: number; new_7d: number; new_30d: number; active_7d: number; blocked: number };
+  anonymous_owners?: number;
+  conversations?: { total: number; new_7d: number };
+  cad_versions?: { total: number; new_7d: number };
+  jobs?: { queued: number; running: number; failed_24h: number; done_24h: number; avg_wait_s_24h: number | null; avg_run_s_24h: number | null };
+  fem_runs?: { total: number; failed_24h: number };
+  registrations_by_day?: { date: string; count: number }[];
   moderation_pending?: number;
   moderation_overdue?: number;
   moderation_stop?: number;
