@@ -112,8 +112,8 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
         <NavLink to="/profile" onClick={onNavigate} className={`flex items-center gap-3 rounded-xl px-2 py-2 transition-colors ${accountMode ? "bg-sidebar-active" : "hover:bg-panel-3"}`}>
           <UserAvatar />
           <span className="min-w-0">
-            <span className="block truncate text-[14px] font-medium text-ink">{displayName(user) ?? t("Профиль")}</span>
-            <span className="block truncate text-xs text-muted">{user?.email ?? t("Объекты и аккаунт")}</span>
+            <span className="block break-words text-[14px] font-medium leading-snug text-ink [overflow-wrap:anywhere]">{displayName(user) ?? t("Профиль")}</span>
+            <span className="block text-xs text-muted [overflow-wrap:anywhere]">{user?.email ?? t("Объекты и аккаунт")}</span>
           </span>
         </NavLink>
       </div>

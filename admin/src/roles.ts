@@ -15,7 +15,7 @@ export const ROLES: { id: Role; label: string }[] = [
 
 export const roleLabel = (r: string) => ROLES.find((x) => x.id === r)?.label ?? r;
 
-export type Section = "dashboard" | "users" | "objects" | "jobs" | "members" | "audit" | "moderation" | "reasons" | "terms" | "ideas" | "idea_templates" | "knowledge" | "modelplace" | "factory";
+export type Section = "dashboard" | "users" | "objects" | "jobs" | "members" | "audit" | "moderation" | "reasons" | "terms" | "ideas" | "idea_templates" | "knowledge" | "modelplace" | "factory" | "factory_agents";
 
 /** Права этапа 1 — по контракту API. */
 const ACCESS: Record<Section, Role[] | "any"> = {
@@ -38,6 +38,8 @@ const ACCESS: Record<Section, Role[] | "any"> = {
   knowledge: ["superadmin", "knowledge_trainer", "core_engineer"],
   // Фабрика, подшаг 1а: проверка фабрикантов; права на отметки и решения — в factory.ts
   factory: ["superadmin", "factory_manager", "technologist", "export_control", "finance"],
+  // Агенты фабрикантов (T47, 5.2): метрики без содержимого; инженер ядра — только здоровье сервисов
+  factory_agents: ["superadmin", "factory_manager", "technologist", "core_engineer"],
   // Каталог Моделплейса (T45): support — только чтение; тексты лицензий правит superadmin
   modelplace: ["superadmin", "moderator", "support"],
 };

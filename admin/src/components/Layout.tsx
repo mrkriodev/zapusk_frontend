@@ -47,7 +47,10 @@ async function logout() {
 
 function Nav({ onNavigate }: { onNavigate?: () => void }) {
   const { me } = useSession();
-  const items = ITEMS.filter((i) => canAccess(me?.roles, i.section));
+  // «Фабрика» видна и тем, у кого есть только «Агенты фабрикантов» (инженер ядра) — ведём сразу туда
+  const items = ITEMS.flatMap((i) =>
+    canAccess(me?.roles, i.section) ? [i] : i.section === "factory" && canAccess(me?.roles, "factory_agents") ? [{ ...i, to: "/factory/agents" }] : [],
+  );
   const counts = useModerationCounts(canAccess(me?.roles, "moderation"));
   const ideas = useIdeaCounts(canAccess(me?.roles, "ideas"));
   const factory = useFactoryCounts(canAccess(me?.roles, "factory"));

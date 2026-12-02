@@ -33,6 +33,7 @@ export default function AppRouter(){
                     <Route path="/factory" element={<FactoryPage />} />
                     <Route path="/factory/join" element={<FactoryJoin />} />
                     <Route path="/factory/vendor" element={<FactoryVendor />} />
+                    <Route path="/factory/vendor/agent" element={<FactoryVendor />} />
                     <Route path="/factory/vendor/invite" element={<FactoryInvite />} />
                     <Route path="/studio" element={<StudioPage />} />
                     <Route path="/account/activity" element={<ActivityPage />} />

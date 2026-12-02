@@ -15,20 +15,22 @@ export const todayIso = () => new Date().toISOString().slice(0, 10);
 /** Выписка ЕГРЮЛ старше 30 дней по дате документа */
 export const isStaleExtract = (f: OrgFile) => f.kind === "egrul_extract" && !!f.doc_date && Date.now() - new Date(f.doc_date).getTime() > 30 * 864e5;
 
-/** Скачивание файла организации: GET с токеном, сохраняем как blob */
-export async function downloadOrgFile(orgId: string, file: OrgFile) {
+/** Скачивание файла по API: GET с токеном, сохраняем как blob */
+export async function downloadPath(path: string, name: string) {
   const headers: Record<string, string> = { "X-User-Id": await tokenStorage.getToken() };
   const token = getAuthToken();
   if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(`${API_BASE_URL}${orgFilePath(orgId, file.id)}`, { headers });
+  const res = await fetch(`${API_BASE_URL}${path}`, { headers });
   if (!res.ok) throw new Error(String(res.status));
   const url = URL.createObjectURL(await res.blob());
   const a = document.createElement("a");
   a.href = url;
-  a.download = file.name;
+  a.download = name;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
+/** Скачивание файла организации */
+export const downloadOrgFile = (orgId: string, file: OrgFile) => downloadPath(orgFilePath(orgId, file.id), file.name);

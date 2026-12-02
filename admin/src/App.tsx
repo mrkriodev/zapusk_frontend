@@ -30,6 +30,8 @@ import KnowledgeJobs from "./pages/knowledge/Jobs";
 import KnowledgeQuality from "./pages/knowledge/Quality";
 import FactoryOrgs from "./pages/factory/Orgs";
 import FactoryOrgCard from "./pages/factory/OrgCard";
+import FactoryAgents from "./pages/factory/Agents";
+import FactoryAgentCard from "./pages/factory/AgentCard";
 import MpPublished from "./pages/modelplace/Published";
 import MpRequests from "./pages/modelplace/Requests";
 import MpLicenses from "./pages/modelplace/Licenses";
@@ -66,6 +68,8 @@ export default function App() {
           <Route path="audit" element={<Guard section="audit"><Audit /></Guard>} />
           <Route path="moderation" element={<Guard section="moderation"><Moderation /></Guard>} />
           <Route path="factory" element={<Guard section="factory"><FactoryOrgs /></Guard>} />
+          <Route path="factory/agents" element={<Guard section="factory_agents"><FactoryAgents /></Guard>} />
+          <Route path="factory/agents/:orgId" element={<Guard section="factory_agents"><FactoryAgentCard /></Guard>} />
           <Route path="factory/:id" element={<Guard section="factory"><FactoryOrgCard /></Guard>} />
           <Route path="moderation/:id" element={<Guard section="moderation"><ModerationCard /></Guard>} />
           <Route path="modelplace" element={<Guard section="modelplace"><MpPublished /></Guard>} />
