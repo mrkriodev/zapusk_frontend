@@ -94,7 +94,9 @@ export type Version = {
   stl_url: string | null;
   step_url: string | null;
 };
-export type FemRun = { id: string; version: number; status: string; created_at: string; error: string | null };
+/** Статусы FEM-прогона по контракту API (FemRun.status и FemCancelOut.status). */
+export type FemStatus = "queued" | "running" | "ok" | "failed" | "timed_out" | "cancelled" | "cancelling";
+export type FemRun = { id: string; version: number; status: FemStatus; created_at: string; error: string | null };
 
 export type ConversationDetail = {
   id: string;

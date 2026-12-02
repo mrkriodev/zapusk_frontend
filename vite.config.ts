@@ -9,7 +9,8 @@ export default defineConfig({
     tailwindcss()
   ],
   build: {
-    sourcemap: true,
+    // S8: карты исходников в прод-сборку не попадают (их нечем закрыть на сервере, а update.sh выкладывает весь dist)
+    sourcemap: false,
   },
   base: '/'
 })

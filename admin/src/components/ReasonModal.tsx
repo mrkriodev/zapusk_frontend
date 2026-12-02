@@ -8,6 +8,7 @@ export default function ReasonModal({
   description,
   confirmLabel,
   danger,
+  hint = "Причина сохраняется в журнале действий администраторов.",
   onSubmit,
   onClose,
 }: {
@@ -15,6 +16,7 @@ export default function ReasonModal({
   description?: string;
   confirmLabel: string;
   danger?: boolean;
+  hint?: string;
   onSubmit: (reason: string) => Promise<void>;
   onClose: () => void;
 }) {
@@ -52,7 +54,7 @@ export default function ReasonModal({
       }
     >
       {description && <p className="mb-4 text-sm text-ink-2">{description}</p>}
-      <Field label="Причина (обязательно)" hint="Причина сохраняется в журнале действий администраторов.">
+      <Field label="Причина (обязательно)" hint={hint}>
         <textarea
           value={reason}
           onChange={(e) => setReason(e.target.value)}

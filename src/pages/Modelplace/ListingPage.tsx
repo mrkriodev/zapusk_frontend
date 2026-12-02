@@ -107,7 +107,9 @@ export default function ListingPage() {
   const { data: card, isError, error, refetch } = useGetCatalogCardQuery({ id, lang: getLang() });
   const [buying, setBuying] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const notFound = isError && (error as { status?: number })?.status === 404;
+  // Неверный id (не UUID) сервер отклоняет с 422 — для пользователя это та же «Модель не найдена», а не сбой.
+  const errStatus = (error as { status?: number | string } | undefined)?.status;
+  const notFound = isError && (errStatus === 404 || errStatus === 422 || errStatus === 400);
 
   const onBuy = () => {
     setNotice(null);

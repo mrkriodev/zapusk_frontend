@@ -1,10 +1,11 @@
 import { Plus } from "lucide-react";
 import Layout from "../../../components/Layout";
 import { useLocation, useNavigate } from "react-router-dom";
-import { useCallback, useEffect, useLayoutEffect, useState, useRef, useMemo } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState, useRef, useMemo } from "react";
 import { useDispatch } from "react-redux";
 import type { CadVersionModel, Chat } from "../../../types/UITypes/creatingTypes";
 import type { Message } from "../../../types/apiTypes/MessageTypes";
+import type { DialogDraft } from "../../../types/apiTypes/DialogTypes";
 import type { CadDownloadFormat } from "../../../types/apiTypes/CadTypes";
 import ChatItem from "./components/chat/ChatItem";
 import ErrorMessage from "./components/chat/ErrorMessage";
@@ -48,7 +49,10 @@ import { cadKey, isCadState, mergeCadVersions } from "./components/cad/cadPresen
 import type { CadPresentation } from "./components/cad/cadPresentation";
 import { t } from "../../../i18n/i18n";
 import LazyStlViewer from "../../../viewer/LazyStlViewer";
-
+import SpecPanel from "./components/spec/SpecPanel";
+const LocalDocumentReader = import.meta.env.VITE_ENABLE_KOMPAS_LAB === "1"
+  ? lazy(() => import("./components/local-docs/LocalDocumentReader"))
+  : null;
 
 export default function Creating() {
   const dispatch = useDispatch<AppDispatch>();
@@ -102,6 +106,7 @@ export default function Creating() {
   const previousChat = useRef(activeChat);
 
   const [input, setInput] = useState(handoff?.prefill ?? ""); // стейт для строки ввода
+  const [mobileView, setMobileView] = useState<"dialog" | "spec">("dialog"); // переключатель «Диалог / Спецификация» до lg
   useEffect(() => {
     if (handoff) navigate(location.pathname, { replace: true, state: null });
   }, [handoff, navigate, location.pathname]);
@@ -344,6 +349,21 @@ export default function Creating() {
   const handleGenerate = () => {
     if (!isInputBusy) dialog.confirm();
   };
+  // Запуск из панели «Спецификация» — тот же поток подтверждения, что в GenerateModal.
+  const handleSpecLaunch = (draft: DialogDraft) => {
+    if (!isInputBusy) dialog.confirm(draft);
+  };
+  // Правка значения в панели — уточнение в диалог через обычную отправку.
+  const handleSpecClarify = (text: string) => {
+    if (isInputBusy || !selection.canEnter) return false;
+    if (!dialog.submit(text, selection.firstProductId)) return false;
+    selection.markSubmitted();
+    return true;
+  };
+  const specDraft = conversationsIdData?.id === activeChat ? conversationsIdData?.dialog_state?.draft : undefined;
+  const specGeneration = conversationsIdData?.id === activeChat ? conversationsIdData?.dialog_state?.generation : undefined;
+  const specStarted = Boolean(selection.product && specDraft && (messages.length > 0 || currentCad || specDraft.revision > 0));
+  const specActiveTask = Boolean(activeJob || dialog.queueBusy || specGeneration?.active_job_id || specGeneration?.pending);
   const optimisticMessage = dialog.optimisticMessage;
 
   const showEmptyChatsState = !conversationsLoading && !conversationsError && !hasChats; // флаг отсутствия чатов
@@ -482,6 +502,8 @@ export default function Creating() {
 
   const activeChatTitle = chats.find((chat) => chat.id === activeChat)?.title;
   const centered = "px-[max(1rem,calc((100%_-_760px)/2))]";
+  const showLocalReader = Boolean(LocalDocumentReader && window.location.hostname === "test.zapusk.io");
+  const modelActions = activeChat && currentCad ? <ModelActions /> : undefined;
 
   const chatsSection = (
     <ul className="space-y-0.5">
@@ -503,12 +525,18 @@ export default function Creating() {
   return (
     <Layout
       title={activeChatTitle || t("Лаборатория")}
-      actions={activeChat && currentCad ? <ModelActions /> : undefined}
+      actions={showLocalReader ? (
+        <>
+          {LocalDocumentReader && <Suspense fallback={null}><LocalDocumentReader /></Suspense>}
+          {modelActions && <div className="hidden lg:block">{modelActions}</div>}
+        </>
+      ) : modelActions}
       onNewChat={() => setIsModalCreate(true)}
       chatsSection={chatsSection}
       mobileOpen={isSidebarOpen}
       onMobileOpenChange={setIsSidebarOpen}
     >
+      {showLocalReader && modelActions && <div className={`shrink-0 pb-2 lg:hidden ${centered}`}>{modelActions}</div>}
       {showEmptyChatsState ? (
         <div className="flex flex-1 flex-col items-center justify-center px-6 pb-24 text-center">
           <h1 className="text-3xl font-medium tracking-tight text-ink sm:text-[44px] sm:leading-[1.15]">{t("Дизайн аэрокосмических деталей")}</h1>
@@ -521,6 +549,18 @@ export default function Creating() {
         </div>
       ) : (
         <>
+          <div className="shrink-0 px-4 pb-2 lg:hidden">
+            <div role="tablist" aria-label={t("Режим Лаборатории")} className="grid grid-cols-2 gap-1 rounded-full bg-panel-2 p-1 ring-1 ring-line">
+              {([["dialog", t("Диалог")], ["spec", t("Спецификация")]] as const).map(([id, label]) => (
+                <button key={id} type="button" role="tab" aria-selected={mobileView === id} onClick={() => setMobileView(id)}
+                  className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${mobileView === id ? "bg-card text-ink shadow-sm ring-1 ring-line" : "text-ink-2 hover:text-ink"}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="flex min-h-0 flex-1">
+          <div className={`min-h-0 min-w-0 flex-1 flex-col ${mobileView === "spec" ? "hidden lg:flex" : "flex"}`}>
           {(messages.length > 0 || currentCad) && selection.product && <div className={`shrink-0 pb-2 ${centered}`}><CatalogHints product={selection.product} engine={capabilities.data?.products.find((item) => item.id === 'engine_assembly')} /></div>}
           <ul ref={chatListRef} onScroll={(event) => {
             const list = event.currentTarget;
@@ -594,6 +634,27 @@ export default function Creating() {
               onStartFem={fem.start}
               onOpenModelParams={handleOpenModelParams}
             />
+          </div>
+          </div>
+          <aside aria-label={t("Спецификация")} className={`min-h-0 w-full shrink-0 flex-col lg:mb-4 lg:mr-4 lg:w-[340px] lg:rounded-2xl lg:bg-panel lg:ring-1 lg:ring-line/70 xl:w-[380px] ${mobileView === "spec" ? "flex" : "hidden lg:flex"}`}>
+            <SpecPanel
+              key={activeChat ?? "none"}
+              product={selection.product}
+              engine={capabilities.data?.products.find((item) => item.id === "engine_assembly")}
+              draft={specDraft}
+              generation={specGeneration}
+              started={specStarted}
+              launchedRevision={dialog.launchedRevision}
+              latestVersion={currentCad?.version ?? null}
+              busy={isInputBusy || !activeChat}
+              activeTask={specActiveTask}
+              launching={dialog.isConfirming}
+              notice={dialog.prompt?.notice}
+              error={dialog.promptError}
+              onLaunch={handleSpecLaunch}
+              onClarify={handleSpecClarify}
+            />
+          </aside>
           </div>
         </>
       )}

@@ -25,8 +25,11 @@ export default function CatalogTileCard({ tile, preview = false, imageOverride, 
         ) : (
           <Box className="h-14 w-14 text-subtle" strokeWidth={1.2} />
         ))}
-        <span className="absolute left-2.5 top-2.5 max-w-[calc(100%-5rem)] truncate rounded-full bg-card/90 px-2.5 py-0.5 text-[11px] font-medium text-ink-2 ring-1 ring-line/70">{tile.category_label || categoryLabel(tile.category)}</span>
-        {tile.lre_label && <LreBadge className="absolute right-2.5 top-2.5" />}
+        {/* Категория и бейдж ЖРД в одной строке: длинные подписи (zh) сжимают категорию, а не наезжают друг на друга (S14) */}
+        <div className="absolute inset-x-2.5 top-2.5 flex items-start justify-between gap-1.5">
+          <span className="min-w-0 truncate rounded-full bg-card/90 px-2.5 py-0.5 text-[11px] font-medium text-ink-2 ring-1 ring-line/70">{tile.category_label || categoryLabel(tile.category)}</span>
+          {tile.lre_label && <LreBadge className="shrink-0" />}
+        </div>
       </div>
       <div className="flex flex-1 flex-col px-1 pt-3">
         <h3 className="line-clamp-2 text-[15px] font-medium leading-snug text-ink group-hover:text-accent">{tile.title || t("Без названия")}</h3>
