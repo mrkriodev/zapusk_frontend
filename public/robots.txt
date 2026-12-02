@@ -1,0 +1,14 @@
+# zapusk.io — публичный сайт.
+# Админка живёт на отдельном хосте admin.zapusk.io: у неё свой robots.txt (Disallow: /)
+# и заголовок X-Robots-Tag: noindex в nginx.
+User-agent: *
+Allow: /
+Disallow: /account/
+Disallow: /profile
+Disallow: /factory/vendor
+Disallow: /factory/join
+Disallow: /studio
+Disallow: /api/
+Disallow: /admin
+
+Sitemap: https://zapusk.io/sitemap.xml
