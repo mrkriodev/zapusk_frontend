@@ -24,12 +24,10 @@
     "qrcode": "^1.5.4",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
-    "react-globe.gl": "^2.37.1",
     "react-redux": "^9.3.0",
     "react-router-dom": "^7.18.7",
     "tailwindcss": "^4.2.4",
-    "three": "^0.184.0",
-    "three-globe": "^2.45.2"
+    "three": "^0.184.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
