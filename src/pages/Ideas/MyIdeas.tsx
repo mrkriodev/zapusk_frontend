@@ -60,17 +60,18 @@ function IdeaAnswer({ idea }: { idea: Idea }) {
 }
 
 export default function MyIdeas() {
-  const { data, isLoading, isError, error, refetch } = useGetMyIdeasQuery();
+  const { data, isLoading, isFetching, isError, error, refetch } = useGetMyIdeasQuery();
   const ideas = data?.items ?? [];
   const status = (error as FetchBaseQueryError | undefined)?.status;
   const notConnected = isError && (status === 404 || status === 405 || status === 501);
   useIdeasSeen();
-  const highlight = getIdeasHighlight();
+  const highlight = getIdeasHighlight(ideas);
+  const orderedIdeas = [...ideas].sort((a, b) => Number(highlight.has(b.id)) - Number(highlight.has(a.id)));
 
-  // Открыли «Мои идеи» — новые статусы просмотрены, точка на лампочке гаснет
+  // Сначала показываем обновления; при ошибке или незавершённом запросе точку не гасим.
   useEffect(() => {
-    if (data) markIdeasSeen(data.items);
-  }, [data]);
+    if (data && !isFetching && !isError) markIdeasSeen(data.items);
+  }, [data, isFetching, isError]);
   useEffect(() => clearIdeasHighlight, []);
 
   return (
@@ -118,7 +119,7 @@ export default function MyIdeas() {
 
           {ideas.length > 0 && (
             <ul className="mt-6 space-y-3">
-              {ideas.map((idea) => (
+              {orderedIdeas.map((idea) => (
                 <li key={idea.id} className={`rounded-2xl bg-panel p-4 ring-1 ${highlight.has(idea.id) ? "ring-accent/60" : "ring-line/70"}`}>
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <p className="min-w-0 text-[15px] font-medium text-ink">
