@@ -7,6 +7,7 @@ import ideas from "./ideas";
 import modelplace from "./modelplace";
 import knowledge from "./knowledge";
 import factory from "./factory";
+import localDocs from "./localDocs";
 import legal from "./legal";
 import activity from "./activity";
 
@@ -14,6 +15,7 @@ type Dict = Record<string, string>;
 export type DictPart = { en: Dict; zh: Dict };
 
 const parts: DictPart[] = [core, shell, lab, cad, ideas, modelplace, knowledge, factory, legal, activity];
+if (import.meta.env.VITE_ENABLE_KOMPAS_LAB === "1") parts.push(localDocs);
 
 export const dictionaries: Record<Exclude<Lang, "ru">, Dict> = {
   en: Object.assign({}, ...parts.map((p) => p.en)),
