@@ -62,10 +62,10 @@ function buildMetrics(v: { sources_total: number | null; points_total: number | 
       },
     },
     {
-      icon: Waypoints, label: 'Чанков в индексе', value: v.points_total, sub: 'фрагментов для поиска',
+      icon: Waypoints, label: 'Фрагментов в индексе', value: v.points_total, sub: 'фрагментов для поиска',
       info: {
         what: 'Фрагменты текста, на которые разбиты документы для поиска.',
-        how: 'Сумма чанков (points) во всех коллекциях векторной базы.',
+        how: 'Сумма фрагментов (points) во всех коллекциях векторной базы.',
         read: 'Чем больше фрагментов, тем точнее поиск находит нужное место в документе.',
       },
     },
@@ -78,10 +78,10 @@ function buildMetrics(v: { sources_total: number | null; points_total: number | 
       },
     },
     {
-      icon: Sigma, label: 'Чанков с LaTeX', value: v.latex_chunks, sub: 'фрагментов с формулами',
+      icon: Sigma, label: 'Фрагментов с LaTeX', value: v.latex_chunks, sub: 'фрагментов с формулами',
       info: {
         what: 'Фрагменты, в которых есть математические формулы в LaTeX.',
-        how: 'Количество чанков с LaTeX-разметкой по всем коллекциям.',
+        how: 'Количество фрагментов с LaTeX-разметкой по всем коллекциям.',
         read: 'Показывает, сколько расчётного материала доступно ИИ-инженеру.',
       },
     },
@@ -226,11 +226,11 @@ function CoreGrowth({ stats, unavailable }: { stats: KnowledgeStats | undefined;
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_365px]">
           <div className="grid min-w-0 grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
             <div className="min-w-0 rounded-2xl bg-panel p-4">
-              <p className="text-sm font-medium text-ink">{t('Чанков в индексе')}</p>
+              <p className="text-sm font-medium text-ink">{t('Фрагментов в индексе')}</p>
               <PeriodNote series={series} missing={noSnap} missingLabel="дней без среза: {n}" />
               <div className="mt-3">
                 {series.some((p) => p.points_total != null) ? (
-                  <GrowthChart label={t('Чанков в индексе по дням')} data={series.map((p) => ({ day: p.day, value: hasSnap(p) ? p.points_total : null }))} format={fmtCompact} />
+                  <GrowthChart label={t('Фрагментов в индексе по дням')} data={series.map((p) => ({ day: p.day, value: hasSnap(p) ? p.points_total : null }))} format={fmtCompact} />
                 ) : (
                   <p className="py-10 text-center text-sm text-muted">{t('Пока нет ежедневных срезов')}</p>
                 )}
@@ -370,7 +370,7 @@ export default function Stats() {
                 <thead>
                   <tr className="bg-panel-2 text-left text-xs text-ink-2">
                     <th className="px-4 py-4 font-normal">{t("Коллекция")}</th>
-                    <th className="px-4 py-4 font-normal">{t("Проиндексировано чанков")}</th>
+                    <th className="px-4 py-4 font-normal">{t("Проиндексировано фрагментов")}</th>
                     <th className="px-4 py-4 font-normal">{t("С LaTeX")}</th>
                     <th className="px-4 py-4 font-normal">{t("Источников")}</th>
                     <th className="w-[30%] px-4 py-4"><span className="sr-only">{t("Доля")}</span></th>
@@ -411,7 +411,7 @@ export default function Stats() {
                     </div>
                     <div className="h-1.5 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-accent" style={{ width: `${share}%` }} /></div>
                     <dl className="grid grid-cols-3 gap-2 text-xs">
-                      <div><dt className="text-muted">{t("Чанков")}</dt><dd className="tabular-nums text-ink">{fmt(collection.points)}</dd></div>
+                      <div><dt className="text-muted">{t("Фрагментов")}</dt><dd className="tabular-nums text-ink">{fmt(collection.points)}</dd></div>
                       <div><dt className="text-muted">{t("С LaTeX")}</dt><dd className="tabular-nums text-ink">{fmt(collection.latex)}</dd></div>
                       <div><dt className="text-muted">{t("Источников")}</dt><dd className="tabular-nums text-ink">{fmt(collection.sources)}</dd></div>
                     </dl>
