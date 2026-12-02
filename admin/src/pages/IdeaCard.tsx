@@ -357,7 +357,6 @@ export default function IdeaCard() {
   const mergedInto = idea.merged_into ?? null;
   const authorId = personId(idea.author);
   const authorLang = idea.lang;
-  const evCount = idea.history.length + idea.notes.length;
   const activeDraft = draft?.ideaId === idea.id ? draft : null;
 
   return (
@@ -527,7 +526,10 @@ export default function IdeaCard() {
           </Card>
 
           {handle && idea.can_act !== false ? (
-            <div id="idea-decision" className="scroll-mt-5"><DecisionPanel key={`${idea.id}:${idea.status}:${evCount}:${activeDraft?.nonce ?? 0}`} idea={idea} roles={roles} templates={templates} draft={activeDraft} onDone={(msg) => { setDraft(null); done(msg); }} /></div>
+            <div id="idea-decision" className="scroll-mt-5">
+              {/* История и заметки обновляются, не сбрасывая незавершённый ответ. */}
+              <DecisionPanel key={`${idea.id}:${idea.status}:${activeDraft?.nonce ?? 0}`} idea={idea} roles={roles} templates={templates} draft={activeDraft} onDone={(msg) => { setDraft(null); done(msg); }} />
+            </div>
           ) : (
             <Card title="Решение">
               <p className="text-sm text-muted">Только просмотр.</p>
