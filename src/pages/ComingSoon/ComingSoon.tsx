@@ -14,9 +14,11 @@ export type ComingSoonProps = {
   features: { title: string; text: string }[];
   /** Блок над уведомлением (например, выбранный для заказа объект) */
   intro?: ReactNode;
+  /** Текст уведомления вместо стандартного «API пока нет» */
+  notice?: { title: string; text: string };
 };
 
-export default function ComingSoon({ title, icon: Icon, heading, subtitle, features, intro }: ComingSoonProps) {
+export default function ComingSoon({ title, icon: Icon, heading, subtitle, features, intro, notice }: ComingSoonProps) {
   return (
     <Layout title={t(title)}>
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-10 sm:px-6">
@@ -34,9 +36,9 @@ export default function ComingSoon({ title, icon: Icon, heading, subtitle, featu
           <div role="status" className="mx-auto flex max-w-2xl items-start gap-3 rounded-2xl bg-accent-soft p-4 text-sm text-ink ring-1 ring-accent/20">
             <ServerOff className="mt-0.5 h-5 w-5 shrink-0 text-accent" strokeWidth={1.7} />
             <div>
-              <p className="font-medium">{t("Backend API для этого раздела пока нет")}</p>
+              <p className="font-medium">{t(notice?.title ?? "Backend API для этого раздела пока нет")}</p>
               <p className="mt-1 text-ink-2">
-                {t("Интерфейс подготовлен по дизайну. Данные и действия появятся, когда сервер начнёт их поддерживать.")}
+                {t(notice?.text ?? "Интерфейс подготовлен по дизайну. Данные и действия появятся, когда сервер начнёт их поддерживать.")}
               </p>
             </div>
           </div>

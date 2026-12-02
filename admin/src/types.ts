@@ -7,7 +7,8 @@ export type Role =
   | "finance"
   | "core_engineer"
   | "agent_owner"
-  | "knowledge_trainer";
+  | "knowledge_trainer"
+  | "factory_manager";
 
 export type AdminMe = { user_id: string; email: string; name: string | null; roles: Role[]; is_bootstrap: boolean };
 

@@ -5,6 +5,9 @@ import Profile from '../pages/Profile/Profile';
 import About from '../pages/About/About';
 import Creating from '../pages/Home/Creating/Creating';
 import Stats from '../pages/Stats/Stats';
+import FactoryJoin from '../pages/Factory/Join';
+import FactoryVendor from '../pages/Factory/Vendor';
+import FactoryInvite from '../pages/Factory/Invite';
 import Catalog from '../pages/Modelplace/Catalog';
 import ListingPage from '../pages/Modelplace/ListingPage';
 import MyPurchases from '../pages/Modelplace/MyPurchases';
@@ -28,6 +31,9 @@ export default function AppRouter(){
                     <Route path="/modelplace/:id" element={<ListingPage />} />
                     <Route path="/account/purchases" element={<MyPurchases />} />
                     <Route path="/factory" element={<FactoryPage />} />
+                    <Route path="/factory/join" element={<FactoryJoin />} />
+                    <Route path="/factory/vendor" element={<FactoryVendor />} />
+                    <Route path="/factory/vendor/invite" element={<FactoryInvite />} />
                     <Route path="/studio" element={<StudioPage />} />
                     <Route path="/account/activity" element={<ActivityPage />} />
                     <Route path="/account/orders" element={<OrdersPage />} />

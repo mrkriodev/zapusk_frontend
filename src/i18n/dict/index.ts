@@ -6,11 +6,12 @@ import cad from "./cad";
 import ideas from "./ideas";
 import modelplace from "./modelplace";
 import knowledge from "./knowledge";
+import factory from "./factory";
 
 type Dict = Record<string, string>;
 export type DictPart = { en: Dict; zh: Dict };
 
-const parts: DictPart[] = [core, shell, lab, cad, ideas, modelplace, knowledge];
+const parts: DictPart[] = [core, shell, lab, cad, ideas, modelplace, knowledge, factory];
 
 export const dictionaries: Record<Exclude<Lang, "ru">, Dict> = {
   en: Object.assign({}, ...parts.map((p) => p.en)),
