@@ -5,6 +5,7 @@ import Layout from "../../components/Layout";
 import { t } from "../../i18n/i18n";
 import { LEGAL_DOCS } from "../../constants/legal";
 import RussianOnlyNote from "./RussianOnlyNote";
+import DraftNote from "./DraftNote";
 
 type State = { slug: string; status: "ok" | "error"; html: string };
 
@@ -37,6 +38,7 @@ export default function LegalDoc() {
             <ArrowLeft className="h-4 w-4" strokeWidth={1.7} />
             {t("Все документы")}
           </Link>
+          {doc && <DraftNote className="mt-4" />}
           <RussianOnlyNote className="mt-4" />
           {!doc ? (
             <p className="mt-6 text-[15px] text-muted">{t("Такого документа нет.")}</p>
