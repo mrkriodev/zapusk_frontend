@@ -92,8 +92,9 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
                 <span
                   data-testid="infra-dot"
                   data-status={infra}
-                  title={`Общий статус: ${overallOf(infra).label}`}
-                  aria-label={`Общий статус: ${overallOf(infra).label}`}
+                  title={`Платформа: ${overallOf(infra).label}`}
+                  role="img"
+                  aria-label={`Платформа: ${overallOf(infra).label}`}
                   className={`ml-auto h-2.5 w-2.5 shrink-0 rounded-full ${DOT[overallOf(infra).tone]}`}
                 />
               )}
