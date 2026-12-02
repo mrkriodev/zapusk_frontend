@@ -25,7 +25,35 @@ export const licenseLabel = (l: string) => t(LICENSE_SHORT[l as ListingLicense] 
 
 export const fmtPrice = (rub: number) => (rub > 0 ? `${rub.toLocaleString(getLocale())} ₽` : t("Бесплатно"));
 export const fmtNumber = (v: string | number) => (typeof v === "number" ? v.toLocaleString(getLocale(), { maximumFractionDigits: 2 }) : v);
-export const fmtSpec = (s: SpecItem) => `${fmtNumber(s.value)}${s.unit ? ` ${s.unit}` : ""}`;
+/** Короткие подписи лицензий для плитки каталога — без обрезки многоточием */
+export const LICENSE_TILE: Record<ListingLicense, string> = {
+  personal: "Личное",
+  commercial: "Коммерческое",
+  exclusive: "Исключительные права",
+};
+export const licenseTileLabel = (l: string) => t(LICENSE_TILE[l as ListingLicense] ?? LICENSE_SHORT[l as ListingLicense] ?? l);
+
+/**
+ * Значения параметров-строк (компоненты топлива из CAD: Methane, LOX…) → русский ключ перевода.
+ * Сервер отдаёт их как ввёл автор или генератор; неизвестные значения показываются как есть.
+ */
+const VALUE_ALIASES: [string, string[]][] = [
+  ["керосин", ["kerosene", "rp-1", "rp1", "рг-1", "т-1", "керосин"]],
+  ["метан", ["methane", "ch4", "lch4", "lng", "метан", "сжиженный метан", "liquid methane"]],
+  ["жидкий водород", ["lh2", "hydrogen", "liquid hydrogen", "h2", "водород", "жидкий водород"]],
+  ["НДМГ", ["udmh", "ндмг", "несимметричный диметилгидразин"]],
+  ["этанол", ["ethanol", "c2h5oh", "этанол", "спирт", "этиловый спирт"]],
+  ["жидкий кислород", ["lox", "lo2", "liquid oxygen", "oxygen", "o2", "кислород", "жидкий кислород"]],
+  ["азотный тетраоксид", ["nto", "n2o4", "азотный тетраоксид", "амил", "тетраоксид азота"]],
+  ["перекись водорода", ["h2o2", "hydrogen peroxide", "htp", "перекись водорода", "пероксид водорода"]],
+  ["закись азота", ["n2o", "nitrous oxide", "закись азота"]],
+];
+const VALUE_KEY = new Map<string, string>(VALUE_ALIASES.flatMap(([ru, al]) => al.map((a) => [a, ru] as [string, string])));
+export const valueLabel = (v: string) => {
+  const ru = VALUE_KEY.get(v.trim().toLowerCase().replace(/ё/g, "е"));
+  return ru ? t(ru) : v;
+};
+export const fmtSpec = (s: SpecItem) => `${typeof s.value === "string" ? valueLabel(s.value) : fmtNumber(s.value)}${s.unit ? ` ${s.unit}` : ""}`;
 export const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(getLocale(), { day: "numeric", month: "long", year: "numeric" });
 
 /** Подпись автора: почта не показывается никогда (контракт §1). */

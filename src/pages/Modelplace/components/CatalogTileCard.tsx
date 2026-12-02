@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Bot, Box, Flame } from "lucide-react";
-import { authorLabel, apiUrl, categoryLabel, fmtPrice, fmtSpec, licenseLabel } from "../../../modelplace/catalog";
+import { authorLabel, apiUrl, categoryLabel, fmtPrice, fmtSpec, licenseLabel, licenseTileLabel } from "../../../modelplace/catalog";
 import { t } from "../../../i18n/i18n";
 import type { CatalogTile } from "../../../types/apiTypes/ModelplaceTypes";
 
@@ -35,7 +35,7 @@ export default function CatalogTileCard({ tile, preview = false, imageOverride, 
           <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
             {tile.key_specs.slice(0, 4).map((s) => (
               <div key={`${s.key ?? s.label}`} className="min-w-0">
-                <dt className="line-clamp-2 break-words text-muted" title={s.label}>{s.label}</dt>
+                <dt className="break-words text-muted">{s.label}</dt>
                 <dd className="break-words font-medium tabular-nums text-ink">{fmtSpec(s)}</dd>
               </div>
             ))}
@@ -44,10 +44,10 @@ export default function CatalogTileCard({ tile, preview = false, imageOverride, 
         <div className="mt-auto pt-3">
           <div className="flex items-end justify-between gap-2 border-t border-line pt-3">
             <div className="min-w-0">
-              <p className="truncate text-xs text-muted">{licenseLabel(tile.license)}</p>
+              <p className="break-words text-xs text-muted" title={licenseLabel(tile.license)}>{licenseTileLabel(tile.license)}</p>
               <p className="mt-0.5 flex min-w-0 items-start gap-1 text-xs text-ink-2">
                 {tile.author?.is_agent && <Bot className="mt-px h-3.5 w-3.5 shrink-0 text-muted" strokeWidth={1.8} />}
-                <span className="line-clamp-3 break-words" title={authorLabel(tile.author)}>{authorLabel(tile.author)}</span>
+                <span className="min-w-0 break-words">{authorLabel(tile.author)}</span>
               </p>
             </div>
             <p className={`shrink-0 text-base font-semibold tabular-nums ${tile.price_rub > 0 ? "text-ink" : "text-success"}`}>{fmtPrice(tile.price_rub)}</p>
