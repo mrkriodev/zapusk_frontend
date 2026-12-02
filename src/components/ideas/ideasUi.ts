@@ -71,13 +71,27 @@ const seenListeners = new Set<() => void>();
 /** Отметка «что автор уже видел»: статус и время последнего ответа платформы */
 const mark = (idea: Idea) => (idea.reply_at ? `${idea.status}|${idea.reply_at}` : idea.status);
 
+function unseenUpdate(idea: Idea) {
+  const previous = seen[idea.id] ?? "submitted";
+  if (previous === mark(idea)) return undefined;
+  return previous.split("|")[0] === idea.status ? "reply" : "status";
+}
+
 export function hasUnseenStatus(ideas: Idea[]) {
-  return ideas.some((idea) => (seen[idea.id] ?? "submitted") !== mark(idea));
+  return ideas.some(unseenUpdate);
 }
 
 /** Идеи, у которых с прошлого просмотра сменился статус или пришёл ответ, — подсвечиваем в «Моих идеях» */
-let highlight: ReadonlyMap<string, "status" | "reply"> = new Map();
-export const getIdeasHighlight = () => highlight;
+let highlight: Map<string, "status" | "reply"> = new Map();
+
+export function getIdeasHighlight(ideas: Idea[]) {
+  const next = new Map(highlight);
+  for (const idea of ideas) {
+    const update = unseenUpdate(idea);
+    if (update) next.set(idea.id, update);
+  }
+  return next;
+}
 
 export function clearIdeasHighlight() {
   if (!highlight.size) return;
@@ -89,10 +103,8 @@ export function markIdeasSeen(ideas: Idea[]) {
   const next: Record<string, string> = {};
   for (const idea of ideas) next[idea.id] = mark(idea);
   if (JSON.stringify(next) === JSON.stringify(seen)) return;
-  const changed = ideas
-    .filter((idea) => (seen[idea.id] ?? "submitted") !== mark(idea))
-    .map((idea) => [idea.id, (seen[idea.id] ?? "submitted").split("|")[0] === idea.status ? "reply" : "status"] as const);
-  if (changed.length) highlight = new Map([...highlight, ...changed]);
+  // Метки остаются до выхода из раздела, даже когда точка уже погасла.
+  highlight = getIdeasHighlight(ideas);
   seen = next;
   try {
     localStorage.setItem(SEEN_KEY, JSON.stringify(seen));
