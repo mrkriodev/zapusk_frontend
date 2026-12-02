@@ -141,7 +141,12 @@ def localize_idea_notification(n, lang):
     return {**n, "title": title, "body": body}
 
 
-def knowledge_stats(status="ok"):
+V1 = "eval_dataset_v1.json:16:5d0c1a7e9b21"
+V2 = "eval_dataset.json:90:a41f0c83de57"
+
+
+def knowledge_stats(status="ok", switch_at=None):
+    """switch_at — индекс дня, с которого замеры идут на новом наборе (90 вопросов вместо 16)."""
     """Ответ GET /knowledge/stats в формате бэкенда (knowledge-admin-api-shapes.json)."""
     import random
     from datetime import date, timedelta
@@ -155,25 +160,36 @@ def knowledge_stats(status="ok"):
         d = date(2026, 12, 1) - timedelta(days=89 - i)
         if i in (40, 62, 81, 84, 88):
             pts += {40: 2100, 62: 1700, 81: 3160, 84: 2210, 88: 1284}[i]
-        has_eval = i >= 6
-        series.append({"day": d.isoformat(), "points_total": pts,
-                       "hit_at_k": round(0.70 + i * 0.0007 + rnd.uniform(-0.006, 0.006), 3) if has_eval else None,
-                       "mrr": round(0.52 + i * 0.0005, 3) if has_eval else None})
+        has_eval = i >= 6 and i not in (70, 71, 72)     # 70–72: обработчик стоял — ни среза, ни замера
+        has_snap = i not in (70, 71, 72)
+        if i == 86:                                     # срез есть, а ночного замера не было
+            has_eval = False
+        old = switch_at is not None and i < switch_at
+        hit = (0.55 + i * 0.0002 if old else 0.70 + i * 0.0007) if switch_at is None or old else 0.46 + (i - switch_at) * 0.0008
+        series.append({"day": d.isoformat(), "points_total": pts if has_snap else None,
+                       "hit_at_k": round(hit + rnd.uniform(-0.006, 0.006), 3) if has_eval else None,
+                       "mrr": round((0.45 if old else 0.39 if switch_at is not None else 0.52) + i * 0.0005, 3) if has_eval else None,
+                       "snapshot": has_snap, "quality_measured": has_eval,
+                       "dataset_version": (V1 if old else V2) if has_eval else None,
+                       "queries": (16 if old else 90) if has_eval else None})
     series[-1]["points_total"] = total
     return {
-        "updated_at": "2026-12-01T09:55:00Z",
+        "updated_at": "2026-12-01T09:57:00Z",
+        "data_updated_at": "2026-12-01T09:55:00Z",
+        "sources_public": 41,
         "points_total": total,
         "latex_chunks": sum(c[3] for c in coll),
         "collections": [{"key": k, "name_ru": n, "points": p, "latex": l, "sources": s} for k, n, p, l, s in coll],
         "sources_total": 284,
-        "sources_added_30d": 5,
+        "sources_added_30d": 4,
         "recent_public_sources": [
             {"title": "Теплообмен в каналах охлаждения ЖРД с аддитивной структурой стенки", "year": 2024, "domain": "thermodynamics", "activated_at": "2026-11-29T09:00:00Z"},
             {"title": "NASA SP-125: Design of Liquid Propellant Rocket Engines", "year": 1967, "domain": "general", "activated_at": "2026-11-22T09:00:00Z"},
             {"title": "ГОСТ Р 57558-2017 Аддитивные технологические процессы", "year": 2017, "domain": "general", "activated_at": "2026-11-19T09:00:00Z"},
             {"title": "Гидравлические потери в каналах сложной формы", "year": 2021, "domain": "hydraulics", "activated_at": "2026-10-31T09:00:00Z"},
         ],
-        "quality": {"hit_at_k": series[-1]["hit_at_k"], "mrr": series[-1]["mrr"], "top_k": 5, "measured_at": "2026-12-01T03:10:00Z", "series": series},
+        "quality": {"hit_at_k": series[-1]["hit_at_k"], "mrr": series[-1]["mrr"], "top_k": 5, "measured_at": "2026-12-01T00:30:00Z", "queries": 90,
+                    "dataset_version": V2, "series": series},
         "status": status,
     }
 
