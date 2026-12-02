@@ -15,7 +15,7 @@ export const ROLES: { id: Role; label: string }[] = [
 
 export const roleLabel = (r: string) => ROLES.find((x) => x.id === r)?.label ?? r;
 
-export type Section = "dashboard" | "users" | "objects" | "jobs" | "members" | "audit" | "moderation" | "reasons" | "terms" | "ideas" | "idea_templates" | "knowledge" | "modelplace" | "factory";
+export type Section = "dashboard" | "users" | "objects" | "jobs" | "members" | "audit" | "moderation" | "reasons" | "terms" | "ideas" | "idea_templates" | "knowledge" | "modelplace" | "factory" | "infra" | "infra_details";
 
 /** Права этапа 1 — по контракту API. */
 const ACCESS: Record<Section, Role[] | "any"> = {
@@ -40,6 +40,9 @@ const ACCESS: Record<Section, Role[] | "any"> = {
   factory: ["superadmin", "factory_manager", "technologist", "export_control", "finance"],
   // Каталог Моделплейса (T45): support — только чтение; тексты лицензий правит superadmin
   modelplace: ["superadmin", "moderator", "support"],
+  // Инфраструктура: superadmin и core_engineer видят всё, support — только общий статус и внешние проверки (детали — в infra.ts)
+  infra: ["superadmin", "core_engineer", "support"],
+  infra_details: ["superadmin", "core_engineer"],
 };
 
 /** Снять модель с публикации / сменить статус запроса — moderator и superadmin */
