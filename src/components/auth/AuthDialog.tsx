@@ -33,9 +33,12 @@ const checkbox = "mt-0.5 h-4 w-4 shrink-0 cursor-pointer disabled:cursor-not-all
 
 const errorText = (error: unknown, mode: "login" | "register") => {
   const e = error as FetchBaseQueryError | undefined;
-  const code = (e?.data as { detail?: { code?: string } } | undefined)?.detail?.code;
+  const detail = (e?.data as { detail?: { code?: string; reason?: string } } | undefined)?.detail;
+  const code = detail?.code;
   if (code === "email_taken") return t("Эта почта уже зарегистрирована. Войдите в аккаунт.");
   if (code === "invalid_email") return t("Введите почту в формате name@example.com.");
+  if (code === "weak_password" && detail?.reason === "common") return t("Этот пароль есть в списках утёкших паролей. Придумайте другой.");
+  if (code === "weak_password" && detail?.reason === "trivial") return t("Пароль слишком простой: не используйте один символ или последовательность вроде 12345678 или qwertyui.");
   if (code === "weak_password") return t("Пароль — не короче 8 символов.");
   if (e?.status === 401) return t("Неверная почта или пароль.");
   if (e?.status === 429) return t("Слишком много попыток. Попробуйте через 15 минут.");
@@ -106,12 +109,18 @@ function AuthForm({ mode }: { mode: "login" | "register" }) {
             onChange={(e) => { setPassword(e.target.value); setError(null); }}
             autoComplete={mode === "login" ? "current-password" : "new-password"}
             placeholder={mode === "register" ? t("Не короче 8 символов") : ""}
+            aria-describedby={mode === "register" ? "auth-password-hint" : undefined}
             className={`${field} pr-11`}
           />
           <button type="button" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? t("Скрыть пароль") : t("Показать пароль")} className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg p-2 text-muted hover:text-ink">
             {showPassword ? <EyeOff className="h-4 w-4" strokeWidth={1.8} /> : <Eye className="h-4 w-4" strokeWidth={1.8} />}
           </button>
         </div>
+        {mode === "register" && (
+          <p id="auth-password-hint" className="mt-1.5 text-xs leading-relaxed text-muted">
+            {t("Не короче 8 символов. Простые и утёкшие пароли, например 12345678 или qwerty123, не подойдут.")}
+          </p>
+        )}
       </div>
 
       <p className="rounded-xl bg-panel px-3 py-2.5 text-xs leading-relaxed text-muted ring-1 ring-line/70">
