@@ -78,6 +78,18 @@ export function StatusBadge({ status }: { status: string | null | undefined }) {
   return <Badge tone={tone}>{label}</Badge>;
 }
 
+/** Плитка показателя (Сводка, Инфраструктура). */
+export function StatCard({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: "danger" | "warning" }) {
+  const color = tone === "danger" ? "text-danger" : tone === "warning" ? "text-warning" : "text-ink";
+  return (
+    <div className="min-w-0 rounded-2xl border border-line bg-card p-4">
+      <div className="text-[13px] text-muted">{label}</div>
+      <div className={`tabular mt-1 text-[26px] font-semibold leading-tight tracking-tight ${color}`}>{value}</div>
+      {sub && <div className="mt-1 text-xs text-muted">{sub}</div>}
+    </div>
+  );
+}
+
 export function Card({ title, actions, children, className = "", bodyClassName = "p-4 sm:p-5" }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; bodyClassName?: string }) {
   return (
     <section className={`min-w-0 rounded-2xl border border-line bg-card ${className}`}>

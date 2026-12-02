@@ -1,8 +1,8 @@
-import { useEffect, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { api } from "./api";
 import Layout from "./components/Layout";
-import { Forbidden } from "./components/ui";
+import { Forbidden, Spinner } from "./components/ui";
 import { canAccess, type Section } from "./roles";
 import { session, useSession } from "./session";
 import type { AdminMe } from "./types";
@@ -34,9 +34,16 @@ import MpPublished from "./pages/modelplace/Published";
 import MpRequests from "./pages/modelplace/Requests";
 import MpLicenses from "./pages/modelplace/Licenses";
 
+// Инфраструктура — отдельный чанк: не утяжеляет остальные экраны
+const InfraSummary = lazy(() => import("./pages/infra/Summary"));
+const InfraServers = lazy(() => import("./pages/infra/Servers"));
+const InfraServices = lazy(() => import("./pages/infra/Services"));
+const InfraLater = lazy(() => import("./pages/infra/Later"));
+const INFRA_LATER = ["queues", "data", "security", "deploys", "incidents", "alert-rules"];
+
 function Guard({ section, children }: { section: Section; children: ReactNode }) {
   const { me } = useSession();
-  return canAccess(me?.roles, section) ? <>{children}</> : <Forbidden />;
+  return canAccess(me?.roles, section) ? <Suspense fallback={<Spinner />}>{children}</Suspense> : <Forbidden />;
 }
 
 export default function App() {
@@ -82,6 +89,12 @@ export default function App() {
           <Route path="knowledge/upload" element={<Guard section="knowledge"><KnowledgeUpload /></Guard>} />
           <Route path="knowledge/jobs" element={<Guard section="knowledge"><KnowledgeJobs /></Guard>} />
           <Route path="knowledge/quality" element={<Guard section="knowledge"><KnowledgeQuality /></Guard>} />
+          <Route path="infra" element={<Guard section="infra"><InfraSummary /></Guard>} />
+          <Route path="infra/servers" element={<Guard section="infra_details"><InfraServers /></Guard>} />
+          <Route path="infra/services" element={<Guard section="infra_details"><InfraServices /></Guard>} />
+          {INFRA_LATER.map((p) => (
+            <Route key={p} path={`infra/${p}`} element={<Guard section="infra_details"><InfraLater /></Guard>} />
+          ))}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
