@@ -155,7 +155,7 @@ function AuthForm({ mode }: { mode: "login" | "register" }) {
       </button>
       {mode === "login" && (
         <p className="text-center text-xs leading-relaxed text-muted">
-          {withDocLinks("Пользуясь платформой, вы соглашаетесь с {terms} и {privacy}.", {
+          {withDocLinks("Продолжая, вы подтверждаете, что ознакомились с {terms} и {privacy}.", {
             terms: ["terms", "Пользовательским соглашением"],
             privacy: ["privacy", "Политикой обработки персональных данных"],
           })}
