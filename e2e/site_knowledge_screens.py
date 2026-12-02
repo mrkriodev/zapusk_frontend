@@ -67,7 +67,7 @@ def tiles(page):
     return page.locator("section").filter(has=page.get_by_role("heading", name="Зрелость платформы"))
 
 
-CHUNKS = "Чанков в индексе по дням"
+CHUNKS = "Фрагментов в индексе по дням"
 QUALITY = "Качество поиска по дням"
 
 
