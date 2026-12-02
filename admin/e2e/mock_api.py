@@ -13,6 +13,7 @@ import mock_moderation
 import mock_modelplace
 import mock_ideas
 import mock_knowledge
+import mock_infra
 
 NOW = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
 
@@ -224,6 +225,9 @@ def install_mocks(page, stl_path, me=ME, log=None, total_users=None):
             return ok(route, {**stats(), **mock_moderation.stats_extra(state["me"]), **mock_ideas.stats_extra(state["me"])})
         def raw(data, ctype, name):
             return route.fulfill(status=200, body=data, headers={"Content-Type": ctype, "Content-Disposition": f'attachment; filename="{name}"', "Access-Control-Allow-Origin": "*"})
+        res = mock_infra.handle(path, method, q, state["me"], lambda d, s=200: ok(route, d, s), lambda s, c, msg: err(route, s, c, msg))
+        if res is not None or path.startswith("/admin/infra"):
+            return res
         res = mock_knowledge.handle(path, method, q, body, state["me"], lambda d, s=200: ok(route, d, s), lambda s, c, msg: err(route, s, c, msg), req.post_data_buffer if method == "POST" else None)
         if res is not None or path.startswith("/admin/knowledge"):
             return res

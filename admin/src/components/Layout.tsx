@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
-  Activity, Banknote, BookText, Bot, Boxes, ClipboardList, Factory, Gauge, Lightbulb, ListChecks, LogOut, Menu, MessageSquareText, ScrollText, ShieldCheck, ShoppingBag, SpellCheck, Store, Users, X, Library,
+  Activity, Banknote, BookText, Bot, Boxes, ClipboardList, Factory, Gauge, Lightbulb, ListChecks, LogOut, Menu, MessageSquareText, ScrollText, ShieldCheck, ShoppingBag, SpellCheck, Store, Users, X, Library, Server,
 } from "lucide-react";
 import logoMark from "../../../src/assets/logo-mark.png";
 import { api } from "../api";
@@ -10,6 +10,7 @@ import { session, useSession } from "../session";
 import { useModerationCounts } from "../moderation";
 import { useIdeaCounts } from "../ideas";
 import { useFactoryCounts } from "../factory";
+import { DOT, overallOf, useInfraStatus } from "../infra";
 
 type Item = { to: string; label: string; icon: typeof Users; section: Section; end?: boolean };
 
@@ -26,6 +27,7 @@ const ITEMS: Item[] = [
   { to: "/ideas", label: "Идеи", icon: Lightbulb, section: "ideas" },
   { to: "/idea-templates", label: "Шаблоны ответов", icon: MessageSquareText, section: "idea_templates" },
   { to: "/knowledge", label: "Ядро знаний", icon: Library, section: "knowledge" },
+  { to: "/infra", label: "Инфраструктура", icon: Server, section: "infra" },
   { to: "/members", label: "Администраторы", icon: ShieldCheck, section: "members" },
   { to: "/audit", label: "Журнал", icon: ScrollText, section: "audit" },
 ];
@@ -51,6 +53,7 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
   const counts = useModerationCounts(canAccess(me?.roles, "moderation"));
   const ideas = useIdeaCounts(canAccess(me?.roles, "ideas"));
   const factory = useFactoryCounts(canAccess(me?.roles, "factory"));
+  const infra = useInfraStatus(canAccess(me?.roles, "infra"));
   const ideasOpen = ideas ? ideas.submitted + ideas.in_review : 0;
   return (
     <nav aria-label="Разделы" className="thin-scroll flex-1 overflow-y-auto px-3 pb-3">
@@ -84,6 +87,16 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
                 >
                   {factory.pending}
                 </span>
+              )}
+              {to === "/infra" && infra && (
+                <span
+                  data-testid="infra-dot"
+                  data-status={infra}
+                  title={`Платформа: ${overallOf(infra).label}`}
+                  role="img"
+                  aria-label={`Платформа: ${overallOf(infra).label}`}
+                  className={`ml-auto h-2.5 w-2.5 shrink-0 rounded-full ${DOT[overallOf(infra).tone]}`}
+                />
               )}
               {to === "/ideas" && ideas && ideasOpen > 0 && (
                 <span
