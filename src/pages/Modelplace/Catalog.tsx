@@ -24,10 +24,13 @@ const num = (v: string) => (v.trim() === "" || !Number.isFinite(Number(v)) ? und
 
 function FilterGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <fieldset className="border-t border-line pt-4 first:border-t-0 first:pt-0">
-      <legend className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">{title}</legend>
-      {children}
-    </fieldset>
+    // Разделитель — у обёртки, а не у fieldset: иначе legend разрывает линию и заголовки групп выглядят по-разному (S23)
+    <div className="border-t border-line pt-4 first:border-t-0 first:pt-0">
+      <fieldset>
+        <legend className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">{title}</legend>
+        {children}
+      </fieldset>
+    </div>
   );
 }
 

@@ -48,7 +48,8 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
       )}
 
       {isMobileOpen && <div onClick={() => setMobileOpen(false)} className="fixed inset-0 z-40 bg-black/40 lg:hidden" />}
-      <aside className={`fixed inset-y-0 left-0 z-50 w-[78%] max-w-72 shadow-2xl transition-transform duration-300 lg:hidden ${isMobileOpen ? "translate-x-0" : "-translate-x-full"}`} aria-hidden={!isMobileOpen}>
+      {/* Закрытое меню: inert убирает его из табуляции и чтения экранными дикторами, тень — только у открытого (S13) */}
+      <aside className={`fixed inset-y-0 left-0 z-50 w-[78%] max-w-72 transition-transform duration-300 lg:hidden ${isMobileOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"}`} aria-hidden={!isMobileOpen} inert={!isMobileOpen}>
         <Sidebar
           onNewChat={onNewChat ? () => { onNewChat(); } : undefined}
           chatsSection={chatsSection}
