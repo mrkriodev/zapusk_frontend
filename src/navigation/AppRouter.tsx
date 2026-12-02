@@ -14,6 +14,7 @@ import ListingPage from '../pages/Modelplace/ListingPage';
 import MyPurchases from '../pages/Modelplace/MyPurchases';
 import LegalIndex from '../pages/Legal/LegalIndex';
 import LegalDoc from '../pages/Legal/LegalDoc';
+import PageMeta from '../seo/PageMeta';
 import {
     FactoryPage, OrdersPage, PersonalCorePage, PlanPage, StudioPage,
 } from '../pages/ComingSoon/sections';
@@ -23,6 +24,7 @@ export default function AppRouter(){
     return(
         <>
             <BrowserRouter>
+                <PageMeta />
                 <Routes>
                     <Route path="/" element={<Creating />} />
                     <Route path="/profile" element={<Profile />} />
