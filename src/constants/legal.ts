@@ -3,6 +3,10 @@
 export const LEGAL_TERMS_VERSION = "1";
 export const LEGAL_PDN_CONSENT_VERSION = "1";
 
+/** Пока документы — проекты: отметки согласий показываются неактивными и не обязательны для регистрации,
+ *  а legal_acceptance не отправляется. Включить (true) после публикации финальных редакций и сохранения согласий на бэкенде. */
+export const LEGAL_CONSENT_REQUIRED = false;
+
 export const LEGAL_ACCEPTANCE = {
   terms_version: LEGAL_TERMS_VERSION,
   pdn_consent_version: LEGAL_PDN_CONSENT_VERSION,

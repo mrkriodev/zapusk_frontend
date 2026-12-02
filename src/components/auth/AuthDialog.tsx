@@ -7,7 +7,7 @@ import { baseApi } from "../../api/baseApi";
 import { useGetMeQuery, useLoginMutation, useRegisterMutation } from "../../api/repository/AuthApi";
 import { store } from "../../store/store";
 import { EMAIL_RE, useProfile } from "../../profile/profileStore";
-import { LEGAL_ACCEPTANCE, legalPath, type LegalDocSlug } from "../../constants/legal";
+import { LEGAL_CONSENT_REQUIRED, LEGAL_ACCEPTANCE, legalPath, type LegalDocSlug } from "../../constants/legal";
 
 const PASSWORD_MIN = 8;
 const field = "h-11 w-full rounded-xl bg-card px-3 text-[15px] text-ink ring-1 ring-line-strong outline-none placeholder:text-subtle focus:ring-2 focus:ring-accent";
@@ -29,7 +29,7 @@ function withDocLinks(template: string, links: Record<string, [LegalDocSlug, str
   });
 }
 
-const checkbox = "mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded accent-[var(--color-accent)]";
+const checkbox = "mt-0.5 h-4 w-4 shrink-0 cursor-pointer disabled:cursor-not-allowed rounded accent-[var(--color-accent)]";
 
 const errorText = (error: unknown, mode: "login" | "register") => {
   const e = error as FetchBaseQueryError | undefined;
@@ -58,7 +58,7 @@ function AuthForm({ mode }: { mode: "login" | "register" }) {
   // Оба согласия по умолчанию сняты: пользователь отмечает их сам
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [acceptPdn, setAcceptPdn] = useState(false);
-  const legalMissing = mode === "register" && (!acceptTerms || !acceptPdn);
+  const legalMissing = LEGAL_CONSENT_REQUIRED && mode === "register" && (!acceptTerms || !acceptPdn);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -67,13 +67,13 @@ function AuthForm({ mode }: { mode: "login" | "register" }) {
     if (!EMAIL_RE.test(cleanEmail)) return setError(t("Введите почту в формате name@example.com."));
     if (mode === "register" && password.length < PASSWORD_MIN) return setError(t("Пароль — не короче 8 символов."));
     if (!password) return setError(t("Введите пароль."));
-    if (mode === "register" && !acceptTerms) return setError(t("Чтобы зарегистрироваться, примите условия Пользовательского соглашения, Лицензионных условий и Политики допустимого использования."));
-    if (mode === "register" && !acceptPdn) return setError(t("Чтобы зарегистрироваться, дайте согласие на обработку персональных данных."));
+    if (LEGAL_CONSENT_REQUIRED && mode === "register" && !acceptTerms) return setError(t("Чтобы зарегистрироваться, примите условия Пользовательского соглашения, Лицензионных условий и Политики допустимого использования."));
+    if (LEGAL_CONSENT_REQUIRED && mode === "register" && !acceptPdn) return setError(t("Чтобы зарегистрироваться, дайте согласие на обработку персональных данных."));
     setError(null);
     try {
       const result = mode === "login"
         ? await login({ email: cleanEmail, password }).unwrap()
-        : await register({ email: cleanEmail, password, name: name.trim() || undefined, legal_acceptance: { ...LEGAL_ACCEPTANCE } }).unwrap();
+        : await register({ email: cleanEmail, password, name: name.trim() || undefined, ...(LEGAL_CONSENT_REQUIRED ? { legal_acceptance: { ...LEGAL_ACCEPTANCE } } : {}) }).unwrap();
       const moved = result.claimed_conversations;
       authStore.signIn(result.token, result.user, moved > 0 ? t("Объекты этого браузера перенесены в аккаунт: {n}.", { n: moved }) : null);
       // Списки объектов и чатов перечитываются уже от имени аккаунта
@@ -119,9 +119,9 @@ function AuthForm({ mode }: { mode: "login" | "register" }) {
       </p>
 
       {mode === "register" && (
-        <div className="space-y-3">
+        <div className={`space-y-3 ${LEGAL_CONSENT_REQUIRED ? "" : "opacity-50"}`}>
           <label className="flex items-start gap-2.5 text-[13px] leading-relaxed text-ink-2">
-            <input type="checkbox" checked={acceptTerms} onChange={(e) => { setAcceptTerms(e.target.checked); setError(null); }} className={checkbox} />
+            <input type="checkbox" disabled={!LEGAL_CONSENT_REQUIRED} checked={acceptTerms} onChange={(e) => { setAcceptTerms(e.target.checked); setError(null); }} className={checkbox} />
             <span>
               {withDocLinks("Принимаю условия {terms}, {license} и {aup}", {
                 terms: ["terms", "Пользовательского соглашения"],
@@ -131,7 +131,7 @@ function AuthForm({ mode }: { mode: "login" | "register" }) {
             </span>
           </label>
           <label className="flex items-start gap-2.5 text-[13px] leading-relaxed text-ink-2">
-            <input type="checkbox" checked={acceptPdn} onChange={(e) => { setAcceptPdn(e.target.checked); setError(null); }} className={checkbox} />
+            <input type="checkbox" disabled={!LEGAL_CONSENT_REQUIRED} checked={acceptPdn} onChange={(e) => { setAcceptPdn(e.target.checked); setError(null); }} className={checkbox} />
             <span>
               {withDocLinks("Даю {consent} на условиях {privacy}", {
                 consent: ["consent", "согласие на обработку персональных данных"],
