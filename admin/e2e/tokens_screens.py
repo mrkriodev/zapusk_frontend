@@ -111,14 +111,15 @@ with sync_playwright() as p:
     expect(d).to_contain_text("zk_kt_Q7fA2mXc…")
     expect(d).to_contain_text("перестанет работать сразу")
     shot(page, "t05_revoke_confirm", full=False)
-    # Причина обязательна (аудит A4); сервер её пока не принимает — пишется в журнал браузера
+    # Причина обязательна (аудит A4): 3–500 символов, сервер пишет её в журнал аудита
     d.get_by_role("button", name="Отозвать", exact=True).click()
     expect(d.get_by_text("Укажите причину")).to_be_visible()
+    d.get_by_label("Причина (обязательно)").fill("ab")
+    d.get_by_role("button", name="Отозвать", exact=True).click()
+    expect(d.get_by_text("Причина — не короче 3 символов")).to_be_visible()
     d.get_by_label("Причина (обязательно)").fill("Агент переведён на новый токен")
     d.get_by_role("button", name="Отозвать", exact=True).click()
     expect(page.get_by_text("Токен «Агент-Исследователь» отозван")).to_be_visible()
-    local = page.evaluate("JSON.parse(localStorage.getItem('zapusk_admin_reason_log') || '[]')")
-    assert local and local[0]["action"] == "admin_token.revoke" and local[0]["reason"] == "Агент переведён на новый токен", local
     expect(b.get_by_role("button", name=re.compile("^Отозвать токен"))).to_have_count(2)
     expect(b.get_by_text("отозван", exact=True)).to_have_count(2)
     b.scroll_into_view_if_needed()
