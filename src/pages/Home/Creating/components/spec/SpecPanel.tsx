@@ -1,0 +1,192 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Pencil } from 'lucide-react';
+import type { CapabilityField, ProductCapability } from '../../../../../types/apiTypes/CapabilityTypes';
+import type { DialogDraft, DialogGeneration } from '../../../../../types/apiTypes/DialogTypes';
+import { t } from '../../../../../i18n/i18n';
+import { buildSpecView, clarificationText, numberProblem } from './specModel';
+import type { GroupId, SpecRow, SpecStatus, ValueStatus } from './specModel';
+
+interface Props {
+  product?: ProductCapability;
+  engine?: ProductCapability;
+  draft?: DialogDraft | null;
+  generation?: DialogGeneration | null;
+  /** Показать спецификацию: изделие выбрано и диалог начат. */
+  started: boolean;
+  launchedRevision?: number | null;
+  latestVersion?: number | null;
+  /** Диалог или генерация заняты: правки и запуск недоступны. */
+  busy: boolean;
+  activeTask: boolean;
+  launching: boolean;
+  notice?: string;
+  error?: string | null;
+  onLaunch: (draft: DialogDraft) => void;
+  onClarify: (text: string) => boolean;
+}
+
+const GROUP_TITLES: Record<GroupId, string> = {
+  engine: 'Условия двигателя',
+  dimensions: 'Размеры детали',
+  additional: 'Дополнительно',
+};
+const VALUE_STATUS: Record<ValueStatus, { label: string; dot: string }> = {
+  confirmed: { label: 'подтверждено', dot: 'bg-success' },
+  proposed: { label: 'предложено системой', dot: 'bg-accent' },
+  unset: { label: 'не задано', dot: 'bg-warning' },
+};
+
+function statusLabel(status: SpecStatus) {
+  switch (status.kind) {
+    case 'draft': return { text: t('Черновик'), dot: 'bg-subtle' };
+    case 'ready': return { text: t('Готова к запуску'), dot: 'bg-accent' };
+    case 'confirmed': return { text: t('Подтверждена r{revision}', { revision: status.revision }), dot: 'bg-success' };
+    case 'modified': return { text: status.version != null ? t('Изменена после модели v{version}', { version: status.version }) : t('Изменена после модели'), dot: 'bg-warning' };
+  }
+}
+
+function hint(field: CapabilityField) {
+  if (field.options?.length) return field.options.join(', ');
+  if (field.minimum != null || field.maximum != null) {
+    const unit = field.unit ? ` ${field.unit}` : '';
+    if (field.minimum != null && field.maximum != null) return `${field.minimum}–${field.maximum}${unit}`;
+    return field.minimum != null ? `${t('От {value}', { value: field.minimum })}${unit}` : `${t('До {value}', { value: field.maximum ?? '' })}${unit}`;
+  }
+  return null;
+}
+
+function Editor({ row, disabled, onSave, onCancel }: { row: SpecRow; disabled: boolean; onSave: (raw: string) => void; onCancel: () => void }) {
+  const { field } = row;
+  const initial = row.value == null ? '' : typeof row.value === 'object' ? JSON.stringify(row.value) : String(row.value);
+  const choice = field.type === 'boolean' || Boolean(field.options?.length);
+  const [raw, setRaw] = useState(field.type === 'boolean' ? (row.value === true ? 'true' : row.value === false ? 'false' : '') : initial);
+  const problem = numberProblem(field, raw);
+  const empty = !raw.trim();
+  const messages = {
+    nan: t('Введите число'),
+    integer: t('Введите целое число'),
+    min: t('Не меньше {value}', { value: field.minimum ?? '' }),
+    max: t('Не больше {value}', { value: field.maximum ?? '' }),
+  };
+  const id = `spec-edit-${field.key}`;
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { box.current?.scrollIntoView?.({ block: 'nearest' }); }, []);
+  const save = () => { if (!disabled && !problem && !empty) onSave(raw); };
+  const inputClass = 'min-w-0 flex-1 rounded-lg bg-card px-3 py-2 text-sm text-ink ring-1 ring-line-strong outline-none focus:ring-2 focus:ring-accent';
+  return <div ref={box} className="mt-2 scroll-mb-3 rounded-xl bg-card p-2.5 ring-1 ring-line" onKeyDown={(event) => {
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onCancel(); }
+  }}>
+    <label htmlFor={id} className="sr-only">{field.label}</label>
+    <div className="flex items-center gap-2">
+      {choice ? (
+        <select id={id} autoFocus value={raw} onChange={(event) => setRaw(event.target.value)} className={inputClass}>
+          <option value="" disabled>{t('Выберите значение')}</option>
+          {field.type === 'boolean'
+            ? <><option value="true">{t('Да')}</option><option value="false">{t('Нет')}</option></>
+            : field.options?.map((option) => <option key={option} value={option}>{option}</option>)}
+        </select>
+      ) : (
+        <input id={id} autoFocus value={raw} onChange={(event) => setRaw(event.target.value)}
+          onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); save(); } }}
+          type={field.type === 'number' || field.type === 'integer' ? 'number' : 'text'}
+          inputMode={field.type === 'integer' ? 'numeric' : field.type === 'number' ? 'decimal' : undefined}
+          step={field.type === 'integer' ? 1 : 'any'}
+          min={field.minimum ?? undefined} max={field.maximum ?? undefined}
+          aria-invalid={Boolean(problem && !empty)} aria-describedby={problem && !empty ? `${id}-error` : undefined}
+          className={inputClass} />
+      )}
+      {field.unit && <span className="shrink-0 text-sm text-ink-2">{field.unit}</span>}
+    </div>
+    {problem && !empty && <p id={`${id}-error`} role="alert" className="mt-1.5 text-xs text-danger">{messages[problem]}</p>}
+    <div className="mt-2 flex flex-wrap justify-end gap-2">
+      <button type="button" onClick={onCancel} className="rounded-full bg-panel-2 px-3.5 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-panel-3">{t('Отмена')}</button>
+      <button type="button" onClick={save} disabled={disabled || Boolean(problem) || empty} className="rounded-full bg-accent px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-50">{t('Отправить в диалог')}</button>
+    </div>
+  </div>;
+}
+
+function Row({ row, editing, busy, onEdit, onSave, onCancel }: { row: SpecRow; editing: boolean; busy: boolean; onEdit: () => void; onSave: (raw: string) => void; onCancel: () => void }) {
+  const { field, display, status, attention } = row;
+  const meta = VALUE_STATUS[status];
+  const range = hint(field);
+  return <li className={`rounded-xl px-3 py-2.5 ${attention ? 'bg-warning-soft ring-1 ring-warning/40' : 'bg-card ring-1 ring-line/70'}`}>
+    <button type="button" disabled={busy && !editing} aria-expanded={editing} onClick={editing ? onCancel : onEdit}
+      className="group flex w-full items-start gap-3 text-left disabled:cursor-not-allowed">
+      <span className="min-w-0 flex-1">
+        <span className="block break-words text-[13px] leading-snug text-ink">{field.label}</span>
+        <span className={`mt-1 flex items-center gap-1.5 text-xs ${attention ? 'text-warning' : 'text-ink-2'}`}>
+          <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dot}`} />{t(meta.label)}
+        </span>
+        {range && <span className="mt-0.5 block break-words text-xs text-muted">{range}</span>}
+      </span>
+      <span className="flex max-w-[48%] shrink-0 items-start gap-1.5">
+        <span className={`break-words text-right text-[13px] font-medium leading-snug ${display == null ? 'text-muted' : 'text-ink'}`}>
+          {display == null ? '—' : `${display}${field.unit ? ` ${field.unit}` : ''}`}
+        </span>
+        <Pencil aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted opacity-60 group-hover:opacity-100" />
+      </span>
+    </button>
+    {editing && <Editor row={row} disabled={busy} onSave={onSave} onCancel={onCancel} />}
+  </li>;
+}
+
+export default function SpecPanel({ product, engine, draft, generation, started, launchedRevision, latestVersion, busy, activeTask, launching, notice, error, onLaunch, onClarify }: Props) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const yes = t('Да'), no = t('Нет');
+  const view = useMemo(() => product && draft
+    ? buildSpecView({ product, engine, draft, generation, launchedRevision, latestVersion, yes, no })
+    : null, [product, engine, draft, generation, launchedRevision, latestVersion, yes, no]);
+
+  if (!started || !product || !draft || !view) {
+    return <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
+      <p className="text-sm font-medium text-ink">{t('Спецификация')}</p>
+      <p className="mt-2 max-w-72 text-sm leading-relaxed text-ink-2">{t('Спецификация появится после выбора изделия и первого сообщения')}</p>
+    </div>;
+  }
+
+  const status = statusLabel(view.status);
+  const percent = view.required ? Math.round((view.filled / view.required) * 100) : 100;
+  const canLaunch = Boolean(draft.ready_to_generate) && !activeTask && !busy;
+  const reason = activeTask ? t('Дождитесь завершения текущей генерации')
+    : !draft.ready_to_generate ? t('Заполните недостающие параметры в диалоге или в списке') : null;
+
+  return <div className="flex min-h-0 flex-1 flex-col">
+    <header className="shrink-0 border-b border-line px-4 pb-3 pt-3">
+      <p className="text-xs font-medium uppercase tracking-wide text-muted">{t('Спецификация')}</p>
+      <h2 className="mt-1 break-words text-[17px] font-medium leading-snug text-ink">{product.label}</h2>
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-panel-2 px-2.5 py-1 font-medium text-ink ring-1 ring-line">
+          <span aria-hidden className={`h-2 w-2 rounded-full ${status.dot}`} />{status.text}
+        </span>
+        <span className="text-ink-2">{t('Ревизия {revision}', { revision: draft.revision })}</span>
+      </div>
+      <div className="mt-3">
+        <p className="text-xs text-ink-2">{t('Заполнено {filled} из {total} обязательных', { filled: view.filled, total: view.required })}</p>
+        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-panel-3" role="progressbar" aria-valuemin={0} aria-valuemax={view.required} aria-valuenow={view.filled} aria-label={t('Заполнение обязательных параметров')}>
+          <div className={`h-full rounded-full ${percent === 100 ? 'bg-success' : 'bg-accent'}`} style={{ width: `${percent}%` }} />
+        </div>
+      </div>
+    </header>
+
+    <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 py-3">
+      {view.groups.map((group) => <section key={group.id} className="mb-4 last:mb-1">
+        <h3 className="mb-2 text-sm font-medium text-ink">{t(GROUP_TITLES[group.id])}</h3>
+        <ul className="space-y-1.5">
+          {group.rows.map((row) => <Row key={row.field.key} row={row} busy={busy} editing={editing === row.field.key}
+            onEdit={() => setEditing(row.field.key)} onCancel={() => setEditing(null)}
+            onSave={(raw) => { if (onClarify(clarificationText(row.field, raw))) setEditing(null); }} />)}
+        </ul>
+      </section>)}
+    </div>
+
+    <footer className="shrink-0 border-t border-line px-4 pb-4 pt-3">
+      {notice && <p role="status" className="mb-2 text-xs text-warning">{notice}</p>}
+      {error && <p role="alert" className="mb-2 text-xs text-danger">{error}</p>}
+      <button type="button" disabled={!canLaunch || launching} onClick={() => onLaunch(draft)}
+        className="flex w-full items-center justify-center gap-2 rounded-full bg-accent px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:bg-panel-3 disabled:text-ink-2">
+        <Check aria-hidden className="h-4 w-4" />{launching ? t('Запуск…') : t('Подтвердить и запустить')}
+      </button>
+      {!canLaunch && !launching && reason && <p className="mt-2 text-center text-xs text-ink-2">{reason}</p>}
+    </footer>
+  </div>;
+}
