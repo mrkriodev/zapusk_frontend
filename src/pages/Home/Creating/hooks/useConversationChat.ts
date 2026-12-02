@@ -49,6 +49,8 @@ export function useConversationChat(conversationId: string | null, onCadJob: (id
   const [prompt, setPrompt] = useState<Prompt | null>(null);
   const [notices, setNotices] = useState<Record<string, string>>({});
   const [waiting, setWaiting] = useState<string[]>([]);
+  // Ревизия, подтверждённая запуском генерации в этой сессии (для статуса «подтверждена rN»).
+  const [launched, setLaunched] = useState<Record<string, number>>({});
   // Источники из ядра знаний (knowledge_status + sources из ответа /chat). В истории разговора их нет, поэтому храним в памяти.
   const [knowledge, setKnowledge] = useState<Record<string, { status: DialogChatOut['knowledge_status']; sources: KnowledgeSource[] }>>({});
   const lock = useRef(false);
@@ -122,6 +124,11 @@ export function useConversationChat(conversationId: string | null, onCadJob: (id
       if (response.action === 'draft_updated' && response.draft.ready_to_generate && currentVisit) {
         setPrompt({ conversationId: turn.conversationId, draft: structuredClone(response.draft) });
       }
+      if (turn.confirmation && turn.request.expected_draft_revision != null
+        && (response.action === 'generation_started' || response.action === 'generation_pending')) {
+        const revision = turn.request.expected_draft_revision;
+        setLaunched((values) => ({ ...values, [turn.conversationId]: revision }));
+      }
       if (response.action === 'generation_started') {
         if (response.generation.active_job_id) beginJob(response.generation.active_job_id, turn.conversationId, response.generation.active_draft_revision);
         else setNotices((values) => ({ ...values, [turn.conversationId]: t('Сервер не вернул ID CAD-задачи. Генерация не подтверждена.') }));
@@ -165,17 +172,20 @@ export function useConversationChat(conversationId: string | null, onCadJob: (id
     void perform(turn, true);
     return true;
   };
-  const confirm = () => {
-    if (!prompt || prompt.conversationId !== conversationId || !prompt.draft.ready_to_generate || lock.current) return;
-    const previous = failures.find((item) => item.turn.request.request_id === prompt.requestId);
+  // fallback — актуальный draft диалога для запуска из панели «Спецификация», когда карточка подтверждения закрыта.
+  const confirm = (fallback?: DialogDraft) => {
+    const current = prompt?.conversationId === conversationId ? prompt
+      : fallback && conversationId ? { conversationId, draft: fallback, requestId: undefined } : null;
+    if (!current || !current.draft.ready_to_generate || lock.current) return;
+    const previous = failures.find((item) => item.turn.request.request_id === current.requestId);
     if (previous) {
       if (previous.retryable) void perform(previous.turn, false);
       return;
     }
-    const request = Object.freeze({ request_id: createUUID(), text: 'Сгенерируй модель', expected_draft_revision: prompt.draft.revision });
-    confirmationSnapshots.current[request.request_id] = structuredClone(prompt.draft);
-    approvedByRevision.current[`${prompt.conversationId}:${prompt.draft.revision}`] = structuredClone(prompt.draft);
-    void perform({ conversationId: prompt.conversationId, request, confirmation: true, visit: visit.current.token, createdAt: new Date().toISOString() }, true);
+    const request = Object.freeze({ request_id: createUUID(), text: 'Сгенерируй модель', expected_draft_revision: current.draft.revision });
+    confirmationSnapshots.current[request.request_id] = structuredClone(current.draft);
+    approvedByRevision.current[`${current.conversationId}:${current.draft.revision}`] = structuredClone(current.draft);
+    void perform({ conversationId: current.conversationId, request, confirmation: true, visit: visit.current.token, createdAt: new Date().toISOString() }, true);
   };
   const retry = (id: string) => {
     const failed = failures.find((item) => item.turn.request.request_id === id);
@@ -207,6 +217,7 @@ export function useConversationChat(conversationId: string | null, onCadJob: (id
     pendingConversationId: pending?.conversationId,
     optimisticMessage,
     queueBusy: Boolean(conversationId && waiting.includes(conversationId)),
+    launchedRevision: conversationId ? launched[conversationId] ?? null : null,
   };
 }
 
