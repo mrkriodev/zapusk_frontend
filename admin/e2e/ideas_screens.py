@@ -5,6 +5,7 @@
     python3 admin/e2e/ideas_screens.py [OUT_DIR]
 """
 import json
+import re
 import sys
 from pathlib import Path
 from urllib.parse import parse_qs
@@ -176,6 +177,11 @@ with sync_playwright() as p:
     page.get_by_label("Шаблон ответа").select_option(label="Отклонена — уже есть")
     page.get_by_placeholder("Видят только администраторы", exact=True).fill("Импорт с именами тел уже есть в 6.39")
     page.get_by_role("button", name="Отклонить идею").click()
+    # Подтверждение перед отклонением (аудит A9): до него запрос не уходит
+    confirm = page.get_by_role("dialog", name=re.compile(r"^Отклонить идею №\d+\?$"))
+    expect(confirm).to_be_visible()
+    assert not calls(log, "POST", "/admin/ideas/idea-44/status")
+    confirm.get_by_role("button", name="Отклонить", exact=True).click()
     expect(page.get_by_text("Статус изменён: Отклонена, автор получит уведомление")).to_be_visible()
     rj = calls(log, "POST", "/admin/ideas/idea-44/status")[-1][2]
     assert rj["status"] == "rejected" and rj["reason"] and rj["reply"].startswith("Спасибо! Такая"), rj

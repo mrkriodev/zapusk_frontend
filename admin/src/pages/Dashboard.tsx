@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useApi } from "../useApi";
+import { useSession } from "../session";
+import { canAccess } from "../roles";
 import type { Stats } from "../types";
 import { fmtDuration, fmtNum } from "../format";
 import { Button, Card, ErrorBox, PageHeader, Spinner } from "../components/ui";
@@ -145,6 +147,10 @@ function RegistrationsChart({ data }: { data: Stats["registrations_by_day"] }) {
 
 export default function Dashboard() {
   const { data, error, loading, reload } = useApi<Stats>("/admin/stats");
+  // Блоки сводки — только по разделам, доступным роли (A5). /admin/stats пока отдаёт всё любой роли:
+  // фильтровать ответ по ролям должен бэкенд, здесь — только отображение.
+  const { me } = useSession();
+  const can = (s: Parameters<typeof canAccess>[1]) => canAccess(me?.roles, s);
   return (
     <>
       <PageHeader
@@ -160,7 +166,7 @@ export default function Dashboard() {
       {!data && loading && <Spinner />}
       {data && (
         <div className="space-y-6">
-          <div>
+          {can("users") && <div>
             <h2 className="mb-2 text-sm font-medium text-ink-2">Пользователи</h2>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
               <StatCard label="Всего" value={fmtNum(data.users.total)} />
@@ -170,8 +176,8 @@ export default function Dashboard() {
               <StatCard label="Активны за 7 дней" value={fmtNum(data.users.active_7d)} />
               <StatCard label="Заблокировано" value={fmtNum(data.users.blocked)} tone={data.users.blocked ? "warning" : undefined} />
             </div>
-          </div>
-          <div>
+          </div>}
+          {can("objects") && <div>
             <h2 className="mb-2 text-sm font-medium text-ink-2">Объекты и расчёты</h2>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <StatCard label="Объекты (диалоги)" value={fmtNum(data.conversations.total)} sub={`+${fmtNum(data.conversations.new_7d)} за 7 дней`} />
@@ -179,7 +185,7 @@ export default function Dashboard() {
               <StatCard label="FEM-расчёты" value={fmtNum(data.fem_runs.total)} sub={`ошибок за сутки: ${fmtNum(data.fem_runs.failed_24h)}`} />
               <StatCard label="Анонимные владельцы" value={fmtNum(data.anonymous_owners)} sub="без регистрации" />
             </div>
-          </div>
+          </div>}
           <div>
             <h2 className="mb-2 text-sm font-medium text-ink-2">Очередь заданий</h2>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
@@ -191,7 +197,7 @@ export default function Dashboard() {
               <StatCard label="Среднее выполнение" value={fmtDuration(data.jobs.avg_run_s_24h)} sub="за сутки" />
             </div>
           </div>
-          {data.moderation_pending !== undefined && (
+          {data.moderation_pending !== undefined && can("moderation") && (
             <div>
               <h2 className="mb-2 text-sm font-medium text-ink-2">Модерация Моделплейса</h2>
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -203,10 +209,10 @@ export default function Dashboard() {
               </div>
             </div>
           )}
-          {data.ideas_open !== undefined && <IdeasStats data={data} />}
-          <Card title="Регистрации за 30 дней">
+          {data.ideas_open !== undefined && can("ideas") && <IdeasStats data={data} />}
+          {can("users") && <Card title="Регистрации за 30 дней">
             {data.registrations_by_day?.length ? <RegistrationsChart data={data.registrations_by_day} /> : <p className="text-sm text-muted">Нет данных</p>}
-          </Card>
+          </Card>}
         </div>
       )}
     </>

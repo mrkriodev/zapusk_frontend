@@ -8,6 +8,8 @@ import type { Member, Role } from "../types";
 import { fmtDate } from "../format";
 import RoleChecks from "../components/RoleChecks";
 import ApiTokens from "./ApiTokens";
+import ReasonModal from "../components/ReasonModal";
+import { LOCAL_REASON_HINT, logLocalReason } from "../localAudit";
 import { Badge, Button, Card, Empty, ErrorBox, Field, Modal, PageHeader, Spinner, Table, inputCls, td } from "../components/ui";
 
 const errorText = (e: unknown) => {
@@ -70,15 +72,42 @@ function MemberDialog({ dialog, selfId, onClose, onDone }: { dialog: Dialog; sel
   const [error, setError] = useState<string | null>(null);
   const path = `/admin/members/${encodeURIComponent(member.user_id)}`;
 
+  // Удаление и сброс 2FA — с причиной (A4). Сервер её пока не принимает: шлём в теле на будущее и пишем в журнал браузера
+  if (kind !== "roles") {
+    const remove = kind === "remove";
+    return (
+      <ReasonModal
+        title={remove ? "Удалить администратора?" : "Сбросить 2FA?"}
+        description={
+          remove
+            ? `${member.email} потеряет доступ к панели, все его админ-сессии будут завершены. Аккаунт на платформе останется.`
+            : `Админ-сессии ${member.email} будут завершены. При следующем входе он заново настроит приложение-аутентификатор по QR-коду.${member.user_id === selfId ? " Это ваш аккаунт: вам придётся войти снова." : ""}`
+        }
+        confirmLabel={remove ? "Удалить" : "Сбросить 2FA"}
+        danger
+        hint={LOCAL_REASON_HINT}
+        onClose={onClose}
+        onSubmit={async (reason) => {
+          try {
+            if (remove) await api(path, { method: "DELETE", body: { reason } });
+            else await api(`${path}/reset-totp`, { method: "POST", body: { reason } });
+          } catch (e) {
+            throw new Error(errorText(e), { cause: e });
+          }
+          logLocalReason(remove ? "member.remove" : "member.reset_totp", member.email, reason);
+          onDone(remove ? `${member.email} больше не администратор` : `2FA для ${member.email} сброшена`);
+        }}
+      />
+    );
+  }
+
   const submit = async () => {
-    if (kind === "roles" && !roles.length) return setError("Выберите хотя бы одну роль");
+    if (!roles.length) return setError("Выберите хотя бы одну роль");
     setBusy(true);
     setError(null);
     try {
-      if (kind === "roles") await api(path, { method: "PATCH", body: { roles } });
-      if (kind === "remove") await api(path, { method: "DELETE" });
-      if (kind === "totp") await api(`${path}/reset-totp`, { method: "POST" });
-      onDone(kind === "roles" ? `Роли ${member.email} обновлены` : kind === "remove" ? `${member.email} больше не администратор` : `2FA для ${member.email} сброшена`);
+      await api(path, { method: "PATCH", body: { roles } });
+      onDone(`Роли ${member.email} обновлены`);
       onClose();
     } catch (e) {
       setError(errorText(e));
@@ -86,30 +115,21 @@ function MemberDialog({ dialog, selfId, onClose, onDone }: { dialog: Dialog; sel
     }
   };
 
-  const titles = { roles: `Роли: ${member.email}`, remove: "Удалить администратора?", totp: "Сбросить 2FA?" };
-  const labels = { roles: "Сохранить", remove: "Удалить", totp: "Сбросить 2FA" };
   return (
     <Modal
-      title={titles[kind]}
-      wide={kind === "roles"}
+      title={`Роли: ${member.email}`}
+      wide
       onClose={onClose}
       footer={
         <>
           <Button onClick={onClose}>Отмена</Button>
-          <Button variant={kind === "roles" ? "primary" : "danger"} disabled={busy} onClick={submit}>
-            {busy ? "Выполняется…" : labels[kind]}
+          <Button variant="primary" disabled={busy} onClick={submit}>
+            {busy ? "Выполняется…" : "Сохранить"}
           </Button>
         </>
       }
     >
-      {kind === "roles" && <RoleChecks value={roles} onChange={setRoles} />}
-      {kind === "remove" && <p className="text-sm text-ink-2">{member.email} потеряет доступ к панели, все его админ-сессии будут завершены. Аккаунт на платформе останется.</p>}
-      {kind === "totp" && (
-        <p className="text-sm text-ink-2">
-          Админ-сессии {member.email} будут завершены. При следующем входе он заново настроит приложение-аутентификатор по QR-коду.
-          {member.user_id === selfId && " Это ваш аккаунт: вам придётся войти снова."}
-        </p>
-      )}
+      <RoleChecks value={roles} onChange={setRoles} />
       {error && <div className="mt-3"><ErrorBox error={error} /></div>}
     </Modal>
   );
