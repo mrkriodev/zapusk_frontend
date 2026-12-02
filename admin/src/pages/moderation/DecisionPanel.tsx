@@ -3,7 +3,7 @@ import { Bell, ChevronDown, ChevronRight, Send } from "lucide-react";
 import { ApiError, api } from "../../api";
 import type { Decision, ExportClass, FieldKey, ListingDetail, ModerationReason, NoticePreview } from "../../types";
 import { DECISIONS, EXPORT_CLASSES, FIELD_KEYS, FIELD_LABEL, LANG_LABEL, notificationPreview, reasonText } from "../../moderation";
-import { Button, Card, ErrorBox, inputCls } from "../../components/ui";
+import { Button, Card, ConfirmModal, ErrorBox, inputCls } from "../../components/ui";
 
 const textareaCls =
   "w-full resize-y rounded-xl border border-line-strong bg-card px-3 py-2 text-sm text-ink outline-none placeholder:text-subtle focus:border-accent focus:ring-2 focus:ring-accent/20";
@@ -107,9 +107,18 @@ export default function DecisionPanel({
   const exact = server && server.key === previewKey ? server.p : null;
   const preview = local ? (exact ? { title: exact.title, body: exact.body, link: exact.link } : local) : null;
 
-  const submit = async () => {
+  // Отклонение заявки — с отдельным подтверждением (A9)
+  const [confirmReject, setConfirmReject] = useState(false);
+  const submit = () => {
     setTouched(true);
     if (problems.length || !decision) return;
+    if (decision === "reject") return setConfirmReject(true);
+    void send();
+  };
+
+  const send = async () => {
+    setConfirmReject(false);
+    if (!decision) return;
     setBusy(true);
     setError(null);
     try {
@@ -267,6 +276,11 @@ export default function DecisionPanel({
         <Send className="h-4 w-4" /> {busy ? "Отправка…" : decision ? `${DECISIONS[decision]}` : "Выберите решение"}
       </Button>
       <p className="text-[11px] leading-relaxed text-muted">Решение пишется в журнал и снимает закрепление. Публикует и отклоняет только человек.</p>
+      {confirmReject && (
+        <ConfirmModal title="Отклонить заявку?" confirmLabel="Отклонить" onConfirm={() => void send()} onClose={() => setConfirmReject(false)}>
+          Модель «{listing.current.title}» не будет опубликована, автор получит уведомление с выбранными причинами.
+        </ConfirmModal>
+      )}
     </Card>
   );
 }

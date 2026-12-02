@@ -7,7 +7,7 @@ import type { ConversationDetail, Version } from "../types";
 import { fmtDateTime, fmtDuration, shortId } from "../format";
 import BackLink from "../components/BackLink";
 import DataView from "../components/DataView";
-import { Badge, Button, Card, Empty, ErrorBox, PageHeader, Spinner, StatusBadge, Table, td } from "../components/ui";
+import { Badge, Button, Card, Empty, ErrorBox, FemStatusBadge, PageHeader, Spinner, StatusBadge, Table, td } from "../components/ui";
 
 const StlPreview = lazy(() => import("../components/StlPreview"));
 
@@ -183,7 +183,7 @@ export default function ObjectCard() {
                     <Badge>v{f.version}</Badge>
                   </td>
                   <td className={td}>
-                    <StatusBadge status={f.status} />
+                    <FemStatusBadge status={f.status} />
                     {f.error && <div className="mt-1 max-w-[260px] break-words text-xs text-danger">{f.error}</div>}
                   </td>
                   <td className={`${td} tabular whitespace-nowrap text-ink-2`}>{fmtDateTime(f.created_at)}</td>
