@@ -245,7 +245,7 @@ export const hasPipeline = (j: Pick<KJob, "kind"> | null | undefined) => !j || j
 /** Форматы шага 1 полностью обрабатываются; DJVU и изображения сохраняются со статусом «Нужно распознавание». */
 export const FULL_EXT = ["pdf", "docx", "xlsx", "txt", "md", "csv"];
 export const OCR_EXT = ["djvu", "png", "jpg", "jpeg", "tif", "tiff"];
-export const MAX_MB = 50;
+export const MAX_MB = 200;
 
 export const pct = (v: number | null | undefined, digits = 0) =>
   v === null || v === undefined ? "—" : `${(v * 100).toLocaleString("ru-RU", { maximumFractionDigits: digits, minimumFractionDigits: digits })} %`;
