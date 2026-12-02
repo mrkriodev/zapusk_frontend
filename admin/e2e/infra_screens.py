@@ -99,9 +99,13 @@ with sync_playwright() as p:
     expect(page.locator('tr[data-service="rocket-fem"]')).to_contain_text("12 ГБ")
     expect(page.locator('tr[data-check="admin"]')).to_contain_text("12 дн.")
     expect(page.locator('tr[data-check="api"]')).to_contain_text("ollama")
-    # 7 запросов при открытии: overview, hosts, services, series cpu; меню берёт статус у сводки
+    # При открытии: overview (в нём hosts и feed), services, ряд CPU; отдельный /hosts не нужен
     first = [x[1] for x in log if x[1].startswith("/admin/infra")]
-    assert "/admin/infra/overview" in first and "/admin/infra/hosts" in first and "/admin/infra/services" in first, first
+    assert "/admin/infra/overview" in first and "/admin/infra/services" in first, first
+    assert "/admin/infra/hosts" not in first, first
+    feed = page.get_by_role("list", name="Последние события")
+    expect(feed).to_contain_text("T65 fix/dialog-thrust-edits")
+    expect(feed).to_contain_text("выкатка")
     shot(page, "01_summary_superadmin_1440_light")
 
     # Период графиков в адресе и в запросах рядов
@@ -131,7 +135,8 @@ with sync_playwright() as p:
     expect(page.locator('tr[data-service="rocket-worker"]')).to_have_attribute("data-state", "down")
     expect(page.locator('tr[data-service="rocket-worker"]')).to_contain_text("Упал")
     expect(page.locator('tr[data-check="api"]')).to_contain_text("503")
-    expect(page.get_by_text("rocket-worker упал 13 мин назад")).to_be_visible()
+    expect(page.get_by_role("list", name="Открытые предупреждения")).to_contain_text("Сервис rocket-worker упал")
+    expect(page.get_by_role("list", name="Последние события")).to_contain_text("инцидент")
     shot(page, "02_summary_down_1440_light")
     assert not errors, errors
     page.context.close()
@@ -144,7 +149,8 @@ with sync_playwright() as p:
     shot(page, "03_summary_superadmin_1440_dark")
     open_infra(page, "/infra/servers", "servers")
     expect(page.get_by_role("img", name="backone: память")).to_be_visible()
-    expect(page.get_by_role("img", name="backone: диск /, занято")).to_be_visible()
+    expect(page.get_by_role("img", name="backone: диск /, свободно")).to_be_visible()
+    expect(page.locator('[aria-label="backone: диск /, свободно"] line[data-threshold="crit"]')).to_have_count(1)
     expect(page.get_by_role("img", name="backone: load average")).to_be_visible()
     expect(page.locator('[aria-label="backone: CPU"] line[data-threshold="warn"]')).to_have_count(1)
     expect(page.locator('[aria-label="backone: CPU"] line[data-threshold="crit"]')).to_have_count(1)

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { canAccess } from "./roles";
 
-/** Раздел «Инфраструктура» (/admin/infra/*). Черновик контракта — dev-manager/drafts/infra/frontend-contract-draft.md. */
+/** Раздел «Инфраструктура» (/admin/infra/*). Контракт — api/openapi.yaml (тег infra) в mrkriodev/zapusk, api/infra/routes.py. */
 
 export type InfraState = "ok" | "degraded" | "stale" | "down" | "planned_off" | "unknown";
 export type OverallStatus = "ok" | "degraded" | "down" | "unknown";
@@ -37,7 +37,7 @@ export const overallOf = (s: string | null | undefined) => OVERALL[(s ?? "unknow
 
 export const DOT: Record<Tone, string> = { success: "bg-success", warning: "bg-warning", danger: "bg-danger", neutral: "bg-subtle" };
 
-export type InfraAlert = { id: string; severity: "warning" | "critical"; rule: string; title: string; target?: string | null; since: string };
+export type InfraAlert = { id: string; severity: "warning" | "critical"; rule: string; title: string; message?: string | null; target?: string | null; since: string };
 
 export type InfraCheck = {
   id: string;
@@ -47,6 +47,7 @@ export type InfraCheck = {
   last_code: number | null;
   last_ms: number | null;
   last_at: string | null;
+  last_error?: string | null;
   p95_ms_24h: number | null;
   uptime_30d_pct: number | null;
   fails_in_row?: number;
@@ -54,6 +55,22 @@ export type InfraCheck = {
   tls_expires_at?: string | null;
   parts?: Record<string, string> | null;
 };
+
+export type InfraBackup = {
+  at: string | null;
+  name?: string | null;
+  size_bytes: number | null;
+  count?: number | null;
+  offsite: boolean;
+  offsite_at?: string | null;
+  qdrant_snapshot_at?: string | null;
+  restore_check_at?: string | null;
+  /** ok | stale | error (бэкенд); всё, кроме ok и stale, — авария. */
+  status: string;
+  error?: string | null;
+};
+
+export type InfraFeedItem = { kind: string; at: string; id: string; title: string; detail?: string | null; severity?: "warning" | "critical" | null };
 
 export type InfraSummary = {
   sites_up: number;
@@ -63,11 +80,12 @@ export type InfraSummary = {
   services_total: number;
   services_planned_off: number;
   services_down: number;
+  services_degraded?: number;
   http_5xx_share_24h: number | null;
   http_5xx_24h: number | null;
   http_requests_24h: number | null;
   http_5xx_warn_pct: number;
-  last_backup: { at: string; size_bytes: number | null; offsite: boolean; status: "ok" | "stale" | "failed" } | null;
+  last_backup: InfraBackup | null;
 };
 
 export type InfraOverview = {
@@ -75,8 +93,12 @@ export type InfraOverview = {
   status: OverallStatus;
   alerts: InfraAlert[];
   sla_30d: { id: string; label: string; uptime_pct: number | null }[];
-  summary: InfraSummary | null;
   checks: InfraCheck[];
+  /** full — superadmin и core_engineer, status — support (summary/hosts/feed = null). */
+  access?: "full" | "status";
+  summary: InfraSummary | null;
+  hosts?: InfraHost[] | null;
+  feed?: InfraFeedItem[] | null;
 };
 
 export type InfraHost = {
@@ -89,6 +111,9 @@ export type InfraHost = {
   mem_total_bytes: number | null;
   uptime_s: number | null;
   security_updates: number | null;
+  updates_pending?: number | null;
+  reboot_required?: boolean | null;
+  agent_version?: string | null;
   last_seen_at: string | null;
   state: InfraState;
   cpu_pct: number | null;
@@ -96,9 +121,10 @@ export type InfraHost = {
   mem_used_bytes: number | null;
   swap_used_bytes: number | null;
   swap_total_bytes: number | null;
-  disks: { mount: string; total_bytes: number; free_bytes: number }[];
+  disks: { mount: string; total_bytes: number; free_bytes: number; free_pct?: number | null }[];
   net_rx_bps: number | null;
   net_tx_bps: number | null;
+  docker_error?: string | null;
   thresholds: { cpu_warn_pct: number; cpu_crit_pct: number; mem_warn_pct: number; disk_free_warn_pct: number; disk_free_crit_pct: number; disk_free_crit_gb: number };
 };
 
@@ -106,18 +132,24 @@ export type InfraService = {
   id: string;
   name: string;
   kind: "container" | "systemd" | "static";
-  host_id: string;
+  host_id: string | null;
+  container?: string | null;
   port: number | null;
   note?: string | null;
   state: InfraState;
-  health: { kind: "http" | "tcp" | "sql" | "heartbeat" | "none"; target?: string | null; ok: boolean | null; latency_ms: number | null; heartbeat_age_s: number | null; message?: string | null } | null;
+  expected?: boolean;
+  planned_off?: boolean;
+  planned_off_note?: string | null;
+  health: { kind: "docker" | "http" | "tcp" | "sql" | "heartbeat" | "checks" | "none"; target?: string | null; ok: boolean | null; latency_ms: number | null; heartbeat_age_s: number | null; message?: string | null } | null;
   uptime_s: number | null;
+  started_at?: string | null;
   restarts_24h: number | null;
   cpu_pct: number | null;
   mem_bytes: number | null;
   mem_limit_bytes: number | null;
   version: string | null;
   image?: string | null;
+  updated_at?: string | null;
 };
 
 export type InfraSeries = { metric: string; range: InfraRange; unit: "pct" | "bytes" | "bps" | "load" | "ms"; step_s: number; points: [string, number | null][]; warn?: number | null; crit?: number | null };
@@ -216,3 +248,6 @@ export function useInfraStatus(enabled: boolean) {
   }, [enabled]);
   return enabled ? status : null;
 }
+
+/** Миллисекунды: до 10 мс — с десятыми, дальше целыми. */
+export const fmtMs = (v: number | null | undefined) => (v == null ? "—" : v < 10 ? nf1.format(v) : String(Math.round(v)));

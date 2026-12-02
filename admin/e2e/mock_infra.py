@@ -1,5 +1,6 @@
 """Мок раздела «Инфраструктура» (/admin/infra/*) для Playwright.
 
+Формат — контракт бэкенда (api/openapi.yaml, тег infra; dev-manager/drafts/infra/backend-contract.md).
 Данные похожи на настоящий сервер (хост backone, compose-проект rocket, 02.12.2026):
 12 vCPU, 24 ГБ ОЗУ без swap, диск / 50 ГБ, свободно ~7,4 ГБ (≈15 %);
 контейнеры rocket-api :8089, rocket-knowledge, rocket-knowledge-ingest, rocket-worker,
@@ -44,12 +45,13 @@ def hosts():
     return [{
         "id": "backone", "name": "backone", "roles": ["api", "воркеры", "БД", "Qdrant", "Ollama", "nginx"],
         "os": "Ubuntu 24.04.4 LTS", "kernel": "6.8.0-147-generic", "vcpu": 12, "mem_total_bytes": int(23.47 * GB),
-        "uptime_s": 37 * 86400 + 12 * 3600, "security_updates": 7, "last_seen_at": ago(seconds=12),
-        "state": "degraded" if sc != "ok" else "ok",
+        "uptime_s": 37 * 86400 + 12 * 3600, "security_updates": 7, "updates_pending": 49, "reboot_required": False,
+        "agent_version": "1.0.0", "last_seen_at": ago(seconds=12),
+        "state": "ok",
         "cpu_pct": 23.4 if sc != "down" else 91.2, "load": [1.48, 1.85, 1.62],
         "mem_used_bytes": int(3.94 * GB), "swap_used_bytes": 0, "swap_total_bytes": 0,
-        "disks": [{"mount": "/", "total_bytes": 50 * GB, "free_bytes": int(free)}],
-        "net_rx_bps": 2_100_000, "net_tx_bps": 6_400_000,
+        "disks": [{"mount": "/", "total_bytes": 50 * GB, "free_bytes": int(free), "free_pct": round(free / (50 * GB) * 100, 1)}],
+        "net_rx_bps": 2_100_000, "net_tx_bps": 6_400_000, "docker_error": None,
         "thresholds": THRESHOLDS,
     }]
 
@@ -61,7 +63,7 @@ def services():
          "health": {"kind": "http", "target": "/v1/health", "ok": True, "latency_ms": 18, "heartbeat_age_s": None}, "uptime_s": 600, "restarts_24h": 0,
          "cpu_pct": 7.1, "mem_bytes": 612 * MB, "mem_limit_bytes": None, "version": "t65@a1c3f20", "image": "rocket-api:t65-20261202"},
         {"id": "rocket-knowledge", "name": "rocket-knowledge", "kind": "container", "host_id": "backone", "port": 8090, "note": "поиск по ядру", "state": "ok",
-         "health": {"kind": "http", "target": "/health", "ok": True, "latency_ms": 41, "heartbeat_age_s": None}, "uptime_s": 21 * 86400, "restarts_24h": 0,
+         "health": {"kind": "docker", "target": "/health", "ok": True, "latency_ms": None, "heartbeat_age_s": None}, "uptime_s": 21 * 86400, "restarts_24h": 0,
          "cpu_pct": 3.2, "mem_bytes": int(1.2 * GB), "mem_limit_bytes": None, "version": "57816bd", "image": "57816bd2777a"},
         {"id": "rocket-knowledge-ingest", "name": "rocket-knowledge-ingest", "kind": "container", "host_id": "backone", "port": None, "note": "загрузка в ядро",
          "state": "degraded" if sc != "ok" else "ok",
@@ -76,12 +78,12 @@ def services():
          "health": {"kind": "heartbeat", "ok": True, "latency_ms": None, "heartbeat_age_s": 9}, "uptime_s": 2 * 86400 + 4 * 3600, "restarts_24h": 0,
          "cpu_pct": 0.4, "mem_bytes": 240 * MB, "mem_limit_bytes": 12 * GB, "version": "materials@5f2a9b3", "image": "rocket-worker:materials-20261130"},
         {"id": "factory-agent-worker", "name": "factory-agent-worker", "kind": "container", "host_id": "backone", "port": None, "note": "ядро фабриканта", "state": "planned_off",
-         "health": None, "uptime_s": None, "restarts_24h": None, "cpu_pct": None, "mem_bytes": None, "mem_limit_bytes": None, "version": None},
+         "planned_off": True, "planned_off_note": "работает в цикле rocket-knowledge-ingest", "health": None, "uptime_s": None, "restarts_24h": None, "cpu_pct": None, "mem_bytes": None, "mem_limit_bytes": None, "version": None},
         {"id": "rocket-qdrant", "name": "Qdrant", "kind": "container", "host_id": "backone", "port": 6333, "note": None, "state": "ok",
          "health": {"kind": "tcp", "ok": True, "latency_ms": 2, "heartbeat_age_s": None}, "uptime_s": 36 * 86400, "restarts_24h": 0,
          "cpu_pct": 2.0, "mem_bytes": int(1.6 * GB), "mem_limit_bytes": None, "version": "1.15.x", "image": "qdrant/qdrant:latest"},
         {"id": "postgresql", "name": "PostgreSQL", "kind": "systemd", "host_id": "backone", "port": 5432, "note": "16-main", "state": "ok",
-         "health": {"kind": "sql", "ok": True, "latency_ms": 1, "heartbeat_age_s": None}, "uptime_s": 37 * 86400, "restarts_24h": 0,
+         "health": {"kind": "tcp", "target": "127.0.0.1:5432", "ok": True, "latency_ms": 1.0, "heartbeat_age_s": None}, "uptime_s": 37 * 86400, "restarts_24h": 0,
          "cpu_pct": 1.0, "mem_bytes": 410 * MB, "mem_limit_bytes": None, "version": "16"},
         {"id": "ollama", "name": "Ollama", "kind": "systemd", "host_id": "backone", "port": 11434, "note": "qwen3:4b", "state": "ok",
          "health": {"kind": "http", "target": "/api/tags", "ok": True, "latency_ms": 6, "heartbeat_age_s": None}, "uptime_s": 37 * 86400, "restarts_24h": 0,
@@ -90,7 +92,7 @@ def services():
          "health": {"kind": "http", "target": "конфиг", "ok": True, "latency_ms": 3, "heartbeat_age_s": None}, "uptime_s": 9 * 86400, "restarts_24h": 0,
          "cpu_pct": 0.1, "mem_bytes": 38 * MB, "mem_limit_bytes": None, "version": "nginx:latest"},
         {"id": "frontend", "name": "Фронтенд · админка", "kind": "static", "host_id": "backone", "port": None, "note": "/usr/share/nginx", "state": "ok",
-         "health": {"kind": "http", "target": "HTTP 200", "ok": True, "latency_ms": 64, "heartbeat_age_s": None}, "uptime_s": 86400, "restarts_24h": 0,
+         "health": {"kind": "checks", "target": None, "ok": True, "latency_ms": None, "heartbeat_age_s": None}, "uptime_s": 86400, "restarts_24h": 0,
          "cpu_pct": None, "mem_bytes": None, "mem_limit_bytes": None, "version": "main@97e7072"},
     ]
     return items
@@ -100,12 +102,12 @@ def checks():
     sc = STATE["scenario"]
     api_down = sc == "down"
     return [
-        {"id": "site", "name": "zapusk.io", "url": "https://zapusk.io/", "state": "ok", "last_code": 200, "last_ms": 88, "last_at": ago(seconds=20),
+        {"id": "site", "name": "zapusk.io", "url": "https://zapusk.io/", "state": "ok", "last_code": 200, "last_ms": 88, "last_at": ago(seconds=20), "last_error": None,
          "p95_ms_24h": 312, "uptime_30d_pct": 99.92, "fails_in_row": 0, "tls_days_left": 61, "tls_expires_at": iso(now() + timedelta(days=61)), "parts": None},
-        {"id": "admin", "name": "admin.zapusk.io", "url": "https://admin.zapusk.io/", "state": "ok", "last_code": 200, "last_ms": 64, "last_at": ago(seconds=20),
+        {"id": "admin", "name": "admin.zapusk.io", "url": "https://admin.zapusk.io/", "state": "ok", "last_code": 200, "last_ms": 64, "last_at": ago(seconds=20), "last_error": None,
          "p95_ms_24h": 140, "uptime_30d_pct": 99.97, "fails_in_row": 0, "tls_days_left": 12 if sc != "ok" else 74, "tls_expires_at": iso(now() + timedelta(days=12 if sc != "ok" else 74)), "parts": None},
         {"id": "api", "name": "API /v1/health", "url": "https://zapusk.io/api/v1/health", "state": "down" if api_down else "ok",
-         "last_code": 503 if api_down else 200, "last_ms": 2140 if api_down else 41, "last_at": ago(seconds=20),
+         "last_code": 503 if api_down else 200, "last_ms": 2140 if api_down else 41, "last_at": ago(seconds=20), "last_error": "HTTP 503" if api_down else None,
          "p95_ms_24h": 120, "uptime_30d_pct": 99.90, "fails_in_row": 4 if api_down else 0, "tls_days_left": 61, "tls_expires_at": iso(now() + timedelta(days=61)),
          "parts": {"db": "ok", "ollama": "ok", "worker": "down" if api_down else "ok"}},
     ]
@@ -116,17 +118,18 @@ def overview(me):
     alerts = []
     if sc != "ok":
         alerts += [
-            {"id": "al-1", "severity": "warning", "rule": "disk_free", "title": "Диск backone /: свободно 7,4 ГБ (14,8 %)", "target": "backone:/", "since": ago(hours=6)},
+            {"id": "al-1", "severity": "warning", "rule": "disk_free", "title": "Диск backone /: свободно 7,4 ГБ (14,8 %)", "message": "порог 15 %", "target": "backone:/", "since": ago(hours=6)},
             {"id": "al-2", "severity": "warning", "rule": "heartbeat", "title": "rocket-knowledge-ingest: пульс 2 мин 34 с назад", "target": "rocket-knowledge-ingest", "since": ago(minutes=3)},
             {"id": "al-3", "severity": "warning", "rule": "tls", "title": "TLS admin.zapusk.io: 12 дн. до окончания", "target": "admin", "since": ago(hours=20)},
         ]
     if sc == "down":
-        alerts.insert(0, {"id": "al-4", "severity": "critical", "rule": "service_down", "title": "rocket-worker упал 13 мин назад", "target": "rocket-worker", "since": ago(minutes=13)})
+        alerts.insert(0, {"id": "al-4", "severity": "critical", "rule": "service_down", "title": "Сервис rocket-worker упал", "message": "exited, код выхода 137", "target": "rocket-worker", "since": ago(minutes=13)})
         alerts.insert(1, {"id": "al-5", "severity": "critical", "rule": "site_down", "title": "API /v1/health: 503, 4 проверки подряд", "target": "api", "since": ago(minutes=4)})
     svc = services()
     up = sum(1 for s in svc if s["state"] in ("ok", "degraded"))
     off = sum(1 for s in svc if s["state"] == "planned_off")
     down = sum(1 for s in svc if s["state"] == "down")
+    degr = sum(1 for s in svc if s["state"] == "degraded")
     ch = checks()
     data = {
         "generated_at": iso(now()),
@@ -135,18 +138,36 @@ def overview(me):
         "sla_30d": [{"id": c["id"], "label": {"site": "zapusk.io", "admin": "admin", "api": "API"}[c["id"]], "uptime_pct": c["uptime_30d_pct"]} for c in ch],
         "summary": {
             "sites_up": sum(1 for c in ch if c["state"] != "down"), "sites_total": len(ch), "sites_p95_ms": 312,
-            "services_up": up, "services_total": len(svc) - off, "services_planned_off": off, "services_down": down,
+            "services_up": up, "services_total": len(svc) - off, "services_planned_off": off, "services_down": down, "services_degraded": degr,
             "http_5xx_share_24h": 0.4, "http_5xx_24h": 142, "http_requests_24h": 35610, "http_5xx_warn_pct": 2,
-            "last_backup": {"at": ago(hours=1, minutes=12), "size_bytes": 878019, "offsite": False, "status": "ok"},
+            "last_backup": {"at": ago(hours=1, minutes=12), "name": "rocket_engine_20261202.sql.gz", "size_bytes": 878019, "count": 14, "offsite": False,
+                            "offsite_at": None, "qdrant_snapshot_at": None, "restore_check_at": None, "status": "ok", "error": None},
         },
         "checks": ch,
+        "hosts": hosts(),
+        "feed": feed(sc),
+        "access": "full",
     }
     if not FULL & set(me["roles"]):
-        data["summary"] = None
+        data.update({"summary": None, "hosts": None, "feed": None, "access": "status"})
     return data
 
 
-POINTS = {"1h": (120, 30), "24h": (288, 300), "7d": (336, 1800), "30d": (360, 7200)}
+def feed(sc):
+    items = [
+        {"kind": "deploy", "at": ago(hours=2, minutes=5), "id": "12", "title": "T65 fix/dialog-thrust-edits", "detail": "mrkriodev/zapusk@3030111", "severity": None},
+        {"kind": "incident_closed", "at": ago(hours=5), "id": "inc-2", "title": "CPU хоста backone > 85 %", "detail": "host_cpu", "severity": "warning"},
+        {"kind": "restart", "at": ago(minutes=57), "id": "rocket-knowledge-ingest", "title": "Перезапуск rocket-knowledge-ingest", "detail": None, "severity": "warning"},
+        {"kind": "deploy", "at": ago(days=1, hours=3), "id": "11", "title": "zapusk_kb в Лаборатории (PR #16)", "detail": "mrkriodev/zapusk_frontend@97e7072", "severity": None},
+    ]
+    if sc == "down":
+        items.insert(0, {"kind": "incident_opened", "at": ago(minutes=13), "id": "inc-3", "title": "Сервис rocket-worker упал", "detail": "service_down", "severity": "critical"})
+    if sc == "ok":
+        items = [i for i in items if i["kind"] != "restart"]
+    return sorted(items, key=lambda i: i["at"], reverse=True)
+
+
+POINTS = {"1h": (60, 60), "24h": (288, 300), "7d": (336, 1800), "30d": (360, 7200)}
 
 
 def series(kind, oid, metric, rng):
@@ -165,17 +186,22 @@ def series(kind, oid, metric, rng):
             if kind == "host" and n * 0.62 < i < n * 0.66:
                 v = 88 + rnd.random() * 6  # всплеск над порогом
             warn, crit = (85, 95) if kind == "host" else (None, None)
-        elif metric == "mem":
+        elif metric == "mem" and kind == "host":  # у хоста mem — занято, %
+            v = (3.6 + 0.4 * math.sin(ph) + rnd.random() * 0.1) / 23.47 * 100
+            warn = 90
+        elif metric in ("mem", "mem_bytes"):  # у сервиса mem — байты, crit — лимит контейнера
             unit = "bytes"
             v = (3.6 + 0.4 * math.sin(ph) + rnd.random() * 0.1) * GB if kind == "host" else (0.6 + 0.2 * math.sin(ph)) * GB
-            warn = 0.9 * 23.47 * GB if kind == "host" else None
+            crit = LIMITS.get(oid) if kind == "service" else None
+        elif metric == "latency":
+            unit = "ms"
+            v = 60 + 40 * max(0, math.sin(ph)) + rnd.random() * 30
         elif metric == "load":
             unit = "load"
             v = 1.2 + 0.9 * max(0, math.sin(ph)) + rnd.random() * 0.4
         elif metric.startswith("disk:"):
-            unit = "bytes"
-            v = (42.6 - 0.9 * (1 - i / n) + rnd.random() * 0.05) * GB
-            warn, crit = 50 * GB * 0.85, 50 * GB - 1.5 * GB
+            v = (16.6 + 1.8 * (1 - i / n) + rnd.random() * 0.1)  # свободно, %
+            warn, crit = 15, 5
         elif metric in ("net_rx", "net_tx"):
             unit = "bps"
             v = (2.0 + 1.6 * max(0, math.sin(ph)) + rnd.random()) * 1e6
@@ -184,7 +210,12 @@ def series(kind, oid, metric, rng):
         if n * 0.30 < i < n * 0.32:
             v = None  # агент не присылал снимков
         pts.append([iso(t), None if v is None else round(v, 2)])
-    return {"metric": metric, "range": rng, "unit": unit, "step_s": step, "points": pts, "warn": warn, "crit": crit}
+    key = {"host": "host_id", "service": "service_id", "check": "check_id"}[kind]
+    return {key: oid, "metric": metric, "range": rng, "unit": unit, "step_s": step, "points": pts, "warn": warn, "crit": crit}
+
+
+LIMITS = {"rocket-knowledge-ingest": 4 * GB, "rocket-worker": 4 * GB, "rocket-fem": 12 * GB}
+HOST_METRICS = {"cpu", "mem", "mem_bytes", "swap", "load", "net_rx", "net_tx"}
 
 
 def handle(path, method, q, me, ok, err):
@@ -192,7 +223,7 @@ def handle(path, method, q, me, ok, err):
         return None
     roles = set(me["roles"])
     if not roles & (FULL | {"support"}):
-        return err(403, "forbidden", "Недостаточно прав")
+        return err(403, "forbidden", "Нет доступа")
     if method != "GET":
         return err(405, "method_not_allowed", "Только чтение")
     if path == "/admin/infra/overview":
@@ -200,8 +231,11 @@ def handle(path, method, q, me, ok, err):
         return ok(overview(me))
     if path == "/admin/infra/checks":
         return ok({"items": checks()})
+    m = re.fullmatch(r"/admin/infra/checks/([^/]+)/series", path)
+    if m:
+        return ok(series("check", m.group(1), q.get("metric", ["latency"])[0], q.get("range", ["24h"])[0]))
     if not roles & FULL:
-        return err(403, "forbidden", "Недостаточно прав")
+        return err(403, "forbidden", "Нет доступа")
     if path == "/admin/infra/hosts":
         return ok({"items": hosts()})
     if path == "/admin/infra/services":
@@ -209,5 +243,9 @@ def handle(path, method, q, me, ok, err):
     m = re.fullmatch(r"/admin/infra/(hosts|services)/([^/]+)/series", path)
     if m:
         STATE["series_calls"] += 1
+        metric = q.get("metric", ["cpu"])[0]
+        allowed = HOST_METRICS if m.group(1) == "hosts" else {"cpu", "mem", "latency"}
+        if metric not in allowed and not (m.group(1) == "hosts" and metric.startswith("disk:")):
+            return err(422, "invalid_metric", "Неизвестная метрика")
         return ok(series("host" if m.group(1) == "hosts" else "service", m.group(2), q.get("metric", ["cpu"])[0], q.get("range", ["24h"])[0]))
     return err(404, "not_found", "Появится во второй выкатке")

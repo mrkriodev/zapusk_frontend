@@ -3,6 +3,7 @@ import { AlertOctagon, AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, H
 import { Badge, Card, Empty, td } from "../../components/ui";
 import { fmtDateTime } from "../../format";
 import {
+  fmtMs,
   diskTone, DOT, fmtAgo, fmtBps, fmtBytes, fmtGb, fmtLoad, fmtPct, fmtPct1, fmtUptime, overallOf, pctTone, stateOf,
   type InfraCheck, type InfraHost, type InfraOverview, type InfraRange, type InfraService,
 } from "../../infra";
@@ -48,7 +49,7 @@ export function StatusBanner({ data }: { data: InfraOverview }) {
           {data.alerts.map((a) => (
             <li key={a.id}>
               <span
-                title={`с ${fmtDateTime(a.since)}`}
+                title={`${a.message ? `${a.message} · ` : ""}с ${fmtDateTime(a.since)}`}
                 className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${a.severity === "critical" ? "bg-danger text-white" : "bg-card text-warning ring-1 ring-warning/30"}`}
               >
                 <span className="min-w-0 break-words">{a.title}</span>
@@ -79,12 +80,16 @@ export function HostCard({ host: h, range, tick, full = false }: { host: InfraHo
             обновлений безопасности: {h.security_updates}
           </Badge>
         )}
+        {h.reboot_required && <Badge tone="warning">нужна перезагрузка</Badge>}
       </div>
       <div className="mt-1 text-xs text-muted">{h.roles.join(" · ")}</div>
       <div className="mt-0.5 text-xs text-muted">
         {info}
         {h.last_seen_at && ` · снимок ${new Date(h.last_seen_at).toLocaleTimeString("ru-RU")}`}
+        {full && h.updates_pending != null && ` · обновлений всего ${h.updates_pending}`}
+        {full && h.agent_version && ` · infra-agent ${h.agent_version}`}
       </div>
+      {h.docker_error && <div className="mt-1 break-words text-xs text-danger">Docker: {h.docker_error}</div>}
 
       <div className={`mt-3 grid grid-cols-1 gap-4 ${full ? "md:grid-cols-2" : ""}`}>
         <div className="min-w-0 space-y-1.5">
@@ -98,7 +103,7 @@ export function HostCard({ host: h, range, tick, full = false }: { host: InfraHo
             pct={memPct}
             tone={pctTone(memPct, t.mem_warn_pct)}
           />
-          {full && <SeriesChart path={path} metric="mem" range={range} label={`${h.name}: память`} tick={tick} max={h.mem_total_bytes ?? undefined} />}
+          {full && <SeriesChart path={path} metric="mem_bytes" range={range} label={`${h.name}: память`} tick={tick} max={h.mem_total_bytes ?? undefined} />}
         </div>
         {full && (
           <div className="min-w-0 space-y-1.5">
@@ -111,7 +116,7 @@ export function HostCard({ host: h, range, tick, full = false }: { host: InfraHo
         )}
         {h.disks.map((d) => {
           const used = d.total_bytes ? ((d.total_bytes - d.free_bytes) / d.total_bytes) * 100 : null;
-          const freePct = d.total_bytes ? (d.free_bytes / d.total_bytes) * 100 : null;
+          const freePct = d.free_pct ?? (d.total_bytes ? (d.free_bytes / d.total_bytes) * 100 : null);
           return (
             <div key={d.mount} className="min-w-0 space-y-1.5">
               <Meter
@@ -120,7 +125,7 @@ export function HostCard({ host: h, range, tick, full = false }: { host: InfraHo
                 pct={used}
                 tone={diskTone(d, t)}
               />
-              {full && <SeriesChart path={path} metric={`disk:${d.mount}`} range={range} label={`${h.name}: диск ${d.mount}, занято`} tick={tick} max={d.total_bytes} />}
+              {full && <SeriesChart path={path} metric={`disk:${d.mount}`} range={range} label={`${h.name}: диск ${d.mount}, свободно`} tick={tick} max={100} />}
             </div>
           );
         })}
@@ -149,10 +154,18 @@ function healthText(s: InfraService): ReactNode {
     const tone = h.heartbeat_age_s == null ? "text-muted" : h.heartbeat_age_s > 600 ? "text-danger" : h.heartbeat_age_s > 120 ? "text-warning" : "text-ink";
     return <span className={tone}>пульс {fmtAgo(h.heartbeat_age_s)}</span>;
   }
+  if (h.kind === "docker") {
+    return (
+      <span className={h.ok === false ? "text-danger" : "text-ink"} title={h.message ?? undefined}>
+        healthcheck{h.target ? ` ${h.target}` : ""} · {h.ok === false ? (h.message ?? "не проходит") : h.ok ? "проходит" : "—"}
+      </span>
+    );
+  }
+  if (h.kind === "checks") return <span className={h.ok === false ? "text-danger" : "text-ink"}>внешние проверки · {h.ok === false ? (h.message ?? "не проходят") : h.ok ? "проходят" : "—"}</span>;
   const kind = h.kind === "tcp" ? "TCP" : h.kind === "sql" ? "SELECT 1" : (h.target ?? "HTTP");
   return (
     <span className={h.ok === false ? "text-danger" : "text-ink"} title={h.message ?? undefined}>
-      {kind} · {h.ok === false ? (h.message ?? "нет ответа") : h.latency_ms != null ? `${h.latency_ms} мс` : "—"}
+      {kind} · {h.ok === false ? (h.message ?? "нет ответа") : h.latency_ms != null ? `${fmtMs(h.latency_ms)} мс` : "—"}
     </span>
   );
 }
@@ -169,6 +182,7 @@ function ServiceName({ s }: { s: InfraService }) {
     <div className="min-w-0">
       <div className="break-words font-medium text-ink sm:whitespace-nowrap">{s.name}</div>
       <div className="text-xs text-muted">{[s.port ? `:${s.port}` : null, s.note, KIND[s.kind]].filter(Boolean).join(" · ")}</div>
+      {s.planned_off && s.planned_off_note && <div className="text-xs text-subtle">по плану: {s.planned_off_note}</div>}
     </div>
   );
 }
@@ -327,13 +341,14 @@ export function ChecksCard({ items }: { items: InfraCheck[] }) {
                     <td className={td}>
                       <StateBadge state={c.state} />
                       {!!c.fails_in_row && <div className="mt-1 text-xs text-danger">неудач подряд: {c.fails_in_row}</div>}
+                      {c.last_error && c.state !== "ok" && <div className="mt-0.5 max-w-[220px] break-words text-xs text-danger">{c.last_error}</div>}
                     </td>
                     <td className={`${td} tabular whitespace-nowrap ${codeTone(c)}`}>
                       {c.last_code ?? "нет ответа"}
-                      {c.last_ms != null && ` · ${c.last_ms} мс`}
+                      {c.last_ms != null && ` · ${fmtMs(c.last_ms)} мс`}
                       {c.last_at && <div className="text-xs text-muted">{new Date(c.last_at).toLocaleTimeString("ru-RU")}</div>}
                     </td>
-                    <td className={`${td} tabular`}>{c.p95_ms_24h != null ? `${c.p95_ms_24h} мс` : "—"}</td>
+                    <td className={`${td} tabular`}>{c.p95_ms_24h != null ? `${fmtMs(c.p95_ms_24h)} мс` : "—"}</td>
                     <td className={`${td} tabular`}>{c.uptime_30d_pct != null ? fmtPct(c.uptime_30d_pct, 2) : "—"}</td>
                     <td className={`${td} tabular whitespace-nowrap ${tlsTone(c.tls_days_left)}`} title={c.tls_expires_at ? `до ${fmtDateTime(c.tls_expires_at)}` : undefined}>
                       {c.tls_days_left != null ? `${c.tls_days_left} дн.` : "—"}
@@ -356,12 +371,13 @@ export function ChecksCard({ items }: { items: InfraCheck[] }) {
                   </span>
                 </div>
                 <Parts parts={c.parts} />
+                {c.last_error && c.state !== "ok" && <div className="mt-1 break-words text-xs text-danger">{c.last_error}</div>}
                 <div className="tabular mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-2">
                   <span className={codeTone(c)}>
                     {c.last_code ?? "нет ответа"}
-                    {c.last_ms != null && ` · ${c.last_ms} мс`}
+                    {c.last_ms != null && ` · ${fmtMs(c.last_ms)} мс`}
                   </span>
-                  <span>p95 {c.p95_ms_24h != null ? `${c.p95_ms_24h} мс` : "—"}</span>
+                  <span>p95 {c.p95_ms_24h != null ? `${fmtMs(c.p95_ms_24h)} мс` : "—"}</span>
                   <span>30 дн. {c.uptime_30d_pct != null ? fmtPct(c.uptime_30d_pct, 2) : "—"}</span>
                   <span className={tlsTone(c.tls_days_left)}>TLS {c.tls_days_left != null ? `${c.tls_days_left} дн.` : "—"}</span>
                 </div>
