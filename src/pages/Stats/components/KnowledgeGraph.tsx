@@ -16,6 +16,24 @@ function useSize<T extends HTMLElement>() {
 }
 
 type P = { x: number; y: number; r: number };
+
+/** Ширина подписи тем же шрифтом, что у страницы (canvas measureText); без canvas — оценка. */
+let measureCtx: CanvasRenderingContext2D | null | undefined;
+function textWidth(text: string, size: number, weight: number): number {
+  if (measureCtx === undefined) {
+    try {
+      measureCtx = document.createElement('canvas').getContext('2d');
+    } catch {
+      measureCtx = null;
+    }
+  }
+  if (measureCtx) {
+    const family = getComputedStyle(document.body).fontFamily || 'sans-serif';
+    measureCtx.font = `${weight} ${size}px ${family}`;
+    return measureCtx.measureText(text).width;
+  }
+  return [...text].reduce((s, ch) => s + (/[\u2e80-\u9fff\uff00-\uffef]/.test(ch) ? 1 : 0.6), 0) * size;
+}
 type Box = { x: number; y: number; w: number; h: number };
 
 /** Силовая раскладка Фрюхтермана–Рейнгольда без зависимостей: отталкивание, пружины по рёбрам, притяжение к центру, без наложений. Детерминированная. */
@@ -131,42 +149,73 @@ export default function KnowledgeGraph({
     ? data.edges.find((e) => (e.source === hover && e.target === selected) || (e.target === hover && e.source === selected))
     : undefined;
 
-  // Подписи: фокус — всегда; соседи и крупные узлы — если не накладываются. Пробуем справа, слева, сверху, снизу.
+  // Подписи без наложений. Порядок: выделенный узел, его соседи, затем крупные узлы.
+  // Подпись не ставится, если пересекает уже поставленную подпись или любой чужой узел
+  // (в том числе приглушённый); пробуем справа, слева, сверху, снизу. Выделенному узлу
+  // подпись нужна всегда — если места нет, ставим справа/слева, остальные его обходят.
   const fs = compact ? 10.5 : 12;
   const legendH = compact ? 50 : 42;
-  const placed: Box[] = [];
-  const labelAt = new Map<string, { x: number; y: number; anchor: 'start' | 'end' | 'middle' }>();
+  const labels: { id: string; lines: string[]; x: number; y: number; anchor: 'start' | 'end' | 'middle'; tone: 'focus' | 'near' | 'dim' | 'base' }[] = [];
   if (pos.length) {
+    const placed: Box[] = [];
     const want = data.nodes
       .map((n, i) => ({ n, i, pri: n.id === focus ? 3 : near?.has(n.id) ? 2 : topLabels.has(n.id) && (!focus || !compact) ? 1 : 0 }))
       .filter((d) => d.pri > 0)
       .sort((a, b) => b.pri - a.pri || b.n.fragments - a.n.fragments);
-    const hit = (b: Box) =>
-      b.x < 2 || b.x + b.w > w - 2 || b.y < 2 || b.y + b.h > h - legendH ||
-      placed.some((o) => b.x < o.x + o.w && b.x + b.w > o.x && b.y < o.y + o.h && b.y + b.h > o.y) ||
-      pos.some((q, j) => {
-        if (focus && data.nodes[j].id !== focus && !near?.has(data.nodes[j].id)) return false; // приглушённые узлы не мешают подписям
+    const PAD = 2;
+    // Число помех для рамки подписи: выход за поле/легенду, чужие подписи, чужие узлы.
+    const cost = (b: Box, own: number) =>
+      (b.x < 2 || b.x + b.w > w - 2 || b.y < 2 || b.y + b.h > h - legendH ? 100 : 0) +
+      placed.filter((o) => b.x < o.x + o.w + PAD && b.x + b.w + PAD > o.x && b.y < o.y + o.h + PAD && b.y + b.h + PAD > o.y).length * 10 +
+      pos.filter((q, j) => {
+        if (j === own) return false;
         const nx = Math.max(b.x, Math.min(q.x, b.x + b.w));
         const ny = Math.max(b.y, Math.min(q.y, b.y + b.h));
-        return (q.x - nx) ** 2 + (q.y - ny) ** 2 < (q.r + 1) ** 2;
-      });
+        return (q.x - nx) ** 2 + (q.y - ny) ** 2 < (q.r + 3) ** 2; // +3: кольцо выделения и «редкого»
+      }).length;
     for (const d of want) {
       const p = pos[d.i];
-      const label = shortName(d.n, lang);
-      // CJK-иероглиф примерно вдвое шире латинской буквы
-      const tw = [...label].reduce((s, ch) => s + (/[\u2e80-\u9fff\uff00-\uffef]/.test(ch) ? 1 : 0.6), 0) * fs + 6;
-      const th = fs + 3;
-      const opts: [number, number, 'start' | 'end' | 'middle', Box][] = [
-        [p.r + 4, 4, 'start', { x: p.x + p.r + 3, y: p.y - th / 2, w: tw, h: th }],
-        [-(p.r + 4), 4, 'end', { x: p.x - p.r - 3 - tw, y: p.y - th / 2, w: tw, h: th }],
-        [0, -(p.r + 5), 'middle', { x: p.x - tw / 2, y: p.y - p.r - 4 - th, w: tw, h: th }],
-        [0, p.r + fs + 3, 'middle', { x: p.x - tw / 2, y: p.y + p.r + 3, w: tw, h: th }],
-      ];
-      const ok = opts.find((o) => !hit(o[3])) ?? (d.pri >= 3 ? opts[p.x > w * 0.7 ? 1 : 0] : undefined);
-      if (ok) {
-        placed.push(ok[3]);
-        labelAt.set(d.n.id, { x: ok[0], y: ok[1], anchor: ok[2] });
+      const text = shortName(d.n, lang);
+      const weight = d.pri >= 3 ? 600 : 450;
+      const lh = fs * 1.15;
+      const variant = (lines: string[]) => {
+        const tw = Math.max(...lines.map((t) => textWidth(t, fs, weight))) + 4;
+        const th = lh * (lines.length - 1) + fs * 1.25 + 4;
+        const k = (lines.length - 1) * lh; // высота между первой и последней строкой
+        const opts: [number, number, 'start' | 'end' | 'middle', Box][] = [];
+        // рамка по фактическим границам текста: от верха прописных до низа выносных элементов
+        const add = (dx: number, base: number, anchor: 'start' | 'end' | 'middle') => {
+          const x0 = anchor === 'start' ? dx - 2 : anchor === 'end' ? dx - tw + 2 : dx - tw / 2;
+          opts.push([dx, base, anchor, { x: p.x + x0, y: p.y + base - fs * 0.95 - 2, w: tw, h: th }]);
+        };
+        // справа и слева — по центру и со сдвигом вверх/вниз
+        for (const dy of [0, -th * 0.8, th * 0.8]) {
+          add(p.r + 5, dy - k / 2 + fs * 0.36, 'start');
+          add(-(p.r + 5), dy - k / 2 + fs * 0.36, 'end');
+        }
+        // сверху и снизу — по центру, со сдвигом вбок и (запасной ряд) чуть дальше от узла
+        for (const lift of [0, th * 0.9]) {
+          for (const sx of [0, -tw / 3, tw / 3]) {
+            add(sx, -(p.r + 4) - fs * 0.3 - k - lift, 'middle');
+            add(sx, p.r + 4 + fs * 0.95 + lift, 'middle');
+          }
+        }
+        return opts.map((o) => ({ o, c: cost(o[3], d.i), lines })).reduce((m, x) => (x.c < m.c ? x : m));
+      };
+      let best = variant([text]);
+      // выделенному узлу подпись нужна всегда: если в одну строку не помещается — пробуем две
+      if (best.c > 0 && d.pri >= 3) {
+        const words = text.split(' ');
+        for (let cut = 1; cut < words.length; cut++) {
+          const v = variant([words.slice(0, cut).join(' '), words.slice(cut).join(' ')]);
+          if (v.c < best.c) best = v;
+        }
       }
+      const ok = best.c === 0 || d.pri >= 3 ? best.o : undefined;
+      if (!ok) continue;
+      placed.push(ok[3]);
+      const tone = d.pri >= 3 ? 'focus' : d.pri === 2 ? 'near' : focus ? 'dim' : 'base';
+      labels.push({ id: d.n.id, lines: best.lines, x: p.x + ok[0], y: p.y + ok[1], anchor: ok[2], tone });
     }
   }
 
@@ -197,7 +246,6 @@ export default function KnowledgeGraph({
               const p = pos[i];
               const isF = n.id === focus;
               const dim = focus && !isF && !near?.has(n.id);
-              const lab = labelAt.get(n.id);
               return (
                 <g
                   key={n.id}
@@ -213,25 +261,37 @@ export default function KnowledgeGraph({
                   {n.id === selected && <circle r={p.r + 4} fill="none" stroke="var(--color-accent)" strokeWidth={2} />}
                   <circle r={p.r} fill={TYPE_COLOR[n.type]} stroke="var(--color-panel)" strokeWidth={1.5} />
                   {n.rare && <circle r={p.r + 2.5} fill="none" stroke={TYPE_COLOR[n.type]} strokeWidth={1.2} strokeDasharray="2 2" />}
-                  {lab && (
-                    <text
-                      x={lab.x}
-                      y={lab.y}
-                      textAnchor={lab.anchor}
-                      fontSize={fs}
-                      fontWeight={isF ? 600 : 450}
-                      fill={isF ? 'var(--color-ink)' : 'var(--color-ink-2)'}
-                      paintOrder="stroke"
-                      stroke="var(--color-panel)"
-                      strokeWidth={3.5}
-                      strokeLinejoin="round"
-                    >
-                      {shortName(n, lang)}
-                    </text>
-                  )}
                 </g>
               );
             })}
+          </g>
+          {/* Подписи — отдельным слоем поверх узлов и линий, без прозрачности группы: обводка цветом
+              фона отделяет текст от линий; приглушённые — цвет muted (контраст ≥ 4,5:1 в обеих темах) */}
+          <g pointerEvents="none">
+            {labels.map((l) => (
+              <text
+                key={l.id}
+                data-label={l.id}
+                x={l.x}
+                y={l.y}
+                textAnchor={l.anchor}
+                fontSize={fs}
+                fontWeight={l.tone === 'focus' ? 600 : 450}
+                fill={l.tone === 'focus' ? 'var(--color-ink)' : l.tone === 'dim' ? 'var(--color-muted)' : 'var(--color-ink-2)'}
+                paintOrder="stroke"
+                stroke="var(--color-panel)"
+                strokeWidth={4}
+                strokeLinejoin="round"
+              >
+                {l.lines.length === 1
+                  ? l.lines[0]
+                  : l.lines.map((t, k) => (
+                      <tspan key={k} x={l.x} dy={k ? fs * 1.15 : 0}>
+                        {t}
+                      </tspan>
+                    ))}
+              </text>
+            ))}
           </g>
         </svg>
       )}
