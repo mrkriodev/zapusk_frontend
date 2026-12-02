@@ -138,7 +138,8 @@ export function buildSpecView({ product, engine, draft, generation, launchedRevi
     return field && !missing.has(key) && present(fieldValue(params, key, alternatives && engineKeys.has(key)));
   }).length;
 
-  const lastLaunch = generation?.active_draft_revision ?? launchedRevision ?? null;
+  // Серверная ревизия последнего запуска переживает перезагрузку; локальная — запасной вариант для старого бэкенда.
+  const lastLaunch = generation?.active_draft_revision ?? generation?.launched_draft_revision ?? launchedRevision ?? null;
   let status: SpecStatus;
   if (lastLaunch != null && lastLaunch === draft.revision) {
     status = { kind: 'confirmed', revision: draft.revision };
