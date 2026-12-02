@@ -6,7 +6,7 @@ import Layout from '../../components/Layout';
 import KnowledgeChat from './KnowledgeChat';
 import { getLocale, t } from '../../i18n/i18n';
 import { useGetKnowledgeStatsQuery, type KnowledgeSeriesPoint, type KnowledgeStats } from '../../api/repository/KnowledgeApi';
-import GrowthChart from './components/GrowthChart';
+import GrowthChart, { type GrowthMarker } from './components/GrowthChart';
 
 const COLLECTION_NAME: Record<string, string> = {
   general: 'Общая инженерия',
@@ -104,6 +104,7 @@ const fmtRange = (from: string, to: string) => {
   const a = new Date(`${from}T00:00:00Z`);
   return from === to ? f.format(a) : f.formatRange(a, new Date(`${to}T00:00:00Z`));
 };
+const fmtDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString(getLocale(), { day: 'numeric', month: 'long', timeZone: 'UTC' });
 const fmtQ = (v: number) => v.toLocaleString(getLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmtCompact = (v: number) => (Math.abs(v) >= 10000 ? new Intl.NumberFormat(getLocale(), { notation: 'compact', maximumFractionDigits: 1 }).format(v) : Math.round(v).toLocaleString(getLocale()));
 
@@ -197,6 +198,20 @@ function CoreGrowth({ stats, unavailable }: { stats: KnowledgeStats | undefined;
   const measured = (p: KnowledgeSeriesPoint) => (p.quality_measured ?? p.hit_at_k != null) && p.hit_at_k != null;
   const noSnap = series.filter((p) => !hasSnap(p)).length;
   const noEval = series.filter((p) => !measured(p)).length;
+  // Смена контрольного набора: метка на первом замере новой версии
+  const markers: GrowthMarker[] = [];
+  let prevVersion: string | null = null;
+  for (const p of series) {
+    if (!measured(p) || !p.dataset_version) continue;
+    if (prevVersion && p.dataset_version !== prevVersion) {
+      markers.push({
+        day: p.day,
+        label: p.queries ? t('новый контрольный набор ({n} вопросов)', { n: p.queries }) : t('новый контрольный набор'),
+        hint: t('С {date} качество меряется на другом наборе вопросов: значения до и после несопоставимы. Изменение hit@k — из-за смены набора, а не поиска.', { date: fmtDay(p.day) }),
+      });
+    }
+    prevVersion = p.dataset_version;
+  }
   return (
     <section className="mt-12" aria-labelledby="core-growth">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -235,7 +250,7 @@ function CoreGrowth({ stats, unavailable }: { stats: KnowledgeStats | undefined;
               <PeriodNote series={series} missing={noEval} missingLabel="дней без замера: {n}" />
               <div className="mt-3">
                 {series.some(measured) ? (
-                  <GrowthChart label={t('Качество поиска по дням')} data={series.map((p) => ({ day: p.day, value: measured(p) ? p.hit_at_k : null }))} format={fmtQ} color="var(--color-success)" />
+                  <GrowthChart label={t('Качество поиска по дням')} data={series.map((p) => ({ day: p.day, value: measured(p) ? p.hit_at_k : null, group: p.dataset_version ?? null }))} format={fmtQ} color="var(--color-success)" markers={markers} />
                 ) : (
                   <p className="py-10 text-center text-sm text-muted">{t('Оценок качества ещё не было')}</p>
                 )}

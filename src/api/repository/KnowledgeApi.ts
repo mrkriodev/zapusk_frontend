@@ -13,6 +13,10 @@ export type KnowledgeSeriesPoint = {
   snapshot?: boolean;
   /** В этот день был прогон контрольного набора; иначе hit_at_k/mrr = null, а не копия прошлого */
   quality_measured?: boolean;
+  /** Версия контрольного набора замера этого дня; на смене версии значения несопоставимы */
+  dataset_version?: string | null;
+  /** Вопросов в наборе замера этого дня */
+  queries?: number | null;
 };
 
 export type KnowledgeStats = {
@@ -36,6 +40,8 @@ export type KnowledgeStats = {
     measured_at: string | null;
     /** Вопросов в контрольном наборе */
     queries?: number | null;
+    /** Версия контрольного набора последнего замера */
+    dataset_version?: string | null;
     series: KnowledgeSeriesPoint[];
   } | null;
   status: "ok" | "degraded" | "unavailable";

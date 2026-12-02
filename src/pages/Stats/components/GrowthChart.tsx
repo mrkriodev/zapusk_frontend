@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { getLocale, t } from '../../../i18n/i18n';
 
-export type GrowthPoint = { day: string; value: number | null };
+/** group — серия значений (например, версия контрольного набора): на смене группы линия рвётся */
+export type GrowthPoint = { day: string; value: number | null; group?: string | null };
+/** Вертикальная метка на дне: подпись над графиком и пояснение при наведении/фокусе */
+export type GrowthMarker = { day: string; label: string; hint: string };
 
 const DAY_MS = 86_400_000;
 
@@ -33,29 +36,35 @@ export default function GrowthChart({
   format,
   color = 'var(--color-accent)',
   height = 180,
+  markers = [],
 }: {
   data: GrowthPoint[];
   label: string;
   format: (v: number) => string;
   color?: string;
   height?: number;
+  markers?: GrowthMarker[];
 }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
+  const [markHover, setMarkHover] = useState<string | null>(null);
 
   // Календарь от первого до последнего дня: пропущенные даты — null
-  const byDay = new Map(data.map((d) => [d.day, d.value]));
+  const byDay = new Map(data.map((d) => [d.day, d]));
   const first = data.length ? Math.min(...data.map((d) => dayMs(d.day))) : 0;
   const last = data.length ? Math.max(...data.map((d) => dayMs(d.day))) : 0;
   const days: GrowthPoint[] = [];
   for (let ms = first; data.length && ms <= last; ms += DAY_MS) {
     const day = isoDay(ms);
-    days.push({ day, value: byDay.get(day) ?? null });
+    const p = byDay.get(day);
+    days.push({ day, value: p?.value ?? null, group: p?.group ?? null });
   }
 
   const vals = days.map((d) => d.value).filter((v): v is number => v != null);
   const padR = 12;
-  const padT = 10;
+  const marks = markers.filter((m) => data.length && dayMs(m.day) >= first && dayMs(m.day) <= last);
+  // Над метками — полоса для подписей, чтобы они не ложились на линию
+  const padT = marks.length ? 30 : 10;
   const padB = 26;
   const w = Math.max(width, 200);
   const innerH = height - padT - padB;
@@ -85,14 +94,21 @@ export default function GrowthChart({
   const dots: number[] = [];
   let cur = '';
   let len = 0;
+  let group: string | null | undefined;
+  const close = (i: number) => {
+    if (len === 1) dots.push(i - 1);
+    if (cur) segs.push(cur);
+    cur = '';
+    len = 0;
+  };
   days.forEach((d, i) => {
     if (d.value == null) {
-      if (len === 1) dots.push(i - 1);
-      if (cur) segs.push(cur);
-      cur = '';
-      len = 0;
+      close(i);
       return;
     }
+    // Смена группы (набора) — значения несопоставимы, линию не соединяем
+    if (len && d.group != null && group != null && d.group !== group) close(i);
+    if (d.group != null) group = d.group;
     cur += `${cur ? 'L' : 'M'}${x(i).toFixed(1)},${y(d.value).toFixed(1)}`;
     len += 1;
   });
@@ -102,6 +118,7 @@ export default function GrowthChart({
 
   const labelEvery = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(innerW / 64))));
   const h = hover != null ? days[hover] : null;
+  const dayIndex = (day: string) => Math.round((dayMs(day) - first) / DAY_MS);
 
   return (
     <div ref={ref} className="relative w-full">
@@ -136,6 +153,9 @@ export default function GrowthChart({
               ) : null
             ) : null,
           )}
+          {marks.map((m) => (
+            <line key={m.day} x1={x(dayIndex(m.day))} x2={x(dayIndex(m.day))} y1={padT - 6} y2={padT + innerH} stroke="var(--color-warning, #c77700)" strokeDasharray="2 3" />
+          ))}
           {segs.map((p) => (
             <path key={p} d={p} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
           ))}
@@ -150,7 +170,41 @@ export default function GrowthChart({
           )}
         </svg>
       )}
-      {h && hover != null && (
+      {width > 0 &&
+        marks.map((m) => {
+          const mx = x(dayIndex(m.day));
+          const right = mx > w / 2;
+          return (
+            <span
+              key={m.day}
+              tabIndex={0}
+              role="note"
+              aria-label={`${m.label}. ${m.hint}`}
+              title={m.hint}
+              onMouseEnter={() => setMarkHover(m.day)}
+              onMouseLeave={() => setMarkHover(null)}
+              onFocus={() => setMarkHover(m.day)}
+              onBlur={() => setMarkHover(null)}
+              className="absolute top-0 cursor-help whitespace-nowrap rounded bg-card px-1.5 py-0.5 text-[11px] leading-4 text-ink ring-1 ring-line outline-none focus-visible:ring-accent"
+              style={right ? { right: Math.max(0, w - mx - 1) } : { left: Math.max(0, mx - 1) }}
+            >
+              {m.label}
+            </span>
+          );
+        })}
+      {marks.map((m) =>
+        markHover === m.day ? (
+          <div
+            key={m.day}
+            role="tooltip"
+            className="pointer-events-none absolute top-6 z-10 w-60 rounded-lg bg-card px-2.5 py-1.5 text-xs leading-snug text-ink shadow-[0_6px_20px_rgb(0_0_0/0.12)] ring-1 ring-line"
+            style={{ left: Math.min(Math.max(0, x(dayIndex(m.day)) - 120), Math.max(0, w - 240)) }}
+          >
+            {m.hint}
+          </div>
+        ) : null,
+      )}
+      {h && hover != null && !markHover && (
         <div
           className="pointer-events-none absolute top-0 rounded-lg bg-card px-2.5 py-1.5 text-xs shadow-[0_6px_20px_rgb(0_0_0/0.12)] ring-1 ring-line"
           style={{ left: Math.min(Math.max(0, x(hover) - 60), w - 130) }}

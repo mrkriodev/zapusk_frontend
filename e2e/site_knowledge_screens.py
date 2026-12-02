@@ -5,6 +5,7 @@
     python3 e2e/site_knowledge_screens.py [OUT_DIR] [BASE]
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -194,6 +195,26 @@ with sync_playwright() as p:
     expect(dg.get_by_text("Оценок качества ещё не было")).to_be_visible()
     shot(dg, "s08_statistics_degraded", full=False)
 
-    all_errors = errors + errors_d + e2 + e2d + e3 + e4 + e5 + e6 + e7
+    # ── смена контрольного набора: линия рвётся, метка с пояснением ───────────
+    mock.knowledge_stats = knowledge_stats(switch_at=80)
+    sw, e8 = new_page(browser, mock)
+    sw.goto(BASE + "/statistics")
+    mark = sw.get_by_role("note", name=re.compile(r"новый контрольный набор \(90 вопросов\)"))
+    expect(mark).to_be_visible(timeout=15000)
+    expect(sw.get_by_text("Как считается: контрольный набор из 90 вопросов", exact=False)).to_be_visible()
+    # в старых днях — 16 вопросов, линия качества из двух кусков на смене набора
+    assert sw.locator("svg[aria-label='Качество поиска по дням'] path").count() >= 3
+    no_clip(sw)
+    sw.locator("#core-growth").scroll_into_view_if_needed()
+    sw.evaluate("window.scrollBy(0, -40)")
+    mark.hover()
+    expect(sw.get_by_role("tooltip")).to_contain_text("из-за смены набора, а не поиска")
+    shot(sw, "s09_statistics_dataset_switch", full=False)
+    # вне метки при наведении на старый день — обычная подсказка значения
+    mock.knowledge_stats = knowledge_stats()
+    sw.reload()
+    expect(sw.get_by_role("note", name=re.compile("новый контрольный набор"))).to_have_count(0)
+
+    all_errors = errors + errors_d + e2 + e2d + e3 + e4 + e5 + e6 + e7 + e8
     assert not all_errors, all_errors
     print("OK")
