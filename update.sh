@@ -15,6 +15,9 @@ trap 'error_handler $LINENO' ERR
 BRANCH="${BRANCH:-main}"
 SITE_NAME="${SITE_NAME:-zapusk.io}"
 VITE_API_URL="${VITE_API_URL:-https://${SITE_NAME}/api}"
+if [[ "$SITE_NAME" != "test.zapusk.io" ]]; then
+    VITE_ENABLE_KOMPAS_LAB=0
+fi
 # Владелец файлов: явный DEPLOY_USER, иначе кто запустил скрипт (напр. SSH_USERNAME из Actions)
 DEPLOY_USER="${DEPLOY_USER:-$(id -un)}"
 
@@ -36,6 +39,7 @@ rm -rf html/*
 
 echo "Запускаем контейнеры в фоне..."
 export VITE_API_URL
+export VITE_ENABLE_KOMPAS_LAB
 docker compose up -d --build
 
 echo "Копируем статику из контейнера от пользователя $(id -un)..."

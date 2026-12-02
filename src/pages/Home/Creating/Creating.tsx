@@ -1,7 +1,7 @@
 import { Plus } from "lucide-react";
 import Layout from "../../../components/Layout";
 import { useLocation, useNavigate } from "react-router-dom";
-import { useCallback, useEffect, useLayoutEffect, useState, useRef, useMemo } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState, useRef, useMemo } from "react";
 import { useDispatch } from "react-redux";
 import type { CadVersionModel, Chat } from "../../../types/UITypes/creatingTypes";
 import type { Message } from "../../../types/apiTypes/MessageTypes";
@@ -48,7 +48,9 @@ import { cadKey, isCadState, mergeCadVersions } from "./components/cad/cadPresen
 import type { CadPresentation } from "./components/cad/cadPresentation";
 import { t } from "../../../i18n/i18n";
 import LazyStlViewer from "../../../viewer/LazyStlViewer";
-
+const LocalDocumentReader = import.meta.env.VITE_ENABLE_KOMPAS_LAB === "1"
+  ? lazy(() => import("./components/local-docs/LocalDocumentReader"))
+  : null;
 
 export default function Creating() {
   const dispatch = useDispatch<AppDispatch>();
@@ -482,6 +484,8 @@ export default function Creating() {
 
   const activeChatTitle = chats.find((chat) => chat.id === activeChat)?.title;
   const centered = "px-[max(1rem,calc((100%_-_760px)/2))]";
+  const showLocalReader = Boolean(LocalDocumentReader && window.location.hostname === "test.zapusk.io");
+  const modelActions = activeChat && currentCad ? <ModelActions /> : undefined;
 
   const chatsSection = (
     <ul className="space-y-0.5">
@@ -503,12 +507,18 @@ export default function Creating() {
   return (
     <Layout
       title={activeChatTitle || t("Лаборатория")}
-      actions={activeChat && currentCad ? <ModelActions /> : undefined}
+      actions={showLocalReader ? (
+        <>
+          {LocalDocumentReader && <Suspense fallback={null}><LocalDocumentReader /></Suspense>}
+          {modelActions && <div className="hidden lg:block">{modelActions}</div>}
+        </>
+      ) : modelActions}
       onNewChat={() => setIsModalCreate(true)}
       chatsSection={chatsSection}
       mobileOpen={isSidebarOpen}
       onMobileOpenChange={setIsSidebarOpen}
     >
+      {showLocalReader && modelActions && <div className={`shrink-0 pb-2 lg:hidden ${centered}`}>{modelActions}</div>}
       {showEmptyChatsState ? (
         <div className="flex flex-1 flex-col items-center justify-center px-6 pb-24 text-center">
           <h1 className="text-3xl font-medium tracking-tight text-ink sm:text-[44px] sm:leading-[1.15]">{t("Дизайн аэрокосмических деталей")}</h1>
