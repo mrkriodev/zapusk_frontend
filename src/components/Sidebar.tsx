@@ -116,6 +116,9 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
             <span className="block truncate text-xs text-muted">{user?.email ?? t("Объекты и аккаунт")}</span>
           </span>
         </NavLink>
+        <Link to="/legal" onClick={onNavigate} className="mt-1 block px-2 text-[12px] text-muted transition-colors hover:text-ink-2">
+          {t("Документы")}
+        </Link>
       </div>
     </div>
   );

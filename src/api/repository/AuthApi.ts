@@ -2,11 +2,15 @@ import { baseApi } from "../baseApi";
 import type { AccountUser } from "../../auth/authStore";
 
 // Регистрация и вход по почте и паролю (backend: /auth/*, /users/me).
+/** Какие редакции документов принял пользователь при регистрации (см. src/constants/legal.ts) */
+export type LegalAcceptance = { terms_version: string; pdn_consent_version: string };
+export type RegisterRequest = { email: string; password: string; name?: string; legal_acceptance?: LegalAcceptance };
+
 export type AuthResponse = { token: string; expires_at: string; user: AccountUser; claimed_conversations: number };
 
 export const authApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    register: builder.mutation<AuthResponse, { email: string; password: string; name?: string }>({
+    register: builder.mutation<AuthResponse, RegisterRequest>({
       query: (body) => ({ url: "/auth/register", method: "POST", body }),
     }),
     login: builder.mutation<AuthResponse, { email: string; password: string }>({

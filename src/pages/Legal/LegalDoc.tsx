@@ -1,0 +1,55 @@
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
+import Layout from "../../components/Layout";
+import { t } from "../../i18n/i18n";
+import { LEGAL_DOCS } from "../../constants/legal";
+import RussianOnlyNote from "./RussianOnlyNote";
+
+type State = { slug: string; status: "ok" | "error"; html: string };
+
+export default function LegalDoc() {
+  const { doc: slug = "" } = useParams();
+  const doc = LEGAL_DOCS.find((d) => d.slug === slug);
+  const [loaded, setLoaded] = useState<State | null>(null);
+
+  useEffect(() => {
+    if (!doc) return;
+    let cancelled = false;
+    fetch(`/legal-docs/${doc.slug}.html`)
+      .then(async (res) => {
+        const html = await res.text();
+        // Если файла нет, сервер отдаёт index.html приложения — это ошибка, а не документ
+        if (!res.ok || /<!doctype html|<html[\s>]/i.test(html.slice(0, 500))) throw new Error("not found");
+        if (!cancelled) setLoaded({ slug: doc.slug, status: "ok", html });
+      })
+      .catch(() => { if (!cancelled) setLoaded({ slug: doc.slug, status: "error", html: "" }); });
+    return () => { cancelled = true; };
+  }, [doc]);
+
+  const state = loaded && loaded.slug === slug ? loaded : null;
+
+  return (
+    <Layout title={doc ? t(doc.title) : t("Документы")}>
+      <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-6">
+        <div className="mx-auto max-w-3xl pt-6 sm:pt-8">
+          <Link to="/legal" className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink">
+            <ArrowLeft className="h-4 w-4" strokeWidth={1.7} />
+            {t("Все документы")}
+          </Link>
+          <RussianOnlyNote className="mt-4" />
+          {!doc ? (
+            <p className="mt-6 text-[15px] text-muted">{t("Такого документа нет.")}</p>
+          ) : !state ? (
+            <p className="mt-6 text-[15px] text-muted">{t("Загрузка…")}</p>
+          ) : state.status === "error" ? (
+            <p role="alert" className="mt-6 text-[15px] text-danger">{t("Не удалось загрузить документ. Попробуйте обновить страницу.")}</p>
+          ) : (
+            // HTML собран из DOCX нашим скриптом scripts/build-legal.sh и лежит в public/legal-docs — источник доверенный
+            <article lang="ru" className="legal-doc mt-6 rounded-2xl bg-card p-5 ring-1 ring-line/70 sm:p-8" dangerouslySetInnerHTML={{ __html: state.html }} />
+          )}
+        </div>
+      </main>
+    </Layout>
+  );
+}

@@ -1,4 +1,5 @@
 import { brandName, t } from "../i18n/i18n";
+import { LEGAL_DOCS, legalPath } from "../constants/legal";
 
 export default function Footer(){
 
@@ -36,21 +37,18 @@ export default function Footer(){
               </div>
 
               <div>
-                <h4 className="text-white font-semibold mb-4">{t("Ресурсы")}</h4>
+                <h4 className="text-white font-semibold mb-4">{t("Документы")}</h4>
                 <ul className="space-y-2">
+                  {LEGAL_DOCS.map((doc) => (
+                    <li key={doc.slug}>
+                      <a href={legalPath(doc.slug)} className="text-blue-300 hover:text-blue-200 text-sm transition-colors">
+                        {t(doc.title)}
+                      </a>
+                    </li>
+                  ))}
                   <li>
-                    <a href="#" className="text-blue-300 hover:text-blue-200 text-sm transition-colors">
-                      {t("Документация")}
-                    </a>
-                  </li>
-                  <li>
-                    <a href="#" className="text-blue-300 hover:text-blue-200 text-sm transition-colors">
-                      {t("Примеры")}
-                    </a>
-                  </li>
-                  <li>
-                    <a href="#" className="text-blue-300 hover:text-blue-200 text-sm transition-colors">
-                      {t("Поддержка")}
+                    <a href="/legal" className="text-blue-300 hover:text-blue-200 text-sm transition-colors">
+                      {t("Все документы")}
                     </a>
                   </li>
                 </ul>
