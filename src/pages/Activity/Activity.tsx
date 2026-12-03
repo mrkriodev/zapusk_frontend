@@ -77,7 +77,7 @@ function GuestState() {
       <p className="mt-4 text-lg font-medium text-ink">{t("Войдите, чтобы увидеть историю активности")}</p>
       <p className="mt-1 max-w-md text-sm text-muted">{t("Здесь собраны ваши объекты и версии моделей, заявки в Моделплейс, запросы на покупку, идеи и заявки фабриканта.")}</p>
       <div className="mt-4 flex flex-wrap justify-center gap-2">
-        <button type="button" onClick={() => authStore.openDialog("login")} className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-hover">
+        <button type="button" onClick={() => authStore.openDialog("login")} className="inline-flex items-center gap-1.5 rounded-full bg-accent-strong px-4 py-2 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active">
           <LogIn className="h-4 w-4" strokeWidth={1.8} />
           {t("Войти")}
         </button>
@@ -191,7 +191,7 @@ export default function Activity() {
                   const active = filter === kind;
                   return (
                     <button key={kind} type="button" aria-pressed={active} onClick={() => { setFilter(kind); setShown(PAGE); }}
-                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${active ? "bg-accent text-white" : "bg-panel text-ink-2 ring-1 ring-line/70 hover:bg-panel-2"}`}>
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${active ? "bg-accent-strong text-white" : "bg-panel text-ink-2 ring-1 ring-line/70 hover:bg-panel-2"}`}>
                       {t(label)}
                       <span className={active ? "text-white/80" : "text-muted"}>{n}</span>
                     </button>
@@ -206,7 +206,7 @@ export default function Activity() {
                   <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-panel-2 text-ink-2"><History className="h-6 w-6" strokeWidth={1.6} /></span>
                   <p className="mt-4 text-lg font-medium text-ink">{filter === "all" ? t("Событий пока нет") : t("Событий этого типа пока нет")}</p>
                   <p className="mt-1 max-w-sm text-sm text-muted">{t("Создайте объект в Лаборатории — здесь появятся его версии, заявки и запросы.")}</p>
-                  <Link to="/" className="mt-4 flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-white hover:bg-accent-hover">
+                  <Link to="/" className="mt-4 flex items-center gap-2 rounded-full bg-accent-strong px-5 py-2.5 text-sm font-medium text-white hover:bg-accent-strong-hover active:bg-accent-strong-active">
                     <Box className="h-4 w-4" strokeWidth={1.7} />
                     {t("Открыть Лабораторию")}
                   </Link>

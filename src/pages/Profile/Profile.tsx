@@ -218,7 +218,7 @@ export default function Profile() {
               <button
                 type="button"
                 onClick={() => navigate("/", { state: { openCreate: true } })}
-                className="mt-4 flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-accent-hover"
+                className="mt-4 flex items-center gap-2 rounded-full bg-accent-strong px-5 py-2.5 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active"
               >
                 <Plus className="h-4 w-4" />
                 {t("Новый объект")}

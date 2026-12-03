@@ -158,7 +158,7 @@ function AuthForm({ mode }: { mode: "login" | "register" }) {
         type="submit"
         disabled={busy}
         aria-disabled={legalMissing || undefined}
-        className={`w-full rounded-full bg-accent py-3 text-sm font-medium text-white transition-colors disabled:opacity-50 ${legalMissing ? "cursor-not-allowed opacity-50" : "hover:bg-accent-hover"}`}
+        className={`w-full rounded-full bg-accent-strong py-3 text-sm font-medium text-white transition-colors disabled:opacity-50 ${legalMissing ? "cursor-not-allowed opacity-50" : "enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active"}`}
       >
         {busy ? t("Подождите…") : mode === "login" ? t("Войти") : t("Зарегистрироваться")}
       </button>

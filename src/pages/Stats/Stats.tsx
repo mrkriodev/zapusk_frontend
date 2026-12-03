@@ -328,7 +328,7 @@ export default function Stats() {
     <Layout
       title={t("Ядро знаний")}
       actions={
-        <Link to="/account/knowledge" className="flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-3.5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover">
+        <Link to="/account/knowledge" className="flex shrink-0 items-center gap-1.5 rounded-full bg-accent-strong px-3.5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-accent-strong-hover active:bg-accent-strong-active">
           <Plus className="h-4 w-4" strokeWidth={1.8} />
           <span className="hidden sm:inline">{t("Создать своё ядро")}</span>
         </Link>

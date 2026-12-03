@@ -15,7 +15,7 @@ export default function NotFound() {
           <p className="text-sm font-medium tabular-nums text-muted">404</p>
           <h1 className="mt-1 text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[40px]">{t("Страница не найдена")}</h1>
           <p className="mx-auto mt-2 max-w-md text-[15px] text-muted">{t("Возможно, ссылка устарела или в адресе опечатка.")}</p>
-          <Link to="/" className="mt-6 inline-flex items-center rounded-full bg-accent px-5 py-2.5 text-[15px] font-medium text-white transition-colors hover:bg-accent-hover">
+          <Link to="/" className="mt-6 inline-flex items-center rounded-full bg-accent-strong px-5 py-2.5 text-[15px] font-medium text-white transition-colors hover:bg-accent-strong-hover active:bg-accent-strong-active">
             {t("На главную")}
           </Link>
         </div>

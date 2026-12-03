@@ -10,7 +10,7 @@ export const fieldCls =
 
 type BtnVariant = "primary" | "secondary" | "ghost" | "danger";
 const BTN: Record<BtnVariant, string> = {
-  primary: "bg-accent text-white hover:bg-accent-hover",
+  primary: "bg-accent-strong text-white enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active",
   secondary: "bg-card text-ink ring-1 ring-line-strong hover:bg-panel-2",
   ghost: "text-ink-2 hover:bg-panel-2 hover:text-ink",
   danger: "bg-danger text-white hover:opacity-90",

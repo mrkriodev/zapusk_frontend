@@ -53,7 +53,7 @@ export function CoreChart({ initialPeriod = "30d" }: { initialPeriod?: string })
             type="button"
             aria-pressed={k === key}
             onClick={() => setKey(k)}
-            className={`h-8 rounded-full px-3 text-sm font-medium ${k === key ? "bg-accent text-white" : "bg-panel-2 text-ink-2 hover:bg-panel-3"}`}
+            className={`h-8 rounded-full px-3 text-sm font-medium ${k === key ? "bg-accent-strong text-white" : "bg-panel-2 text-ink-2 hover:bg-panel-3"}`}
           >
             {label}
           </button>
@@ -104,7 +104,7 @@ export default function Monitor() {
         actions={
           <>
             {canUpload(me?.roles) && (
-              <Link to="/knowledge/upload" className="inline-flex h-10 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-medium text-white hover:bg-accent-hover">
+              <Link to="/knowledge/upload" className="inline-flex h-10 items-center gap-1.5 rounded-full bg-accent-strong px-4 text-sm font-medium text-white hover:bg-accent-strong-hover active:bg-accent-strong-active">
                 <Plus className="h-4 w-4" /> Добавить источник
               </Link>
             )}

@@ -51,8 +51,8 @@ export default function CadModalList({ models, isLoading, isDownloadingId, onDow
               <div className="flex flex-wrap gap-1.5">
                 <button type="button" onClick={() => onReport(model)} className={`${btn} bg-card text-ink ring-1 ring-line hover:bg-panel-2`}><FileText className="h-3 w-3" />{t("Отчёт")}</button>
                 {model.hasStl && <button type="button" onClick={() => onView(model)} className={`${btn} bg-card text-ink ring-1 ring-line hover:bg-panel-2`}><Rotate3d className="h-3 w-3" />{t("3D")}</button>}
-                {model.hasStl && <button type="button" onClick={() => onDownload(downloadModel(model, "stl"))} disabled={isDownloadingId === `${model.id}-stl`} className={`${btn} bg-accent text-white hover:bg-accent-hover`}><Download className="h-3 w-3" />STL</button>}
-                {model.hasStep && <button type="button" onClick={() => onDownload(downloadModel(model, "step"))} disabled={isDownloadingId === `${model.id}-step`} className={`${btn} bg-accent text-white hover:bg-accent-hover`}><Download className="h-3 w-3" />STEP</button>}
+                {model.hasStl && <button type="button" onClick={() => onDownload(downloadModel(model, "stl"))} disabled={isDownloadingId === `${model.id}-stl`} className={`${btn} bg-accent-strong text-white enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active`}><Download className="h-3 w-3" />STL</button>}
+                {model.hasStep && <button type="button" onClick={() => onDownload(downloadModel(model, "step"))} disabled={isDownloadingId === `${model.id}-step`} className={`${btn} bg-accent-strong text-white enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active`}><Download className="h-3 w-3" />STEP</button>}
                 {model.hasModelParams && <button type="button" onClick={() => onDownload(downloadModel(model, "model_params"))} disabled={isDownloadingId === `${model.id}-model_params`} className={`${btn} bg-panel-3 text-ink hover:bg-line-strong`}><Download className="h-3 w-3" />JSON</button>}
               </div>
               </div>

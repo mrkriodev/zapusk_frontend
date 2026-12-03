@@ -256,7 +256,7 @@ export default function KnowledgeChat() {
             {domains.map((item) => <option key={item.id} value={item.id}>{t(item.label)}</option>)}
           </SelectBox>
         </label>
-        <button type="submit" disabled={!question.trim() || isLoading} aria-label={t("Спросить")} className="ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-white transition-colors hover:bg-accent-hover disabled:bg-line-strong">
+        <button type="submit" disabled={!question.trim() || isLoading} aria-label={t("Спросить")} className="ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-strong text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active disabled:bg-panel-3 disabled:text-muted">
           <ArrowUp className="h-[18px] w-[18px]" strokeWidth={2} />
         </button>
       </form>

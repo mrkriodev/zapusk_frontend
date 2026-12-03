@@ -405,7 +405,7 @@ function PublishForm({ initialTitle, version, conversationId, initial, draft, fi
         <button type="button" onClick={onCancel} className="flex-1 rounded-full bg-panel-2 px-4 py-3 text-sm font-medium text-ink transition-colors hover:bg-panel-3">
           {t("Отмена")}
         </button>
-        <button type="submit" disabled={busy} className="flex-1 whitespace-nowrap rounded-full bg-accent px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-60">
+        <button type="submit" disabled={busy} className="flex-1 whitespace-nowrap rounded-full bg-accent-strong px-4 py-3 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active disabled:opacity-60">
           {busy ? t("Отправка…") : t("Отправить на проверку")}
         </button>
       </div>
