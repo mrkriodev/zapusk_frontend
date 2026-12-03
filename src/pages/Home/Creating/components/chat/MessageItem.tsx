@@ -47,7 +47,7 @@ export default function MessageItem({
         {isUser && message.has_model_params && (
             <p className="mt-1.5 text-xs text-muted">{t("Прикреплён FEM-чертёж")}</p>
         )}
-        {hasFile && (
+        {hasFile && onDownloadCadFile && (
             <button
                 type="button"
                 onClick={() => onDownloadCadFile?.(message)}

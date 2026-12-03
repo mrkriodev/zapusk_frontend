@@ -5,7 +5,8 @@ export type ModelItemProps = {
     model: Conversation
     isDownloading: boolean
     onOpen: (model: Conversation) => void
-    onDownload: (model: Conversation) => void
+    /** Нет — скачивание закрыто тарифом (T118) */
+    onDownload?: (model: Conversation) => void
     onDelete: (model: Conversation) => void
     /** Заявка в Моделплейс по этому объекту (последняя), если есть */
     listing?: Listing | null
