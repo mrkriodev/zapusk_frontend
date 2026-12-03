@@ -72,6 +72,8 @@ export type CadVersionModel = {
   createdAt: string
   hasStl: boolean
   hasStep: boolean
+  /** T122 */
+  has3mf?: boolean
   hasModelParams: boolean
 }
 
@@ -95,6 +97,8 @@ export type CadModalListProps = {
   isLoading: boolean
   isDownloadingId: string | null
   onDownload: (model: CadModel) => void
+  /** false — файлы модели не скачиваются (тариф FREE, T118) */
+  canDownload?: boolean
   onReport: (model: CadVersionModel) => void
   onView: (model: CadVersionModel) => void
   onClose: () => void

@@ -43,6 +43,31 @@ export interface ConfirmCard {
   will_skip: boolean;
   message: string | null;
 }
+/** Ранняя проверка пары «топливо + материал + Pc» (T83, draft.pair_check): оценка, не вердикт полного расчёта. */
+export type PairCheckStatus = 'ok' | 'warn' | 'fail' | 'unknown' | 'pending';
+export interface PairCheckAlternative {
+  kind: 'fuel' | 'film' | 'material';
+  label: string;
+  /** Поля черновика, которые меняет альтернатива (null — взять умолчание) */
+  change: Record<string, string | number | null>;
+  status: Exclude<PairCheckStatus, 'pending'>;
+  reason: string;
+  metrics?: Record<string, number | string | null> | null;
+}
+export interface PairCheck {
+  status: PairCheckStatus;
+  reason: string;
+  fails?: string[];
+  flags?: string[];
+  inputs?: JsonObject | null;
+  metrics?: Record<string, number | string | null> | null;
+  /** Строка справочника пар Исследователя (propellant_pairs.csv) */
+  reference?: { CuCrZr_compat?: string; CuCrZr_note?: string; alt_note?: string; source_id?: string; [key: string]: unknown } | null;
+  alternatives?: PairCheckAlternative[];
+  method?: string;
+  estimate?: boolean;
+  elapsed_s?: number | null;
+}
 export interface DialogDraft {
   params: JsonObject;
   revision: number;
@@ -54,6 +79,7 @@ export interface DialogDraft {
   product_id?: string;
   ready_to_generate?: boolean;
   confirm_card?: ConfirmCard | null;
+  pair_check?: PairCheck | null;
 }
 export interface DialogGeneration {
   active_job_id?: string | null;

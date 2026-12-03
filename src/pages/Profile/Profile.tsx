@@ -5,7 +5,9 @@ import Layout from "../../components/Layout";
 import ModelItem from "./components/ModelItem";
 import ProfileCard from "./components/ProfileCard";
 import DeleteObjectModal from "./components/DeleteObjectModal";
-import LazyStlViewer from "../../viewer/LazyStlViewer";
+import LazyStudioViewer from "../../studio/LazyStudioViewer";
+import type { StudioFormat } from "../../studio/formats";
+import { useStudioAccess } from "../../studio/access";
 import PublishModelModal, { type PublishFormValues } from "./components/PublishModelModal";
 import NotificationsPanel from "./components/NotificationsPanel";
 import { clearPublishIntent, peekPublishIntent, rememberPublishIntent } from "../../modelplace/listingStore";
@@ -48,6 +50,7 @@ export default function Profile() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const [downloadCadFile] = useLazyDownloadCadFileQuery();
+  const access = useStudioAccess();
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   const [toView, setToView] = useState<Conversation | null>(null);
@@ -90,14 +93,16 @@ export default function Profile() {
   const handleOrder = (item: Conversation) =>
     navigate(`/factory?object=${encodeURIComponent(item.id)}&version=${item.current_version}`);
 
-  const handleDownload = async (item: Conversation) => {
+  const handleDownload = async (item: Conversation, format: StudioFormat = "stl") => {
     if (item.current_version == null) return;
     try {
       setDownloadingId(item.id);
-      const file = await downloadCadFile({ conversationId: item.id, version: item.current_version, format: "stl" }).unwrap();
-      saveBlob(file.blob, file.fileName ?? `${titleOf(item)}_v${item.current_version}.stl`);
+      const file = await downloadCadFile({ conversationId: item.id, version: item.current_version, format }).unwrap();
+      saveBlob(file.blob, file.fileName ?? `${titleOf(item)}_v${item.current_version}.${format}`);
     } catch (error) {
       console.error("Ошибка скачивания STL:", error);
+      // T118: сервер закрыл исходник для FREE (гость или старые данные профиля)
+      if ((error as { status?: number })?.status === 403) setActionError(t("Скачивание недоступно на тарифе FREE"));
     } finally {
       setDownloadingId(null);
     }
@@ -234,7 +239,7 @@ export default function Profile() {
                   model={item}
                   isDownloading={downloadingId === item.id}
                   onOpen={handleOpen}
-                  onDownload={handleDownload}
+                  onDownload={access.canDownload ? (target) => void handleDownload(target) : undefined}
                   onDelete={(target) => { setDeleteError(null); setToDelete(target); }}
                   listing={listings[item.id] ?? null}
                   listingBusy={busyListing === listings[item.id]?.id}
@@ -261,12 +266,12 @@ export default function Profile() {
       )}
 
       {toView && toView.current_version != null && (
-        <LazyStlViewer
+        <LazyStudioViewer
           conversationId={toView.id}
           version={toView.current_version}
           title={titleOf(toView)}
           onClose={() => setToView(null)}
-          onDownload={() => void handleDownload(toView)}
+          onDownload={(format) => void handleDownload(toView, format)}
         />
       )}
 

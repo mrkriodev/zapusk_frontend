@@ -48,8 +48,10 @@ import CadReportModal from "./components/cad/CadReportModal";
 import { cadKey, isCadState, mergeCadVersions } from "./components/cad/cadPresentation";
 import type { CadPresentation } from "./components/cad/cadPresentation";
 import { t } from "../../../i18n/i18n";
-import LazyStlViewer from "../../../viewer/LazyStlViewer";
+import LazyStudioViewer from "../../../studio/LazyStudioViewer";
+import { useStudioAccess } from "../../../studio/access";
 import SpecPanel from "./components/spec/SpecPanel";
+import type { stripConfirmCardText } from "./utils/confirmCardText";
 // Окно «Параметры модели» открывается по кнопке — отдельным чанком вместе с карточками глоссария (T76)
 const ModelParamsViewer = lazy(() => import("./components/cad/ModelParamsViewer"));
 // Карточка «Как я понял» (T80) — отдельный чанк, грузится только для сборки, когда бэкенд ждёт подтверждения
@@ -74,7 +76,7 @@ export default function Creating() {
   const [handoff] = useState(() => location.state as { chatId?: string; prefill?: string; openCreate?: boolean } | null);
   const [selectedChat, setActiveChat] = useState<string | null>(handoff?.chatId ?? null);
   const activeChat = selectedChat ?? chats[0]?.id ?? null;
-  const { currentData: conversationsIdData } = useGetConservationByIdQuery(activeChat ?? skipToken);
+  const { currentData: conversationsIdData, refetch: refetchConversation } = useGetConservationByIdQuery(activeChat ?? skipToken);
   const messages = useMemo(() => conversationsIdData?.messages ?? [], [conversationsIdData?.messages]);
   const { currentData: cadVersionsData } = useGetCadVersionsQuery(activeChat ?? skipToken);
 
@@ -117,6 +119,7 @@ export default function Creating() {
   }, [handoff, navigate, location.pathname]);
   // гет и стейт загрузка cad файла
   const [downloadCadFileTrigger, { isFetching: isDownloadingCadFile }] = useLazyDownloadCadFileQuery();
+  const studio = useStudioAccess();
   const [paramsTarget, setParamsTarget] = useState<{ conversationId: string; version: number; productId?: string } | null>(null);
   const [downloadingCadItemId, setDownloadingCadItemId] = useState<string | null>(null);
   
@@ -378,6 +381,15 @@ export default function Creating() {
   const specStarted = Boolean(selection.product && specDraft && (messages.length > 0 || currentCad || specDraft.revision > 0));
   // Карточка «Как я понял»: draft.confirm_card из dialog_state (обновляется ответом /chat и телом 409)
   const confirmCard = specDraft?.confirm_card?.awaiting_confirmation ? specDraft.confirm_card : null;
+  // Проверка пары ещё считается (pair_check.pending): результат придёт в GET /conversations/{id}, переспрашиваем до 5 раз
+  const pairPending = Boolean(confirmCard && specDraft?.pair_check?.status === "pending");
+  const pairPolls = useRef(0);
+  useEffect(() => {
+    if (!pairPending) { pairPolls.current = 0; return; }
+    if (!activeChat || pairPolls.current >= 5) return;
+    const timer = window.setTimeout(() => { pairPolls.current += 1; void refetchConversation(); }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [pairPending, activeChat, refetchConversation, conversationsIdData]);
   const handleCardFix = () => {
     if (!isInputBusy && dialog.submit("Исправить", selection.firstProductId)) selection.markSubmitted();
   };
@@ -385,6 +397,18 @@ export default function Creating() {
   const optimisticMessage = dialog.optimisticMessage;
   // Уточняющий вопрос: под последним ответом ассистента — параметры, которых ещё не хватает (с «i» из глоссария)
   const lastAssistantId = useMemo(() => [...messages].reverse().find((message) => message.role === "assistant")?.id ?? null, [messages]);
+  // Пока карточка «Как я понял» на экране, её текстовую копию из последнего ответа ассистента не показываем
+  // (функция грузится отдельным чанком вместе с карточкой, основной чанк не растёт)
+  const [stripCardText, setStripCardText] = useState<typeof stripConfirmCardText | null>(null);
+  useEffect(() => {
+    if (confirmCard && !stripCardText) void import("./utils/confirmCardText").then((module) => setStripCardText(() => module.stripConfirmCardText));
+  }, [confirmCard, stripCardText]);
+  const lastAssistantMessage = useMemo(() => {
+    const message = confirmCard && stripCardText && lastAssistantId ? messages.find((item) => item.id === lastAssistantId) : undefined;
+    if (!message || !confirmCard || !stripCardText) return null;
+    const content = stripCardText(message.content, confirmCard);
+    return content === message.content ? null : { ...message, content };
+  }, [confirmCard, stripCardText, lastAssistantId, messages]);
   const clarify = useMemo((): ClarifyParams | undefined => {
     const missing = specDraft && !specDraft.ready_to_generate ? specDraft.missing_inputs ?? [] : [];
     if (!missing.length) return undefined;
@@ -422,7 +446,7 @@ export default function Creating() {
   // Реальные CAD-версии диалога, возвращаемые backend.
   const cadModalModels = useMemo(() => {
     const items = mergeCadVersions(modelsPopoverChatId, modalCadVersionsData?.items ?? [], Object.values(cadResults).map((item) => item.cad));
-    return items.map((item): CadVersionModel => ({ cad: item, id: item.id, conversationId: item.conversation_id, version: item.version, createdAt: item.created_at, hasStl: Boolean(item.files.stl), hasStep: Boolean(item.files.step), hasModelParams: Boolean(item.files.model_params) }));
+    return items.map((item): CadVersionModel => ({ cad: item, id: item.id, conversationId: item.conversation_id, version: item.version, createdAt: item.created_at, hasStl: Boolean(item.files.stl), hasStep: Boolean(item.files.step), has3mf: Boolean(item.files.three_mf) || Boolean(item.formats?.includes("3mf")), hasModelParams: Boolean(item.files.model_params) }));
   }, [modelsPopoverChatId, modalCadVersionsData?.items, cadResults]);
 
   const retryCad = async () => {
@@ -613,8 +637,8 @@ export default function Creating() {
             </>}
             {timeline.map((event) => event.type === 'cad' ? (
               <li key={event.key} className="mb-4 w-full"><CadResultCard presentation={presentationFor(event.cad)} products={capabilities.data?.products} conversationId={activeChat || undefined} onView={event.cad.files.stl ? () => setViewTarget({ conversationId: event.cad.conversation_id || activeChat || "", version: event.cad.version }) : undefined} /></li>
-            ) : (
-              <MessageItem key={event.key} message={event.message} knowledge={dialog.knowledge[event.message.id]} clarify={event.message.id === lastAssistantId ? clarify : undefined} onDownloadCadFile={handleDownloadMessageCadFile} isDownloading={isDownloadingCadFile && downloadingCadItemId === event.message.id} />
+            ) : lastAssistantMessage?.id === event.message.id && !lastAssistantMessage.content.trim() ? null : (
+              <MessageItem key={event.key} message={lastAssistantMessage?.id === event.message.id ? lastAssistantMessage : event.message} knowledge={dialog.knowledge[event.message.id]} clarify={event.message.id === lastAssistantId ? clarify : undefined} onDownloadCadFile={studio.canDownload ? handleDownloadMessageCadFile : undefined} isDownloading={isDownloadingCadFile && downloadingCadItemId === event.message.id} />
             ))}
             {confirmCard && (
               <Suspense fallback={null}>
@@ -623,6 +647,7 @@ export default function Creating() {
                   card={confirmCard} product={specDraft?.product_id ?? selection.product?.id}
                   busy={isInputBusy || dialog.busy} launching={dialog.isConfirming}
                   onLaunch={() => specDraft && handleSpecLaunch(specDraft)} onFix={handleCardFix}
+                  pairCheck={specDraft?.pair_check} onApplyAlternative={handleSpecClarify}
                 />
               </Suspense>
             )}
@@ -732,6 +757,7 @@ export default function Creating() {
           isLoading={isModalCadVersionsLoading}
           isDownloadingId={isDownloadingCadFile ? downloadingCadItemId : null}
           onDownload={handleDownloadCadFile}
+          canDownload={studio.canDownload}
           onReport={(model) => { setReportPresentation(presentationFor(model.cad)); setModelsPopoverChatId(null); }}
           onView={(model) => { setViewTarget({ conversationId: model.conversationId, version: model.version }); setModelsPopoverChatId(null); }}
           onClose={() => setModelsPopoverChatId(null)}
@@ -740,12 +766,12 @@ export default function Creating() {
         />
       )}
       {viewTarget && (
-        <LazyStlViewer
+        <LazyStudioViewer
           conversationId={viewTarget.conversationId}
           version={viewTarget.version}
           title={(chats.find((chat) => chat.id === viewTarget.conversationId)?.title?.trim() || t("Без названия"))}
           onClose={() => setViewTarget(null)}
-          onDownload={() => void handleDownloadCadFile({ id: `view-${viewTarget.version}-stl`, conversationId: viewTarget.conversationId, version: viewTarget.version, format: "stl", fileName: `model-v${viewTarget.version}.stl` })}
+          onDownload={(format) => void handleDownloadCadFile({ id: `view-${viewTarget.version}-${format}`, conversationId: viewTarget.conversationId, version: viewTarget.version, format, fileName: `model-v${viewTarget.version}.${format}` })}
         />
       )}
     </Layout>

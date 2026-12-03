@@ -109,13 +109,13 @@ with sync_playwright() as p:
     shot(page, "01_summary_superadmin_1440_light")
 
     # Период графиков в адресе и в запросах рядов
-    page.get_by_role("button", name="7 дн.").click()
+    page.get_by_role("group", name="Период графиков").get_by_role("button", name="7 дн.").click()
     expect(page).to_have_url(re.compile(r"/infra\?range=7d$"))
     page.wait_for_timeout(300)
     assert any("range=7d" in x[2] for x in calls(log, "/admin/infra/hosts/backone/series")), "ряд за 7 дн. не запрошен"
     page.get_by_role("link", name="Серверы", exact=True).click()
     expect(page).to_have_url(re.compile(r"/infra/servers\?range=7d$"))
-    expect(page.get_by_role("button", name="7 дн.")).to_have_attribute("aria-pressed", "true")
+    expect(page.get_by_role("group", name="Период графиков").get_by_role("button", name="7 дн.")).to_have_attribute("aria-pressed", "true")
     assert not errors, errors
     page.context.close()
 

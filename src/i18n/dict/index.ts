@@ -10,11 +10,15 @@ import factory from "./factory";
 import localDocs from "./localDocs";
 import legal from "./legal";
 import activity from "./activity";
+import studio from "./studio";
+import studioAccess from "./studioAccess";
+import studioCompare from "./studioCompare";
+import studioFields from "./studioFields";
 
 type Dict = Record<string, string>;
 export type DictPart = { en: Dict; zh: Dict };
 
-const parts: DictPart[] = [core, shell, lab, cad, ideas, modelplace, knowledge, factory, legal, activity];
+const parts: DictPart[] = [core, shell, lab, cad, ideas, modelplace, knowledge, factory, legal, activity, studio, studioAccess, studioCompare, studioFields];
 if (import.meta.env.VITE_ENABLE_KOMPAS_LAB === "1") parts.push(localDocs);
 
 export const dictionaries: Record<Exclude<Lang, "ru">, Dict> = {

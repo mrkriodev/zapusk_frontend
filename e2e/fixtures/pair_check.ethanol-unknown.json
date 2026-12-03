@@ -1,0 +1,110 @@
+{
+  "status": "unknown",
+  "reason": "регенеративный расчёт для этой пары не выполняется: Нет рекомендованных каналов для Ethanol (есть для RP-1, CH4, H2) и каналы не заданы в запросе.",
+  "fails": [],
+  "flags": [
+    "cucrzr_compat_unconfirmed"
+  ],
+  "inputs": {
+    "fuel": "Ethanol",
+    "oxidizer": "LOX",
+    "material": "CuCrZr",
+    "material_profile_id": null,
+    "Pc_MPa": 3.0,
+    "thrust_N": 5000.0,
+    "OF_ratio": null,
+    "expansion_ratio": null,
+    "film_cooling_fraction": null,
+    "thrust_N_used": 5000.0,
+    "expansion_ratio_used": 8.0
+  },
+  "metrics": null,
+  "reference": {
+    "coking_risk": "нет данных",
+    "CuCrZr_compat": "не подтверждена",
+    "CuCrZr_note": "Для 92,5 % этанола медь не перечислена (Huzel–Huang табл. 1-4 (PDF с. 31–32), столбец Materials compatibility: Al, сталь, никелевый сплав, фторопласт); LOX — медь совместима (Huzel–Huang табл. 1-5 (PDF с. 33), столбец Materials compatibility).",
+    "alt_pair_if_fail": "Methane/LOX",
+    "alt_note": "В коде (zapusk_kb.coolants) свойств этанола нет — регенеративный расчёт не выполняется (status skipped).",
+    "source_id": "NTRS-19710019929"
+  },
+  "alternatives": [
+    {
+      "kind": "fuel",
+      "label": "Топливо: метан вместо этанол",
+      "change": {
+        "fuel": "Methane",
+        "OF_ratio": null
+      },
+      "status": "fail",
+      "reason": "докритическое кипение охладителя: p на выходе тракта 3.68 МПа < p_крит; кипение охладителя в тракте; огневая стенка Twg 1075 K > 773 K без завесы",
+      "metrics": {
+        "Twg_max_K": 1075.07,
+        "Twc_max_K": 1036.77,
+        "Twg_limit_K": 773.15,
+        "Twg_target_K": 723.15,
+        "Twc_limit_K": null,
+        "film_pct": 0.0,
+        "Isp_loss_pct": 0.0,
+        "dp_over_Pc": 0.224579,
+        "p_out_MPa": 3.67626,
+        "Isp_vac_s": 329.018,
+        "Tc_K": 3373.82,
+        "OF_ratio": 3.0,
+        "material_code": "CU-05"
+      }
+    },
+    {
+      "kind": "fuel",
+      "label": "Топливо: водород вместо этанол",
+      "change": {
+        "fuel": "LH2",
+        "OF_ratio": null
+      },
+      "status": "warn",
+      "reason": "проходит с оговорками: Twg 767 K ≤ 773 K, завеса 20 %; Twg 767 K выше цели 723 K (запас до 773 K меньше 50 K)",
+      "metrics": {
+        "Twg_max_K": 767.477,
+        "Twc_max_K": 756.4,
+        "Twg_limit_K": 773.15,
+        "Twg_target_K": 723.15,
+        "Twc_limit_K": null,
+        "film_pct": 20.0,
+        "Isp_loss_pct": 6.41429,
+        "dp_over_Pc": 0.14086,
+        "p_out_MPa": 3.66602,
+        "Isp_vac_s": 411.09,
+        "Tc_K": 3317.85,
+        "OF_ratio": 5.5,
+        "material_code": "CU-05"
+      }
+    },
+    {
+      "kind": "fuel",
+      "label": "Топливо: RP-1 вместо этанол",
+      "change": {
+        "fuel": "Kerosene",
+        "OF_ratio": null
+      },
+      "status": "fail",
+      "reason": "коксование RP-1: стенка со стороны охладителя Twc 992 K > 644 K; огневая стенка Twg 1018 K > 773 K даже с завесой 20 %",
+      "metrics": {
+        "Twg_max_K": 1018.22,
+        "Twc_max_K": 991.762,
+        "Twg_limit_K": 773.15,
+        "Twg_target_K": 723.15,
+        "Twc_limit_K": 644.0,
+        "film_pct": 20.0,
+        "Isp_loss_pct": 7.47665,
+        "dp_over_Pc": 0.153799,
+        "p_out_MPa": 3.607,
+        "Isp_vac_s": 318.358,
+        "Tc_K": 3508.27,
+        "OF_ratio": 2.4,
+        "material_code": "CU-05"
+      }
+    }
+  ],
+  "method": "pair_precheck",
+  "estimate": true,
+  "elapsed_s": 0.369
+}

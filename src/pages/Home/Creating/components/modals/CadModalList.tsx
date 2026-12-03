@@ -4,7 +4,7 @@ import type { CadModel, CadModalListProps } from "../../../../../types/UITypes/c
 import { t, getLocale } from "../../../../../i18n/i18n";
 import ModelThumbnail from "../../../../../viewer/ModelThumbnail";
 
-const downloadModel = (model: CadModalListProps["models"][number], format: "stl" | "step" | "model_params"): CadModel => ({
+const downloadModel = (model: CadModalListProps["models"][number], format: "stl" | "step" | "3mf" | "model_params"): CadModel => ({
   id: `${model.id}-${format}`,
   conversationId: model.conversationId,
   version: model.version,
@@ -14,7 +14,7 @@ const downloadModel = (model: CadModalListProps["models"][number], format: "stl"
   time: format.toUpperCase(),
 });
 
-export default function CadModalList({ models, isLoading, isDownloadingId, onDownload, onReport, onView, onClose, popoverRef, anchorTop }: CadModalListProps) {
+export default function CadModalList({ models, isLoading, isDownloadingId, onDownload, canDownload = true, onReport, onView, onClose, popoverRef, anchorTop }: CadModalListProps) {
   const btn = "inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium transition-colors disabled:opacity-50";
   const titleId = useId();
   // Поповер — диалог без затемнения (T74): фокус переходит в него, после закрытия возвращается на кнопку.
@@ -51,8 +51,9 @@ export default function CadModalList({ models, isLoading, isDownloadingId, onDow
               <div className="flex flex-wrap gap-1.5">
                 <button type="button" onClick={() => onReport(model)} className={`${btn} bg-card text-ink ring-1 ring-line hover:bg-panel-2`}><FileText className="h-3 w-3" />{t("Отчёт")}</button>
                 {model.hasStl && <button type="button" onClick={() => onView(model)} className={`${btn} bg-card text-ink ring-1 ring-line hover:bg-panel-2`}><Rotate3d className="h-3 w-3" />{t("3D")}</button>}
-                {model.hasStl && <button type="button" onClick={() => onDownload(downloadModel(model, "stl"))} disabled={isDownloadingId === `${model.id}-stl`} className={`${btn} bg-accent-strong text-white enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active`}><Download className="h-3 w-3" />STL</button>}
-                {model.hasStep && <button type="button" onClick={() => onDownload(downloadModel(model, "step"))} disabled={isDownloadingId === `${model.id}-step`} className={`${btn} bg-accent-strong text-white enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active`}><Download className="h-3 w-3" />STEP</button>}
+                {canDownload && model.hasStl && <button type="button" onClick={() => onDownload(downloadModel(model, "stl"))} disabled={isDownloadingId === `${model.id}-stl`} className={`${btn} bg-accent-strong text-white enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active`}><Download className="h-3 w-3" />STL</button>}
+                {canDownload && model.hasStep && <button type="button" onClick={() => onDownload(downloadModel(model, "step"))} disabled={isDownloadingId === `${model.id}-step`} className={`${btn} bg-accent-strong text-white enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active`}><Download className="h-3 w-3" />STEP</button>}
+                {canDownload && model.has3mf && <button type="button" onClick={() => onDownload(downloadModel(model, "3mf"))} disabled={isDownloadingId === `${model.id}-3mf`} className={`${btn} bg-accent-strong text-white enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active`}><Download className="h-3 w-3" />3MF</button>}
                 {model.hasModelParams && <button type="button" onClick={() => onDownload(downloadModel(model, "model_params"))} disabled={isDownloadingId === `${model.id}-model_params`} className={`${btn} bg-panel-3 text-ink hover:bg-line-strong`}><Download className="h-3 w-3" />JSON</button>}
               </div>
               </div>
