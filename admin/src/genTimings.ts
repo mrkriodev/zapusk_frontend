@@ -1,5 +1,5 @@
 /** Время по шагам генерации (T78, задача 1). GET /admin/infra/generation-timings?period=24h|7d.
- * Черновик контракта — dev-manager/drafts/gen-timings/frontend-contract-draft.md. */
+ * Контракт — dev-manager/drafts/gen-timings/backend-contract.md (mrkriodev/zapusk, api/infra/gen_timings.py, схема InfraGenerationTimings). */
 
 export type GenPeriod = "24h" | "7d";
 export const GEN_PERIODS: { id: GenPeriod; label: string }[] = [
@@ -9,25 +9,35 @@ export const GEN_PERIODS: { id: GenPeriod; label: string }[] = [
 
 export type GenQuantiles = { p50_ms: number | null; p95_ms: number | null; count: number };
 
+/** steps — всегда все 10 шагов в порядке выполнения; order у нескольких шагов общий (5), сортировать не нужно. */
 export type GenStep = { key: string; label: string; order?: number; count: number; p50_ms: number | null; p95_ms: number | null; failed?: number };
 
 export type GenLlmCall = {
   key: string;
   label: string;
+  /** before_calc — до расчёта; pipeline — внутри расчёта (комментарий советника, шаг 6). */
+  phase?: "before_calc" | "pipeline" | string;
   model?: string | null;
   count: number;
   p50_ms: number | null;
   p95_ms: number | null;
   timeouts: number;
+  /** Все неуспешные вызовы, включая таймауты. */
+  failed?: number;
   timeout_share_pct: number | null;
   tokens_p50?: number | null;
+  tokens_out_p50?: number | null;
 };
 
 export type GenTimings = {
   period: GenPeriod;
   generated_at: string;
+  since?: string | null;
   jobs: number;
   jobs_failed?: number;
+  /** Остановлены уточнением параметров — это не ошибка. */
+  jobs_clarified?: number;
+  /** Только успешные задачи: count ≤ jobs. */
   total: GenQuantiles;
   to_start: GenQuantiles;
   llm_timeout_share_pct: number | null;

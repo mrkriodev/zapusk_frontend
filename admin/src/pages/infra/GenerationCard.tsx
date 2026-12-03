@@ -3,7 +3,7 @@ import { useApi } from "../../useApi";
 import { Badge, Button, Card, Empty, ErrorBox, Spinner, StatCard } from "../../components/ui";
 import { fmtDur, fmtShare, GEN_PERIODS, timeoutTone, type GenLlmCall, type GenPeriod, type GenStep, type GenTimings } from "../../genTimings";
 
-type Row = { key: string; label: string; code?: string | null; meta?: string | null; p50: number | null; p95: number | null; flag?: { text: string; tone: "warning" | "danger" } | null };
+type Row = { key: string; label: string; code?: string | null; meta?: string | null; p50: number | null; p95: number | null; flags?: { text: string; tone: "warning" | "danger" }[] };
 
 /** Горизонтальная столбчатая диаграмма: p50 — сплошной столбец, p95 — светлый хвост до p95. Шкала общая на диаграмму. */
 function Bars({ title, rows }: { title: string; rows: Row[] }) {
@@ -25,9 +25,13 @@ function Bars({ title, rows }: { title: string; rows: Row[] }) {
           {rows.map((r) => (
             <li key={r.key} data-row={r.key} className="grid min-w-0 grid-cols-1 gap-1 sm:grid-cols-[minmax(0,17rem)_minmax(0,1fr)_9.5rem] sm:items-center sm:gap-3">
               <div className="min-w-0">
-                <div className="flex min-w-0 items-center gap-1.5">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
                   <span className="min-w-0 break-words text-[13px] text-ink">{r.label}</span>
-                  {r.flag && <Badge tone={r.flag.tone}>{r.flag.text}</Badge>}
+                  {r.flags?.map((f) => (
+                    <Badge key={f.text} tone={f.tone}>
+                      {f.text}
+                    </Badge>
+                  ))}
                 </div>
                 {r.code && (
                   <div className="truncate font-mono text-[11px] text-subtle" title={r.code}>
@@ -54,20 +58,23 @@ function Bars({ title, rows }: { title: string; rows: Row[] }) {
 const stepRow = (s: GenStep): Row => ({
   key: s.key,
   label: s.label,
-  meta: `${s.count} замеров`,
+  meta: s.count ? `${s.count} замеров` : "нет замеров",
   p50: s.p50_ms,
   p95: s.p95_ms,
-  flag: s.failed ? { text: `ошибок ${s.failed}`, tone: "danger" } : null,
+  flags: s.failed ? [{ text: `ошибок ${s.failed}`, tone: "danger" }] : [],
 });
 
 const llmRow = (c: GenLlmCall): Row => ({
   key: c.key,
   label: c.label,
   code: c.key,
-  meta: [c.model, `${c.count} выз.`, c.tokens_p50 != null ? `≈${c.tokens_p50} ток.` : null].filter(Boolean).join(" · "),
+  meta: [c.model, `${c.count} выз.`, c.tokens_p50 != null ? `≈${c.tokens_p50} ток.${c.tokens_out_p50 != null ? ` (ответ ${c.tokens_out_p50})` : ""}` : null].filter(Boolean).join(" · "),
   p50: c.p50_ms,
   p95: c.p95_ms,
-  flag: c.timeouts ? { text: `таймаутов ${fmtShare(c.timeout_share_pct)}`, tone: timeoutTone(c.timeout_share_pct) ?? "warning" } : null,
+  flags: [
+    ...(c.timeouts ? [{ text: `таймаутов ${fmtShare(c.timeout_share_pct)}`, tone: timeoutTone(c.timeout_share_pct) ?? ("warning" as const) }] : []),
+    ...((c.failed ?? 0) > c.timeouts ? [{ text: `других ошибок ${(c.failed ?? 0) - c.timeouts}`, tone: "danger" as const }] : []),
+  ],
 });
 
 /** Карточка «Генерация» на сводке «Инфраструктуры» (только superadmin и core_engineer). */
@@ -75,7 +82,10 @@ export function GenerationCard({ tick }: { tick: number }) {
   const [period, setPeriod] = useState<GenPeriod>("24h");
   const res = useApi<GenTimings>(`/admin/infra/generation-timings?period=${period}`, [tick]);
   const d = res.data;
-  const steps = d ? [...d.steps].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)) : [];
+  // steps приходят в порядке выполнения (order у шагов 5 общий) — не сортируем
+  const before = d ? d.llm_calls.filter((c) => c.phase !== "pipeline") : [];
+  const inCalc = d ? d.llm_calls.filter((c) => c.phase === "pipeline") : [];
+  const since = d?.since ? new Date(d.since).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : null;
   return (
     <Card
       title="Генерация"
@@ -101,7 +111,15 @@ export function GenerationCard({ tick }: { tick: number }) {
         ) : (
           <div className="space-y-5">
             <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-              <StatCard label="Полное время" value={fmtDur(d.total.p50_ms)} sub={`p50 · p95 ${fmtDur(d.total.p95_ms)} · генераций ${d.jobs}${d.jobs_failed ? `, с ошибкой ${d.jobs_failed}` : ""}`} />
+              <StatCard label="Полное время" value={fmtDur(d.total.p50_ms)} sub={[
+                  `p50 · p95 ${fmtDur(d.total.p95_ms)}`,
+                  `генераций ${d.jobs}${d.total.count !== d.jobs ? `, успешных ${d.total.count}` : ""}`,
+                  d.jobs_failed ? `с ошибкой ${d.jobs_failed}` : null,
+                  d.jobs_clarified ? `уточнений ${d.jobs_clarified}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              />
               <StatCard label="Сообщение → начало расчёта" value={fmtDur(d.to_start.p50_ms)} sub={`p50 · p95 ${fmtDur(d.to_start.p95_ms)}`} />
               <StatCard
                 label="Таймауты модели"
@@ -117,14 +135,16 @@ export function GenerationCard({ tick }: { tick: number }) {
                 />
               </div>
             </div>
-            {!d.jobs ? (
-              <Empty>За период нет генераций с замерами</Empty>
+            {!d.jobs && !d.llm_calls.length ? (
+              <Empty>За период нет генераций с замерами{since ? ` (с ${since})` : ""}</Empty>
             ) : (
               <div className="space-y-6">
-                <Bars title="Шаги pipeline" rows={steps.map(stepRow)} />
-                <Bars title="Вызовы модели до расчёта" rows={d.llm_calls.map(llmRow)} />
+                {d.jobs ? <Bars title="Шаги pipeline" rows={d.steps.map(stepRow)} /> : <Empty>Генераций с замерами за период нет — есть только вызовы модели</Empty>}
+                {before.length > 0 && <Bars title="Вызовы модели до расчёта" rows={before.map(llmRow)} />}
+                {inCalc.length > 0 && <Bars title="Вызовы модели в расчёте" rows={inCalc.map(llmRow)} />}
               </div>
             )}
+            {since && <p className="text-[11px] text-subtle">Замеры с {since}. p50 и p95 — percentile_cont по задачам за период; время генерации считается только по успешным.</p>}
           </div>
         )}
       </div>

@@ -3,6 +3,7 @@
 npm run build:admin && npx vite preview -c admin/vite.config.ts --port 4235 --strictPort &
 python3 admin/e2e/gen_timings_screens.py [OUT_DIR]
 """
+import os
 import json
 import sys
 import time
@@ -49,7 +50,7 @@ def open_summary(page):
     expect(page.get_by_role("heading", name="Инфраструктура", exact=True)).to_be_visible()
     expect(page.get_by_test_id("gen-timings").get_by_text("Полное время")).to_be_visible()
     ms = round((time.perf_counter() - t0) * 1000)
-    assert ms < 1500, f"сводка с карточкой «Генерация» открылась за {ms} мс"
+    assert ms < int(os.environ.get("GEN_BUDGET_MS", "1500")), f"сводка с карточкой «Генерация» открылась за {ms} мс"
     return ms
 
 
@@ -85,15 +86,26 @@ with sync_playwright() as p:
             expect(g).to_contain_text("1 мин 58 с")          # p50 полного времени
             expect(g).to_contain_text("p95 4 мин 14 с")
             expect(g).to_contain_text("41 с")                 # сообщение → начало расчёта
-            expect(g).to_contain_text("2,8 %")                # таймауты модели
-            expect(g).to_contain_text("5 из 180 вызовов")
+            expect(g).to_contain_text("2,5 %")                # таймауты модели
+            expect(g).to_contain_text("5 из 200 вызовов")
+            expect(g).to_contain_text("генераций 20, успешных 17")
+            expect(g).to_contain_text("уточнений 2")
             expect(page.get_by_test_id("gen-advisor-zero")).to_contain_text("замер появится в задаче 2")
             steps = page.get_by_role("list", name="Шаги pipeline")
             expect(steps.locator("li")).to_have_count(10)
             expect(steps.locator("li").first).to_contain_text("Термохимия")
             expect(steps.locator('li[data-row="step_stl"]')).to_contain_text("ошибок 1")
+            expect(steps.locator('li[data-row="pinn_thermo"]')).to_contain_text("PINN: термодинамика")
+            # порядок шагов — как в ответе (order 5 общий у четырёх шагов)
+            keys = steps.locator("li").evaluate_all("els => els.map(e => e.dataset.row)")
+            assert keys == [x[0] for x in mock_infra.GEN_STEPS], keys
             llm = page.get_by_role("list", name="Вызовы модели до расчёта")
             expect(llm.locator("li")).to_have_count(7)
+            expect(llm.locator('li[data-row="dialogue.decide_dialogue"]')).to_contain_text("Решение диалога")
+            expect(llm.locator('li[data-row="component_dialogue.decide"]')).to_contain_text("других ошибок 1")
+            in_calc = page.get_by_role("list", name="Вызовы модели в расчёте")
+            expect(in_calc.locator("li")).to_have_count(1)
+            expect(in_calc).to_contain_text("Комментарий советника")
             expect(llm.locator('li[data-row="component_dialogue.decide"]')).to_contain_text("таймаутов 15 %")
             expect(llm.locator('li[data-row="component_dialogue.decide"]')).to_contain_text("1 мин 30 с")
             # Шкала общая: самый длинный p95 у вызовов — 90 с, столбец p50 короче своего p95
@@ -104,7 +116,7 @@ with sync_playwright() as p:
             shot_card(page, f"gen_{width}_{'dark' if dark else 'light'}")
             if width == 1440 and not dark:
                 page.get_by_role("group", name="Период замеров генерации").get_by_role("button", name="7 дн.").click()
-                expect(g).to_contain_text("из 1233 вызовов")
+                expect(g).to_contain_text("30 из 1370 вызовов")
                 expect(page.get_by_role("group", name="Период замеров генерации").get_by_role("button", name="7 дн.")).to_have_attribute("aria-pressed", "true")
                 # глобальный период графиков не меняется
                 expect(page.get_by_role("group", name="Период графиков").get_by_role("button", name="24 ч")).to_have_attribute("aria-pressed", "true")
