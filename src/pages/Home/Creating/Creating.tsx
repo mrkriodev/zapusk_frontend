@@ -49,6 +49,7 @@ import type { CadPresentation } from "./components/cad/cadPresentation";
 import { t } from "../../../i18n/i18n";
 import LazyStlViewer from "../../../viewer/LazyStlViewer";
 import SpecPanel from "./components/spec/SpecPanel";
+import type { stripConfirmCardText } from "./utils/confirmCardText";
 // Окно «Параметры модели» открывается по кнопке — отдельным чанком вместе с карточками глоссария (T76)
 const ModelParamsViewer = lazy(() => import("./components/cad/ModelParamsViewer"));
 // Карточка «Как я понял» (T80) — отдельный чанк, грузится только для сборки, когда бэкенд ждёт подтверждения
@@ -383,6 +384,18 @@ export default function Creating() {
   const optimisticMessage = dialog.optimisticMessage;
   // Уточняющий вопрос: под последним ответом ассистента — параметры, которых ещё не хватает (с «i» из глоссария)
   const lastAssistantId = useMemo(() => [...messages].reverse().find((message) => message.role === "assistant")?.id ?? null, [messages]);
+  // Пока карточка «Как я понял» на экране, её текстовую копию из последнего ответа ассистента не показываем
+  // (функция грузится отдельным чанком вместе с карточкой, основной чанк не растёт)
+  const [stripCardText, setStripCardText] = useState<typeof stripConfirmCardText | null>(null);
+  useEffect(() => {
+    if (confirmCard && !stripCardText) void import("./utils/confirmCardText").then((module) => setStripCardText(() => module.stripConfirmCardText));
+  }, [confirmCard, stripCardText]);
+  const lastAssistantMessage = useMemo(() => {
+    const message = confirmCard && stripCardText && lastAssistantId ? messages.find((item) => item.id === lastAssistantId) : undefined;
+    if (!message || !confirmCard || !stripCardText) return null;
+    const content = stripCardText(message.content, confirmCard);
+    return content === message.content ? null : { ...message, content };
+  }, [confirmCard, stripCardText, lastAssistantId, messages]);
   const clarify = useMemo((): ClarifyParams | undefined => {
     const missing = specDraft && !specDraft.ready_to_generate ? specDraft.missing_inputs ?? [] : [];
     if (!missing.length) return undefined;
@@ -611,8 +624,8 @@ export default function Creating() {
             </>}
             {timeline.map((event) => event.type === 'cad' ? (
               <li key={event.key} className="mb-4 w-full"><CadResultCard presentation={presentationFor(event.cad)} products={capabilities.data?.products} conversationId={activeChat || undefined} onView={event.cad.files.stl ? () => setViewTarget({ conversationId: event.cad.conversation_id || activeChat || "", version: event.cad.version }) : undefined} /></li>
-            ) : (
-              <MessageItem key={event.key} message={event.message} knowledge={dialog.knowledge[event.message.id]} clarify={event.message.id === lastAssistantId ? clarify : undefined} onDownloadCadFile={handleDownloadMessageCadFile} isDownloading={isDownloadingCadFile && downloadingCadItemId === event.message.id} />
+            ) : lastAssistantMessage?.id === event.message.id && !lastAssistantMessage.content.trim() ? null : (
+              <MessageItem key={event.key} message={lastAssistantMessage?.id === event.message.id ? lastAssistantMessage : event.message} knowledge={dialog.knowledge[event.message.id]} clarify={event.message.id === lastAssistantId ? clarify : undefined} onDownloadCadFile={handleDownloadMessageCadFile} isDownloading={isDownloadingCadFile && downloadingCadItemId === event.message.id} />
             ))}
             {confirmCard && (
               <Suspense fallback={null}>
