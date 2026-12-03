@@ -1,0 +1,1446 @@
+{
+ "products": [
+  {
+   "id": "engine_assembly",
+   "label": "ЖРД в сборе",
+   "fields": [
+    {
+     "key": "thrust_N",
+     "label": "тяга",
+     "type": "number",
+     "required": true,
+     "unit": "Н",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "Pc_MPa",
+     "label": "давление в камере",
+     "type": "number",
+     "required": true,
+     "unit": "МПа",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "fuel",
+     "label": "топливо",
+     "type": "enum",
+     "required": true,
+     "unit": null,
+     "options": [
+      "Ethanol",
+      "Kerosene",
+      "LH2",
+      "MMH",
+      "Methane",
+      "UDMH"
+     ],
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "oxidizer",
+     "label": "окислитель",
+     "type": "enum",
+     "required": true,
+     "unit": null,
+     "options": [
+      "H2O2",
+      "LOX",
+      "N2O",
+      "NTO"
+     ],
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "material",
+     "label": "материал",
+     "type": "enum",
+     "required": true,
+     "unit": null,
+     "options": [
+      "CuCrZr",
+      "Inconel718",
+      "SS316L",
+      "Ti6Al4V"
+     ],
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "material_profile_id",
+     "label": "состояние материала",
+     "type": "enum",
+     "required": false,
+     "unit": null,
+     "options": [
+      "CU-01",
+      "CU-02",
+      "CU-03",
+      "CU-04",
+      "CU-05",
+      "IN-01",
+      "IN-02",
+      "IN-03",
+      "SS-01",
+      "TI-01",
+      "TI-02",
+      "TI-03",
+      "TI-04"
+     ],
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "OF_ratio",
+     "label": "соотношение компонентов",
+     "type": "number",
+     "required": false,
+     "unit": null,
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "expansion_ratio",
+     "label": "степень расширения сопла",
+     "type": "number",
+     "required": true,
+     "unit": null,
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "safety_factor",
+     "label": "коэффициент запаса",
+     "type": "number",
+     "required": false,
+     "unit": null,
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "chamber_length_mm",
+     "label": "длина камеры",
+     "type": "number",
+     "required": false,
+     "unit": "мм",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "chamber_radius_mm",
+     "label": "радиус камеры",
+     "type": "number",
+     "required": false,
+     "unit": "мм",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "wall_thickness_mm",
+     "label": "толщина стенки",
+     "type": "number",
+     "required": false,
+     "unit": "мм",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "chamber_L_over_D",
+     "label": "отношение длины камеры к диаметру",
+     "type": "number",
+     "required": false,
+     "unit": null,
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "contraction_ratio",
+     "label": "степень сужения",
+     "type": "number",
+     "required": false,
+     "unit": null,
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "Pe_MPa",
+     "label": "давление на срезе сопла",
+     "type": "number",
+     "required": false,
+     "unit": "МПа",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "nozzle_length_mm",
+     "label": "длина сопла",
+     "type": "number",
+     "required": false,
+     "unit": "мм",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "jacket_radial_mm",
+     "label": "толщина рубашки",
+     "type": "number",
+     "required": false,
+     "unit": "мм",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "flange_thickness_mm",
+     "label": "толщина фланца",
+     "type": "number",
+     "required": false,
+     "unit": "мм",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "converge_half_angle_deg",
+     "label": "полуугол конфузора",
+     "type": "number",
+     "required": false,
+     "unit": "°",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "cooling_channels.n",
+     "label": "количество каналов",
+     "type": "integer",
+     "required": false,
+     "unit": "шт",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "cooling_channels.width_mm",
+     "label": "ширина каналов",
+     "type": "number",
+     "required": false,
+     "unit": "мм",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "cooling_channels.depth_mm",
+     "label": "глубина каналов",
+     "type": "number",
+     "required": false,
+     "unit": "мм",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "injector.n_elements",
+     "label": "количество форсунок",
+     "type": "integer",
+     "required": false,
+     "unit": "шт",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "injector.hole_r_mm",
+     "label": "радиус отверстий форсунок",
+     "type": "number",
+     "required": false,
+     "unit": "мм",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "injector.r_pitch_mm",
+     "label": "радиус расположения форсунок",
+     "type": "number",
+     "required": false,
+     "unit": "мм",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "use_advisor",
+     "label": "геометрический советник",
+     "type": "boolean",
+     "required": false,
+     "unit": null,
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "exact_dimensions",
+     "label": "точные размеры",
+     "type": "boolean",
+     "required": false,
+     "unit": null,
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "features_prompt",
+     "label": "геометрические детали",
+     "type": "string",
+     "required": false,
+     "unit": null,
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    }
+   ],
+   "result_kind": "cad",
+   "supports_fem": true,
+   "input_policy": "required_fields"
+  },
+  {
+   "id": "chamber",
+   "label": "Камера, цилиндрическая часть",
+   "fields": [
+    {
+     "key": "inner_diameter",
+     "label": "Внутренний диаметр",
+     "type": "number",
+     "required": false,
+     "unit": "mm",
+     "options": null,
+     "minimum": 0.01,
+     "maximum": 10000.0
+    },
+    {
+     "key": "height",
+     "label": "Длина",
+     "type": "number",
+     "required": false,
+     "unit": "mm",
+     "options": null,
+     "minimum": 0.01,
+     "maximum": 10000.0
+    },
+    {
+     "key": "wall_thickness",
+     "label": "Толщина стенки",
+     "type": "number",
+     "required": false,
+     "unit": "mm",
+     "options": null,
+     "minimum": 0.1,
+     "maximum": 10000.0
+    },
+    {
+     "key": "thrust_N",
+     "label": "тяга",
+     "type": "number",
+     "required": false,
+     "unit": "Н",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "fuel",
+     "label": "топливо",
+     "type": "enum",
+     "required": false,
+     "unit": null,
+     "options": [
+      "Ethanol",
+      "Kerosene",
+      "LH2",
+      "MMH",
+      "Methane",
+      "UDMH"
+     ],
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "oxidizer",
+     "label": "окислитель",
+     "type": "enum",
+     "required": false,
+     "unit": null,
+     "options": [
+      "H2O2",
+      "LOX",
+      "N2O",
+      "NTO"
+     ],
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "Pc_MPa",
+     "label": "давление в камере",
+     "type": "number",
+     "required": false,
+     "unit": "МПа",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "material",
+     "label": "материал",
+     "type": "enum",
+     "required": false,
+     "unit": null,
+     "options": [
+      "CuCrZr",
+      "Inconel718",
+      "SS316L",
+      "Ti6Al4V"
+     ],
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "expansion_ratio",
+     "label": "степень расширения сопла",
+     "type": "number",
+     "required": false,
+     "unit": null,
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "OF_ratio",
+     "label": "соотношение компонентов",
+     "type": "number",
+     "required": false,
+     "unit": null,
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "safety_factor",
+     "label": "коэффициент запаса",
+     "type": "number",
+     "required": false,
+     "unit": null,
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "Pe_MPa",
+     "label": "давление на срезе сопла",
+     "type": "number",
+     "required": false,
+     "unit": "МПа",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "material_profile_id",
+     "label": "состояние материала",
+     "type": "enum",
+     "required": false,
+     "unit": null,
+     "options": [
+      "CU-01",
+      "CU-02",
+      "CU-03",
+      "CU-04",
+      "CU-05",
+      "IN-01",
+      "IN-02",
+      "IN-03",
+      "SS-01",
+      "TI-01",
+      "TI-02",
+      "TI-03",
+      "TI-04"
+     ],
+     "minimum": null,
+     "maximum": null
+    }
+   ],
+   "result_kind": "cad",
+   "supports_fem": false,
+   "input_policy": "dimensions_or_engine_conditions"
+  },
+  {
+   "id": "nozzle",
+   "label": "Сопло, сверхзвуковая часть",
+   "fields": [
+    {
+     "key": "throat_diameter",
+     "label": "Входной диаметр",
+     "type": "number",
+     "required": false,
+     "unit": "mm",
+     "options": null,
+     "minimum": 0.01,
+     "maximum": 10000.0
+    },
+    {
+     "key": "exit_diameter",
+     "label": "Выходной диаметр",
+     "type": "number",
+     "required": false,
+     "unit": "mm",
+     "options": null,
+     "minimum": 0.01,
+     "maximum": 10000.0
+    },
+    {
+     "key": "height",
+     "label": "Длина",
+     "type": "number",
+     "required": false,
+     "unit": "mm",
+     "options": null,
+     "minimum": 0.01,
+     "maximum": 10000.0
+    },
+    {
+     "key": "wall_thickness",
+     "label": "Толщина стенки",
+     "type": "number",
+     "required": false,
+     "unit": "mm",
+     "options": null,
+     "minimum": 0.1,
+     "maximum": 10000.0
+    },
+    {
+     "key": "thrust_N",
+     "label": "тяга",
+     "type": "number",
+     "required": false,
+     "unit": "Н",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "fuel",
+     "label": "топливо",
+     "type": "enum",
+     "required": false,
+     "unit": null,
+     "options": [
+      "Ethanol",
+      "Kerosene",
+      "LH2",
+      "MMH",
+      "Methane",
+      "UDMH"
+     ],
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "oxidizer",
+     "label": "окислитель",
+     "type": "enum",
+     "required": false,
+     "unit": null,
+     "options": [
+      "H2O2",
+      "LOX",
+      "N2O",
+      "NTO"
+     ],
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "Pc_MPa",
+     "label": "давление в камере",
+     "type": "number",
+     "required": false,
+     "unit": "МПа",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "material",
+     "label": "материал",
+     "type": "enum",
+     "required": false,
+     "unit": null,
+     "options": [
+      "CuCrZr",
+      "Inconel718",
+      "SS316L",
+      "Ti6Al4V"
+     ],
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "expansion_ratio",
+     "label": "степень расширения сопла",
+     "type": "number",
+     "required": false,
+     "unit": null,
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "OF_ratio",
+     "label": "соотношение компонентов",
+     "type": "number",
+     "required": false,
+     "unit": null,
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "safety_factor",
+     "label": "коэффициент запаса",
+     "type": "number",
+     "required": false,
+     "unit": null,
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "Pe_MPa",
+     "label": "давление на срезе сопла",
+     "type": "number",
+     "required": false,
+     "unit": "МПа",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "material_profile_id",
+     "label": "состояние материала",
+     "type": "enum",
+     "required": false,
+     "unit": null,
+     "options": [
+      "CU-01",
+      "CU-02",
+      "CU-03",
+      "CU-04",
+      "CU-05",
+      "IN-01",
+      "IN-02",
+      "IN-03",
+      "SS-01",
+      "TI-01",
+      "TI-02",
+      "TI-03",
+      "TI-04"
+     ],
+     "minimum": null,
+     "maximum": null
+    }
+   ],
+   "result_kind": "cad",
+   "supports_fem": false,
+   "input_policy": "dimensions_or_engine_conditions"
+  },
+  {
+   "id": "convergent",
+   "label": "Конфузор (дозвуковая часть сопла)",
+   "fields": [
+    {
+     "key": "inner_diameter",
+     "label": "Входной диаметр",
+     "type": "number",
+     "required": false,
+     "unit": "mm",
+     "options": null,
+     "minimum": 0.01,
+     "maximum": 10000.0
+    },
+    {
+     "key": "throat_diameter",
+     "label": "Выходной диаметр",
+     "type": "number",
+     "required": false,
+     "unit": "mm",
+     "options": null,
+     "minimum": 0.01,
+     "maximum": 10000.0
+    },
+    {
+     "key": "height",
+     "label": "Длина",
+     "type": "number",
+     "required": false,
+     "unit": "mm",
+     "options": null,
+     "minimum": 0.01,
+     "maximum": 10000.0
+    },
+    {
+     "key": "wall_thickness",
+     "label": "Толщина стенки",
+     "type": "number",
+     "required": false,
+     "unit": "mm",
+     "options": null,
+     "minimum": 0.1,
+     "maximum": 10000.0
+    },
+    {
+     "key": "thrust_N",
+     "label": "тяга",
+     "type": "number",
+     "required": false,
+     "unit": "Н",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "fuel",
+     "label": "топливо",
+     "type": "enum",
+     "required": false,
+     "unit": null,
+     "options": [
+      "Ethanol",
+      "Kerosene",
+      "LH2",
+      "MMH",
+      "Methane",
+      "UDMH"
+     ],
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "oxidizer",
+     "label": "окислитель",
+     "type": "enum",
+     "required": false,
+     "unit": null,
+     "options": [
+      "H2O2",
+      "LOX",
+      "N2O",
+      "NTO"
+     ],
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "Pc_MPa",
+     "label": "давление в камере",
+     "type": "number",
+     "required": false,
+     "unit": "МПа",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "material",
+     "label": "материал",
+     "type": "enum",
+     "required": false,
+     "unit": null,
+     "options": [
+      "CuCrZr",
+      "Inconel718",
+      "SS316L",
+      "Ti6Al4V"
+     ],
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "expansion_ratio",
+     "label": "степень расширения сопла",
+     "type": "number",
+     "required": false,
+     "unit": null,
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "OF_ratio",
+     "label": "соотношение компонентов",
+     "type": "number",
+     "required": false,
+     "unit": null,
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "safety_factor",
+     "label": "коэффициент запаса",
+     "type": "number",
+     "required": false,
+     "unit": null,
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "Pe_MPa",
+     "label": "давление на срезе сопла",
+     "type": "number",
+     "required": false,
+     "unit": "МПа",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "material_profile_id",
+     "label": "состояние материала",
+     "type": "enum",
+     "required": false,
+     "unit": null,
+     "options": [
+      "CU-01",
+      "CU-02",
+      "CU-03",
+      "CU-04",
+      "CU-05",
+      "IN-01",
+      "IN-02",
+      "IN-03",
+      "SS-01",
+      "TI-01",
+      "TI-02",
+      "TI-03",
+      "TI-04"
+     ],
+     "minimum": null,
+     "maximum": null
+    }
+   ],
+   "result_kind": "cad",
+   "supports_fem": false,
+   "input_policy": "dimensions_or_engine_conditions"
+  },
+  {
+   "id": "inlet_flange",
+   "label": "Фланец входной",
+   "fields": [
+    {
+     "key": "inner_diameter",
+     "label": "Внутренний диаметр",
+     "type": "number",
+     "required": false,
+     "unit": "mm",
+     "options": null,
+     "minimum": 0.01,
+     "maximum": 10000.0
+    },
+    {
+     "key": "outer_diameter",
+     "label": "Наружный диаметр",
+     "type": "number",
+     "required": false,
+     "unit": "mm",
+     "options": null,
+     "minimum": 0.01,
+     "maximum": 10000.0
+    },
+    {
+     "key": "height",
+     "label": "Толщина фланца",
+     "type": "number",
+     "required": false,
+     "unit": "mm",
+     "options": null,
+     "minimum": 0.01,
+     "maximum": 10000.0
+    },
+    {
+     "key": "thrust_N",
+     "label": "тяга",
+     "type": "number",
+     "required": false,
+     "unit": "Н",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "fuel",
+     "label": "топливо",
+     "type": "enum",
+     "required": false,
+     "unit": null,
+     "options": [
+      "Ethanol",
+      "Kerosene",
+      "LH2",
+      "MMH",
+      "Methane",
+      "UDMH"
+     ],
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "oxidizer",
+     "label": "окислитель",
+     "type": "enum",
+     "required": false,
+     "unit": null,
+     "options": [
+      "H2O2",
+      "LOX",
+      "N2O",
+      "NTO"
+     ],
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "Pc_MPa",
+     "label": "давление в камере",
+     "type": "number",
+     "required": false,
+     "unit": "МПа",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "material",
+     "label": "материал",
+     "type": "enum",
+     "required": false,
+     "unit": null,
+     "options": [
+      "CuCrZr",
+      "Inconel718",
+      "SS316L",
+      "Ti6Al4V"
+     ],
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "expansion_ratio",
+     "label": "степень расширения сопла",
+     "type": "number",
+     "required": false,
+     "unit": null,
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "OF_ratio",
+     "label": "соотношение компонентов",
+     "type": "number",
+     "required": false,
+     "unit": null,
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "safety_factor",
+     "label": "коэффициент запаса",
+     "type": "number",
+     "required": false,
+     "unit": null,
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "Pe_MPa",
+     "label": "давление на срезе сопла",
+     "type": "number",
+     "required": false,
+     "unit": "МПа",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "material_profile_id",
+     "label": "состояние материала",
+     "type": "enum",
+     "required": false,
+     "unit": null,
+     "options": [
+      "CU-01",
+      "CU-02",
+      "CU-03",
+      "CU-04",
+      "CU-05",
+      "IN-01",
+      "IN-02",
+      "IN-03",
+      "SS-01",
+      "TI-01",
+      "TI-02",
+      "TI-03",
+      "TI-04"
+     ],
+     "minimum": null,
+     "maximum": null
+    }
+   ],
+   "result_kind": "cad",
+   "supports_fem": false,
+   "input_policy": "dimensions_or_engine_conditions"
+  },
+  {
+   "id": "injector_head",
+   "label": "Головка форсуночная",
+   "fields": [
+    {
+     "key": "outer_diameter",
+     "label": "Наружный диаметр плиты",
+     "type": "number",
+     "required": false,
+     "unit": "mm",
+     "options": null,
+     "minimum": 0.01,
+     "maximum": 10000.0
+    },
+    {
+     "key": "igniter_diameter",
+     "label": "Диаметр центрального отверстия",
+     "type": "number",
+     "required": false,
+     "unit": "mm",
+     "options": null,
+     "minimum": 0.01,
+     "maximum": 10000.0
+    },
+    {
+     "key": "bottom_thickness",
+     "label": "Толщина плиты",
+     "type": "number",
+     "required": false,
+     "unit": "mm",
+     "options": null,
+     "minimum": 0.5,
+     "maximum": 10000.0
+    },
+    {
+     "key": "n_elements",
+     "label": "Количество отверстий",
+     "type": "integer",
+     "required": false,
+     "unit": "шт",
+     "options": null,
+     "minimum": 1.0,
+     "maximum": 200.0
+    },
+    {
+     "key": "pitch_radius",
+     "label": "Радиус расположения отверстий",
+     "type": "number",
+     "required": false,
+     "unit": "mm",
+     "options": null,
+     "minimum": 0.01,
+     "maximum": 10000.0
+    },
+    {
+     "key": "hole_radius",
+     "label": "Радиус отверстия",
+     "type": "number",
+     "required": false,
+     "unit": "mm",
+     "options": null,
+     "minimum": 0.05,
+     "maximum": 10000.0
+    },
+    {
+     "key": "thrust_N",
+     "label": "тяга",
+     "type": "number",
+     "required": false,
+     "unit": "Н",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "fuel",
+     "label": "топливо",
+     "type": "enum",
+     "required": false,
+     "unit": null,
+     "options": [
+      "Ethanol",
+      "Kerosene",
+      "LH2",
+      "MMH",
+      "Methane",
+      "UDMH"
+     ],
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "oxidizer",
+     "label": "окислитель",
+     "type": "enum",
+     "required": false,
+     "unit": null,
+     "options": [
+      "H2O2",
+      "LOX",
+      "N2O",
+      "NTO"
+     ],
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "Pc_MPa",
+     "label": "давление в камере",
+     "type": "number",
+     "required": false,
+     "unit": "МПа",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "material",
+     "label": "материал",
+     "type": "enum",
+     "required": false,
+     "unit": null,
+     "options": [
+      "CuCrZr",
+      "Inconel718",
+      "SS316L",
+      "Ti6Al4V"
+     ],
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "expansion_ratio",
+     "label": "степень расширения сопла",
+     "type": "number",
+     "required": false,
+     "unit": null,
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "OF_ratio",
+     "label": "соотношение компонентов",
+     "type": "number",
+     "required": false,
+     "unit": null,
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "safety_factor",
+     "label": "коэффициент запаса",
+     "type": "number",
+     "required": false,
+     "unit": null,
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "Pe_MPa",
+     "label": "давление на срезе сопла",
+     "type": "number",
+     "required": false,
+     "unit": "МПа",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "material_profile_id",
+     "label": "состояние материала",
+     "type": "enum",
+     "required": false,
+     "unit": null,
+     "options": [
+      "CU-01",
+      "CU-02",
+      "CU-03",
+      "CU-04",
+      "CU-05",
+      "IN-01",
+      "IN-02",
+      "IN-03",
+      "SS-01",
+      "TI-01",
+      "TI-02",
+      "TI-03",
+      "TI-04"
+     ],
+     "minimum": null,
+     "maximum": null
+    }
+   ],
+   "result_kind": "cad",
+   "supports_fem": false,
+   "input_policy": "dimensions_or_engine_conditions"
+  },
+  {
+   "id": "cooling_jacket",
+   "label": "Рубашка охлаждения",
+   "fields": [
+    {
+     "key": "inner_diameter",
+     "label": "Внутренний диаметр камеры",
+     "type": "number",
+     "required": false,
+     "unit": "mm",
+     "options": null,
+     "minimum": 0.01,
+     "maximum": 10000.0
+    },
+    {
+     "key": "height",
+     "label": "Длина камеры",
+     "type": "number",
+     "required": false,
+     "unit": "mm",
+     "options": null,
+     "minimum": 1.0,
+     "maximum": 10000.0
+    },
+    {
+     "key": "wall_thickness",
+     "label": "Толщина стенки камеры",
+     "type": "number",
+     "required": false,
+     "unit": "mm",
+     "options": null,
+     "minimum": 0.1,
+     "maximum": 10000.0
+    },
+    {
+     "key": "radial_height",
+     "label": "Радиальная высота рубашки",
+     "type": "number",
+     "required": false,
+     "unit": "mm",
+     "options": null,
+     "minimum": 0.1,
+     "maximum": 10000.0
+    },
+    {
+     "key": "thrust_N",
+     "label": "тяга",
+     "type": "number",
+     "required": false,
+     "unit": "Н",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "fuel",
+     "label": "топливо",
+     "type": "enum",
+     "required": false,
+     "unit": null,
+     "options": [
+      "Ethanol",
+      "Kerosene",
+      "LH2",
+      "MMH",
+      "Methane",
+      "UDMH"
+     ],
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "oxidizer",
+     "label": "окислитель",
+     "type": "enum",
+     "required": false,
+     "unit": null,
+     "options": [
+      "H2O2",
+      "LOX",
+      "N2O",
+      "NTO"
+     ],
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "Pc_MPa",
+     "label": "давление в камере",
+     "type": "number",
+     "required": false,
+     "unit": "МПа",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "material",
+     "label": "материал",
+     "type": "enum",
+     "required": false,
+     "unit": null,
+     "options": [
+      "CuCrZr",
+      "Inconel718",
+      "SS316L",
+      "Ti6Al4V"
+     ],
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "expansion_ratio",
+     "label": "степень расширения сопла",
+     "type": "number",
+     "required": false,
+     "unit": null,
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "OF_ratio",
+     "label": "соотношение компонентов",
+     "type": "number",
+     "required": false,
+     "unit": null,
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "safety_factor",
+     "label": "коэффициент запаса",
+     "type": "number",
+     "required": false,
+     "unit": null,
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "Pe_MPa",
+     "label": "давление на срезе сопла",
+     "type": "number",
+     "required": false,
+     "unit": "МПа",
+     "options": null,
+     "minimum": null,
+     "maximum": null
+    },
+    {
+     "key": "material_profile_id",
+     "label": "состояние материала",
+     "type": "enum",
+     "required": false,
+     "unit": null,
+     "options": [
+      "CU-01",
+      "CU-02",
+      "CU-03",
+      "CU-04",
+      "CU-05",
+      "IN-01",
+      "IN-02",
+      "IN-03",
+      "SS-01",
+      "TI-01",
+      "TI-02",
+      "TI-03",
+      "TI-04"
+     ],
+     "minimum": null,
+     "maximum": null
+    }
+   ],
+   "result_kind": "cad",
+   "supports_fem": false,
+   "input_policy": "dimensions_or_engine_conditions"
+  }
+ ],
+ "propellant_pairs": [
+  {
+   "fuel": "Ethanol",
+   "oxidizer": "H2O2"
+  },
+  {
+   "fuel": "Ethanol",
+   "oxidizer": "LOX"
+  },
+  {
+   "fuel": "Ethanol",
+   "oxidizer": "N2O"
+  },
+  {
+   "fuel": "Kerosene",
+   "oxidizer": "H2O2"
+  },
+  {
+   "fuel": "Kerosene",
+   "oxidizer": "LOX"
+  },
+  {
+   "fuel": "LH2",
+   "oxidizer": "LOX"
+  },
+  {
+   "fuel": "MMH",
+   "oxidizer": "NTO"
+  },
+  {
+   "fuel": "Methane",
+   "oxidizer": "LOX"
+  },
+  {
+   "fuel": "Methane",
+   "oxidizer": "N2O"
+  },
+  {
+   "fuel": "UDMH",
+   "oxidizer": "NTO"
+  }
+ ]
+}

@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { BookOpen, Download } from "lucide-react";
 import type { DialogChatOut, KnowledgeSource } from "../../../../../types/apiTypes/DialogTypes";
 import type { Message } from "../../../../../types/apiTypes/MessageTypes";
@@ -5,8 +6,22 @@ import { t } from "../../../../../i18n/i18n";
 import ParamLabel from "../../../../../glossary/ParamLabel";
 import MathText, { MathScope } from "../../../../../math/MathText";
 
-/** Параметры, о которых спрашивает уточняющий вопрос ассистента: у каждого — «i» из глоссария (T76) */
-export type ClarifyParams = { product?: string | null; items: { key: string; label: string; unit?: string | null }[] };
+/** Параметр из «Нужно уточнить»: `options` — допустимые значения из каталога полей (/capabilities) */
+export type ClarifyItem = { key: string; label: string; unit?: string | null; options?: string[] | null };
+/** Параметры, о которых спрашивает уточняющий вопрос ассистента: у каждого — «i» из глоссария (T76) и варианты (T128) */
+export type ClarifyParams = {
+  product?: string | null;
+  items: ClarifyItem[];
+  /** Отправить выбранный вариант строкой «<поле>: <значение>»; false — отправка сейчас недоступна */
+  onPick?: (text: string) => boolean;
+  /** «Другое значение»: префикс «<поле>: » в строку диалога */
+  onOther?: (prefix: string) => void;
+  /** Ответ на выбор ещё в пути: выбранный чип остаётся отмеченным */
+  pending?: boolean;
+};
+
+// Чипы с вариантами — отдельный чанк; пока он грузится, показываются те же чипы без списка
+const ClarifyChips = lazy(() => import("./ClarifyChips"));
 
 type MessageItemProps = {
   message: Message;
@@ -63,18 +78,9 @@ export default function MessageItem({
                 {isDownloading ? t("Скачивание...") : t("Скачать модель")}
             </button>
         )}
-        {clarify && clarify.items.length > 0 && (
-            <div className="mt-3 rounded-2xl bg-panel px-4 py-3">
-                <p className="text-xs font-medium text-ink-2">{t("Нужно уточнить")}</p>
-                <ul className="mt-2 flex flex-wrap gap-1.5">
-                    {clarify.items.map((item) => (
-                        <li key={item.key} className="rounded-full bg-card px-3 py-1 text-[13px] text-ink ring-1 ring-line">
-                            <ParamLabel label={item.label} suffix={item.unit ? `, ${item.unit}` : ""} glossaryKey={item.key} product={clarify.product} unit={item.unit} />
-                        </li>
-                    ))}
-                </ul>
-            </div>
-        )}
+        {clarify && clarify.items.length > 0 && (clarify.onPick
+            ? <Suspense fallback={<ClarifyStatic clarify={clarify} />}><ClarifyChips clarify={clarify} /></Suspense>
+            : <ClarifyStatic clarify={clarify} />)}
         {knowledge && knowledge.sources.length > 0 && (
             <details className="mt-3 rounded-2xl bg-panel px-4 py-3 text-sm">
                 <summary className="flex cursor-pointer items-center gap-2 font-medium text-ink">
@@ -100,4 +106,20 @@ export default function MessageItem({
         </div>
     </li>
     )
+}
+
+
+function ClarifyStatic({ clarify }: { clarify: ClarifyParams }) {
+    return (
+        <div className="mt-3 rounded-2xl bg-panel px-4 py-3">
+            <p className="text-xs font-medium text-ink-2">{t("Нужно уточнить")}</p>
+            <ul className="mt-2 flex flex-wrap gap-1.5">
+                {clarify.items.map((item) => (
+                    <li key={item.key} className="rounded-full bg-card px-3 py-1 text-[13px] text-ink ring-1 ring-line">
+                        <ParamLabel label={t(item.label)} suffix={item.unit ? `, ${t(item.unit)}` : ""} glossaryKey={item.key} product={clarify.product} unit={item.unit} />
+                    </li>
+                ))}
+            </ul>
+        </div>
+    );
 }
