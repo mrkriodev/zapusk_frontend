@@ -5,6 +5,7 @@ import { getLang, getLocale, t } from '../../../i18n/i18n';
 import { useGetKnowledgeGraphQuery } from '../../../api/repository/KnowledgeApi';
 import KnowledgeGraph from './KnowledgeGraph';
 import { TYPE_COLOR, TYPE_LABEL, nodeAltName, nodeName, shortName, type ConceptType, type GraphData } from './graphModel';
+import MathText from '../../../math/MathText';
 
 /* Граф понятий ядра: GET /knowledge/graph — ночной срез, только агрегаты (без текстов и файлов). */
 
@@ -114,8 +115,8 @@ export default function ConceptGraph() {
                   <span className="h-2 w-2 rounded-full" style={{ background: TYPE_COLOR[node.type] }} />
                   {t(TYPE_LABEL[node.type])} · {t(DOMAIN_LABEL[node.domain] ?? node.domain)}
                 </p>
-                <p className="mt-1 text-2xl font-semibold leading-tight tracking-tight text-ink">{nodeName(node, lang)}</p>
-                <p className="mt-0.5 text-sm text-muted">{nodeAltName(node, lang)}</p>
+                <MathText text={nodeName(node, lang)} className="mt-1 text-2xl font-semibold leading-tight tracking-tight text-ink" />
+                <MathText text={nodeAltName(node, lang)} className="mt-0.5 text-sm text-muted" />
                 {node.rare && (
                   <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent-text" title={t('Понятие ядра ZAPUSK: показано от {n} фрагментов, ниже общего порога графа.', { n: meta.rare_min_fragments ?? 3 })}>
                     {t('редкое')}

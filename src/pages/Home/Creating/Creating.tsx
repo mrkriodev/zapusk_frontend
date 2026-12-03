@@ -50,6 +50,7 @@ import { t } from "../../../i18n/i18n";
 import LazyStudioViewer from "../../../studio/LazyStudioViewer";
 import { useStudioAccess } from "../../../studio/access";
 import SpecPanel from "./components/spec/SpecPanel";
+import { MathScope } from "../../../math/MathText";
 import type { stripConfirmCardText } from "./utils/confirmCardText";
 // Окно «Параметры модели» открывается по кнопке — отдельным чанком вместе с карточками глоссария (T76)
 const ModelParamsViewer = lazy(() => import("./components/cad/ModelParamsViewer"));
@@ -633,11 +634,13 @@ export default function Creating() {
                 error={capabilities.isError} onChoose={selection.choose} onRetry={() => void capabilities.refetch()}
               />
             </>}
+            <MathScope texts={timeline.map((event) => (event.type === 'cad' ? null : event.message.content))}>
             {timeline.map((event) => event.type === 'cad' ? (
               <li key={event.key} className="mb-4 w-full"><CadResultCard presentation={presentationFor(event.cad)} products={capabilities.data?.products} conversationId={activeChat || undefined} onView={event.cad.files.stl ? () => setViewTarget({ conversationId: event.cad.conversation_id || activeChat || "", version: event.cad.version }) : undefined} /></li>
             ) : lastAssistantMessage?.id === event.message.id && !lastAssistantMessage.content.trim() ? null : (
               <MessageItem key={event.key} message={lastAssistantMessage?.id === event.message.id ? lastAssistantMessage : event.message} knowledge={dialog.knowledge[event.message.id]} clarify={event.message.id === lastAssistantId ? clarify : undefined} onDownloadCadFile={studio.canDownload ? handleDownloadMessageCadFile : undefined} isDownloading={isDownloadingCadFile && downloadingCadItemId === event.message.id} />
             ))}
+            </MathScope>
             {confirmCard && (
               <Suspense fallback={null}>
                 <ConfirmCard

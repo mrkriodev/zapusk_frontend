@@ -3,6 +3,7 @@ import type { DialogChatOut, KnowledgeSource } from "../../../../../types/apiTyp
 import type { Message } from "../../../../../types/apiTypes/MessageTypes";
 import { t } from "../../../../../i18n/i18n";
 import ParamLabel from "../../../../../glossary/ParamLabel";
+import MathText, { MathScope } from "../../../../../math/MathText";
 
 /** Параметры, о которых спрашивает уточняющий вопрос ассистента: у каждого — «i» из глоссария (T76) */
 export type ClarifyParams = { product?: string | null; items: { key: string; label: string; unit?: string | null }[] };
@@ -43,7 +44,11 @@ export default function MessageItem({
             : 'mb-4 w-full py-1 text-ink'
             }`}
         >
-        <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{message.content}</p>
+        {isUser ? (
+            <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{message.content}</p>
+        ) : (
+            <MathText text={message.content} className="whitespace-pre-wrap text-[15px] leading-relaxed" />
+        )}
         {isUser && message.has_model_params && (
             <p className="mt-1.5 text-xs text-muted">{t("Прикреплён FEM-чертёж")}</p>
         )}
@@ -81,7 +86,9 @@ export default function MessageItem({
                         <li key={`${source.citation_id}-${source.chunk_id}`} className="border-t border-line pt-3 first:border-t-0 first:pt-0">
                             <p className="font-medium text-ink">[{source.citation_id}] {source.source}</p>
                             <p className="text-xs text-muted">{source.chapter ? `${source.chapter} · ` : ""}{t("стр. {page}", { page: source.page })}</p>
-                            <p className="mt-1 whitespace-pre-wrap text-[13px] leading-snug text-ink-2">{source.excerpt}</p>
+                            <MathScope texts={[source.excerpt]}>
+                                <MathText text={source.excerpt} className="mt-1 whitespace-pre-wrap text-[13px] leading-snug text-ink-2" />
+                            </MathScope>
                         </li>
                     ))}
                 </ol>
