@@ -117,6 +117,13 @@ const lab: DictPart = {
     "стр. {page}": "p. {page}",
     "В ядре знаний не нашлось подтверждения для этого ответа.": "No supporting evidence for this answer was found in the knowledge core.",
     "Ядро знаний сейчас недоступна, ответ без источников.": "The knowledge core is currently unavailable; this answer has no sources.",
+    "Что означает «{name}»": "What “{name}” means",
+    "Что такое {name} в ЖРД?": "What is {name} in a liquid rocket engine?",
+    "Типично": "Typical",
+    "По умолчанию": "Default",
+    "Подробнее в ядре знаний": "More in the knowledge core",
+    "Нужно уточнить": "Needs clarification",
+    "Изменить «{name}»": "Edit “{name}”",
   },
   zh: {
     "Условия двигателя": "发动机工况",
@@ -234,6 +241,13 @@ const lab: DictPart = {
     "стр. {page}": "第 {page} 页",
     "В ядре знаний не нашлось подтверждения для этого ответа.": "知识核心中未找到支持此回答的依据。",
     "Ядро знаний сейчас недоступна, ответ без источников.": "知识核心当前不可用，此回答没有来源。",
+    "Что означает «{name}»": "“{name}”是什么意思",
+    "Что такое {name} в ЖРД?": "液体火箭发动机中的{name}是什么？",
+    "Типично": "典型值",
+    "По умолчанию": "默认值",
+    "Подробнее в ядре знаний": "在知识核心中了解更多",
+    "Нужно уточнить": "需要补充",
+    "Изменить «{name}»": "修改“{name}”",
   },
 };
 export default lab;

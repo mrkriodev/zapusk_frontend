@@ -4,6 +4,7 @@ import { cadApi } from '../../../../../api/repository/CadApi';
 import type { ProductCapability } from '../../../../../types/apiTypes/CapabilityTypes';
 import { scalar } from './cadPresentation';
 import { t } from '../../../../../i18n/i18n';
+import ParamLabel from '../../../../../glossary/ParamLabel';
 
 interface Props {
   conversationId: string;
@@ -31,11 +32,14 @@ const groups = [
 const hasValue = (value: unknown) => value != null && (typeof value !== 'object' || Object.keys(value).length > 0);
 const sources: Record<string, string> = { engine_conditions: 'Рассчитано по условиям двигателя', explicit_component_params: 'Задано явно', component_params: 'Параметры детали' };
 
-function Value({ value, source = false }: { value: unknown; source?: boolean }) {
+/** Группы с входными параметрами генерации: у них есть описания в глоссарии (T76) */
+const INPUT_GROUPS = new Set(['component_params', 'explicit_component_params', 'engine_conditions', 'effective_engine_conditions']);
+
+function Value({ value, source = false, path, product }: { value: unknown; source?: boolean; path?: string; product?: string }) {
   const [expanded, setExpanded] = useState(false);
   if (value && typeof value === 'object') return <details onToggle={(event) => { if (event.target === event.currentTarget) setExpanded(event.currentTarget.open); }}>
     <summary className="cursor-pointer text-muted">{scalar(value)}</summary>
-    {expanded && <dl className="mt-2 space-y-2 border-l border-line pl-3">{Object.entries(value).map(([key, item]) => <div key={key} className="min-w-0"><dt className="break-all text-xs text-muted">{labels[key] ? t(labels[key]) : key}</dt><dd className="min-w-0 break-words"><Value value={item} source={source} /></dd></div>)}</dl>}
+    {expanded && <dl className="mt-2 space-y-2 border-l border-line pl-3">{Object.entries(value).map(([key, item]) => <div key={key} className="min-w-0"><dt className="break-all text-xs text-muted">{path ? <ParamLabel label={labels[key] ? t(labels[key]) : key} glossaryKey={`${path}.${key}`} product={product} warn={false} /> : labels[key] ? t(labels[key]) : key}</dt><dd className="min-w-0 break-words"><Value value={item} source={source} path={path ? `${path}.${key}` : undefined} product={product} /></dd></div>)}</dl>}
   </details>;
   return <>{source && typeof value === 'string' ? (sources[value] ? t(sources[value]) : value) : scalar(value)}</>;
 }
@@ -60,7 +64,7 @@ export default function ModelParamsViewer({ conversationId, version, productId, 
     const field = fields.find((field) => field.key === key || field.key === `${group}.${key}`);
     let unit = field?.unit;
     if ((group === 'component_params' || group === 'explicit_component_params') && typeof item === 'number' && /diameter|height|length|thickness|radius|width|depth|size|pitch/.test(key) && dimensionUnit && (!unit || ['mm', 'мм', 'm', 'м', 'cm', 'см'].includes(unit))) unit = dimensionUnit;
-    return <div key={key} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 border-b border-line pb-2"><dt className="break-words text-muted">{field?.label ?? (labels[key] ? t(labels[key]) : key)}{unit ? ` (${unit})` : ''}</dt><dd className="min-w-0 break-words"><Value value={item} source={group === 'parameter_source'} /></dd></div>;
+    return <div key={key} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 border-b border-line pb-2"><dt className="break-words text-muted"><ParamLabel label={field?.label ?? (labels[key] ? t(labels[key]) : key)} suffix={unit ? ` (${unit})` : ''} glossaryKey={INPUT_GROUPS.has(group) ? field?.key ?? key : ''} product={modelProduct} unit={unit} /></dt><dd className="min-w-0 break-words"><Value value={item} source={group === 'parameter_source'} path={INPUT_GROUPS.has(group) ? key : undefined} product={modelProduct} /></dd></div>;
   }) : <Value value={value} />}</dl>;
   const extra = valid ? Object.fromEntries(Object.entries(data).filter(([key]) => !groups.some(([group]) => group === key))) : {};
   return <dialog ref={dialog} aria-labelledby="model-params-title" aria-busy={query.isFetching} onCancel={(event) => { event.preventDefault(); onClose(); }} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }} className="m-auto w-[calc(100%_-_24px)] max-w-3xl overflow-visible border-0 bg-transparent p-0 text-ink backdrop:bg-black/35">
