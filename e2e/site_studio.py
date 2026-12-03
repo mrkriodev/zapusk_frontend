@@ -126,7 +126,48 @@ def measure_scenario(page, dialog, viewport, theme):
     expect(panel).to_have_count(0)
 
 
-SCENARIOS = {"measure": measure_scenario}
+def section_scenario(page, dialog, viewport, theme):
+    """T120: сечение Z = 30 мм (кольцо R30/r27 → ≈536 мм², 60 × 60 мм), ось X, произвольная плоскость, другая сторона"""
+    dialog.locator("[data-studio-tool='section']").click()
+    panel = dialog.locator("[data-studio-panel='section']")
+    area = panel.locator("[data-section-value='area']")
+    bounds = panel.locator("[data-section-value='bounds']")
+    expect(panel.locator("[data-section-axis='z']")).to_have_attribute("aria-checked", "true")
+    expect(area).to_contain_text("мм²")
+    offset = panel.locator("[data-section-input='offset']")
+    offset.fill("30")
+    expect(offset).to_have_value("30")
+    a = number(area.inner_text())
+    assert abs(a - 537.2) < 537.2 * 0.02, a
+    expect(bounds).to_have_text(re.compile(r"60,0 × 60,0 мм"))
+    page.wait_for_timeout(300)
+    shot(page, f"section-z-{viewport}-{theme}")
+    panel.locator("[data-section-axis='x']").click()
+    expect(panel.locator("[data-section-axis='x']")).to_have_attribute("aria-checked", "true")
+    expect(panel.locator("[data-section-axis='z']")).to_have_attribute("aria-checked", "false")
+    ax = number(area.inner_text())
+    assert ax > 1000, ax  # продольное сечение через ось
+    page.wait_for_timeout(300)
+    page.mouse.move(*canvas_point(dialog, 0.45, 0.45))
+    page.wait_for_timeout(500)
+    shot(page, f"section-x-{viewport}-{theme}")
+    panel.locator("[data-section-flip]").click()
+    expect(panel.locator("[data-section-flip]")).to_have_attribute("aria-pressed", "true")
+    assert number(area.inner_text()) == ax  # другая сторона — та же площадь
+    panel.locator("[data-section-axis='free']").click()
+    expect(panel.locator("[data-section-range='tilt']")).to_be_visible()
+    panel.locator("[data-section-input='tilt']").fill("60")
+    af = number(area.inner_text())
+    assert af > 0, af
+    panel.get_by_label("Заливка среза").uncheck()
+    panel.locator("[data-section-input='offset']").fill("-500")
+    expect(panel.locator("[data-section-input='offset']")).not_to_have_value("-500")
+    print("  section: z30", a, "x", ax, "free", af)
+    page.keyboard.press("Escape")
+    expect(panel).to_have_count(0)
+
+
+SCENARIOS = {"measure": measure_scenario, "section": section_scenario}
 
 
 def main():
