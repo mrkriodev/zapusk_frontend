@@ -109,7 +109,7 @@ async function render(route, expectedTitle) {
   // Даём дорисоваться ленивым блокам и данным
   await new Promise((r) => setTimeout(r, 300));
 
-  const html = await page.evaluate(() => {
+  let html = await page.evaluate(() => {
     const doc = document.documentElement.cloneNode(true);
     doc.removeAttribute("data-theme");
     doc.setAttribute("lang", "ru");
@@ -122,6 +122,8 @@ async function render(route, expectedTitle) {
     return "<!doctype html>\n" + doc.outerHTML;
   });
   const title = await page.title();
+  // Vite вставляет modulepreload ленивых чанков с полным адресом локального сервера — делаем пути относительными
+  html = html.split(origin).join("");
   await page.close();
   if (errors.length) console.warn(`[prerender] ${route}: ошибки на странице: ${errors.join(" | ")}`);
   return { html, title };
