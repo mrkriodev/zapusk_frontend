@@ -208,6 +208,8 @@ class SiteMock:
         self.idea_posts = []
         # Публичная статистика ядра знаний: None — сервер отвечает 503 (проверка запасного варианта)
         self.knowledge_stats = knowledge_stats()
+        # Справочник материалов (T121): реальные ответы GET /materials из e2e/fixtures; False — сервер отвечает 503
+        self.materials_ok = True
 
     def convs(self):
         return [{"id": cid, "user_id": USER["id"], "title": t, "current_version": v, "message_count": 6, "created_at": ago(days=10 + i), "updated_at": ago(hours=2 + i * 7)} for i, (cid, t, v) in enumerate(CONVS)]
@@ -249,6 +251,13 @@ class SiteMock:
             if (q.get("format") or [""])[0] == "stl":
                 return route.fulfill(status=200, body=self.stl, headers={"Content-Type": "model/stl"})
             return self.ok(route, {})
+
+        if path == "/materials" and req.method == "GET":
+            if not self.materials_ok:
+                return self.err(route, 503, "materials_unavailable", "Справочник недоступен")
+            lang = (q.get("lang") or ["ru"])[0]
+            fixture = _Path(__file__).parent / "fixtures" / f"materials.{lang}.json"
+            return self.ok(route, json.loads(fixture.read_text(encoding="utf-8")))
 
         if path == "/knowledge/stats":
             if self.knowledge_stats is None:

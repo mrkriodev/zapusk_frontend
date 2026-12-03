@@ -24,18 +24,20 @@ OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e/out")
 OUT.mkdir(parents=True, exist_ok=True)
 ARGS = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
 STL = os.environ.get("STL", "/tmp/test_chamber.stl")
+# Незамкнутая сетка для проверки T121: та же камера без нескольких треугольников (создаётся сценарием)
+OPEN_STL = os.environ.get("OPEN_STL", str(Path(__file__).parent / "out" / "open_chamber.stl"))
 TITLE = "Камера сгорания ЖРД 2 кН"
 VIEWPORTS = {"desktop": {"width": 1440, "height": 900}, "phone": {"width": 390, "height": 844}}
 
 
-def new_page(browser, viewport="desktop", theme="light", lang="ru"):
+def new_page(browser, viewport="desktop", theme="light", lang="ru", stl=None):
     ctx = browser.new_context(viewport=VIEWPORTS[viewport], device_scale_factor=1, color_scheme=theme)
     ctx.add_init_script(f"localStorage.setItem('zapusk.lang','{lang}');localStorage.setItem('zapusk.authToken','site-token');"
                         f"localStorage.setItem('zapusk.theme','{theme}');")
     page = ctx.new_page()
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    mock = SiteMock(stl_path=STL)
+    mock = SiteMock(stl_path=stl or STL)
     mock.install(page)
     return page, mock, errors
 
@@ -167,10 +169,91 @@ def section_scenario(page, dialog, viewport, theme):
     expect(panel).to_have_count(0)
 
 
-SCENARIOS = {"measure": measure_scenario, "section": section_scenario}
+def props_scenario(page, dialog, viewport, theme):
+    """T121: камера замкнута, V ≈ 86 653 мм³ (аналитически 86 793), масса по справочнику и своей плотности"""
+    page.evaluate("localStorage.removeItem('zapusk.studio.material')")
+    dialog.locator("[data-studio-tool='props']").click()
+    panel = dialog.locator("[data-studio-panel='props']")
+    val = lambda key: panel.locator(f"[data-props-value='{key}']")
+    expect(panel.locator("[data-props-closed]")).to_have_attribute("data-props-closed", "yes")
+    expect(val("volume")).to_have_text(re.compile(r"86,65 см³"))
+    expect(val("area")).to_contain_text("см²")
+    expect(val("centroid")).to_have_text(re.compile(r"^0,00; 0,00; 90,8\d$"))
+    cz = float(val("centroid").inner_text().split(";")[2].strip().replace(",", "."))
+    assert abs(cz - 90.82) < 0.05, cz
+    expect(val("size")).to_have_text("80,0 × 80,0 × 185,0 мм")
+    # По умолчанию — первый «по умолчанию для сплава» (IN-01, 8220 кг/м³): 86 653,4e-9 · 8220 = 712,3 г
+    expect(panel.locator("[data-props-material]")).to_have_value("IN-01")
+    expect(val("mass")).to_have_text("712,3 г")
+    panel.locator("[data-props-material]").select_option("CU-05")
+    expect(val("mass")).to_have_text("766,0 г")
+    source = panel.locator("[data-props-source] a").first
+    expect(source).to_have_attribute("href", re.compile(r"^https://"))
+    expect(panel.locator("[data-props-source]")).to_contain_text("CU-05")
+    expect(dialog.locator("[data-props-label='centroid']")).to_have_count(1)
+    page.wait_for_timeout(300)
+    shot(page, f"props-{viewport}-{theme}")
+    panel.locator("[data-props-material]").select_option("custom")
+    panel.locator("[data-props-density]").fill("1000")
+    expect(val("mass")).to_have_text("86,7 г")
+    # Выбор запоминается
+    panel.locator("[data-props-material]").select_option("TI-01")
+    page.keyboard.press("Escape")
+    expect(panel).to_have_count(0)
+    expect(dialog.locator("[data-props-label]")).to_have_count(0)
+    dialog.locator("[data-studio-tool='props']").click()
+    expect(panel.locator("[data-props-material]")).to_have_value("TI-01")
+    print("  props: closed, V 86,65 cm3, cz", cz)
+    page.keyboard.press("Escape")
+
+
+SCENARIOS = {"measure": measure_scenario, "section": section_scenario, "props": props_scenario}
+
+
+def extra_checks(browser):
+    """Справочник недоступен — своя плотность; английский интерфейс; открытая сетка"""
+    page, mock, errors = new_page(browser, "desktop", "light")
+    mock.materials_ok = False
+    dialog = open_viewer(page)
+    dialog.locator("[data-studio-tool='props']").click()
+    panel = dialog.locator("[data-studio-panel='props']")
+    expect(panel.get_by_role("alert")).to_contain_text("Справочник материалов недоступен")
+    panel.locator("[data-props-material]").select_option("custom")
+    panel.locator("[data-props-density]").fill("2700")
+    expect(panel.locator("[data-props-value='mass']")).to_have_text("234,0 г")
+    shot(page, "props-materials-error-desktop-light")
+    page.context.close()
+
+    page, mock, errors = new_page(browser, "desktop", "dark", lang="en")
+    page.goto(BASE + "/profile")
+    page.get_by_role("button", name=re.compile("3D")).first.click()
+    dialog = page.get_by_role("dialog")
+    expect(dialog.locator("canvas")).to_be_visible(timeout=20000)
+    dialog.locator("[data-studio-tool='props']").click()
+    panel = dialog.locator("[data-studio-panel='props']")
+    expect(panel).to_contain_text("The mesh is closed")
+    expect(panel.locator("[data-props-value='mass']")).to_have_text("712.3 g")
+    expect(dialog.get_by_role("tab", name="Measure")).to_be_visible()
+    page.wait_for_timeout(300)
+    shot(page, "props-en-desktop-dark")
+
+    page.context.close()
+
+    if os.path.exists(OPEN_STL):
+        page, mock, errors = new_page(browser, "desktop", "light", stl=OPEN_STL)
+        dialog = open_viewer(page)
+        dialog.locator("[data-studio-tool='props']").click()
+        panel = dialog.locator("[data-studio-panel='props']")
+        expect(panel.locator("[data-props-closed]")).to_have_attribute("data-props-closed", "no")
+        expect(panel).to_contain_text("Свободных рёбер")
+        page.wait_for_timeout(300)
+        shot(page, "props-open-mesh-desktop-light")
+        page.context.close()
+    print("ok extra: materials error, en, open mesh")
 
 
 def main():
+    make_open_stl()
     with sync_playwright() as p:
         browser = p.chromium.launch(args=ARGS)
         for viewport in VIEWPORTS:
@@ -205,7 +288,18 @@ def main():
                     m == "GET" and pth == "/conversations/c-chamber/cad/3/download" for m, pth, *_ in mock.log), mock.log
                 page.context.close()
                 print("ok", viewport, theme, "tools:", count)
+        extra_checks(browser)
         browser.close()
+
+
+def make_open_stl():
+    """Камера без 6 треугольников — открытая сетка"""
+    import struct
+    data = open(STL, "rb").read()
+    n = struct.unpack("<I", data[80:84])[0]
+    keep = n - 6
+    Path(OPEN_STL).parent.mkdir(parents=True, exist_ok=True)
+    open(OPEN_STL, "wb").write(data[:80] + struct.pack("<I", keep) + data[84:84 + 50 * keep])
 
 
 if __name__ == "__main__":
