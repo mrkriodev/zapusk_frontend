@@ -1,3 +1,4 @@
+import { useEffect, useId, type CSSProperties } from "react";
 import { Download, FileText, Package, Rotate3d, X } from "lucide-react";
 import type { CadModel, CadModalListProps } from "../../../../../types/UITypes/creatingTypes";
 import { t, getLocale } from "../../../../../i18n/i18n";
@@ -13,14 +14,30 @@ const downloadModel = (model: CadModalListProps["models"][number], format: "stl"
   time: format.toUpperCase(),
 });
 
-export default function CadModalList({ models, isLoading, isDownloadingId, onDownload, onReport, onView, onClose, popoverRef }: CadModalListProps) {
+export default function CadModalList({ models, isLoading, isDownloadingId, onDownload, onReport, onView, onClose, popoverRef, anchorTop }: CadModalListProps) {
   const btn = "inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium transition-colors disabled:opacity-50";
+  const titleId = useId();
+  // Поповер — диалог без затемнения (T74): фокус переходит в него, после закрытия возвращается на кнопку.
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    popoverRef.current?.focus({ preventScroll: true });
+    return () => { if (opener?.isConnected) opener.focus({ preventScroll: true }); };
+  }, [popoverRef]);
+  // На десктопе — на уровне строки проекта, а не всегда под шапкой; не выходит за низ окна
+  const top = anchorTop == null ? 112 : Math.max(16, Math.min(anchorTop - 12, window.innerHeight - 392));
   return (
-    <div ref={popoverRef} className="fixed left-3 right-3 top-20 z-[60] lg:left-[252px] lg:right-auto lg:top-28 lg:w-80">
+    <div
+      ref={popoverRef}
+      role="dialog"
+      aria-labelledby={titleId}
+      tabIndex={-1}
+      style={{ "--pop-top": `${top}px` } as CSSProperties}
+      className="fixed left-3 right-3 top-20 z-[60] outline-none lg:left-[252px] lg:right-auto lg:top-[var(--pop-top)] lg:w-80"
+    >
       <div className="overflow-hidden rounded-2xl bg-card shadow-[0_16px_48px_rgb(0_0_0/0.16)] ring-1 ring-line">
         <div className="flex items-center gap-2 px-4 py-3">
           <Package className="h-4 w-4 shrink-0 text-ink-2" strokeWidth={1.7} />
-          <span className="truncate text-sm font-medium text-ink">{t("Сгенерированные модели")}</span>
+          <span id={titleId} className="truncate text-sm font-medium text-ink">{t("Сгенерированные модели")}</span>
           <button onClick={onClose} className="ml-auto rounded-full p-1 text-muted hover:bg-panel-2 hover:text-ink" aria-label={t("Закрыть список моделей")}><X className="h-4 w-4" /></button>
         </div>
         <div className="thin-scroll max-h-80 space-y-1.5 overflow-y-auto px-2 pb-2">
