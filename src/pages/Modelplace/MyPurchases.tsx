@@ -22,7 +22,7 @@ export default function MyPurchases() {
           {!token && (
             <div className="mt-6 rounded-2xl bg-panel p-5 text-sm text-ink-2">
               {t("Войдите в аккаунт, чтобы увидеть свои запросы.")}{" "}
-              <button type="button" onClick={() => authStore.openDialog("login")} className="font-medium text-accent hover:underline">{t("Войти")}</button>
+              <button type="button" onClick={() => authStore.openDialog("login")} className="font-medium text-accent-text hover:underline">{t("Войти")}</button>
             </div>
           )}
           {token && isLoading && <p className="mt-8 text-sm text-muted">{t("Загрузка…")}</p>}
@@ -49,7 +49,7 @@ export default function MyPurchases() {
                 return (
                   <li key={r.id} className="rounded-2xl bg-panel p-4">
                     <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
-                      <Link to={`/modelplace/${encodeURIComponent(r.listing_id)}`} className="min-w-0 flex-1 break-words font-medium text-ink hover:text-accent">{r.listing_title || t("Модель")}</Link>
+                      <Link to={`/modelplace/${encodeURIComponent(r.listing_id)}`} className="min-w-0 flex-1 break-words font-medium text-ink hover:text-accent-text">{r.listing_title || t("Модель")}</Link>
                       <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${st.tone}`}>{t(st.label)}</span>
                     </div>
                     <p className="mt-1 text-xs text-muted">

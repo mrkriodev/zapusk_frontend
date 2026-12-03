@@ -117,7 +117,7 @@ function IssueDialog({ members, onClose, onCreated }: { members: Member[]; onClo
             <legend className="mb-1.5 text-[13px] font-medium text-ink-2">Срок действия</legend>
             <div className="flex flex-wrap gap-2">
               {[30, 60, 90].map((d) => (
-                <label key={d} className={`inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border px-4 text-sm ${days === d ? "border-accent bg-accent-soft text-accent" : "border-line-strong text-ink"}`}>
+                <label key={d} className={`inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border px-4 text-sm ${days === d ? "border-accent bg-accent-soft text-accent-text" : "border-line-strong text-ink"}`}>
                   <input type="radio" name="days" className="sr-only" checked={days === d} onChange={() => setDays(d)} />
                   {d} дней
                 </label>

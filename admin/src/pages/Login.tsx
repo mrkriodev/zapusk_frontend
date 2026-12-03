@@ -138,7 +138,7 @@ export default function Login() {
                           <span key={i} className="mr-[0.6em] inline-block">{g}</span>
                         ))}
                       </code>
-                      <button type="button" onClick={copySecret} className="flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-accent hover:bg-accent-soft">
+                      <button type="button" onClick={copySecret} className="flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-accent-text hover:bg-accent-soft">
                         <Copy className="h-3.5 w-3.5" /> {copied ? "Скопировано" : "Копировать"}
                       </button>
                     </div>

@@ -507,7 +507,7 @@ export default function SourceCard() {
                     [
                       "Лицензия",
                       s.license_url ? (
-                        <a key="l" href={s.license_url} target="_blank" rel="noreferrer" className="break-all text-accent hover:underline">
+                        <a key="l" href={s.license_url} target="_blank" rel="noreferrer" className="break-all text-accent-text hover:underline">
                           {s.license_url}
                         </a>
                       ) : (

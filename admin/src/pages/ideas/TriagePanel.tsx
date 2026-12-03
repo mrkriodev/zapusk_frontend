@@ -80,7 +80,7 @@ export default function TriagePanel({ idea, editable, mayMerge, mayReply, onDone
         {!!t?.duplicates.length && <div className="mb-4">
           <h3 className="mb-2 text-sm font-medium text-ink">Возможные дубли</h3>
           <ul className="divide-y divide-line">{t.duplicates.map((r) => <li key={r.id} className="flex flex-wrap items-start gap-2 py-2">
-            <div className="min-w-0 flex-1 basis-52"><Link to={`/ideas/${r.id}`} className="break-words text-sm font-medium text-ink hover:text-accent">№{r.number} {r.title}</Link><div className="mt-1 flex flex-wrap gap-2 text-xs text-muted"><span>{r.is_duplicate === true ? "Модель: возможный дубль" : r.is_duplicate === false ? "Модель: не дубль" : "Без заключения модели"}</span>{r.score != null && <span>Сходство {Math.round(r.score * 100)}%</span>}</div></div>
+            <div className="min-w-0 flex-1 basis-52"><Link to={`/ideas/${r.id}`} className="break-words text-sm font-medium text-ink hover:text-accent-text">№{r.number} {r.title}</Link><div className="mt-1 flex flex-wrap gap-2 text-xs text-muted"><span>{r.is_duplicate === true ? "Модель: возможный дубль" : r.is_duplicate === false ? "Модель: не дубль" : "Без заключения модели"}</span>{r.score != null && <span>Сходство {Math.round(r.score * 100)}%</span>}</div></div>
             {mayMerge && <Button size="sm" disabled={!canBeMergeTarget(r.status)} onClick={() => onMerge(r)}><Layers className="h-3.5 w-3.5" />Объединить</Button>}
           </li>)}</ul>
         </div>}

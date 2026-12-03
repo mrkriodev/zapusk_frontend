@@ -96,7 +96,7 @@ export default function SimilarCompare({ l, currentPath }: { l: ListingDetail; c
               <span className="text-muted">v{s.version}</span>
               <ListingStatusBadge status={s.status} />
             </div>
-            <Link to={`/moderation/${s.listing_id}`} title={`Открыть заявку «${s.title}»`} className="mt-1 block truncate font-medium text-ink hover:text-accent">{s.title}</Link>
+            <Link to={`/moderation/${s.listing_id}`} title={`Открыть заявку «${s.title}»`} className="mt-1 block truncate font-medium text-ink hover:text-accent-text">{s.title}</Link>
           </div>
           {s.preview_url ? (
             <Suspense fallback={<Spinner label="Загрузка просмотрщика…" />}>

@@ -12,7 +12,7 @@ const DECISION_STYLE: Record<Decision, string> = {
   publish: "peer-checked:bg-success-soft peer-checked:text-success peer-checked:ring-success/50",
   changes: "peer-checked:bg-warning-soft peer-checked:text-warning peer-checked:ring-warning/50",
   reject: "peer-checked:bg-danger-soft peer-checked:text-danger peer-checked:ring-danger/50",
-  export_review: "peer-checked:bg-accent-soft peer-checked:text-accent peer-checked:ring-accent/50",
+  export_review: "peer-checked:bg-accent-soft peer-checked:text-accent-text peer-checked:ring-accent/50",
 };
 
 /** Какие причины подходят решению (по kind из справочника). */
@@ -217,7 +217,7 @@ export default function DecisionPanel({
           <button type="button" onClick={() => setFieldsOpen((o) => !o)} aria-expanded={fieldsOpen} className="inline-flex items-center gap-1 text-[13px] font-medium text-ink-2 hover:text-ink">
             {fieldsOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
             Комментарии к полям карточки
-            {Object.values(fields).filter((v) => v?.trim()).length > 0 && <span className="ml-1 rounded-full bg-accent-soft px-1.5 text-[11px] text-accent">{Object.values(fields).filter((v) => v?.trim()).length}</span>}
+            {Object.values(fields).filter((v) => v?.trim()).length > 0 && <span className="ml-1 rounded-full bg-accent-soft px-1.5 text-[11px] text-accent-text">{Object.values(fields).filter((v) => v?.trim()).length}</span>}
           </button>
           {fieldsOpen && (
             <div className="mt-2 space-y-2">
@@ -247,7 +247,7 @@ export default function DecisionPanel({
           <div className="rounded-xl bg-card p-3 ring-1 ring-line">
             <div className="text-sm font-semibold text-ink">{preview.title}</div>
             {preview.body && <div className="mt-1.5 whitespace-pre-wrap text-[13px] leading-relaxed text-ink-2">{preview.body}</div>}
-            <div className="mt-2 text-xs font-medium text-accent">{preview.link} →</div>
+            <div className="mt-2 text-xs font-medium text-accent-text">{preview.link} →</div>
           </div>
           {exact && decision !== "publish" && Object.values(fields).some((v) => v?.trim()) && (
             <p className="mt-2 text-[11px] text-muted">Комментарии к полям автор увидит в карточке заявки в «Моих объектах».</p>

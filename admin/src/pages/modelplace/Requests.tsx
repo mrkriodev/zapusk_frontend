@@ -101,7 +101,7 @@ export default function Requests() {
           {STATUSES.map((s) => <option key={s} value={s}>{REQUEST_STATUS[s].label}</option>)}
         </select>
         {qs.listing && (
-          <span className="inline-flex h-9 items-center gap-1 rounded-full bg-accent-soft pl-3 pr-1 text-sm text-accent">
+          <span className="inline-flex h-9 items-center gap-1 rounded-full bg-accent-soft pl-3 pr-1 text-sm text-accent-text">
             <span className="max-w-[260px] truncate">Модель {listingTitle ? `«${listingTitle}»` : shortId(qs.listing)}</span>
             <button type="button" aria-label="Показать запросы по всем моделям" onClick={() => set({ listing: "", offset: "" })} className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-accent/10">
               <X className="h-3.5 w-3.5" />
@@ -123,7 +123,7 @@ export default function Requests() {
                   return (
                     <tr key={r.id} className="hover:bg-panel">
                       <td className={`${td} min-w-[190px] max-w-[260px]`}>
-                        <Link to={`/moderation/${r.listing_id}`} className="line-clamp-2 font-medium text-ink hover:text-accent">{r.listing_title}</Link>
+                        <Link to={`/moderation/${r.listing_id}`} className="line-clamp-2 font-medium text-ink hover:text-accent-text">{r.listing_title}</Link>
                         <div className="mt-0.5 text-xs text-muted"><span className="font-mono">{shortId(r.id)}</span> · <span className="tabular">{fmtDateTime(r.created_at)}</span></div>
                       </td>
                       <td className={`${td} max-w-[180px]`}>

@@ -399,7 +399,7 @@ export default function PassportBlock({ org }: { org: Org }) {
         {groups.map((g) => (
           <li key={g.k} className="rounded-2xl bg-panel p-3 ring-1 ring-line/70 sm:p-4">
             <div className="flex flex-wrap items-center gap-3">
-              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[15px] font-semibold ${g.open.length ? "bg-accent-soft text-accent" : "bg-panel-2 text-subtle"}`}>{CLASS_LETTER[g.k]}</span>
+              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[15px] font-semibold ${g.open.length ? "bg-accent-soft text-accent-text" : "bg-panel-2 text-subtle"}`}>{CLASS_LETTER[g.k]}</span>
               <div className="min-w-0 flex-1">
                 <p className="text-[15px] font-medium text-ink">{serverName(g.k) ? cname(serverName(g.k)) : t(CLASS_NAME[g.k])}</p>
                 <p className="text-xs text-muted [overflow-wrap:anywhere]">

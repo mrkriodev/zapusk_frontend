@@ -173,7 +173,7 @@ export default function Quality() {
                     <td className={`${td} max-w-[260px]`}>
                       <div>{EVAL_TRIGGER[r.trigger] ?? r.trigger}</div>
                       {r.source_id && (
-                        <Link to={`/knowledge/sources/${r.source_id}?tab=impact`} onClick={(e) => e.stopPropagation()} className="break-words text-xs text-accent hover:underline">
+                        <Link to={`/knowledge/sources/${r.source_id}?tab=impact`} onClick={(e) => e.stopPropagation()} className="break-words text-xs text-accent-text hover:underline">
                           {titleOf(r) ?? "Источник"}
                         </Link>
                       )}

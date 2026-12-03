@@ -118,7 +118,7 @@ export default function StlPreview({ path, label, compact }: { path: string; lab
             <button type="button" className={`${tool} bg-card/90 text-ink ring-line hover:bg-panel-3`} onClick={() => ctl.current?.reset()}>
               <RotateCcw className="h-3.5 w-3.5" /> Исходный вид
             </button>
-            <button type="button" aria-pressed={wire} className={`${tool} ${wire ? "bg-accent-soft text-accent ring-accent/40" : "bg-card/90 text-ink ring-line hover:bg-panel-3"}`} onClick={() => setWire((w) => !w)}>
+            <button type="button" aria-pressed={wire} className={`${tool} ${wire ? "bg-accent-soft text-accent-text ring-accent/40" : "bg-card/90 text-ink ring-line hover:bg-panel-3"}`} onClick={() => setWire((w) => !w)}>
               <Grid3x3 className="h-3.5 w-3.5" /> Каркас
             </button>
           </div>

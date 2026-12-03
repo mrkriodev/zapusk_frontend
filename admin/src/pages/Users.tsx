@@ -49,7 +49,7 @@ export default function Users() {
                 {data.items.map((u) => (
                   <tr key={u.id} className="cursor-pointer hover:bg-panel" onClick={() => navigate(`/users/${u.id}`)}>
                     <td className={td}>
-                      <Link to={`/users/${u.id}`} className="font-medium text-ink hover:text-accent" onClick={(e) => e.stopPropagation()}>
+                      <Link to={`/users/${u.id}`} className="font-medium text-ink hover:text-accent-text" onClick={(e) => e.stopPropagation()}>
                         {u.email}
                       </Link>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-muted">

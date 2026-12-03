@@ -142,7 +142,7 @@ function SubmitStep({ org, go }: { org: Org; go: (n: number) => void }) {
               return (
                 <li key={code} className="flex flex-wrap items-center gap-x-2">
                   <span>— {m ? t(m.label) : code}</span>
-                  {m && <button type="button" onClick={() => go(m.step)} className="text-sm font-medium text-accent hover:underline">{t("к шагу «{name}»", { name: t(STEPS[m.step - 1]) })}</button>}
+                  {m && <button type="button" onClick={() => go(m.step)} className="text-sm font-medium text-accent-text hover:underline">{t("к шагу «{name}»", { name: t(STEPS[m.step - 1]) })}</button>}
                 </li>
               );
             })}

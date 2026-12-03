@@ -13,7 +13,7 @@ export default function CadJobCard({ job, percent, paused, error, reading, onRet
   return <li className="mb-4 w-full rounded-2xl bg-panel p-4 text-sm text-ink ring-1 ring-line/70" aria-label={t('CAD-задача')}>
     <div className="flex items-center justify-between gap-3">
       <h3 className="flex items-center gap-2 text-[15px] font-medium">{!paused && <LoaderCircle className="h-[18px] w-[18px] animate-spin text-accent" strokeWidth={1.8} />}{title}</h3>
-      {!paused && percentText && <span aria-live="polite" className="shrink-0 text-[20px] font-medium tabular-nums tracking-tight text-accent">{percentText}</span>}
+      {!paused && percentText && <span aria-live="polite" className="shrink-0 text-[20px] font-medium tabular-nums tracking-tight text-accent-text">{percentText}</span>}
     </div>
     {!paused && percent && <progress aria-label={t('Прогресс генерации модели')} value={percent.value} max={100} className="mt-3 h-1.5 w-full overflow-hidden rounded-full accent-[#1493ff] [&::-webkit-progress-bar]:bg-line [&::-webkit-progress-value]:bg-accent [&::-webkit-progress-value]:transition-all [&::-moz-progress-bar]:bg-accent" />}
     {!paused && progress?.label && <p role="status" className="mt-2">{progress.label}</p>}

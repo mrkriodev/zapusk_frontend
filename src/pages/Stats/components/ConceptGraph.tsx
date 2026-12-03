@@ -82,7 +82,7 @@ export default function ConceptGraph() {
       <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1">
         <h2 id="concept-graph" className="text-lg font-medium tracking-tight text-ink sm:text-xl">{t('Выберите концепт, чтобы изучить его роль')}</h2>
         {snapshot && (
-          <span className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent">
+          <span className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent-text">
             {t('Срез ядра {date}', { date: snapshot })}
           </span>
         )}
@@ -117,7 +117,7 @@ export default function ConceptGraph() {
                 <p className="mt-1 text-2xl font-semibold leading-tight tracking-tight text-ink">{nodeName(node, lang)}</p>
                 <p className="mt-0.5 text-sm text-muted">{nodeAltName(node, lang)}</p>
                 {node.rare && (
-                  <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent" title={t('Понятие ядра ZAPUSK: показано от {n} фрагментов, ниже общего порога графа.', { n: meta.rare_min_fragments ?? 3 })}>
+                  <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent-text" title={t('Понятие ядра ZAPUSK: показано от {n} фрагментов, ниже общего порога графа.', { n: meta.rare_min_fragments ?? 3 })}>
                     {t('редкое')}
                     <span className="font-normal">· {t('ядро ZAPUSK, от {n} фрагментов', { n: meta.rare_min_fragments ?? 3 })}</span>
                   </p>

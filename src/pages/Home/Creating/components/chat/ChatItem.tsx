@@ -31,7 +31,7 @@ export default function ChatItem({ item, activeChat, setActiveChat, onDeleteClic
                 onModelsClick(e.currentTarget)
               }
             }
-            className="rounded-lg p-1 text-muted transition-colors hover:bg-card hover:text-accent"
+            className="rounded-lg p-1 text-muted transition-colors hover:bg-card hover:text-accent-text"
             aria-label={t("Показать сгенерированные модели")}
             aria-haspopup="dialog"
           >

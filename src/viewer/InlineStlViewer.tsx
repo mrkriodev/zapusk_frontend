@@ -20,7 +20,7 @@ export default function InlineStlViewer({ url, label, note, fallbackImage }: Pro
   const { status, info, wire, setWire, reset, retry } = useStlViewer(mountRef, () => fetchUrl(url), url);
   const toolBase = "flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium ring-1 transition-colors disabled:opacity-50";
   const tool = `${toolBase} bg-card text-ink ring-line hover:bg-panel-3`;
-  const toolOn = `${toolBase} bg-accent-soft text-accent ring-accent/40`;
+  const toolOn = `${toolBase} bg-accent-soft text-accent-text ring-accent/40`;
 
   return (
     <div className="overflow-hidden rounded-2xl bg-panel ring-1 ring-line/70">
