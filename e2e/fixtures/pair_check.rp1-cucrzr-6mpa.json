@@ -1,0 +1,189 @@
+{
+  "status": "fail",
+  "reason": "коксование RP-1: стенка со стороны охладителя Twc 946 K > 644 K; огневая стенка Twg 990 K > 773 K даже с завесой 20 %",
+  "fails": [
+    "twg_above_limit",
+    "rp1_film_insufficient",
+    "rp1_coking",
+    "material_above_max_design_T"
+  ],
+  "flags": [
+    "cucrzr_compat_conditional"
+  ],
+  "inputs": {
+    "fuel": "Kerosene",
+    "oxidizer": "LOX",
+    "material": "CuCrZr",
+    "material_profile_id": null,
+    "Pc_MPa": 6.0,
+    "thrust_N": 20000.0,
+    "OF_ratio": null,
+    "expansion_ratio": null,
+    "film_cooling_fraction": null,
+    "thrust_N_used": 20000.0,
+    "expansion_ratio_used": 8.0
+  },
+  "metrics": {
+    "Twg_max_K": 990.109,
+    "Twc_max_K": 946.262,
+    "Twg_limit_K": 773.15,
+    "Twg_target_K": 723.15,
+    "Twc_limit_K": 644.0,
+    "film_pct": 20.0,
+    "Isp_loss_pct": 7.18005,
+    "dp_over_Pc": 0.151169,
+    "p_out_MPa": 7.21152,
+    "Isp_vac_s": 319.736,
+    "Tc_K": 3598.64,
+    "OF_ratio": 2.4,
+    "material_code": "CU-05"
+  },
+  "reference": {
+    "coking_risk": "да",
+    "CuCrZr_compat": "условно",
+    "CuCrZr_note": "Химически медь совместима с RP-1 (Huzel–Huang табл. 1-4 (PDF с. 31–32), столбец Materials compatibility), но медная стенка способствует коксованию: «copper promotes deposit formation in kerosene-type fuels» (NASA 1983, PDF с. 13); при Pc ~136 атм охлаждение RP-1 признано непрактичным (CR-135141, PDF с. 108). Для регенеративного охлаждения CuCrZr — заведомо непроходящая пара при высоком Pc.",
+    "alt_pair_if_fail": "Methane/LOX",
+    "alt_note": "Метан вместо RP-1 (предел Twc 978 K против 589 K); либо никелевое покрытие каналов (NASA 1983: снижает осаждение), RP-2/очищенное топливо, ниже Pc.",
+    "source_id": "NTRS-19770016250;NTRS-19800008881;NTRS-19830026888;NTRS-19710019929"
+  },
+  "alternatives": [
+    {
+      "kind": "fuel",
+      "label": "Топливо: метан вместо RP-1",
+      "change": {
+        "fuel": "Methane",
+        "OF_ratio": null
+      },
+      "status": "ok",
+      "reason": "проходит: Twg 695 K ≤ 773 K, с завесой не больше 20 % (долю подберёт полный расчёт)",
+      "metrics": {
+        "Twg_max_K": 695.079,
+        "Twc_max_K": 647.767,
+        "Twg_limit_K": 773.15,
+        "Twg_target_K": 723.15,
+        "Twc_limit_K": null,
+        "film_pct": 20.0,
+        "Isp_loss_pct": 6.62952,
+        "dp_over_Pc": 0.073196,
+        "p_out_MPa": 7.28533,
+        "Isp_vac_s": 330.176,
+        "Tc_K": 3451.68,
+        "OF_ratio": 3.0,
+        "material_code": "CU-05"
+      }
+    },
+    {
+      "kind": "fuel",
+      "label": "Топливо: водород вместо RP-1",
+      "change": {
+        "fuel": "LH2",
+        "OF_ratio": null
+      },
+      "status": "ok",
+      "reason": "проходит: Twg 662 K ≤ 773 K, с завесой не больше 20 % (долю подберёт полный расчёт)",
+      "metrics": {
+        "Twg_max_K": 661.717,
+        "Twc_max_K": 642.827,
+        "Twg_limit_K": 773.15,
+        "Twg_target_K": 723.15,
+        "Twc_limit_K": null,
+        "film_pct": 20.0,
+        "Isp_loss_pct": 6.1454,
+        "dp_over_Pc": 0.099361,
+        "p_out_MPa": 7.29052,
+        "Isp_vac_s": 412.176,
+        "Tc_K": 3385.39,
+        "OF_ratio": 5.5,
+        "material_code": "CU-05"
+      }
+    },
+    {
+      "kind": "fuel",
+      "label": "Топливо: этанол вместо RP-1",
+      "change": {
+        "fuel": "Ethanol",
+        "OF_ratio": null
+      },
+      "status": "unknown",
+      "reason": "регенеративный расчёт для этой пары не выполняется: Нет рекомендованных каналов для Ethanol (есть для RP-1, CH4, H2) и каналы не заданы в запросе.",
+      "metrics": null
+    },
+    {
+      "kind": "film",
+      "label": "Усиленная завеса 40 % горючего",
+      "change": {
+        "film_cooling_pct": 40.0
+      },
+      "status": "fail",
+      "reason": "коксование RP-1: стенка со стороны охладителя Twc 797 K > 644 K; огневая стенка Twg 833 K > 773 K даже с завесой 40 %",
+      "metrics": {
+        "Twg_max_K": 832.661,
+        "Twc_max_K": 797.442,
+        "Twg_limit_K": 773.15,
+        "Twg_target_K": 723.15,
+        "Twc_limit_K": 644.0,
+        "film_pct": 40.0,
+        "Isp_loss_pct": 17.2631,
+        "dp_over_Pc": 0.149007,
+        "p_out_MPa": 7.22449,
+        "Isp_vac_s": 319.736,
+        "Tc_K": 3598.64,
+        "OF_ratio": 2.4,
+        "material_code": "CU-05"
+      }
+    },
+    {
+      "kind": "material",
+      "label": "Материал: CuCrZr, старение на проводимость (CU-04)",
+      "change": {
+        "material": "CuCrZr",
+        "material_profile_id": "CU-04"
+      },
+      "status": "fail",
+      "reason": "коксование RP-1: стенка со стороны охладителя Twc 942 K > 644 K; огневая стенка Twg 980 K > 773 K даже с завесой 20 %",
+      "metrics": {
+        "Twg_max_K": 980.233,
+        "Twc_max_K": 942.101,
+        "Twg_limit_K": 773.15,
+        "Twg_target_K": 723.15,
+        "Twc_limit_K": 644.0,
+        "film_pct": 20.0,
+        "Isp_loss_pct": 7.18005,
+        "dp_over_Pc": 0.151204,
+        "p_out_MPa": 7.21161,
+        "Isp_vac_s": 319.736,
+        "Tc_K": 3598.64,
+        "OF_ratio": 2.4,
+        "material_code": "CU-04"
+      }
+    },
+    {
+      "kind": "material",
+      "label": "Материал: Inconel 718",
+      "change": {
+        "material": "Inconel718",
+        "material_profile_id": null
+      },
+      "status": "fail",
+      "reason": "коксование RP-1: стенка со стороны охладителя Twc 1074 K > 644 K; огневая стенка Twg 1600 K > 773 K даже с завесой 20 %",
+      "metrics": {
+        "Twg_max_K": 1599.63,
+        "Twc_max_K": 1073.75,
+        "Twg_limit_K": 773.15,
+        "Twg_target_K": 723.15,
+        "Twc_limit_K": 644.0,
+        "film_pct": 20.0,
+        "Isp_loss_pct": 7.18005,
+        "dp_over_Pc": 0.149189,
+        "p_out_MPa": 7.20813,
+        "Isp_vac_s": 319.736,
+        "Tc_K": 3598.64,
+        "OF_ratio": 2.4,
+        "material_code": "IN-01"
+      }
+    }
+  ],
+  "method": "pair_precheck",
+  "estimate": true,
+  "elapsed_s": 4.846
+}

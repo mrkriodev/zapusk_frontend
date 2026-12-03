@@ -75,7 +75,7 @@ export default function Creating() {
   const [handoff] = useState(() => location.state as { chatId?: string; prefill?: string; openCreate?: boolean } | null);
   const [selectedChat, setActiveChat] = useState<string | null>(handoff?.chatId ?? null);
   const activeChat = selectedChat ?? chats[0]?.id ?? null;
-  const { currentData: conversationsIdData } = useGetConservationByIdQuery(activeChat ?? skipToken);
+  const { currentData: conversationsIdData, refetch: refetchConversation } = useGetConservationByIdQuery(activeChat ?? skipToken);
   const messages = useMemo(() => conversationsIdData?.messages ?? [], [conversationsIdData?.messages]);
   const { currentData: cadVersionsData } = useGetCadVersionsQuery(activeChat ?? skipToken);
 
@@ -379,6 +379,15 @@ export default function Creating() {
   const specStarted = Boolean(selection.product && specDraft && (messages.length > 0 || currentCad || specDraft.revision > 0));
   // Карточка «Как я понял»: draft.confirm_card из dialog_state (обновляется ответом /chat и телом 409)
   const confirmCard = specDraft?.confirm_card?.awaiting_confirmation ? specDraft.confirm_card : null;
+  // Проверка пары ещё считается (pair_check.pending): результат придёт в GET /conversations/{id}, переспрашиваем до 5 раз
+  const pairPending = Boolean(confirmCard && specDraft?.pair_check?.status === "pending");
+  const pairPolls = useRef(0);
+  useEffect(() => {
+    if (!pairPending) { pairPolls.current = 0; return; }
+    if (!activeChat || pairPolls.current >= 5) return;
+    const timer = window.setTimeout(() => { pairPolls.current += 1; void refetchConversation(); }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [pairPending, activeChat, refetchConversation, conversationsIdData]);
   const handleCardFix = () => {
     if (!isInputBusy && dialog.submit("Исправить", selection.firstProductId)) selection.markSubmitted();
   };
@@ -636,6 +645,7 @@ export default function Creating() {
                   card={confirmCard} product={specDraft?.product_id ?? selection.product?.id}
                   busy={isInputBusy || dialog.busy} launching={dialog.isConfirming}
                   onLaunch={() => specDraft && handleSpecLaunch(specDraft)} onFix={handleCardFix}
+                  pairCheck={specDraft?.pair_check} onApplyAlternative={handleSpecClarify}
                 />
               </Suspense>
             )}
