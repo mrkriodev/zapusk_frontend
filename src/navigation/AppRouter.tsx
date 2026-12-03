@@ -14,7 +14,7 @@ const sections = () => import("../pages/ComingSoon/sections");
 const FactoryPage = lazy(() => sections().then((m) => ({ default: m.FactoryPage })));
 const OrdersPage = lazy(() => sections().then((m) => ({ default: m.OrdersPage })));
 const PersonalCorePage = lazy(() => sections().then((m) => ({ default: m.PersonalCorePage })));
-const PlanPage = lazy(() => sections().then((m) => ({ default: m.PlanPage })));
+const PlanPage = lazy(() => import("../pages/Plan/PlanPage"));
 const StudioPage = lazy(() => sections().then((m) => ({ default: m.StudioPage })));
 const Settings = lazy(() => import("../pages/Settings/Settings"));
 const Stats = lazy(() => import("../pages/Stats/Stats"));
