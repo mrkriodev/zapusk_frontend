@@ -40,7 +40,7 @@ function Chip({ active, onClick, children, tone }: { active: boolean; onClick: (
       aria-pressed={active}
       onClick={onClick}
       className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors ${
-        active ? (tone === "danger" ? "bg-danger text-white" : "bg-ink text-surface") : "bg-card text-ink-2 ring-1 ring-line-strong hover:bg-panel-2"
+        active ? (tone === "danger" ? "bg-danger-strong text-white" : "bg-ink text-surface") : "bg-card text-ink-2 ring-1 ring-line-strong hover:bg-panel-2"
       }`}
     >
       {children}
@@ -54,7 +54,7 @@ function Row({ it }: { it: IdeaQueueItem }) {
     <tr className="cursor-pointer hover:bg-panel" onClick={() => navigate(`/ideas/${it.id}`)}>
       <td className={`${td} tabular w-16 text-ink-2`}>№{it.number}</td>
       <td className={`${td} max-w-[340px]`}>
-        <Link to={`/ideas/${it.id}`} onClick={(e) => e.stopPropagation()} className="break-words font-medium text-ink hover:text-accent">
+        <Link to={`/ideas/${it.id}`} onClick={(e) => e.stopPropagation()} className="break-words font-medium text-ink hover:text-accent-text">
           {it.title}
         </Link>
         <div className="mt-1 flex flex-wrap gap-1 empty:hidden">

@@ -77,7 +77,7 @@ function BuyBox({ card, onBuy, authed }: { card: CatalogCard; onBuy: () => void;
       {card.is_own ? (
         <div className="mt-4 rounded-xl bg-card p-3 text-sm ring-1 ring-line">
           <p className="font-medium text-ink">{t("Это ваша модель")}</p>
-          <Link to="/profile" className="mt-1 inline-block text-accent hover:underline">{t("Открыть «Мои объекты»")}</Link>
+          <Link to="/profile" className="mt-1 inline-block text-accent-text hover:underline">{t("Открыть «Мои объекты»")}</Link>
         </div>
       ) : req ? (
         <div className="mt-4 rounded-xl bg-card p-3 text-sm ring-1 ring-line">
@@ -88,7 +88,7 @@ function BuyBox({ card, onBuy, authed }: { card: CatalogCard; onBuy: () => void;
           <p className="mt-1 text-xs text-muted">
             {t(PURCHASE_STATUS[req.status]?.label ?? req.status)} · {fmtDate(req.created_at)}
           </p>
-          <Link to="/account/purchases" className="mt-2 inline-block text-accent hover:underline">{t("Мои запросы на покупку")}</Link>
+          <Link to="/account/purchases" className="mt-2 inline-block text-accent-text hover:underline">{t("Мои запросы на покупку")}</Link>
         </div>
       ) : (
         <button type="button" onClick={onBuy} disabled={authed && card.can_request === false} className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-accent-strong py-3 text-[15px] font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active disabled:cursor-not-allowed disabled:bg-panel-3 disabled:text-muted">
@@ -121,7 +121,7 @@ export default function ListingPage() {
   };
 
   const back = (
-    <Link to="/modelplace" className="mb-4 inline-flex items-center gap-1.5 text-sm text-ink-2 hover:text-accent">
+    <Link to="/modelplace" className="mb-4 inline-flex items-center gap-1.5 text-sm text-ink-2 hover:text-accent-text">
       <ArrowLeft className="h-4 w-4" strokeWidth={1.8} />
       {t("Каталог")}
     </Link>
@@ -186,7 +186,7 @@ export default function ListingPage() {
                       {card.tags && card.tags.length > 0 && (
                         <ul className="mt-3 flex flex-wrap gap-1.5">
                           {card.tags.map((tag) => (
-                            <li key={tag}><Link to={`/modelplace?q=${encodeURIComponent(tag)}`} className="rounded-full bg-card px-2.5 py-0.5 text-xs text-ink-2 ring-1 ring-line hover:text-accent">#{tag}</Link></li>
+                            <li key={tag}><Link to={`/modelplace?q=${encodeURIComponent(tag)}`} className="rounded-full bg-card px-2.5 py-0.5 text-xs text-ink-2 ring-1 ring-line hover:text-accent-text">#{tag}</Link></li>
                           ))}
                         </ul>
                       )}

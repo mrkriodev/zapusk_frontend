@@ -161,7 +161,7 @@ export default function Audit() {
                         <>
                           <div className="text-xs text-muted">{a.target_type}</div>
                           {a.target_id && (
-                            <button type="button" className="font-mono text-xs text-ink hover:text-accent hover:underline" title={`${a.target_id} — показать все записи по объекту`} onClick={() => set({ target: a.target_id ?? "", offset: "" })}>
+                            <button type="button" className="font-mono text-xs text-ink hover:text-accent-text hover:underline" title={`${a.target_id} — показать все записи по объекту`} onClick={() => set({ target: a.target_id ?? "", offset: "" })}>
                               {a.target_id.length > 13 ? `${a.target_id.slice(0, 8)}…` : a.target_id}
                             </button>
                           )}

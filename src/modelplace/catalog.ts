@@ -118,7 +118,7 @@ export const defaultDistribution = (license: ListingLicense): Distribution => ({
 
 /* Статусы запроса на покупку (русские строки — ключи перевода) */
 export const PURCHASE_STATUS: Record<PurchaseStatus, { label: string; tone: string }> = {
-  new: { label: "Отправлен автору", tone: "bg-accent-soft text-accent" },
+  new: { label: "Отправлен автору", tone: "bg-accent-soft text-accent-text" },
   contacted: { label: "Автор ответил", tone: "bg-success-soft text-success" },
   closed: { label: "Закрыт", tone: "bg-panel-2 text-ink-2" },
   cancelled: { label: "Отменён", tone: "bg-panel-2 text-muted" },

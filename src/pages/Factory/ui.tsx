@@ -13,7 +13,7 @@ const BTN: Record<BtnVariant, string> = {
   primary: "bg-accent-strong text-white enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active",
   secondary: "bg-card text-ink ring-1 ring-line-strong hover:bg-panel-2",
   ghost: "text-ink-2 hover:bg-panel-2 hover:text-ink",
-  danger: "bg-danger text-white hover:opacity-90",
+  danger: "bg-danger-strong text-white enabled:hover:bg-danger-strong-hover enabled:active:bg-danger-strong-active",
 };
 
 export function Btn({ variant = "secondary", size = "md", className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: BtnVariant; size?: "sm" | "md" }) {
@@ -107,7 +107,7 @@ export function Chip({ active, onClick, children, title, disabled }: { active: b
       title={title}
       disabled={disabled}
       className={`inline-flex min-h-8 max-w-full items-center gap-1 rounded-full px-3 py-1 text-left text-[13px] leading-tight transition-colors disabled:opacity-50 ${
-        active ? "bg-accent-soft font-medium text-accent ring-1 ring-accent/50" : "bg-card text-ink-2 ring-1 ring-line hover:bg-panel-2"
+        active ? "bg-accent-soft font-medium text-accent-text ring-1 ring-accent/50" : "bg-card text-ink-2 ring-1 ring-line hover:bg-panel-2"
       }`}
     >
       {children}
@@ -129,7 +129,7 @@ export function Toggle({ checked, onChange, label, hint }: { checked: boolean; o
 
 export function Notice({ tone = "info", title, children, actions }: { tone?: "info" | "warning" | "danger" | "success"; title?: ReactNode; children?: ReactNode; actions?: ReactNode }) {
   const cls = { info: "bg-accent-soft ring-accent/20", warning: "bg-warning-soft ring-warning/25", danger: "bg-danger-soft ring-danger/25", success: "bg-success-soft ring-success/25" }[tone];
-  const icon = { info: "text-accent", warning: "text-warning", danger: "text-danger", success: "text-success" }[tone];
+  const icon = { info: "text-accent-text", warning: "text-warning", danger: "text-danger", success: "text-success" }[tone];
   const Icon = tone === "success" ? CheckCircle2 : tone === "info" ? Info : AlertTriangle;
   return (
     <div role={tone === "danger" ? "alert" : "status"} className={`flex flex-col gap-3 rounded-2xl p-4 ring-1 sm:flex-row sm:items-start ${cls}`}>

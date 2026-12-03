@@ -7,7 +7,7 @@ type Variant = "primary" | "secondary" | "danger" | "ghost";
 const VARIANTS: Record<Variant, string> = {
  primary: "bg-accent-strong text-white enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active",
   secondary: "bg-card text-ink ring-1 ring-line-strong hover:bg-panel-2",
-  danger: "bg-danger text-white hover:opacity-90",
+  danger: "bg-danger-strong text-white enabled:hover:bg-danger-strong-hover enabled:active:bg-danger-strong-active",
   ghost: "text-ink-2 hover:bg-panel-2",
 };
 
@@ -28,7 +28,7 @@ const TONES: Record<Tone, string> = {
   success: "bg-success-soft text-success",
   danger: "bg-danger-soft text-danger",
   warning: "bg-warning-soft text-warning",
-  accent: "bg-accent-soft text-accent",
+  accent: "bg-accent-soft text-accent-text",
 };
 
 export function Badge({ tone = "neutral", children, title }: { tone?: Tone; children: ReactNode; title?: string }) {

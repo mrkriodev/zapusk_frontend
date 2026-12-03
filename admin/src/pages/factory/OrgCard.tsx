@@ -148,7 +148,7 @@ function CheckModal({ data, kind, onClose, onDone }: { data: OrgCardData; kind: 
           <span className="min-w-0 flex-1 truncate">{upload ? upload.name : "Или приложить новый файл"}</span>
           <input type="file" className="sr-only" accept=".pdf,.png,.jpg,.jpeg" onChange={(e) => setUpload(e.target.files?.[0] ?? null)} />
           {upload && (
-            <button type="button" className="text-xs text-accent hover:underline" onClick={(e) => { e.preventDefault(); setUpload(null); }}>
+            <button type="button" className="text-xs text-accent-text hover:underline" onClick={(e) => { e.preventDefault(); setUpload(null); }}>
               Убрать
             </button>
           )}
@@ -439,12 +439,12 @@ export default function FactoryOrgCard() {
                             </div>
                             {last.source && (
                               <div className="break-all">
-                                Источник: {/^https?:\/\//.test(last.source) ? <a href={last.source} target="_blank" rel="noreferrer" className="text-accent hover:underline">{last.source}</a> : last.source}
+                                Источник: {/^https?:\/\//.test(last.source) ? <a href={last.source} target="_blank" rel="noreferrer" className="text-accent-text hover:underline">{last.source}</a> : last.source}
                               </div>
                             )}
                             {last.comment && <div className="whitespace-pre-wrap break-words">«{last.comment}»</div>}
                             {f && (
-                              <button type="button" onClick={() => download(f)} className="inline-flex items-center gap-1 text-accent hover:underline">
+                              <button type="button" onClick={() => download(f)} className="inline-flex items-center gap-1 text-accent-text hover:underline">
                                 <Download className="h-3.5 w-3.5" /> {f.name}
                               </button>
                             )}
@@ -517,7 +517,7 @@ export default function FactoryOrgCard() {
                 ["Регион, город", v([...new Set([org.region, org.city].filter(Boolean))].join(", "))],
                 ["Юридический адрес", v(org.legal_address)],
                 ["Фактический адрес", v(org.actual_address)],
-                ["Сайт", org.website ? <a href={org.website} target="_blank" rel="noreferrer" className="text-accent hover:underline">{org.website}</a> : dash],
+                ["Сайт", org.website ? <a href={org.website} target="_blank" rel="noreferrer" className="text-accent-text hover:underline">{org.website}</a> : dash],
                 ["Почта", v(org.contact_email)],
                 ["Телефон", v(org.contact_phone)],
                 ["Правила", org.rules?.accepted_version ? `Версия ${org.rules.accepted_version}, ${fmtDateTime(org.rules.accepted_at)}${org.rules.current_accepted ? "" : " — устарела"}` : "Не приняты"],
@@ -610,7 +610,7 @@ export default function FactoryOrgCard() {
                       <div className="mt-0.5 text-xs text-muted">
                         {f.kind_label ?? FILE_KIND[f.kind] ?? f.kind} · {fmtSize(f.size)}
                         {f.doc_date && <> · от {fmtDate(f.doc_date)}</>}
-                        {f.uploaded_by?.staff && <> · <span className="text-accent">сотрудник</span></>}
+                        {f.uploaded_by?.staff && <> · <span className="text-accent-text">сотрудник</span></>}
                       </div>
                     </div>
                     <Button size="sm" variant="ghost" aria-label={`Скачать ${f.name}`} onClick={() => download(f)}>

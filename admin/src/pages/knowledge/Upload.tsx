@@ -207,7 +207,7 @@ export default function Upload() {
                 <X className="h-4 w-4" /> Прервать отправку
               </Button>
             ) : created ? (
-              <Link to={`/knowledge/sources/${created.source.id}`} className="text-sm font-medium text-accent hover:underline">
+              <Link to={`/knowledge/sources/${created.source.id}`} className="text-sm font-medium text-accent-text hover:underline">
                 Карточка источника
               </Link>
             ) : null
@@ -255,7 +255,7 @@ export default function Upload() {
           <div className="mt-0.5 break-words text-ink-2">{fail.message}</div>
           {fail.field && FIELD_LABEL[fail.field] && <div className="mt-1 text-ink-2">Поле: «{FIELD_LABEL[fail.field]}»</div>}
           {fail.status === 409 && fail.sourceId && (
-            <Link to={`/knowledge/sources/${fail.sourceId}`} className="mt-2 inline-block font-medium text-accent hover:underline">
+            <Link to={`/knowledge/sources/${fail.sourceId}`} className="mt-2 inline-block font-medium text-accent-text hover:underline">
               Открыть существующий источник
             </Link>
           )}

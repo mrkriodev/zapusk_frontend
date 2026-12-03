@@ -68,7 +68,7 @@ export default function MembersBlock({ org }: { org: Org }) {
                 {ROLES.map((r) => <option key={r} value={r}>{t(ROLE_LABEL[r])}</option>)}
               </SelectBox>
             ) : (
-              <Pill tone={m.role === "owner" ? "bg-accent-soft text-accent" : "bg-panel-2 text-ink-2"}>{t(ROLE_LABEL[m.role])}</Pill>
+              <Pill tone={m.role === "owner" ? "bg-accent-soft text-accent-text" : "bg-panel-2 text-ink-2"}>{t(ROLE_LABEL[m.role])}</Pill>
             )}
             {(manage && !m.is_me) || (m.is_me && org.available_actions.includes("leave")) ? (
               confirm === m.user_id ? (

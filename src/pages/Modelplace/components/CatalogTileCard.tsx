@@ -32,7 +32,7 @@ export default function CatalogTileCard({ tile, preview = false, imageOverride, 
         </div>
       </div>
       <div className="flex flex-1 flex-col px-1 pt-3">
-        <h3 className="line-clamp-2 text-[15px] font-medium leading-snug text-ink group-hover:text-accent">{tile.title || t("Без названия")}</h3>
+        <h3 className="line-clamp-2 text-[15px] font-medium leading-snug text-ink group-hover:text-accent-text">{tile.title || t("Без названия")}</h3>
         {tile.summary && <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted">{tile.summary}</p>}
         {tile.key_specs?.length > 0 && (
           <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">

@@ -93,7 +93,7 @@ export default function Jobs() {
                   <td className={`${td} whitespace-nowrap`}>{JOB_KIND[j.kind] ?? j.kind}</td>
                   <td className={`${td} max-w-[300px]`}>
                     {j.source_id ? (
-                      <Link to={`/knowledge/sources/${j.source_id}`} onClick={(e) => e.stopPropagation()} className="break-words text-ink hover:text-accent">
+                      <Link to={`/knowledge/sources/${j.source_id}`} onClick={(e) => e.stopPropagation()} className="break-words text-ink hover:text-accent-text">
                         {j.source_title ?? "Источник"}
                       </Link>
                     ) : (

@@ -53,7 +53,7 @@ export default function ModelItem({ model, isDownloading, listing, listingBusy, 
             onClick={() => onOpen(model)}
             title={t("Открыть в Лаборатории")}
             aria-label={t("Открыть объект «{title}» в Лаборатории", { title })}
-            className="flex max-w-full items-center gap-1 text-left hover:text-accent"
+            className="flex max-w-full items-center gap-1 text-left hover:text-accent-text"
           >
             <span className="truncate">{title}</span>
             <ArrowUpRight className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.8} />

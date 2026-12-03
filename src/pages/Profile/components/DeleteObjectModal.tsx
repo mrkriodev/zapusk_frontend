@@ -26,7 +26,7 @@ export default function DeleteObjectModal({ title, isDeleting, error, onCancel, 
           <button type="button" onClick={onCancel} disabled={isDeleting} className="flex-1 rounded-full bg-panel-2 py-3 text-sm font-medium text-ink transition-colors hover:bg-panel-3 disabled:opacity-60">
             {t("Отмена")}
           </button>
-          <button type="button" onClick={onConfirm} disabled={isDeleting} className="flex-1 rounded-full bg-danger py-3 text-sm font-medium text-white transition-colors hover:bg-red-700 disabled:opacity-60">
+          <button type="button" onClick={onConfirm} disabled={isDeleting} className="flex-1 rounded-full bg-danger-strong py-3 text-sm font-medium text-white transition-colors enabled:hover:bg-danger-strong-hover enabled:active:bg-danger-strong-active disabled:opacity-60">
             {isDeleting ? t("Удаление…") : t("Удалить")}
           </button>
         </div>

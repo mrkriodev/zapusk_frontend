@@ -208,7 +208,7 @@ function Notes({ idea, onDone }: { idea: IdeaDetail; onDone: (msg: string) => vo
 
 function IdeaLink({ r }: { r: IdeaRef }) {
   return (
-    <Link to={`/ideas/${r.id}`} className="min-w-0 text-sm text-ink hover:text-accent">
+    <Link to={`/ideas/${r.id}`} className="min-w-0 text-sm text-ink hover:text-accent-text">
       <span className="tabular mr-1 text-ink-2">№{r.number}</span>
       <span className="break-words">{r.title}</span>
     </Link>
@@ -406,7 +406,7 @@ export default function IdeaCard() {
       {mergedInto && (
         <div className="mb-4 rounded-xl border border-line bg-panel px-4 py-3 text-sm text-ink">
           Объединена с{" "}
-          <Link to={`/ideas/${mergedInto.id}`} className="font-medium text-accent hover:underline">№{mergedInto.number} «{mergedInto.title}»</Link>
+          <Link to={`/ideas/${mergedInto.id}`} className="font-medium text-accent-text hover:underline">№{mergedInto.number} «{mergedInto.title}»</Link>
         </div>
       )}
 
@@ -440,7 +440,7 @@ export default function IdeaCard() {
                   <div>
                     <dt className="text-xs text-muted">Где посмотреть</dt>
                     <dd className="mt-0.5 break-all">
-                      <a href={idea.done_link} target="_blank" rel="noreferrer" className="text-accent hover:underline">{idea.done_link}</a>
+                      <a href={idea.done_link} target="_blank" rel="noreferrer" className="text-accent-text hover:underline">{idea.done_link}</a>
                     </dd>
                   </div>
                 )}
@@ -491,7 +491,7 @@ export default function IdeaCard() {
                 <dd className="mt-0.5 break-words text-ink">
                   {idea.author?.name && <div>{idea.author.name}</div>}
                   {canAccess(roles, "users") && authorId ? (
-                    <Link to={`/users/${authorId}`} className="break-all text-accent hover:underline">{idea.author?.email}</Link>
+                    <Link to={`/users/${authorId}`} className="break-all text-accent-text hover:underline">{idea.author?.email}</Link>
                   ) : (
                     <span className="break-all">{idea.author?.email ?? "—"}</span>
                   )}
@@ -515,7 +515,7 @@ export default function IdeaCard() {
                   <dt className="text-xs text-muted">Другие идеи автора</dt>
                   <dd className="mt-0.5 text-ink">
                     {idea.author_other_ideas > 0 && idea.author ? (
-                      <Link to={`/ideas?q=${encodeURIComponent(idea.author.email)}`} className="text-accent hover:underline">{idea.author_other_ideas}</Link>
+                      <Link to={`/ideas?q=${encodeURIComponent(idea.author.email)}`} className="text-accent-text hover:underline">{idea.author_other_ideas}</Link>
                     ) : (
                       "нет"
                     )}

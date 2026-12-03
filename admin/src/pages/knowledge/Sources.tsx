@@ -26,7 +26,7 @@ function Progress({ s }: { s: KSource }) {
 function Title({ s }: { s: KSource }) {
   return (
     <>
-      <Link to={`/knowledge/sources/${s.id}`} onClick={(e) => e.stopPropagation()} className="break-words font-medium text-ink hover:text-accent">
+      <Link to={`/knowledge/sources/${s.id}`} onClick={(e) => e.stopPropagation()} className="break-words font-medium text-ink hover:text-accent-text">
         {s.title}
       </Link>
       <div className="mt-0.5 break-words text-xs text-muted">

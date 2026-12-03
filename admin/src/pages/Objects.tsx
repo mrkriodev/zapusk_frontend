@@ -41,7 +41,7 @@ export default function Objects() {
                 {data.items.map((c) => (
                   <tr key={c.id} className="cursor-pointer hover:bg-panel" onClick={() => navigate(`/objects/${c.id}`)}>
                     <td className={`${td} max-w-[320px]`}>
-                      <Link to={`/objects/${c.id}`} onClick={(e) => e.stopPropagation()} className="line-clamp-2 font-medium text-ink hover:text-accent">
+                      <Link to={`/objects/${c.id}`} onClick={(e) => e.stopPropagation()} className="line-clamp-2 font-medium text-ink hover:text-accent-text">
                         {c.title || "Без названия"}
                       </Link>
                       <div className="mt-0.5 font-mono text-xs text-muted">{shortId(c.id)}</div>

@@ -182,7 +182,7 @@ export default function JobPanel({
           </Button>
         )}
         {showSourceLink && job?.source_id && (
-          <Link to={`/knowledge/sources/${job.source_id}`} className="text-sm font-medium text-accent hover:underline">
+          <Link to={`/knowledge/sources/${job.source_id}`} className="text-sm font-medium text-accent-text hover:underline">
             Карточка источника
           </Link>
         )}

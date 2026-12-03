@@ -12,7 +12,7 @@ export default function VendorEntry() {
   const org = orgs?.[0];
   return (
     <section aria-label={t("Для производств")} className="mx-auto mb-4 flex max-w-2xl flex-col gap-3 rounded-2xl bg-panel p-4 ring-1 ring-line/70 sm:flex-row sm:items-center">
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent"><Building2 className="h-5 w-5" strokeWidth={1.7} /></span>
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-text"><Building2 className="h-5 w-5" strokeWidth={1.7} /></span>
       <div className="min-w-0 flex-1">
         {org ? (
           <>

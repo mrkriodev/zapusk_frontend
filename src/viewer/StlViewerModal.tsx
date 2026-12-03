@@ -27,7 +27,7 @@ export default function StlViewerModal({ conversationId, version, title, onClose
 
   const toolBase = "flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium ring-1 transition-colors disabled:opacity-50";
   const tool = `${toolBase} bg-card text-ink ring-line hover:bg-panel-3`;
-  const toolOn = `${toolBase} bg-accent-soft text-accent ring-accent/40`;
+  const toolOn = `${toolBase} bg-accent-soft text-accent-text ring-accent/40`;
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center p-2 sm:p-6">

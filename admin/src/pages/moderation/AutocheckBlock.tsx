@@ -57,7 +57,7 @@ function Details({ c }: { c: ListingCheck }) {
         <div className="flex flex-wrap items-center gap-1">
           <span>Совпадает с:</span>
           {dups.map((m) => (
-            <Link key={m.listing_id} to={`/moderation/${m.listing_id}`} className="inline-flex max-w-full items-center rounded-full bg-panel-2 px-2 py-0.5 text-xs text-ink hover:text-accent">
+            <Link key={m.listing_id} to={`/moderation/${m.listing_id}`} className="inline-flex max-w-full items-center rounded-full bg-panel-2 px-2 py-0.5 text-xs text-ink hover:text-accent-text">
               <span className="truncate">{m.title || m.listing_id}</span>
               {typeof m.version === "number" && <span className="ml-1 text-muted">v{m.version}</span>}
               {typeof m.max_diff_pct === "number" && <span className="ml-1 text-muted">до {m.max_diff_pct.toLocaleString("ru-RU", { maximumFractionDigits: 1 })} %</span>}

@@ -41,7 +41,7 @@ function CompanyTab({ org }: { org: Org }) {
             [t("Фактический адрес"), org.actual_address && org.actual_address !== org.legal_address ? org.actual_address : org.legal_address ? t("совпадает с юридическим") : null],
             [t("Почта для связи"), org.contact_email],
             [t("Телефон"), org.contact_phone],
-            [t("Сайт"), org.website && <a href={org.website} target="_blank" rel="noreferrer" className="text-accent hover:underline">{org.website.replace(/^https?:\/\//, "")}</a>],
+            [t("Сайт"), org.website && <a href={org.website} target="_blank" rel="noreferrer" className="text-accent-text hover:underline">{org.website.replace(/^https?:\/\//, "")}</a>],
             [t("О производстве"), org.description],
           ]}
         />
@@ -64,7 +64,7 @@ function CompanyTab({ org }: { org: Org }) {
         ) : (
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-ink-2">{org.rules?.accepted_version ? t("Правила обновились: вы принимали редакцию {v}. Примите текущую.", { v: org.rules.accepted_version }) : t("Правила ещё не приняты.")}</p>
-            {org.available_actions.includes("accept_rules") && <Link to={`/factory/join?org=${org.id}&step=5`} className="text-sm font-medium text-accent hover:underline">{t("Принять правила")}</Link>}
+            {org.available_actions.includes("accept_rules") && <Link to={`/factory/join?org=${org.id}&step=5`} className="text-sm font-medium text-accent-text hover:underline">{t("Принять правила")}</Link>}
           </div>
         )}
       </Panel>

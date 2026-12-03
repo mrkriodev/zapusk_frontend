@@ -338,7 +338,7 @@ export default function ModerationCard() {
             <span>
               Автор:{" "}
               {canAccess(roles, "users") ? (
-                <Link to={`/users/${l.author.user_id}`} className="text-accent hover:underline">{l.author.email}</Link>
+                <Link to={`/users/${l.author.user_id}`} className="text-accent-text hover:underline">{l.author.email}</Link>
               ) : (
                 l.author.email
               )}
@@ -346,7 +346,7 @@ export default function ModerationCard() {
             <span>
               Объект:{" "}
               {canAccess(roles, "objects") ? (
-                <Link to={`/objects/${l.conversation_id}`} className="font-mono text-xs text-accent hover:underline">{shortId(l.conversation_id)}</Link>
+                <Link to={`/objects/${l.conversation_id}`} className="font-mono text-xs text-accent-text hover:underline">{shortId(l.conversation_id)}</Link>
               ) : (
                 <span className="font-mono text-xs">{shortId(l.conversation_id)}</span>
               )}
@@ -428,7 +428,7 @@ export default function ModerationCard() {
                   {l.author_history.map((h) => (
                     <tr key={h.id} className="hover:bg-panel">
                       <td className={`${td} max-w-[220px]`}>
-                        <Link to={`/moderation/${h.id}`} className="line-clamp-2 text-ink hover:text-accent">{h.title}</Link>
+                        <Link to={`/moderation/${h.id}`} className="line-clamp-2 text-ink hover:text-accent-text">{h.title}</Link>
                         {h.last_decision && h.last_decision.reasons.length > 0 && <div className="mt-0.5 line-clamp-2 text-xs text-muted">{h.last_decision.reasons.map((r) => r.text).join("; ")}</div>}
                       </td>
                       <td className={td}><ListingStatusBadge status={h.status} /></td>

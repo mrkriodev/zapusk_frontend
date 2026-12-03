@@ -102,7 +102,7 @@ export default function Jobs() {
                     <td className={`${td} whitespace-nowrap font-mono text-xs`}>
                       {j.conversation_id ? (
                         canObjects ? (
-                          <Link to={`/objects/${j.conversation_id}`} className="text-accent hover:underline">
+                          <Link to={`/objects/${j.conversation_id}`} className="text-accent-text hover:underline">
                             {shortId(j.conversation_id)}
                           </Link>
                         ) : (

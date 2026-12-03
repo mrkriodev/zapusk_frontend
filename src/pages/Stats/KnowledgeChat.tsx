@@ -70,7 +70,7 @@ function Sources({ sources }: { sources: RagSource[] }) {
         {sources.map((source, index) => (
           <li key={source.chunk_id ?? index} className="border-t border-line pt-3 first:border-t-0 first:pt-0">
             <p className="font-medium text-ink">
-              <span className="mr-1.5 text-accent">[{source.citation_id ?? index + 1}]</span>
+              <span className="mr-1.5 text-accent-text">[{source.citation_id ?? index + 1}]</span>
               {source.source}
             </p>
             {(source.chapter || source.page != null) && (
