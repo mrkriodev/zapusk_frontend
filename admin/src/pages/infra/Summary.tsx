@@ -7,6 +7,7 @@ import { canSeeInfraDetails, fmtBytes, fmtMs, fmtPct1, setInfraStatus, type Infr
 import { Badge, Card, Empty, ErrorBox, Spinner, StatCard } from "../../components/ui";
 import { InfraHeader, InfraTabs } from "./common";
 import { useRange, useTick } from "./hooks";
+import { GenerationCard } from "./GenerationCard";
 import { ChecksCard, HostCard, ServicesTable, StatusBanner } from "./parts";
 
 const dayTime = (iso: string) => {
@@ -111,6 +112,8 @@ export default function InfraSummary() {
               )}
             </Card>
           )}
+
+          {full && <GenerationCard tick={tick} />}
 
           <ChecksCard items={ov.data.checks} />
 

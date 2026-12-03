@@ -14,14 +14,14 @@ import random
 import re
 from datetime import datetime, timedelta, timezone
 
-STATE = {"scenario": "degraded", "calls": 0, "series_calls": 0}
+STATE = {"scenario": "degraded", "calls": 0, "series_calls": 0, "gen": "normal", "gen_calls": []}
 GB = 1024 ** 3
 MB = 1024 ** 2
 FULL = {"superadmin", "core_engineer"}
 
 
 def reset(scenario="degraded"):
-    STATE.update({"scenario": scenario, "calls": 0, "series_calls": 0})
+    STATE.update({"scenario": scenario, "calls": 0, "series_calls": 0, "gen": "normal", "gen_calls": []})
 
 
 def now():
@@ -167,6 +167,56 @@ def feed(sc):
     return sorted(items, key=lambda i: i["at"], reverse=True)
 
 
+GEN_STEPS = [  # T78: шаги pipeline.py 1–7 (p50, p95 мс за 24 ч)
+    ("thermochem", "Термохимия", 1800, 3100),
+    ("chamber", "Оценка камеры", 420, 900),
+    ("pinn_thermo", "PINN: термо", 6200, 11800),
+    ("pinn_nozzle", "PINN: сопло", 5400, 9700),
+    ("pinn_heat_strength", "PINN: тепло + прочность", 14800, 31200),
+    ("pinn_tpa", "PINN: ТНА", 7300, 13900),
+    ("tpa_geometry", "Геометрия ТНА", 3900, 7400),
+    ("rag_features", "RAG-фичи", 2600, 6100),
+    ("geometry_advisor", "Советник по геометрии", 21500, 64000),
+    ("step_stl", "STEP / STL", 11200, 19800),
+]
+GEN_LLM = [  # вызовы модели до расчёта: key, label, p50, p95, timeouts из N
+    ("conversation_router.route_conversation", "Маршрутизация диалога", 4100, 12800, 0),
+    ("numeric_interpretation.verify_operations", "Проверка операций", 6900, 31000, 1),
+    ("numeric_interpretation.review_number_words", "Числа словами", 3200, 9400, 0),
+    ("material_profiles.choose_profile", "Профиль материала", 5600, 18300, 0),
+    ("feature_router.route_features", "Маршрутизация фич", 4800, 15200, 0),
+    ("component_dialogue.decide", "Решение по компоненту", 5200, 90000, 3),
+    ("geometry_advisor._qwen3_commentary", "Комментарий советника", 9800, 62000, 1),
+]
+
+
+def generation_timings(period):
+    k = 1.0 if period == "24h" else 1.12
+    jobs = 20 if period == "24h" else 137
+    if STATE["gen"] == "empty":
+        jobs = 0
+    n = lambda v: None if not jobs else int(v * k)
+    steps = [{"key": key, "label": label, "order": i + 1, "count": jobs, "p50_ms": n(a), "p95_ms": n(b),
+              "failed": 1 if key == "step_stl" and jobs else 0} for i, (key, label, a, b) in enumerate(GEN_STEPS)]
+    calls = []
+    for key, label, a, b, t in GEN_LLM if jobs else []:
+        cnt = jobs * (2 if key.startswith("numeric") else 1)
+        to = t if period == "24h" else t * 6
+        calls.append({"key": key, "label": label, "model": "qwen3:4b", "count": cnt, "p50_ms": n(a), "p95_ms": n(b),
+                      "timeouts": to, "timeout_share_pct": round(to / cnt * 100, 1), "tokens_p50": 380 + len(label) * 9})
+    total_calls = sum(c["count"] for c in calls)
+    total_to = sum(c["timeouts"] for c in calls)
+    return {
+        "period": period, "generated_at": iso(now()), "jobs": jobs, "jobs_failed": 1 if jobs else 0,
+        "total": {"p50_ms": n(118000), "p95_ms": n(254000), "count": jobs},
+        "to_start": {"p50_ms": n(41200), "p95_ms": n(168000), "count": jobs},
+        "llm_timeout_share_pct": round(total_to / total_calls * 100, 1) if total_calls else None,
+        "llm_calls_count": total_calls, "llm_timeouts": total_to,
+        "steps": steps if jobs else [], "llm_calls": calls,
+        "advisor_zero_share_pct": None,
+    }
+
+
 POINTS = {"1h": (60, 60), "24h": (288, 300), "7d": (336, 1800), "30d": (360, 7200)}
 
 
@@ -236,6 +286,14 @@ def handle(path, method, q, me, ok, err):
         return ok(series("check", m.group(1), q.get("metric", ["latency"])[0], q.get("range", ["24h"])[0]))
     if not roles & FULL:
         return err(403, "forbidden", "Нет доступа")
+    if path == "/admin/infra/generation-timings":
+        period = q.get("period", ["24h"])[0]
+        STATE["gen_calls"].append(period)
+        if STATE["gen"] == "missing":
+            return err(404, "not_found", "Not Found")
+        if period not in ("24h", "7d"):
+            return err(422, "invalid_period", "period: 24h или 7d")
+        return ok(generation_timings(period))
     if path == "/admin/infra/hosts":
         return ok({"items": hosts()})
     if path == "/admin/infra/services":
