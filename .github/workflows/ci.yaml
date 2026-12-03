@@ -1,0 +1,57 @@
+name: ci
+
+on:
+  pull_request:
+    branches: [test, main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - name: npm ci
+        run: npm ci
+      - name: tsc --noEmit
+        run: |
+          npx tsc --noEmit -p tsconfig.app.json
+          npx tsc --noEmit -p tsconfig.node.json
+          npx tsc --noEmit -p admin/tsconfig.json
+          npx tsc --noEmit -p admin/tsconfig.node.json
+      - name: eslint
+        run: npm run lint
+      - name: build
+        run: npm run build
+      - name: math checks (node, без браузера)
+        run: |
+          for f in math_parse_check measure_math_check section_math_check props_math_check; do
+            echo "== $f"; npx --yes jiti@2 e2e/$f.mts e2e/fixtures/test_chamber.stl
+          done
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: playwright
+        run: |
+          pip install playwright==1.49.1
+          python -m playwright install --with-deps chromium
+      - name: e2e на моках
+        run: ./e2e/ci_mock_e2e.sh
+      - name: e2e artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-out
+          path: e2e/out/ci
+          retention-days: 7
