@@ -52,6 +52,8 @@ import LazyStlViewer from "../../../viewer/LazyStlViewer";
 import SpecPanel from "./components/spec/SpecPanel";
 // Окно «Параметры модели» открывается по кнопке — отдельным чанком вместе с карточками глоссария (T76)
 const ModelParamsViewer = lazy(() => import("./components/cad/ModelParamsViewer"));
+// Карточка «Как я понял» (T80) — отдельный чанк, грузится только для сборки, когда бэкенд ждёт подтверждения
+const ConfirmCard = lazy(() => import("./components/chat/ConfirmCard"));
 const LocalDocumentReader = import.meta.env.VITE_ENABLE_KOMPAS_LAB === "1"
   ? lazy(() => import("./components/local-docs/LocalDocumentReader"))
   : null;
@@ -374,6 +376,11 @@ export default function Creating() {
   const specDraft = conversationsIdData?.id === activeChat ? conversationsIdData?.dialog_state?.draft : undefined;
   const specGeneration = conversationsIdData?.id === activeChat ? conversationsIdData?.dialog_state?.generation : undefined;
   const specStarted = Boolean(selection.product && specDraft && (messages.length > 0 || currentCad || specDraft.revision > 0));
+  // Карточка «Как я понял»: draft.confirm_card из dialog_state (обновляется ответом /chat и телом 409)
+  const confirmCard = specDraft?.confirm_card?.awaiting_confirmation ? specDraft.confirm_card : null;
+  const handleCardFix = () => {
+    if (!isInputBusy && dialog.submit("Исправить", selection.firstProductId)) selection.markSubmitted();
+  };
   const specActiveTask = Boolean(activeJob || dialog.queueBusy || specGeneration?.active_job_id || specGeneration?.pending);
   const optimisticMessage = dialog.optimisticMessage;
   // Уточняющий вопрос: под последним ответом ассистента — параметры, которых ещё не хватает (с «i» из глоссария)
@@ -609,6 +616,16 @@ export default function Creating() {
             ) : (
               <MessageItem key={event.key} message={event.message} knowledge={dialog.knowledge[event.message.id]} clarify={event.message.id === lastAssistantId ? clarify : undefined} onDownloadCadFile={handleDownloadMessageCadFile} isDownloading={isDownloadingCadFile && downloadingCadItemId === event.message.id} />
             ))}
+            {confirmCard && (
+              <Suspense fallback={null}>
+                <ConfirmCard
+                  key={`${activeChat}:${confirmCard.revision}`}
+                  card={confirmCard} product={specDraft?.product_id ?? selection.product?.id}
+                  busy={isInputBusy || dialog.busy} launching={dialog.isConfirming}
+                  onLaunch={() => specDraft && handleSpecLaunch(specDraft)} onFix={handleCardFix}
+                />
+              </Suspense>
+            )}
             {optimisticMessage?.conversation_id === activeChat && (
               <MessageItem message={optimisticMessage} />
             )}
