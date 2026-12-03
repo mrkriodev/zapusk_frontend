@@ -1,4 +1,19 @@
-import { dictionaries } from "./dict";
+// Словари en/zh (~240 kB) грузятся отдельным чанком только для не-русского интерфейса (T75):
+// русский — исходный язык ключей, ему словарь не нужен.
+type Dict = Record<string, string>;
+let dictionaries: Record<"en" | "zh", Dict> | null = null;
+let loadingDicts: Promise<void> | null = null;
+
+/** Загрузить словари переводов (однократно). Ошибка загрузки не ломает интерфейс: остаётся русский текст. */
+export function loadDictionaries(): Promise<void> {
+  loadingDicts ??= import("./dict")
+    .then((m) => { dictionaries = m.dictionaries; })
+    .catch(() => { loadingDicts = null; });
+  return loadingDicts;
+}
+
+/** Словарь языка, если он уже загружен */
+export const getDictionary = (lang: Lang): Dict | null => (lang === "ru" ? null : dictionaries?.[lang] ?? null);
 
 export type Lang = "ru" | "en" | "zh";
 export const LANGS: { code: Lang; label: string }[] = [
@@ -36,8 +51,25 @@ function applyDocumentLang() {
   document.title = BRAND[current];
 }
 
+let pendingLang: Lang | null = null;
+
 export function setLang(lang: Lang) {
   if (lang === current) return;
+  if (lang !== "ru" && !dictionaries) {
+    // Сначала словарь, потом переключение: без него t() вернул бы русский текст
+    pendingLang = lang;
+    void loadDictionaries().then(() => {
+      if (pendingLang === lang && dictionaries) applyLang(lang);
+    });
+    return;
+  }
+  pendingLang = null;
+  applyLang(lang);
+}
+
+function applyLang(lang: Lang) {
+  if (lang === current) return;
+  pendingLang = null;
   current = lang;
   try {
     localStorage.setItem(STORAGE_KEY, lang);
@@ -61,7 +93,7 @@ export function subscribeLang(cb: () => void) {
  * Если перевода нет — возвращается русская строка.
  */
 export function t(ru: string, vars?: Record<string, string | number>): string {
-  let s = current === "ru" ? ru : dictionaries[current][ru] ?? ru;
+  let s = current === "ru" ? ru : dictionaries?.[current][ru] ?? ru;
   if (vars) {
     for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
   }
