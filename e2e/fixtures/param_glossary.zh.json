@@ -1,0 +1,769 @@
+{
+ "version": "2026-12-03.2",
+ "lang": "zh",
+ "items": {
+  "thrust_N": {
+   "label": "推力",
+   "text": "发动机产生的推力，决定推进剂流量和喷管喉部尺寸。",
+   "unit": "N",
+   "typical": "1 N – 10 MN",
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "Pc_MPa": {
+   "label": "燃烧室压力",
+   "text": "燃烧室内的燃气压力。压力越高，发动机越紧凑、比冲越高，但壁面热负荷越大。",
+   "unit": "MPa",
+   "typical": "0.5–25 MPa（允许 0.1–50）",
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    },
+    {
+     "registry_id": "NTRS-19730022965",
+     "title": "NASA SP-8087 Liquid rocket engine fluid-cooled combustion chambers"
+    }
+   ]
+  },
+  "fuel": {
+   "label": "燃料",
+   "text": "与氧化剂燃烧的燃料，通常也用于冷却燃烧室壁。",
+   "unit": null,
+   "typical": "煤油（RP-1）、甲烷、氢、乙醇、甲基肼、偏二甲肼",
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "oxidizer": {
+   "label": "氧化剂",
+   "text": "使燃料燃烧的氧化剂，如液氧、四氧化二氮、过氧化氢。",
+   "unit": null,
+   "typical": "液氧、四氧化二氮、一氧化二氮、过氧化氢",
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "material": {
+   "label": "材料",
+   "text": "燃烧室和喷管壁材料，决定许用温度、强度和导热性。",
+   "unit": null,
+   "typical": "CuCrZr、GRCop-42、Inconel 718、316L",
+   "default": "CuCrZr（LPBF）",
+   "sources": [
+    {
+     "registry_id": "OWN-001",
+     "title": "ZAPUSK: свойства материалов для изотропного расчёта (Inconel 718, SS316L, CuCrZr, Ti-6Al-4V)"
+    },
+    {
+     "registry_id": "MAT-003",
+     "title": "CuCrZr alloy manufactured by LPBF: microstructure, mechanical and thermal properties"
+    }
+   ]
+  },
+  "material_profile_id": {
+   "label": "材料状态",
+   "text": "材料制造后的状态（工艺与热处理），决定计算采用的性能。",
+   "unit": null,
+   "typical": "LPBF 打印态 / 热处理态",
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "OWN-001",
+     "title": "ZAPUSK: свойства материалов для изотропного расчёта (Inconel 718, SS316L, CuCrZr, Ti-6Al-4V)"
+    },
+    {
+     "registry_id": "NTRS-20180006344",
+     "title": "Additive manufacturing of liquid rocket engine combustion devices: process developments and hot-fire testing"
+    }
+   ]
+  },
+  "OF_ratio": {
+   "label": "混合比 (O/F)",
+   "text": "氧化剂与燃料的质量比（O/F），决定燃烧温度和比冲。",
+   "unit": null,
+   "typical": "LOX/RP-1 2.2–2.8；LOX/CH4 2.8–3.5；LOX/H2 5–6",
+   "default": "按推进剂组合（CEA）：RP-1 2.4；CH4 3.0；H2 5.5",
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "expansion_ratio": {
+   "label": "喷管膨胀比",
+   "text": "喷管面积比 ε=出口面积/喉部面积。越大真空推力越高，但喷管更长，海平面易发生流动分离。",
+   "unit": null,
+   "typical": "海平面 5–20；真空 40–200",
+   "default": "8",
+   "sources": [
+    {
+     "registry_id": "NTRS-19770009165",
+     "title": "NASA SP-8120 Liquid rocket engine nozzles"
+    }
+   ]
+  },
+  "safety_factor": {
+   "label": "安全系数",
+   "text": "安全系数：许用载荷与设计载荷之比，最小值由标准规定。",
+   "unit": null,
+   "typical": "1.25–2.0",
+   "default": "1.5",
+   "sources": [
+    {
+     "registry_id": "ST-01",
+     "title": "NASA-STD-5012C Strength and life assessment requirements for liquid-fueled space propulsion system engines"
+    }
+   ]
+  },
+  "chamber_length_mm": {
+   "label": "燃烧室长度",
+   "text": "燃烧室圆柱段长度，推进剂需在其中完成蒸发和燃烧。",
+   "unit": "mm",
+   "typical": "按 L* 0.8–1.5 m",
+   "default": "3 倍燃烧室半径",
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "chamber_radius_mm": {
+   "label": "燃烧室半径",
+   "text": "燃烧室圆柱段内半径。",
+   "unit": "mm",
+   "typical": null,
+   "default": "喉部半径·√(收缩比)",
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "wall_thickness_mm": {
+   "label": "壁厚",
+   "text": "燃气与冷却剂之间的内壁厚度。越薄壁温越低，但强度越低。",
+   "unit": "mm",
+   "typical": "0.6–1.5（铜合金）",
+   "default": "由强度计算确定",
+   "sources": [
+    {
+     "registry_id": "NTRS-19730022965",
+     "title": "NASA SP-8087 Liquid rocket engine fluid-cooled combustion chambers"
+    },
+    {
+     "registry_id": "NTRS-19970024873",
+     "title": "Comparison of high aspect ratio cooling channel designs for a rocket combustion chamber"
+    }
+   ]
+  },
+  "chamber_L_over_D": {
+   "label": "燃烧室长径比",
+   "text": "燃烧室长径比，与推力无关地确定燃烧室比例。",
+   "unit": null,
+   "typical": "1–3",
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "contraction_ratio": {
+   "label": "收缩比",
+   "text": "收缩比：燃烧室截面积/喉部面积，影响室内气流速度和压力损失。",
+   "unit": null,
+   "typical": "2–5（小型发动机可达 8）",
+   "default": "2.5",
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "Pe_MPa": {
+   "label": "喷管出口压力",
+   "text": "喷管出口燃气压力，与环境压力相等时推力最佳。",
+   "unit": "MPa",
+   "typical": "海平面 0.04–0.1",
+   "default": "0.101",
+   "sources": [
+    {
+     "registry_id": "NTRS-19770009165",
+     "title": "NASA SP-8120 Liquid rocket engine nozzles"
+    }
+   ]
+  },
+  "nozzle_length_mm": {
+   "label": "喷管长度",
+   "text": "喷管扩张段从喉部到出口的长度。80% 拉瓦尔钟形喷管与 15° 锥形喷管推力相当。",
+   "unit": "mm",
+   "typical": null,
+   "default": "Rao TOP 80% 钟形型面",
+   "sources": [
+    {
+     "registry_id": "NTRS-19770009165",
+     "title": "NASA SP-8120 Liquid rocket engine nozzles"
+    }
+   ]
+  },
+  "throat_radius_mm": {
+   "label": "喉部半径",
+   "text": "喷管最窄截面（喉部）半径，与室压共同决定推力。",
+   "unit": "mm",
+   "typical": null,
+   "default": "由推力和室压确定",
+   "sources": [
+    {
+     "registry_id": "NTRS-19770009165",
+     "title": "NASA SP-8120 Liquid rocket engine nozzles"
+    }
+   ]
+  },
+  "jacket_radial_mm": {
+   "label": "冷却夹套厚度",
+   "text": "冷却夹套径向高度，位于内壁与外壳之间。",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19730022965",
+     "title": "NASA SP-8087 Liquid rocket engine fluid-cooled combustion chambers"
+    }
+   ]
+  },
+  "flange_thickness_mm": {
+   "label": "法兰厚度",
+   "text": "燃烧室与喷注器头部等连接法兰的厚度。",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "converge_half_angle_deg": {
+   "label": "收敛段半角",
+   "text": "喷管收敛段半角。",
+   "unit": "°",
+   "typical": "20–45°",
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    },
+    {
+     "registry_id": "NTRS-19770009165",
+     "title": "NASA SP-8120 Liquid rocket engine nozzles"
+    }
+   ]
+  },
+  "cooling_channels.n": {
+   "label": "冷却通道数量",
+   "text": "沿壁面周向的冷却通道数量。",
+   "unit": "个",
+   "typical": null,
+   "default": "max(24; 0.7·燃烧室半径(mm))",
+   "sources": [
+    {
+     "registry_id": "NTRS-19730022965",
+     "title": "NASA SP-8087 Liquid rocket engine fluid-cooled combustion chambers"
+    },
+    {
+     "registry_id": "NTRS-19970024873",
+     "title": "Comparison of high aspect ratio cooling channel designs for a rocket combustion chamber"
+    }
+   ]
+  },
+  "cooling_channels.width_mm": {
+   "label": "通道宽度",
+   "text": "冷却通道宽度（周向）。",
+   "unit": "mm",
+   "typical": "0.8–2",
+   "default": "1.5",
+   "sources": [
+    {
+     "registry_id": "NTRS-19970024873",
+     "title": "Comparison of high aspect ratio cooling channel designs for a rocket combustion chamber"
+    }
+   ]
+  },
+  "cooling_channels.depth_mm": {
+   "label": "通道深度",
+   "text": "冷却通道深度（径向）。高深宽比通道在相同压降下冷却更好。",
+   "unit": "mm",
+   "typical": "1–5",
+   "default": "max(0.6·壁厚; 1.5)",
+   "sources": [
+    {
+     "registry_id": "NTRS-19970024873",
+     "title": "Comparison of high aspect ratio cooling channel designs for a rocket combustion chamber"
+    }
+   ]
+  },
+  "injector.n_elements": {
+   "label": "喷注单元数量",
+   "text": "喷注器单元数量。",
+   "unit": "个",
+   "typical": null,
+   "default": "按头部尺寸和孔距确定",
+   "sources": [
+    {
+     "registry_id": "NTRS-19760023196",
+     "title": "NASA SP-8089 Liquid rocket engine injectors"
+    }
+   ]
+  },
+  "injector.hole_r_mm": {
+   "label": "喷注孔半径",
+   "text": "喷孔半径，决定喷射速度和压降。",
+   "unit": "mm",
+   "typical": null,
+   "default": "1.5",
+   "sources": [
+    {
+     "registry_id": "NTRS-19760023196",
+     "title": "NASA SP-8089 Liquid rocket engine injectors"
+    }
+   ]
+  },
+  "injector.r_pitch_mm": {
+   "label": "喷注单元分布半径",
+   "text": "喷注单元分布圆半径。",
+   "unit": "mm",
+   "typical": null,
+   "default": "0.6·燃烧室半径",
+   "sources": [
+    {
+     "registry_id": "NTRS-19760023196",
+     "title": "NASA SP-8089 Liquid rocket engine injectors"
+    }
+   ]
+  },
+  "backend": {
+   "label": "建模方式",
+   "text": "三维模型构建方式：SDF 或 CadQuery。",
+   "unit": null,
+   "typical": null,
+   "default": null,
+   "sources": []
+  },
+  "use_advisor": {
+   "label": "几何顾问",
+   "text": "几何顾问：AI 根据计算结果建议几何修改。",
+   "unit": null,
+   "typical": null,
+   "default": "开启",
+   "sources": [
+    {
+     "registry_id": "NTRS-19910007816",
+     "title": "A Rocket Engine Design Expert System"
+    }
+   ]
+  },
+  "exact_dimensions": {
+   "label": "精确尺寸",
+   "text": "精确尺寸：严格按给定尺寸建模。",
+   "unit": null,
+   "typical": null,
+   "default": "关闭",
+   "sources": []
+  },
+  "features_prompt": {
+   "label": "几何特征",
+   "text": "附加几何特征的文字描述：法兰、凸台、支架。",
+   "unit": null,
+   "typical": null,
+   "default": null,
+   "sources": []
+  },
+  "inner_diameter": {
+   "label": null,
+   "text": "零件内径。",
+   "unit": null,
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "outer_diameter": {
+   "label": null,
+   "text": "零件外径。",
+   "unit": null,
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "height": {
+   "label": null,
+   "text": "零件沿轴向长度。",
+   "unit": null,
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "wall_thickness": {
+   "label": null,
+   "text": "零件壁厚。",
+   "unit": null,
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "nozzle.throat_diameter": {
+   "label": "入口直径",
+   "text": "喉部直径：最窄截面，扩张段入口。",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19770009165",
+     "title": "NASA SP-8120 Liquid rocket engine nozzles"
+    }
+   ]
+  },
+  "nozzle.exit_diameter": {
+   "label": "出口直径",
+   "text": "喷管出口直径，与喉部共同决定面积比。",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19770009165",
+     "title": "NASA SP-8120 Liquid rocket engine nozzles"
+    }
+   ]
+  },
+  "convergent.inner_diameter": {
+   "label": "入口直径",
+   "text": "收敛段入口直径，等于燃烧室直径。",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "convergent.throat_diameter": {
+   "label": "出口直径",
+   "text": "收敛段出口直径，即喉部直径。",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "inlet_flange.height": {
+   "label": "法兰厚度",
+   "text": "法兰轴向厚度。",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "injector_head.outer_diameter": {
+   "label": "喷注盘外径",
+   "text": "喷注器面板外径。",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19760023196",
+     "title": "NASA SP-8089 Liquid rocket engine injectors"
+    }
+   ]
+  },
+  "injector_head.igniter_diameter": {
+   "label": "中心孔直径",
+   "text": "中心孔直径，用于点火器或中心喷注单元。",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19760023196",
+     "title": "NASA SP-8089 Liquid rocket engine injectors"
+    }
+   ]
+  },
+  "injector_head.bottom_thickness": {
+   "label": "喷注盘厚度",
+   "text": "喷注器面板厚度，承受室压。",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19760023196",
+     "title": "NASA SP-8089 Liquid rocket engine injectors"
+    }
+   ]
+  },
+  "injector_head.n_elements": {
+   "label": "孔数量",
+   "text": "面板上的喷孔数量。",
+   "unit": "个",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19760023196",
+     "title": "NASA SP-8089 Liquid rocket engine injectors"
+    }
+   ]
+  },
+  "injector_head.pitch_radius": {
+   "label": "孔分布半径",
+   "text": "喷孔分布圆半径。",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19760023196",
+     "title": "NASA SP-8089 Liquid rocket engine injectors"
+    }
+   ]
+  },
+  "injector_head.hole_radius": {
+   "label": "孔半径",
+   "text": "单个喷孔半径。",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19760023196",
+     "title": "NASA SP-8089 Liquid rocket engine injectors"
+    }
+   ]
+  },
+  "cooling_jacket.radial_height": {
+   "label": "夹套径向高度",
+   "text": "冷却夹套径向高度。",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19730022965",
+     "title": "NASA SP-8087 Liquid rocket engine fluid-cooled combustion chambers"
+    }
+   ]
+  },
+  "chamber.inner_diameter": {
+   "label": "内径",
+   "text": "零件内径。",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "chamber.height": {
+   "label": "长度",
+   "text": "零件沿轴向长度。",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "chamber.wall_thickness": {
+   "label": "壁厚",
+   "text": "零件壁厚。",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "nozzle.height": {
+   "label": "长度",
+   "text": "零件沿轴向长度。",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "nozzle.wall_thickness": {
+   "label": "壁厚",
+   "text": "零件壁厚。",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "convergent.height": {
+   "label": "长度",
+   "text": "零件沿轴向长度。",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "convergent.wall_thickness": {
+   "label": "壁厚",
+   "text": "零件壁厚。",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "inlet_flange.inner_diameter": {
+   "label": "内径",
+   "text": "零件内径。",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "inlet_flange.outer_diameter": {
+   "label": "外径",
+   "text": "零件外径。",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "cooling_jacket.inner_diameter": {
+   "label": "燃烧室内径",
+   "text": "零件内径。",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "cooling_jacket.height": {
+   "label": "燃烧室长度",
+   "text": "零件沿轴向长度。",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "cooling_jacket.wall_thickness": {
+   "label": "燃烧室壁厚",
+   "text": "零件壁厚。",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  }
+ }
+}

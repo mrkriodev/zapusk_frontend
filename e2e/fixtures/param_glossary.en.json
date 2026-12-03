@@ -1,0 +1,769 @@
+{
+ "version": "2026-12-03.2",
+ "lang": "en",
+ "items": {
+  "thrust_N": {
+   "label": "Thrust",
+   "text": "The force the engine produces. It sets the propellant flow rate and the nozzle throat size.",
+   "unit": "N",
+   "typical": "1 N – 10 MN",
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "Pc_MPa": {
+   "label": "Chamber pressure",
+   "text": "Gas pressure in the combustion chamber. Higher pressure gives a more compact engine and higher Isp, but a heavier heat load on the wall.",
+   "unit": "MPa",
+   "typical": "0.5–25 MPa (allowed 0.1–50)",
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    },
+    {
+     "registry_id": "NTRS-19730022965",
+     "title": "NASA SP-8087 Liquid rocket engine fluid-cooled combustion chambers"
+    }
+   ]
+  },
+  "fuel": {
+   "label": "Fuel",
+   "text": "The fuel burned with the oxidizer; it often also cools the chamber wall.",
+   "unit": null,
+   "typical": "kerosene (RP-1), methane, hydrogen, ethanol, MMH, UDMH",
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "oxidizer": {
+   "label": "Oxidizer",
+   "text": "The oxidizer that burns the fuel, e.g. liquid oxygen (LOX), NTO (N2O4), hydrogen peroxide.",
+   "unit": null,
+   "typical": "LOX, NTO, N2O, H2O2",
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "material": {
+   "label": "Material",
+   "text": "Chamber and nozzle wall material. It sets the allowable temperature, strength and thermal conductivity.",
+   "unit": null,
+   "typical": "CuCrZr, GRCop-42, Inconel 718, 316L",
+   "default": "CuCrZr (LPBF)",
+   "sources": [
+    {
+     "registry_id": "OWN-001",
+     "title": "ZAPUSK: свойства материалов для изотропного расчёта (Inconel 718, SS316L, CuCrZr, Ti-6Al-4V)"
+    },
+    {
+     "registry_id": "MAT-003",
+     "title": "CuCrZr alloy manufactured by LPBF: microstructure, mechanical and thermal properties"
+    }
+   ]
+  },
+  "material_profile_id": {
+   "label": "Material condition",
+   "text": "Material condition after manufacturing (process and heat treatment); it sets the properties used in the analysis.",
+   "unit": null,
+   "typical": "LPBF as-built / heat-treated",
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "OWN-001",
+     "title": "ZAPUSK: свойства материалов для изотропного расчёта (Inconel 718, SS316L, CuCrZr, Ti-6Al-4V)"
+    },
+    {
+     "registry_id": "NTRS-20180006344",
+     "title": "Additive manufacturing of liquid rocket engine combustion devices: process developments and hot-fire testing"
+    }
+   ]
+  },
+  "OF_ratio": {
+   "label": "Mixture ratio (O/F)",
+   "text": "Oxidizer-to-fuel mass ratio (O/F). It sets the flame temperature and specific impulse.",
+   "unit": null,
+   "typical": "LOX/RP-1 2.2–2.8; LOX/CH4 2.8–3.5; LOX/H2 5–6",
+   "default": "per propellant pair (CEA): RP-1 2.4; CH4 3.0; H2 5.5",
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "expansion_ratio": {
+   "label": "Nozzle expansion ratio",
+   "text": "Nozzle area ratio ε = exit area / throat area. Larger ε gives more vacuum thrust but a longer nozzle and risk of flow separation at sea level.",
+   "unit": null,
+   "typical": "sea level 5–20; vacuum 40–200",
+   "default": "8",
+   "sources": [
+    {
+     "registry_id": "NTRS-19770009165",
+     "title": "NASA SP-8120 Liquid rocket engine nozzles"
+    }
+   ]
+  },
+  "safety_factor": {
+   "label": "Safety factor",
+   "text": "Safety factor: how much the allowable load exceeds the design load; minimum values are set by standards.",
+   "unit": null,
+   "typical": "1.25–2.0",
+   "default": "1.5",
+   "sources": [
+    {
+     "registry_id": "ST-01",
+     "title": "NASA-STD-5012C Strength and life assessment requirements for liquid-fueled space propulsion system engines"
+    }
+   ]
+  },
+  "chamber_length_mm": {
+   "label": "Chamber length",
+   "text": "Length of the cylindrical combustion chamber; propellants must vaporize and burn within it.",
+   "unit": "mm",
+   "typical": "from L* 0.8–1.5 m",
+   "default": "3 chamber radii",
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "chamber_radius_mm": {
+   "label": "Chamber radius",
+   "text": "Inner radius of the cylindrical combustion chamber.",
+   "unit": "mm",
+   "typical": null,
+   "default": "R_throat·√(contraction ratio)",
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "wall_thickness_mm": {
+   "label": "Wall thickness",
+   "text": "Thickness of the hot-gas wall between the gas and the coolant. Thinner means a cooler wall but less strength.",
+   "unit": "mm",
+   "typical": "0.6–1.5 (copper alloys)",
+   "default": "from the strength analysis",
+   "sources": [
+    {
+     "registry_id": "NTRS-19730022965",
+     "title": "NASA SP-8087 Liquid rocket engine fluid-cooled combustion chambers"
+    },
+    {
+     "registry_id": "NTRS-19970024873",
+     "title": "Comparison of high aspect ratio cooling channel designs for a rocket combustion chamber"
+    }
+   ]
+  },
+  "chamber_L_over_D": {
+   "label": "Chamber length-to-diameter ratio",
+   "text": "Chamber length-to-diameter ratio; sets chamber proportions independently of thrust.",
+   "unit": null,
+   "typical": "1–3",
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "contraction_ratio": {
+   "label": "Contraction ratio",
+   "text": "Contraction ratio: chamber area / throat area; affects gas velocity in the chamber and pressure losses.",
+   "unit": null,
+   "typical": "2–5 (small engines up to 8)",
+   "default": "2.5",
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "Pe_MPa": {
+   "label": "Nozzle exit pressure",
+   "text": "Gas pressure at the nozzle exit; thrust is best when it equals ambient pressure.",
+   "unit": "MPa",
+   "typical": "0.04–0.1 at sea level",
+   "default": "0.101",
+   "sources": [
+    {
+     "registry_id": "NTRS-19770009165",
+     "title": "NASA SP-8120 Liquid rocket engine nozzles"
+    }
+   ]
+  },
+  "nozzle_length_mm": {
+   "label": "Nozzle length",
+   "text": "Length of the supersonic nozzle from throat to exit. An 80 % Rao bell gives nearly the same thrust as a 15° cone.",
+   "unit": "mm",
+   "typical": null,
+   "default": "Rao TOP 80 % bell",
+   "sources": [
+    {
+     "registry_id": "NTRS-19770009165",
+     "title": "NASA SP-8120 Liquid rocket engine nozzles"
+    }
+   ]
+  },
+  "throat_radius_mm": {
+   "label": "Throat radius",
+   "text": "Radius of the narrowest nozzle section (throat); together with chamber pressure it sets thrust.",
+   "unit": "mm",
+   "typical": null,
+   "default": "from thrust and Pc",
+   "sources": [
+    {
+     "registry_id": "NTRS-19770009165",
+     "title": "NASA SP-8120 Liquid rocket engine nozzles"
+    }
+   ]
+  },
+  "jacket_radial_mm": {
+   "label": "Cooling jacket thickness",
+   "text": "Radial height of the cooling jacket between the hot wall and the outer shell.",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19730022965",
+     "title": "NASA SP-8087 Liquid rocket engine fluid-cooled combustion chambers"
+    }
+   ]
+  },
+  "flange_thickness_mm": {
+   "label": "Flange thickness",
+   "text": "Thickness of the flange joining the chamber to the injector head or other parts.",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "converge_half_angle_deg": {
+   "label": "Convergent half-angle",
+   "text": "Half-angle of the converging nozzle section from chamber to throat.",
+   "unit": "°",
+   "typical": "20–45°",
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    },
+    {
+     "registry_id": "NTRS-19770009165",
+     "title": "NASA SP-8120 Liquid rocket engine nozzles"
+    }
+   ]
+  },
+  "cooling_channels.n": {
+   "label": "Number of cooling channels",
+   "text": "Number of cooling channels around the wall circumference.",
+   "unit": "pcs",
+   "typical": null,
+   "default": "max(24; 0.7·R_chamber in mm)",
+   "sources": [
+    {
+     "registry_id": "NTRS-19730022965",
+     "title": "NASA SP-8087 Liquid rocket engine fluid-cooled combustion chambers"
+    },
+    {
+     "registry_id": "NTRS-19970024873",
+     "title": "Comparison of high aspect ratio cooling channel designs for a rocket combustion chamber"
+    }
+   ]
+  },
+  "cooling_channels.width_mm": {
+   "label": "Channel width",
+   "text": "Cooling channel width (circumferential).",
+   "unit": "mm",
+   "typical": "0.8–2",
+   "default": "1.5",
+   "sources": [
+    {
+     "registry_id": "NTRS-19970024873",
+     "title": "Comparison of high aspect ratio cooling channel designs for a rocket combustion chamber"
+    }
+   ]
+  },
+  "cooling_channels.depth_mm": {
+   "label": "Channel depth",
+   "text": "Cooling channel depth (radial). Deep narrow channels cool better at the same pressure drop.",
+   "unit": "mm",
+   "typical": "1–5",
+   "default": "max(0.6·wall thickness; 1.5)",
+   "sources": [
+    {
+     "registry_id": "NTRS-19970024873",
+     "title": "Comparison of high aspect ratio cooling channel designs for a rocket combustion chamber"
+    }
+   ]
+  },
+  "injector.n_elements": {
+   "label": "Number of injector elements",
+   "text": "Number of injector elements through which propellants enter the chamber.",
+   "unit": "pcs",
+   "typical": null,
+   "default": "from head size and hole pitch",
+   "sources": [
+    {
+     "registry_id": "NTRS-19760023196",
+     "title": "NASA SP-8089 Liquid rocket engine injectors"
+    }
+   ]
+  },
+  "injector.hole_r_mm": {
+   "label": "Injector hole radius",
+   "text": "Injector orifice radius; sets injection velocity and pressure drop.",
+   "unit": "mm",
+   "typical": null,
+   "default": "1.5",
+   "sources": [
+    {
+     "registry_id": "NTRS-19760023196",
+     "title": "NASA SP-8089 Liquid rocket engine injectors"
+    }
+   ]
+  },
+  "injector.r_pitch_mm": {
+   "label": "Injector pitch radius",
+   "text": "Radius of the circle on which injector elements are placed.",
+   "unit": "mm",
+   "typical": null,
+   "default": "0.6·R_chamber",
+   "sources": [
+    {
+     "registry_id": "NTRS-19760023196",
+     "title": "NASA SP-8089 Liquid rocket engine injectors"
+    }
+   ]
+  },
+  "backend": {
+   "label": "Build method",
+   "text": "How the 3D model is built: SDF (distance field) or CadQuery (exact CAD).",
+   "unit": null,
+   "typical": null,
+   "default": null,
+   "sources": []
+  },
+  "use_advisor": {
+   "label": "Geometry advisor",
+   "text": "Geometry advisor: an AI assistant proposes geometry adjustments from the analysis.",
+   "unit": null,
+   "typical": null,
+   "default": "on",
+   "sources": [
+    {
+     "registry_id": "NTRS-19910007816",
+     "title": "A Rocket Engine Design Expert System"
+    }
+   ]
+  },
+  "exact_dimensions": {
+   "label": "Exact dimensions",
+   "text": "Exact dimensions: build strictly to the given sizes (e.g. from a drawing), without contour fitting.",
+   "unit": null,
+   "typical": null,
+   "default": "off",
+   "sources": []
+  },
+  "features_prompt": {
+   "label": "Geometric features",
+   "text": "Text description of extra geometric features: flanges, bosses, mounts.",
+   "unit": null,
+   "typical": null,
+   "default": null,
+   "sources": []
+  },
+  "inner_diameter": {
+   "label": null,
+   "text": "Inner diameter of the part.",
+   "unit": null,
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "outer_diameter": {
+   "label": null,
+   "text": "Outer diameter of the part.",
+   "unit": null,
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "height": {
+   "label": null,
+   "text": "Part length along the axis.",
+   "unit": null,
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "wall_thickness": {
+   "label": null,
+   "text": "Part wall thickness.",
+   "unit": null,
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "nozzle.throat_diameter": {
+   "label": "Inlet diameter",
+   "text": "Throat diameter: narrowest section, inlet of the supersonic part.",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19770009165",
+     "title": "NASA SP-8120 Liquid rocket engine nozzles"
+    }
+   ]
+  },
+  "nozzle.exit_diameter": {
+   "label": "Outlet diameter",
+   "text": "Nozzle exit diameter; with the throat it sets the area ratio.",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19770009165",
+     "title": "NASA SP-8120 Liquid rocket engine nozzles"
+    }
+   ]
+  },
+  "convergent.inner_diameter": {
+   "label": "Inlet diameter",
+   "text": "Converging section inlet diameter, equal to the chamber diameter.",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "convergent.throat_diameter": {
+   "label": "Outlet diameter",
+   "text": "Converging section outlet diameter, i.e. the throat diameter.",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "inlet_flange.height": {
+   "label": "Flange thickness",
+   "text": "Flange thickness along the axis.",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "injector_head.outer_diameter": {
+   "label": "Plate outer diameter",
+   "text": "Outer diameter of the injector plate.",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19760023196",
+     "title": "NASA SP-8089 Liquid rocket engine injectors"
+    }
+   ]
+  },
+  "injector_head.igniter_diameter": {
+   "label": "Central hole diameter",
+   "text": "Diameter of the central hole for the igniter or a central element.",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19760023196",
+     "title": "NASA SP-8089 Liquid rocket engine injectors"
+    }
+   ]
+  },
+  "injector_head.bottom_thickness": {
+   "label": "Plate thickness",
+   "text": "Injector plate thickness; it carries chamber pressure.",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19760023196",
+     "title": "NASA SP-8089 Liquid rocket engine injectors"
+    }
+   ]
+  },
+  "injector_head.n_elements": {
+   "label": "Number of holes",
+   "text": "Number of injector holes in the plate.",
+   "unit": "pcs",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19760023196",
+     "title": "NASA SP-8089 Liquid rocket engine injectors"
+    }
+   ]
+  },
+  "injector_head.pitch_radius": {
+   "label": "Hole pitch radius",
+   "text": "Radius of the hole circle.",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19760023196",
+     "title": "NASA SP-8089 Liquid rocket engine injectors"
+    }
+   ]
+  },
+  "injector_head.hole_radius": {
+   "label": "Hole radius",
+   "text": "Radius of a single injector hole.",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19760023196",
+     "title": "NASA SP-8089 Liquid rocket engine injectors"
+    }
+   ]
+  },
+  "cooling_jacket.radial_height": {
+   "label": "Jacket radial height",
+   "text": "Radial height of the cooling jacket between the chamber wall and the outer shell.",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19730022965",
+     "title": "NASA SP-8087 Liquid rocket engine fluid-cooled combustion chambers"
+    }
+   ]
+  },
+  "chamber.inner_diameter": {
+   "label": "Inner diameter",
+   "text": "Inner diameter of the part.",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "chamber.height": {
+   "label": "Length",
+   "text": "Part length along the axis.",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "chamber.wall_thickness": {
+   "label": "Wall thickness",
+   "text": "Part wall thickness.",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "nozzle.height": {
+   "label": "Length",
+   "text": "Part length along the axis.",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "nozzle.wall_thickness": {
+   "label": "Wall thickness",
+   "text": "Part wall thickness.",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "convergent.height": {
+   "label": "Length",
+   "text": "Part length along the axis.",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "convergent.wall_thickness": {
+   "label": "Wall thickness",
+   "text": "Part wall thickness.",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "inlet_flange.inner_diameter": {
+   "label": "Inner diameter",
+   "text": "Inner diameter of the part.",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "inlet_flange.outer_diameter": {
+   "label": "Outer diameter",
+   "text": "Outer diameter of the part.",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "cooling_jacket.inner_diameter": {
+   "label": "Chamber inner diameter",
+   "text": "Inner diameter of the part.",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "cooling_jacket.height": {
+   "label": "Chamber length",
+   "text": "Part length along the axis.",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "cooling_jacket.wall_thickness": {
+   "label": "Chamber wall thickness",
+   "text": "Part wall thickness.",
+   "unit": "mm",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  }
+ }
+}

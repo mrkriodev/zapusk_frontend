@@ -1,0 +1,769 @@
+{
+ "version": "2026-12-03.2",
+ "lang": "ru",
+ "items": {
+  "thrust_N": {
+   "label": "Тяга",
+   "text": "Сила, с которой двигатель толкает аппарат. По ней рассчитываются расход топлива и размер горла сопла.",
+   "unit": "Н",
+   "typical": "1 Н – 10 МН",
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "Pc_MPa": {
+   "label": "Давление в камере",
+   "text": "Давление газа в камере сгорания. Чем оно выше, тем компактнее двигатель и выше Isp, но больше тепловая нагрузка на стенку.",
+   "unit": "МПа",
+   "typical": "0,5–25 МПа (допустимо 0,1–50)",
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    },
+    {
+     "registry_id": "NTRS-19730022965",
+     "title": "NASA SP-8087 Liquid rocket engine fluid-cooled combustion chambers"
+    }
+   ]
+  },
+  "fuel": {
+   "label": "Топливо",
+   "text": "Горючее: компонент топлива, который сгорает в окислителе. Часто оно же охлаждает стенку камеры.",
+   "unit": null,
+   "typical": "керосин (RP-1), метан, водород, этанол, ММГ, НДМГ",
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "oxidizer": {
+   "label": "Окислитель",
+   "text": "Окислитель: компонент, в котором сгорает горючее, например жидкий кислород (LOX), АТ (N2O4), перекись водорода.",
+   "unit": null,
+   "typical": "LOX, NTO, N2O, H2O2",
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "material": {
+   "label": "Материал",
+   "text": "Материал стенки камеры и сопла. От него зависят допустимая температура, прочность и теплопроводность.",
+   "unit": null,
+   "typical": "CuCrZr, GRCop-42, Inconel 718, 316L",
+   "default": "CuCrZr (LPBF)",
+   "sources": [
+    {
+     "registry_id": "OWN-001",
+     "title": "ZAPUSK: свойства материалов для изотропного расчёта (Inconel 718, SS316L, CuCrZr, Ti-6Al-4V)"
+    },
+    {
+     "registry_id": "MAT-003",
+     "title": "CuCrZr alloy manufactured by LPBF: microstructure, mechanical and thermal properties"
+    }
+   ]
+  },
+  "material_profile_id": {
+   "label": "Состояние материала",
+   "text": "Состояние материала после изготовления: способ печати и термообработка. От него зависят свойства, которые берутся в расчёт.",
+   "unit": null,
+   "typical": "LPBF после печати / после термообработки",
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "OWN-001",
+     "title": "ZAPUSK: свойства материалов для изотропного расчёта (Inconel 718, SS316L, CuCrZr, Ti-6Al-4V)"
+    },
+    {
+     "registry_id": "NTRS-20180006344",
+     "title": "Additive manufacturing of liquid rocket engine combustion devices: process developments and hot-fire testing"
+    }
+   ]
+  },
+  "OF_ratio": {
+   "label": "Соотношение компонентов",
+   "text": "Массовое соотношение окислителя и горючего (O/F). Определяет температуру горения и удельный импульс.",
+   "unit": null,
+   "typical": "LOX/RP-1 2,2–2,8; LOX/CH4 2,8–3,5; LOX/H2 5–6",
+   "default": "по паре (CEA): RP-1 2,4; CH4 3,0; H2 5,5",
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "expansion_ratio": {
+   "label": "Степень расширения сопла",
+   "text": "Степень расширения сопла ε = площадь среза / площадь горла. Чем больше, тем выше тяга в вакууме, но длиннее сопло и выше риск отрыва потока у земли.",
+   "unit": null,
+   "typical": "у земли 5–20; в вакууме 40–200",
+   "default": "8",
+   "sources": [
+    {
+     "registry_id": "NTRS-19770009165",
+     "title": "NASA SP-8120 Liquid rocket engine nozzles"
+    }
+   ]
+  },
+  "safety_factor": {
+   "label": "Коэффициент запаса",
+   "text": "Коэффициент запаса прочности: во сколько раз допускаемая нагрузка больше расчётной. Минимальные значения задаёт стандарт.",
+   "unit": null,
+   "typical": "1,25–2,0",
+   "default": "1,5",
+   "sources": [
+    {
+     "registry_id": "ST-01",
+     "title": "NASA-STD-5012C Strength and life assessment requirements for liquid-fueled space propulsion system engines"
+    }
+   ]
+  },
+  "chamber_length_mm": {
+   "label": "Длина камеры",
+   "text": "Длина цилиндрической части камеры сгорания. За это время топливо должно успеть испариться и сгореть.",
+   "unit": "мм",
+   "typical": "по L* 0,8–1,5 м",
+   "default": "3 радиуса камеры",
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "chamber_radius_mm": {
+   "label": "Радиус камеры",
+   "text": "Внутренний радиус цилиндрической части камеры сгорания.",
+   "unit": "мм",
+   "typical": null,
+   "default": "R_горла·√(степень сужения)",
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "wall_thickness_mm": {
+   "label": "Толщина стенки",
+   "text": "Толщина огневой стенки между горячим газом и охладителем. Тоньше — холоднее стенка, но меньше прочность.",
+   "unit": "мм",
+   "typical": "0,6–1,5 (медные сплавы)",
+   "default": "из прочностного расчёта",
+   "sources": [
+    {
+     "registry_id": "NTRS-19730022965",
+     "title": "NASA SP-8087 Liquid rocket engine fluid-cooled combustion chambers"
+    },
+    {
+     "registry_id": "NTRS-19970024873",
+     "title": "Comparison of high aspect ratio cooling channel designs for a rocket combustion chamber"
+    }
+   ]
+  },
+  "chamber_L_over_D": {
+   "label": "Отношение длины камеры к диаметру",
+   "text": "Отношение длины камеры к её диаметру: задаёт пропорции камеры независимо от тяги.",
+   "unit": null,
+   "typical": "1–3",
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "contraction_ratio": {
+   "label": "Степень сужения",
+   "text": "Степень сужения: площадь сечения камеры, делённая на площадь горла. Влияет на скорость газа в камере и потери давления.",
+   "unit": null,
+   "typical": "2–5 (малые двигатели до 8)",
+   "default": "2,5",
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "Pe_MPa": {
+   "label": "Давление на срезе сопла",
+   "text": "Давление газа на срезе сопла. Лучшая тяга, когда оно равно давлению окружающей среды.",
+   "unit": "МПа",
+   "typical": "0,04–0,1 у земли",
+   "default": "0,101",
+   "sources": [
+    {
+     "registry_id": "NTRS-19770009165",
+     "title": "NASA SP-8120 Liquid rocket engine nozzles"
+    }
+   ]
+  },
+  "nozzle_length_mm": {
+   "label": "Длина сопла",
+   "text": "Длина сверхзвуковой части сопла от горла до среза. Укороченное сопло Рао (80 %) даёт почти ту же тягу, что коническое 15°.",
+   "unit": "мм",
+   "typical": null,
+   "default": "профиль Рао TOP 80 %",
+   "sources": [
+    {
+     "registry_id": "NTRS-19770009165",
+     "title": "NASA SP-8120 Liquid rocket engine nozzles"
+    }
+   ]
+  },
+  "throat_radius_mm": {
+   "label": "Радиус горла",
+   "text": "Радиус самого узкого сечения сопла (горла). Вместе с давлением в камере задаёт тягу.",
+   "unit": "мм",
+   "typical": null,
+   "default": "из тяги и Pc",
+   "sources": [
+    {
+     "registry_id": "NTRS-19770009165",
+     "title": "NASA SP-8120 Liquid rocket engine nozzles"
+    }
+   ]
+  },
+  "jacket_radial_mm": {
+   "label": "Толщина рубашки",
+   "text": "Радиальная высота рубашки охлаждения: зазор или каналы между огневой стенкой и наружной оболочкой.",
+   "unit": "мм",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19730022965",
+     "title": "NASA SP-8087 Liquid rocket engine fluid-cooled combustion chambers"
+    }
+   ]
+  },
+  "flange_thickness_mm": {
+   "label": "Толщина фланца",
+   "text": "Толщина фланца, которым камера крепится к форсуночной головке или другим узлам.",
+   "unit": "мм",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "converge_half_angle_deg": {
+   "label": "Полуугол конфузора",
+   "text": "Полуугол сужающейся части сопла (конфузора) от камеры к горлу.",
+   "unit": "°",
+   "typical": "20–45°",
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    },
+    {
+     "registry_id": "NTRS-19770009165",
+     "title": "NASA SP-8120 Liquid rocket engine nozzles"
+    }
+   ]
+  },
+  "cooling_channels.n": {
+   "label": "Количество каналов",
+   "text": "Число каналов охлаждения по окружности стенки.",
+   "unit": "шт",
+   "typical": null,
+   "default": "max(24; 0,7·R_камеры, мм)",
+   "sources": [
+    {
+     "registry_id": "NTRS-19730022965",
+     "title": "NASA SP-8087 Liquid rocket engine fluid-cooled combustion chambers"
+    },
+    {
+     "registry_id": "NTRS-19970024873",
+     "title": "Comparison of high aspect ratio cooling channel designs for a rocket combustion chamber"
+    }
+   ]
+  },
+  "cooling_channels.width_mm": {
+   "label": "Ширина каналов",
+   "text": "Ширина канала охлаждения (по окружности).",
+   "unit": "мм",
+   "typical": "0,8–2",
+   "default": "1,5",
+   "sources": [
+    {
+     "registry_id": "NTRS-19970024873",
+     "title": "Comparison of high aspect ratio cooling channel designs for a rocket combustion chamber"
+    }
+   ]
+  },
+  "cooling_channels.depth_mm": {
+   "label": "Глубина каналов",
+   "text": "Глубина канала охлаждения (по радиусу). Глубокие узкие каналы охлаждают лучше при том же перепаде давления.",
+   "unit": "мм",
+   "typical": "1–5",
+   "default": "max(0,6·толщина стенки; 1,5)",
+   "sources": [
+    {
+     "registry_id": "NTRS-19970024873",
+     "title": "Comparison of high aspect ratio cooling channel designs for a rocket combustion chamber"
+    }
+   ]
+  },
+  "injector.n_elements": {
+   "label": "Количество форсунок",
+   "text": "Число форсунок (элементов) в головке, через которые компоненты впрыскиваются в камеру.",
+   "unit": "шт",
+   "typical": null,
+   "default": "по размеру головки и шагу отверстий",
+   "sources": [
+    {
+     "registry_id": "NTRS-19760023196",
+     "title": "NASA SP-8089 Liquid rocket engine injectors"
+    }
+   ]
+  },
+  "injector.hole_r_mm": {
+   "label": "Радиус отверстий форсунок",
+   "text": "Радиус отверстия форсунки. Задаёт скорость впрыска и перепад давления на головке.",
+   "unit": "мм",
+   "typical": null,
+   "default": "1,5",
+   "sources": [
+    {
+     "registry_id": "NTRS-19760023196",
+     "title": "NASA SP-8089 Liquid rocket engine injectors"
+    }
+   ]
+  },
+  "injector.r_pitch_mm": {
+   "label": "Радиус расположения форсунок",
+   "text": "Радиус окружности, на которой расположены форсунки.",
+   "unit": "мм",
+   "typical": null,
+   "default": "0,6·R_камеры",
+   "sources": [
+    {
+     "registry_id": "NTRS-19760023196",
+     "title": "NASA SP-8089 Liquid rocket engine injectors"
+    }
+   ]
+  },
+  "backend": {
+   "label": "Способ построения",
+   "text": "Способ построения 3D-модели: SDF (поле расстояний) или CadQuery (точная CAD-геометрия).",
+   "unit": null,
+   "typical": null,
+   "default": null,
+   "sources": []
+  },
+  "use_advisor": {
+   "label": "Геометрический советник",
+   "text": "Геометрический советник: ИИ-помощник предлагает поправки к геометрии по результатам расчёта.",
+   "unit": null,
+   "typical": null,
+   "default": "включён",
+   "sources": [
+    {
+     "registry_id": "NTRS-19910007816",
+     "title": "A Rocket Engine Design Expert System"
+    }
+   ]
+  },
+  "exact_dimensions": {
+   "label": "Точные размеры",
+   "text": "Точные размеры: модель строится строго по заданным размерам (например, с чертежа), без подбора контура.",
+   "unit": null,
+   "typical": null,
+   "default": "выключено",
+   "sources": []
+  },
+  "features_prompt": {
+   "label": "Геометрические детали",
+   "text": "Описание дополнительных элементов геометрии словами: фланцы, бобышки, крепления.",
+   "unit": null,
+   "typical": null,
+   "default": null,
+   "sources": []
+  },
+  "inner_diameter": {
+   "label": null,
+   "text": "Внутренний диаметр детали.",
+   "unit": null,
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "outer_diameter": {
+   "label": null,
+   "text": "Наружный диаметр детали.",
+   "unit": null,
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "height": {
+   "label": null,
+   "text": "Длина детали вдоль оси.",
+   "unit": null,
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "wall_thickness": {
+   "label": null,
+   "text": "Толщина стенки детали.",
+   "unit": null,
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "nozzle.throat_diameter": {
+   "label": "Входной диаметр",
+   "text": "Диаметр горла: самое узкое сечение, вход сверхзвуковой части.",
+   "unit": "мм",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19770009165",
+     "title": "NASA SP-8120 Liquid rocket engine nozzles"
+    }
+   ]
+  },
+  "nozzle.exit_diameter": {
+   "label": "Выходной диаметр",
+   "text": "Диаметр среза сопла. Вместе с горлом задаёт степень расширения.",
+   "unit": "мм",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19770009165",
+     "title": "NASA SP-8120 Liquid rocket engine nozzles"
+    }
+   ]
+  },
+  "convergent.inner_diameter": {
+   "label": "Входной диаметр",
+   "text": "Входной диаметр конфузора, равен диаметру камеры.",
+   "unit": "мм",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "convergent.throat_diameter": {
+   "label": "Выходной диаметр",
+   "text": "Выходной диаметр конфузора, то есть диаметр горла.",
+   "unit": "мм",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "inlet_flange.height": {
+   "label": "Толщина фланца",
+   "text": "Толщина фланца по оси.",
+   "unit": "мм",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "injector_head.outer_diameter": {
+   "label": "Наружный диаметр плиты",
+   "text": "Наружный диаметр форсуночной плиты.",
+   "unit": "мм",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19760023196",
+     "title": "NASA SP-8089 Liquid rocket engine injectors"
+    }
+   ]
+  },
+  "injector_head.igniter_diameter": {
+   "label": "Диаметр центрального отверстия",
+   "text": "Диаметр центрального отверстия под запальник или центральную форсунку.",
+   "unit": "мм",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19760023196",
+     "title": "NASA SP-8089 Liquid rocket engine injectors"
+    }
+   ]
+  },
+  "injector_head.bottom_thickness": {
+   "label": "Толщина плиты",
+   "text": "Толщина форсуночной плиты: она держит давление в камере.",
+   "unit": "мм",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19760023196",
+     "title": "NASA SP-8089 Liquid rocket engine injectors"
+    }
+   ]
+  },
+  "injector_head.n_elements": {
+   "label": "Количество отверстий",
+   "text": "Число отверстий-форсунок в плите.",
+   "unit": "шт",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19760023196",
+     "title": "NASA SP-8089 Liquid rocket engine injectors"
+    }
+   ]
+  },
+  "injector_head.pitch_radius": {
+   "label": "Радиус расположения отверстий",
+   "text": "Радиус окружности расположения отверстий.",
+   "unit": "мм",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19760023196",
+     "title": "NASA SP-8089 Liquid rocket engine injectors"
+    }
+   ]
+  },
+  "injector_head.hole_radius": {
+   "label": "Радиус отверстия",
+   "text": "Радиус одного отверстия форсунки.",
+   "unit": "мм",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19760023196",
+     "title": "NASA SP-8089 Liquid rocket engine injectors"
+    }
+   ]
+  },
+  "cooling_jacket.radial_height": {
+   "label": "Радиальная высота рубашки",
+   "text": "Радиальная высота рубашки охлаждения между стенкой камеры и наружной оболочкой.",
+   "unit": "мм",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19730022965",
+     "title": "NASA SP-8087 Liquid rocket engine fluid-cooled combustion chambers"
+    }
+   ]
+  },
+  "chamber.inner_diameter": {
+   "label": "Внутренний диаметр",
+   "text": "Внутренний диаметр детали.",
+   "unit": "мм",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "chamber.height": {
+   "label": "Длина",
+   "text": "Длина детали вдоль оси.",
+   "unit": "мм",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "chamber.wall_thickness": {
+   "label": "Толщина стенки",
+   "text": "Толщина стенки детали.",
+   "unit": "мм",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "nozzle.height": {
+   "label": "Длина",
+   "text": "Длина детали вдоль оси.",
+   "unit": "мм",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "nozzle.wall_thickness": {
+   "label": "Толщина стенки",
+   "text": "Толщина стенки детали.",
+   "unit": "мм",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "convergent.height": {
+   "label": "Длина",
+   "text": "Длина детали вдоль оси.",
+   "unit": "мм",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "convergent.wall_thickness": {
+   "label": "Толщина стенки",
+   "text": "Толщина стенки детали.",
+   "unit": "мм",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "inlet_flange.inner_diameter": {
+   "label": "Внутренний диаметр",
+   "text": "Внутренний диаметр детали.",
+   "unit": "мм",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "inlet_flange.outer_diameter": {
+   "label": "Наружный диаметр",
+   "text": "Наружный диаметр детали.",
+   "unit": "мм",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "cooling_jacket.inner_diameter": {
+   "label": "Внутренний диаметр камеры",
+   "text": "Внутренний диаметр детали.",
+   "unit": "мм",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "cooling_jacket.height": {
+   "label": "Длина камеры",
+   "text": "Длина детали вдоль оси.",
+   "unit": "мм",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  },
+  "cooling_jacket.wall_thickness": {
+   "label": "Толщина стенки камеры",
+   "text": "Толщина стенки детали.",
+   "unit": "мм",
+   "typical": null,
+   "default": null,
+   "sources": [
+    {
+     "registry_id": "NTRS-19710019929",
+     "title": "Huzel D.K., Huang D.H. Design of Liquid Propellant Rocket Engines, NASA SP-125, 2nd ed."
+    }
+   ]
+  }
+ }
+}
