@@ -16,4 +16,6 @@ export interface ProductCapability {
   supports_fem?: boolean;
   input_policy?: 'required_fields' | 'dimensions_or_engine_conditions';
 }
-export interface Capabilities { products: ProductCapability[] }
+/** Допустимые пары топливо + окислитель (коды, как в options полей fuel/oxidizer). */
+export interface PropellantPair { fuel: string; oxidizer: string }
+export interface Capabilities { products: ProductCapability[]; propellant_pairs?: PropellantPair[] }
