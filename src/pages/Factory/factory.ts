@@ -1,5 +1,4 @@
-import { getLang, t } from "../../i18n/i18n";
-import { dictionaries } from "../../i18n/dict";
+import { getDictionary, getLang, t } from "../../i18n/i18n";
 import type { OrgFileKind, OrgRole, OrgStatus, TechClass } from "../../types/apiTypes/FactoryTypes";
 
 /* Русские строки — ключи перевода; t() применяется при показе */
@@ -85,7 +84,7 @@ export function cname(item: { name: string; name_en?: string } | null | undefine
   if (!item) return fallback;
   const lang = getLang();
   if (lang === "ru") return item.name;
-  return dictionaries[lang][item.name] ?? item.name_en ?? item.name;
+  return getDictionary(lang)?.[item.name] ?? item.name_en ?? item.name;
 }
 
 /* ---------- Проверка реквизитов (контрольные суммы ФНС и ЦБ) ---------- */
