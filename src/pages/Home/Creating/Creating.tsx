@@ -99,6 +99,7 @@ export default function Creating() {
 
   // стейт и реф для модалки списка кадов
   const [modelsPopoverChatId, setModelsPopoverChatId] = useState<string | null>(null);
+  const [modelsAnchorTop, setModelsAnchorTop] = useState<number | null>(null);
   const modelsPopoverRef = useRef<HTMLDivElement | null>(null);
 
   const chatListRef = useRef<HTMLUListElement>(null);
@@ -320,10 +321,17 @@ export default function Creating() {
       setModelsPopoverChatId(null);
     };
 
+    // Escape закрывает список моделей, как и остальные всплывающие окна (T74)
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setModelsPopoverChatId(null);
+    };
+
     document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
 
     return () => {
       document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
     };
   }, [modelsPopoverChatId]);
 
@@ -516,7 +524,7 @@ export default function Creating() {
           activeChat={activeChat}
           setActiveChat={handleSelectChat}
           onDeleteClick={() => setChatToDelete(item)}
-          onModelsClick={() => setModelsPopoverChatId(item.id)}
+          onModelsClick={(anchor) => { setModelsAnchorTop(anchor.getBoundingClientRect().top); setModelsPopoverChatId(item.id); }}
         />
       ))}
     </ul>
@@ -692,6 +700,7 @@ export default function Creating() {
           onView={(model) => { setViewTarget({ conversationId: model.conversationId, version: model.version }); setModelsPopoverChatId(null); }}
           onClose={() => setModelsPopoverChatId(null)}
           popoverRef={modelsPopoverRef}
+          anchorTop={modelsAnchorTop}
         />
       )}
       {viewTarget && (

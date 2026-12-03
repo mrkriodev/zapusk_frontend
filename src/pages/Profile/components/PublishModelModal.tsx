@@ -6,6 +6,7 @@ import { CATEGORIES, defaultDistribution } from "../../../modelplace/catalog";
 import { useGetListingDraftQuery } from "../../../api/repository/ModelplaceApi";
 import { useAuth } from "../../../auth/authStore";
 import ModelThumbnail from "../../../viewer/ModelThumbnail";
+import SelectBox from "../../../components/SelectBox";
 import CatalogTileCard from "../../Modelplace/components/CatalogTileCard";
 import type { ListingFieldKey, ListingFields, ListingLang, ListingLicense } from "../../../types/apiTypes/ListingTypes";
 import type { Distribution, ListingDraft, LockedSpecKey, ModelCategory, SpecItem, TechSpecsInput } from "../../../types/apiTypes/ModelplaceTypes";
@@ -217,11 +218,11 @@ function PublishForm({ initialTitle, version, conversationId, initial, draft, fi
         <div>
           <label className="mb-2 block text-sm text-muted" htmlFor="publish-category">{t("Категория")}</label>
           <Remark text={fc.category} />
-          <select id="publish-category" value={category} onChange={(e) => setCategory(e.target.value as ModelCategory)} className={`${field} mb-4 appearance-none`}>
+          <SelectBox id="publish-category" value={category} onChange={(e) => setCategory(e.target.value as ModelCategory)} wrapperClassName="mb-4" className="!h-12 !rounded-2xl !pl-4">
             {CATEGORIES.map((c) => (
               <option key={c.value} value={c.value}>{t(c.label)}</option>
             ))}
-          </select>
+          </SelectBox>
         </div>
       </div>
 
@@ -320,11 +321,11 @@ function PublishForm({ initialTitle, version, conversationId, initial, draft, fi
         </div>
         <div>
           <label className="mb-2 block text-sm text-muted" htmlFor="publish-lang">{t("Язык карточки")}</label>
-          <select id="publish-lang" value={lang} onChange={(e) => setLang(e.target.value as ListingLang)} className={`${field} appearance-none`}>
+          <SelectBox id="publish-lang" value={lang} onChange={(e) => setLang(e.target.value as ListingLang)} className="!h-12 !rounded-2xl !pl-4">
             {CARD_LANGS.map((l) => (
               <option key={l.value} value={l.value}>{l.label}</option>
             ))}
-          </select>
+          </SelectBox>
         </div>
       </div>
 
@@ -344,18 +345,18 @@ function PublishForm({ initialTitle, version, conversationId, initial, draft, fi
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <label className="block text-xs text-muted">
             {t("Территория")}
-            <select value={dist.territory} onChange={(e) => patchDist({ territory: e.target.value as Distribution["territory"] })} className={`${small} mt-1 appearance-none`}>
+            <SelectBox variant="compact" value={dist.territory} onChange={(e) => patchDist({ territory: e.target.value as Distribution["territory"] })} wrapperClassName="mt-1">
               <option value="world">{t("Весь мир")}</option>
               <option value="ru">{t("Россия")}</option>
-            </select>
+            </SelectBox>
           </label>
           <label className="block text-xs text-muted">
             {t("Срок")}
             <span className="mt-1 flex gap-2">
-              <select value={years ? "years" : "perpetual"} onChange={(e) => patchDist({ term: e.target.value === "years" ? "years:5" : "perpetual" })} className={`${small} appearance-none`}>
+              <SelectBox variant="compact" wrapperClassName="min-w-0 flex-1" value={years ? "years" : "perpetual"} onChange={(e) => patchDist({ term: e.target.value === "years" ? "years:5" : "perpetual" })}>
                 <option value="perpetual">{t("Бессрочно")}</option>
                 <option value="years">{t("На срок, лет")}</option>
-              </select>
+              </SelectBox>
               {years && <input aria-label={t("Срок, лет")} inputMode="numeric" value={years} onChange={(e) => patchDist({ term: `years:${Math.max(1, Number(e.target.value.replace(/[^\d]/g, "")) || 1)}` })} className={`${small} w-16`} />}
             </span>
           </label>

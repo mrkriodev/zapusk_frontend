@@ -28,11 +28,12 @@ export default function ChatItem({ item, activeChat, setActiveChat, onDeleteClic
           <button
             onClick={(e) => {
                 e.stopPropagation();
-                onModelsClick()
+                onModelsClick(e.currentTarget)
               }
             }
             className="rounded-lg p-1 text-muted transition-colors hover:bg-card hover:text-accent"
             aria-label={t("Показать сгенерированные модели")}
+            aria-haspopup="dialog"
           >
             <Download className="h-4 w-4" strokeWidth={1.7}/>
           </button>

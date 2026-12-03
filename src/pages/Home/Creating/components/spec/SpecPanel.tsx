@@ -3,6 +3,7 @@ import { Check, Pencil } from 'lucide-react';
 import type { CapabilityField, ProductCapability } from '../../../../../types/apiTypes/CapabilityTypes';
 import type { DialogDraft, DialogGeneration } from '../../../../../types/apiTypes/DialogTypes';
 import { t } from '../../../../../i18n/i18n';
+import SelectBox from '../../../../../components/SelectBox';
 import { buildSpecView, clarificationText, numberProblem } from './specModel';
 import type { GroupId, SpecRow, SpecStatus, ValueStatus } from './specModel';
 
@@ -79,12 +80,12 @@ function Editor({ row, disabled, onSave, onCancel }: { row: SpecRow; disabled: b
     <label htmlFor={id} className="sr-only">{field.label}</label>
     <div className="flex items-center gap-2">
       {choice ? (
-        <select id={id} autoFocus value={raw} onChange={(event) => setRaw(event.target.value)} className={inputClass}>
+        <SelectBox variant="compact" id={id} autoFocus value={raw} onChange={(event) => setRaw(event.target.value)} wrapperClassName="min-w-0 flex-1" className="!rounded-lg">
           <option value="" disabled>{t('Выберите значение')}</option>
           {field.type === 'boolean'
             ? <><option value="true">{t('Да')}</option><option value="false">{t('Нет')}</option></>
             : field.options?.map((option) => <option key={option} value={option}>{option}</option>)}
-        </select>
+        </SelectBox>
       ) : (
         <input id={id} autoFocus value={raw} onChange={(event) => setRaw(event.target.value)}
           onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); save(); } }}

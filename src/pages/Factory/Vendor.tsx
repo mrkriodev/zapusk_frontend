@@ -13,7 +13,8 @@ import MembersBlock from "./Members";
 import PassportBlock from "./Passport";
 import { DocumentsBlock, StatusBanner, StatusPill } from "./shared";
 import { fmtDate } from "./util";
-import { Btn, Dialog, KV, Notice, Panel, Pill, fieldCls } from "./ui";
+import { Btn, Dialog, KV, Notice, Panel, Pill } from "./ui";
+import SelectBox from "../../components/SelectBox";
 
 const TABS = [
   { id: "company", label: "Компания", icon: Building2 },
@@ -124,9 +125,9 @@ export default function FactoryVendor() {
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
                   {orgs && orgs.length > 1 && (
-                    <select aria-label={t("Организация")} value={org.id} onChange={(e) => setParams({ org: e.target.value })} className={`${fieldCls} !w-auto max-w-[16rem] !py-2 text-sm`}>
+                    <SelectBox variant="pill" aria-label={t("Организация")} value={org.id} onChange={(e) => setParams({ org: e.target.value })} className="max-w-[16rem]">
                       {orgs.map((o) => <option key={o.id} value={o.id}>{o.short_name || o.legal_name}</option>)}
-                    </select>
+                    </SelectBox>
                   )}
                   <Btn size="sm" variant="ghost" onClick={() => navigate("/factory/join?new=1")}><Plus className="h-4 w-4" />{t("Ещё организация")}</Btn>
                 </div>

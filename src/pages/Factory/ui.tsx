@@ -1,6 +1,7 @@
 import { useEffect, useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
 import { t } from "../../i18n/i18n";
+import SelectBox from "../../components/SelectBox";
 
 /* Общие элементы Фабрики в стиле сайта: скруглённые поля, кнопки-пилюли, карточки panel + ring */
 
@@ -88,9 +89,9 @@ export function Select({ label, hint, error, required, className, children, ...p
   return (
     <Field label={label} hint={hint} error={error} required={required} className={className}>
       {(id, d) => (
-        <select id={id} aria-describedby={d} aria-invalid={!!error} {...props} className={`${fieldCls} appearance-none bg-[length:16px] bg-[right_14px_center] bg-no-repeat pr-10`} style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")" }}>
+        <SelectBox id={id} aria-describedby={d} aria-invalid={!!error} {...props} className="!rounded-2xl !pl-4">
           {children}
-        </select>
+        </SelectBox>
       )}
     </Field>
   );

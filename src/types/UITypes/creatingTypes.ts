@@ -50,7 +50,8 @@ export type ChatItemProps = {
     activeChat: string | null
     setActiveChat: (e: string) => void
     onDeleteClick: () => void
-    onModelsClick: () => void
+    /** anchor — кнопка, от которой открывается список моделей (поповер встаёт рядом с ней) */
+    onModelsClick: (anchor: HTMLElement) => void
 }
 
 export type CadModel = {
@@ -98,4 +99,6 @@ export type CadModalListProps = {
   onView: (model: CadVersionModel) => void
   onClose: () => void
   popoverRef: RefObject<HTMLDivElement | null>
+  /** Верх кнопки-якоря в окне, px: на десктопе поповер открывается на её уровне */
+  anchorTop?: number | null
 }
