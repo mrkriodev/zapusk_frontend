@@ -67,7 +67,7 @@ export default function FemReports({ fem, conversationId }: { fem: ConversationF
             {fem.errors[run.id] && <p role="alert" className="mt-3 text-warning">{fem.errors[run.id]}</p>}
             <div className="mt-3 flex flex-wrap gap-2">
               {pending && <button type="button" onClick={() => void fem.cancel(run)} disabled={fem.cancellingIds.includes(run.id)} className={buttonClass}>{fem.cancellingIds.includes(run.id) ? t('Отмена запрошена…') : t('Отменить FEM')}</button>}
-              {canReviseFem(run) && <button type="button" onClick={() => void fem.revise(run)} disabled={fem.actionsDisabled || fem.revisedIds.includes(run.id)} className={`${buttonClass} !bg-accent !text-white !ring-0 hover:!bg-accent-hover`}>
+              {canReviseFem(run) && <button type="button" onClick={() => void fem.revise(run)} disabled={fem.actionsDisabled || fem.revisedIds.includes(run.id)} className={`${buttonClass} !bg-accent-strong !text-white !ring-0 enabled:hover:!bg-accent-strong-hover enabled:active:!bg-accent-strong-active`}>
                 {fem.revisedIds.includes(run.id) ? t('Пересборка запущена') : fem.revising ? t('Запуск пересборки…') : t('Пересобрать по рекомендациям')}
               </button>}
               {Object.entries(run.files ?? {}).filter(([, url]) => Boolean(url)).map(([format]) => (

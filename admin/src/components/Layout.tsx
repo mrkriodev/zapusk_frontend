@@ -74,7 +74,7 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
                 <span
                   title={`На проверке: ${counts.pending}${counts.overdue ? `, просрочено: ${counts.overdue}` : ""}${counts.stop ? `, стоп по автопроверке: ${counts.stop}` : ""}`}
                   aria-label={`На проверке: ${counts.pending}`}
-                  className={`ml-auto shrink-0 rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums ${counts.overdue || counts.stop ? "bg-danger text-white" : "bg-accent text-white"}`}
+                  className={`ml-auto shrink-0 rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums ${counts.overdue || counts.stop ? "bg-danger text-white" : "bg-accent-strong text-white"}`}
                 >
                   {counts.pending}
                 </span>
@@ -83,7 +83,7 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
                 <span
                   title={`Заявок фабрикантов на проверке: ${factory.pending}${factory.overdue ? `, просрочено: ${factory.overdue}` : ""}`}
                   aria-label={`Заявок фабрикантов на проверке: ${factory.pending}`}
-                  className={`ml-auto shrink-0 rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums ${factory.overdue ? "bg-danger text-white" : "bg-accent text-white"}`}
+                  className={`ml-auto shrink-0 rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums ${factory.overdue ? "bg-danger text-white" : "bg-accent-strong text-white"}`}
                 >
                   {factory.pending}
                 </span>
@@ -102,7 +102,7 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
                 <span
                   title={`Открытых идей: ${ideasOpen}${ideas.overdue ? `, без ответа больше 14 дней: ${ideas.overdue}` : ""}`}
                   aria-label={`Открытых идей: ${ideasOpen}`}
-                  className={`ml-auto shrink-0 rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums ${ideas.overdue ? "bg-danger text-white" : "bg-accent text-white"}`}
+                  className={`ml-auto shrink-0 rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums ${ideas.overdue ? "bg-danger text-white" : "bg-accent-strong text-white"}`}
                 >
                   {ideasOpen}
                 </span>

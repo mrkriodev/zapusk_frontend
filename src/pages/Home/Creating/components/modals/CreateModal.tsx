@@ -35,7 +35,7 @@ export default function CreateModal({value, onChange, onCancel, onConfirm}: Crea
               </button>
               <button
                 onClick={onConfirm}
-                className="flex-1 rounded-full bg-accent py-3 text-sm font-medium text-white transition-colors hover:bg-accent-hover"
+                className="flex-1 rounded-full bg-accent-strong py-3 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active"
               >
                 {t("Создать")}
               </button>

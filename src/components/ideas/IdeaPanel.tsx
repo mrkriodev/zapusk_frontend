@@ -141,7 +141,7 @@ function IdeaForm() {
 
       <div className="border-t border-line/70 px-5 py-4">
         {error && <p role="alert" className="mb-3 text-sm text-danger">{error}</p>}
-        <button type="submit" disabled={!canSubmit} className="w-full rounded-full bg-accent py-3 text-sm font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-50">
+        <button type="submit" disabled={!canSubmit} className="w-full rounded-full bg-accent-strong py-3 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active disabled:opacity-50">
           {isLoading ? t("Отправка…") : t("Отправить идею")}
         </button>
       </div>

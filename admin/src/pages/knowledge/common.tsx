@@ -256,7 +256,7 @@ export function StageTimeline({ job, uploadPct, uploadTotal }: { job: KJob | nul
             <div className="flex items-center gap-1.5 text-sm font-medium text-ink">
               <span
                 className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${
-                  state === "done" ? "bg-success text-white" : state === "current" ? "bg-accent text-white" : state === "failed" ? "bg-danger text-white" : state === "cancelled" ? "bg-warning text-white" : "bg-panel-2 text-muted"
+                  state === "done" ? "bg-success text-white" : state === "current" ? "bg-accent-strong text-white" : state === "failed" ? "bg-danger text-white" : state === "cancelled" ? "bg-warning text-white" : "bg-panel-2 text-muted"
                 }`}
               >
                 {state === "done" ? <Check className="h-3 w-3" /> : state === "failed" || state === "cancelled" ? <X className="h-3 w-3" /> : i + 1}

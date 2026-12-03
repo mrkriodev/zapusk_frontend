@@ -94,7 +94,7 @@ export function InputSendLine({
           onClick={onAssistantSubmit}
           disabled={isAssistantDisabled}
           aria-label={t("Отправить")}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-line-strong"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-strong text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active disabled:cursor-not-allowed disabled:bg-panel-3 disabled:text-muted"
         >
           <ArrowUp className="h-[18px] w-[18px]" strokeWidth={2.2} />
         </button>

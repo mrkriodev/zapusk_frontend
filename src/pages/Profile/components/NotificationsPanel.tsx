@@ -49,7 +49,7 @@ export default function NotificationsPanel({ onOpenListing }: { onOpenListing: (
         <h2 id="notifications-title" className="flex items-center gap-2 text-lg font-medium tracking-tight text-ink sm:text-xl">
           {t("Уведомления")}
           {unread > 0 && (
-            <span aria-label={t("Непрочитанных: {n}", { n: unread })} className="rounded-full bg-accent px-2 py-0.5 text-xs font-medium text-white">
+            <span aria-label={t("Непрочитанных: {n}", { n: unread })} className="rounded-full bg-accent-strong px-2 py-0.5 text-xs font-medium text-white">
               {unread}
             </span>
           )}

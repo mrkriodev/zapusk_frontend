@@ -123,7 +123,7 @@ export default function ProfileCard({ total, isLoading }: { total: number; isLoa
                 aria-invalid={Boolean(emailError)}
                 className="h-9 w-full min-w-0 rounded-xl bg-card px-3 text-sm text-ink ring-1 ring-line-strong outline-none placeholder:text-subtle focus:ring-2 focus:ring-accent sm:w-72"
               />
-              <button type="submit" disabled={saving} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-medium text-white hover:bg-accent-hover">
+              <button type="submit" disabled={saving} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent-strong px-4 text-sm font-medium text-white enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active">
                 <Check className="h-4 w-4" />
                 {t("Сохранить")}
               </button>
@@ -177,7 +177,7 @@ export default function ProfileCard({ total, isLoading }: { total: number; isLoa
         )}
         {!user && (
           <>
-            <button type="button" onClick={() => authStore.openDialog("login")} className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-accent-hover">
+            <button type="button" onClick={() => authStore.openDialog("login")} className="inline-flex items-center gap-1.5 rounded-full bg-accent-strong px-3 py-1 text-xs font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active">
               <LogIn className="h-3.5 w-3.5" strokeWidth={1.8} />
               {t("Войти")}
             </button>

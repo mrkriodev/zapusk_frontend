@@ -8,7 +8,7 @@ const base = "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] fon
 export default function ModelActions() {
   return (
     <div className="flex shrink-0 items-center gap-1.5">
-      <Link to="/factory" title={t("Изготовить деталь")} className={`${base} bg-accent text-white hover:bg-accent-hover`}>
+      <Link to="/factory" title={t("Изготовить деталь")} className={`${base} bg-accent-strong text-white hover:bg-accent-strong-hover active:bg-accent-strong-active`}>
         <Factory className="h-4 w-4" strokeWidth={1.7} />
         <span className="hidden md:inline">{t("Изготовить деталь")}</span>
       </Link>

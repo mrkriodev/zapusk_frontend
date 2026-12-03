@@ -68,7 +68,7 @@ function GuestState() {
       <p className="mt-4 text-lg font-medium text-ink">{t("Войдите, чтобы увидеть свои идеи")}</p>
       <p className="mt-1 max-w-md text-sm text-muted">{t("После входа здесь появятся ваши идеи, их статусы и ответы платформы.")}</p>
       <div className="mt-4 flex flex-wrap justify-center gap-2">
-        <button type="button" onClick={() => authStore.openDialog("login")} className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-hover">
+        <button type="button" onClick={() => authStore.openDialog("login")} className="inline-flex items-center gap-1.5 rounded-full bg-accent-strong px-4 py-2 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active">
           <LogIn className="h-4 w-4" strokeWidth={1.8} />
           {t("Войти")}
         </button>
@@ -102,7 +102,7 @@ export default function MyIdeas() {
     <Layout
       title={t("Мои идеи")}
       actions={
-        <button type="button" onClick={ideasUi.open} className="hidden items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-hover sm:flex">
+        <button type="button" onClick={ideasUi.open} className="hidden items-center gap-1.5 rounded-full bg-accent-strong px-4 py-2 text-sm font-medium text-white enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active sm:flex">
           <Plus className="h-4 w-4" strokeWidth={2} />
           {t("Предложить идею")}
         </button>

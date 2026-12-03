@@ -19,6 +19,10 @@
   --color-accent: #1493ff;       /* основной синий */
   --color-accent-hover: #0a82ea;
   --color-accent-soft: #e6f3ff;
+  /* Фон кнопок и бейджей с белым текстом (P3): белый на accent — 3.2:1, на accent-strong — 4.7:1 и выше */
+  --color-accent-strong: #0a74d6;         /* 4.69:1 */
+  --color-accent-strong-hover: #0866c0;   /* 5.72:1 */
+  --color-accent-strong-active: #0759a8;  /* 6.99:1 */
   --color-success: #16a34a;
   --color-warning: #b45309;
   --color-danger: #dc2626;
@@ -46,6 +50,10 @@
   --color-accent: #3aa4ff;
   --color-accent-hover: #5ab3ff;
   --color-accent-soft: #102a42;
+  /* На тёмном фоне hover светлее покоя, все состояния — не ниже 4.5:1 с белым текстом */
+  --color-accent-strong: #0b6fcc;         /* 5.05:1 */
+  --color-accent-strong-hover: #0a74d6;   /* 4.69:1 */
+  --color-accent-strong-active: #0866c0;  /* 5.72:1 */
   --color-success: #34d399;
   --color-warning: #fbbf24;
   --color-danger: #f87171;

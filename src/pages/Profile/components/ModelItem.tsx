@@ -39,7 +39,7 @@ export default function ModelItem({ model, isDownloading, listing, listingBusy, 
       >
         <ModelThumbnail conversationId={model.id} version={model.current_version} title={title} />
         {hasModel && (
-          <span className="absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-card/90 px-2.5 py-1 text-xs font-medium text-ink shadow-sm ring-1 ring-line/70 transition-colors group-hover:bg-accent group-hover:text-white group-hover:ring-accent">
+          <span className="absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-card/90 px-2.5 py-1 text-xs font-medium text-ink shadow-sm ring-1 ring-line/70 transition-colors group-hover:bg-accent-strong group-hover:text-white group-hover:ring-accent">
             <Rotate3d className="h-3.5 w-3.5" strokeWidth={1.8} />
             {t("Просмотр 3D")}
           </span>
@@ -78,7 +78,7 @@ export default function ModelItem({ model, isDownloading, listing, listingBusy, 
         type="button"
         onClick={() => onDownload(model)}
         disabled={!hasModel || isDownloading}
-        className="flex w-full items-center justify-center gap-2 rounded-full bg-accent py-2.5 text-sm font-medium text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-panel-3 disabled:text-muted"
+        className="flex w-full items-center justify-center gap-2 rounded-full bg-accent-strong py-2.5 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active disabled:cursor-not-allowed disabled:bg-panel-3 disabled:text-muted"
       >
         <Download className="h-4 w-4" />
         {isDownloading ? t("Скачивание…") : hasModel ? t("Скачать STL") : t("Модели ещё нет")}

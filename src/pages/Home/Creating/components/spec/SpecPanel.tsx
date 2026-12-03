@@ -101,7 +101,7 @@ function Editor({ row, disabled, onSave, onCancel }: { row: SpecRow; disabled: b
     {problem && !empty && <p id={`${id}-error`} role="alert" className="mt-1.5 text-xs text-danger">{messages[problem]}</p>}
     <div className="mt-2 flex flex-wrap justify-end gap-2">
       <button type="button" onClick={onCancel} className="rounded-full bg-panel-2 px-3.5 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-panel-3">{t('Отмена')}</button>
-      <button type="button" onClick={save} disabled={disabled || Boolean(problem) || empty} className="rounded-full bg-accent px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-50">{t('Отправить в диалог')}</button>
+      <button type="button" onClick={save} disabled={disabled || Boolean(problem) || empty} className="rounded-full bg-accent-strong px-3.5 py-1.5 text-xs font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active disabled:opacity-50">{t('Отправить в диалог')}</button>
     </div>
   </div>;
 }
@@ -184,7 +184,7 @@ export default function SpecPanel({ product, engine, draft, generation, started,
       {notice && <p role="status" className="mb-2 text-xs text-warning">{notice}</p>}
       {error && <p role="alert" className="mb-2 text-xs text-danger">{error}</p>}
       <button type="button" disabled={!canLaunch || launching} onClick={() => onLaunch(draft)}
-        className="flex w-full items-center justify-center gap-2 rounded-full bg-accent px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:bg-panel-3 disabled:text-ink-2">
+        className="flex w-full items-center justify-center gap-2 rounded-full bg-accent-strong px-4 py-2.5 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:bg-panel-3 disabled:text-ink-2">
         <Check aria-hidden className="h-4 w-4" />{launching ? t('Запуск…') : t('Подтвердить и запустить')}
       </button>
       {!canLaunch && !launching && reason && <p className="mt-2 text-center text-xs text-ink-2">{reason}</p>}

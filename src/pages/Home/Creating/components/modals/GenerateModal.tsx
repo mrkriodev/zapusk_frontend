@@ -65,7 +65,7 @@ export default function GenerateModal({ isSubmitting, error, draft, notice, retr
             type="button"
             onClick={onConfirm}
             disabled={isSubmitting || !canConfirm}
-            className="flex-1 rounded-full bg-accent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-wait disabled:opacity-50 sm:flex-none"
+            className="flex-1 rounded-full bg-accent-strong px-4 py-2 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-wait disabled:opacity-50 sm:flex-none"
           >
             {isSubmitting ? t("Запуск…") : retryLabel ? t("Повторить") : t("Сгенерировать")}
           </button>
