@@ -285,8 +285,9 @@ def run(p, theme, width):
     print("ok", tag)
 
 
-with sync_playwright() as p:
-    for theme in ("light", "dark"):
-        for width in (1440, 390):
-            run(p, theme, width)
-print("OK")
+if __name__ == "__main__":
+    with sync_playwright() as p:
+        for theme in ("light", "dark"):
+            for width in (1440, 390):
+                run(p, theme, width)
+    print("OK")
