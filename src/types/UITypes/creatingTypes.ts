@@ -72,6 +72,8 @@ export type CadVersionModel = {
   createdAt: string
   hasStl: boolean
   hasStep: boolean
+  /** T122 */
+  has3mf?: boolean
   hasModelParams: boolean
 }
 

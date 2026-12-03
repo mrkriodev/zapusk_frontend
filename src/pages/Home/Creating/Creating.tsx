@@ -47,7 +47,7 @@ import CadReportModal from "./components/cad/CadReportModal";
 import { cadKey, isCadState, mergeCadVersions } from "./components/cad/cadPresentation";
 import type { CadPresentation } from "./components/cad/cadPresentation";
 import { t } from "../../../i18n/i18n";
-import LazyStlViewer from "../../../viewer/LazyStlViewer";
+import LazyStudioViewer from "../../../studio/LazyStudioViewer";
 import { useStudioAccess } from "../../../studio/access";
 import SpecPanel from "./components/spec/SpecPanel";
 import type { stripConfirmCardText } from "./utils/confirmCardText";
@@ -435,7 +435,7 @@ export default function Creating() {
   // Реальные CAD-версии диалога, возвращаемые backend.
   const cadModalModels = useMemo(() => {
     const items = mergeCadVersions(modelsPopoverChatId, modalCadVersionsData?.items ?? [], Object.values(cadResults).map((item) => item.cad));
-    return items.map((item): CadVersionModel => ({ cad: item, id: item.id, conversationId: item.conversation_id, version: item.version, createdAt: item.created_at, hasStl: Boolean(item.files.stl), hasStep: Boolean(item.files.step), hasModelParams: Boolean(item.files.model_params) }));
+    return items.map((item): CadVersionModel => ({ cad: item, id: item.id, conversationId: item.conversation_id, version: item.version, createdAt: item.created_at, hasStl: Boolean(item.files.stl), hasStep: Boolean(item.files.step), has3mf: Boolean(item.files.three_mf) || Boolean(item.formats?.includes("3mf")), hasModelParams: Boolean(item.files.model_params) }));
   }, [modelsPopoverChatId, modalCadVersionsData?.items, cadResults]);
 
   const retryCad = async () => {
@@ -754,13 +754,12 @@ export default function Creating() {
         />
       )}
       {viewTarget && (
-        <LazyStlViewer
+        <LazyStudioViewer
           conversationId={viewTarget.conversationId}
           version={viewTarget.version}
           title={(chats.find((chat) => chat.id === viewTarget.conversationId)?.title?.trim() || t("Без названия"))}
           onClose={() => setViewTarget(null)}
-          onDownload={studio.canDownload ? () => void handleDownloadCadFile({ id: `view-${viewTarget.version}-stl`, conversationId: viewTarget.conversationId, version: viewTarget.version, format: "stl", fileName: `model-v${viewTarget.version}.stl` }) : undefined}
-          formatLabel={studio.lightweight ? t("Облегчённая сетка · версия модели v{version}", { version: viewTarget.version }) : undefined}
+          onDownload={(format) => void handleDownloadCadFile({ id: `view-${viewTarget.version}-${format}`, conversationId: viewTarget.conversationId, version: viewTarget.version, format, fileName: `model-v${viewTarget.version}.${format}` })}
         />
       )}
     </Layout>
