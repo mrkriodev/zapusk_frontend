@@ -172,7 +172,7 @@ export default function ConceptGraph() {
               </>
             )}
           </div>
-          <Link to="/account/knowledge" className="flex items-center justify-center gap-2 rounded-full bg-accent px-4 py-3 text-[15px] font-medium text-white transition-colors hover:bg-accent-hover">
+          <Link to="/account/knowledge" className="flex items-center justify-center gap-2 rounded-full bg-accent-strong px-4 py-3 text-[15px] font-medium text-white transition-colors hover:bg-accent-strong-hover active:bg-accent-strong-active">
             <Plus className="h-[18px] w-[18px]" strokeWidth={1.8} />
             {t('Создать своё ядро')}
           </Link>

@@ -66,7 +66,7 @@ export default function Sources() {
         actions={
           <>
             {canUpload(me?.roles) && (
-              <Link to="/knowledge/upload" className="inline-flex h-10 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-medium text-white hover:bg-accent-hover">
+              <Link to="/knowledge/upload" className="inline-flex h-10 items-center gap-1.5 rounded-full bg-accent-strong px-4 text-sm font-medium text-white hover:bg-accent-strong-hover active:bg-accent-strong-active">
                 <Plus className="h-4 w-4" /> Добавить источник
               </Link>
             )}

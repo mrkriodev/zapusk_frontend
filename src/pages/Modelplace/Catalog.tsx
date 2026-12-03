@@ -168,7 +168,7 @@ export default function Catalog() {
   const anyQuery = activeFilters > 0 || !!v.q;
 
   const placeCta = (
-    <Link to="/profile" className="flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-3.5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover">
+    <Link to="/profile" className="flex shrink-0 items-center gap-1.5 rounded-full bg-accent-strong px-3.5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-accent-strong-hover active:bg-accent-strong-active">
       <Plus className="h-4 w-4" strokeWidth={1.8} />
       <span className="hidden sm:inline">{t("Разместить модель")}</span>
     </Link>
@@ -203,7 +203,7 @@ export default function Catalog() {
                   <X className="h-4 w-4" />
                 </button>
               )}
-              <button type="submit" className="shrink-0 rounded-full bg-accent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-hover sm:px-5">{t("Найти")}</button>
+              <button type="submit" className="shrink-0 rounded-full bg-accent-strong px-4 py-2 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active sm:px-5">{t("Найти")}</button>
             </form>
           </section>
 
@@ -222,7 +222,7 @@ export default function Catalog() {
                 <button type="button" onClick={() => setFiltersOpen(true)} className="flex items-center gap-1.5 rounded-full bg-card px-3.5 py-2 text-sm font-medium text-ink ring-1 ring-line hover:bg-panel-2 lg:hidden">
                   <SlidersHorizontal className="h-4 w-4" strokeWidth={1.8} />
                   {t("Фильтры")}
-                  {activeFilters > 0 && <span className="rounded-full bg-accent px-1.5 text-[11px] font-semibold text-white">{activeFilters}</span>}
+                  {activeFilters > 0 && <span className="rounded-full bg-accent-strong px-1.5 text-[11px] font-semibold text-white">{activeFilters}</span>}
                 </button>
                 <SelectBox variant="pill" aria-label={t("Сортировка")} value={v.sort || "new"} onChange={(e) => set({ sort: e.target.value === "new" ? "" : e.target.value, page: "" })}>
                   {SORTS.map((s) => (
@@ -261,7 +261,7 @@ export default function Catalog() {
                   <p className="mt-1 max-w-md text-sm text-muted">
                     {anyQuery ? t("Попробуйте изменить запрос или сбросить фильтры. А может, нужную модель создадите именно вы?") : t("Здесь появятся модели, прошедшие проверку модератором.")}
                   </p>
-                  <Link to="/profile" className="mt-5 flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-accent-hover">
+                  <Link to="/profile" className="mt-5 flex items-center gap-2 rounded-full bg-accent-strong px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-accent-strong-hover active:bg-accent-strong-active">
                     <Plus className="h-4 w-4" />
                     {t("Разместите свою модель")}
                   </Link>
@@ -305,7 +305,7 @@ export default function Catalog() {
               </button>
             </div>
             <Filters v={v} set={set} facets={data?.facets} labels={data?.facet_labels} />
-            <button type="button" onClick={() => setFiltersOpen(false)} className="mt-5 w-full rounded-full bg-accent py-3 text-sm font-medium text-white hover:bg-accent-hover">
+            <button type="button" onClick={() => setFiltersOpen(false)} className="mt-5 w-full rounded-full bg-accent-strong py-3 text-sm font-medium text-white enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active">
               {data ? t("Показать {n}", { n: total }) : t("Показать")}
             </button>
           </div>

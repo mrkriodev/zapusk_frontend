@@ -46,7 +46,7 @@ export default function MessageItem({
                 type="button"
                 onClick={() => onDownloadCadFile?.(message)}
                 disabled={isDownloading}
-                className="mt-3 inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-3 inline-flex items-center gap-2 rounded-full bg-accent-strong px-4 py-2 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active disabled:cursor-not-allowed disabled:opacity-60"
             >
                 <Download className="h-4 w-4" />
                 {isDownloading ? t("Скачивание...") : t("Скачать модель")}

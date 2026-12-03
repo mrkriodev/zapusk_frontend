@@ -55,7 +55,7 @@ function Stepper({ step, org, go }: { step: number; org?: Org; go: (n: number) =
                 className={`flex w-full items-center gap-2 rounded-xl px-1 py-1 text-left transition-colors disabled:cursor-not-allowed sm:flex-col sm:gap-1.5 sm:rounded-2xl sm:px-1.5 sm:py-2.5 sm:text-center ${current ? "sm:bg-accent-soft" : "sm:hover:bg-panel-2"} disabled:opacity-50`}
               >
                 <span className={`flex h-1.5 w-full rounded-full sm:hidden ${current ? "bg-accent" : ok ? "bg-success" : "bg-line-strong"}`} />
-                <span className={`hidden h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold sm:flex ${current ? "bg-accent text-white" : ok ? "bg-success-soft text-success" : "bg-panel-2 text-muted"}`}>
+                <span className={`hidden h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold sm:flex ${current ? "bg-accent-strong text-white" : ok ? "bg-success-soft text-success" : "bg-panel-2 text-muted"}`}>
                   {ok && !current ? <Check className="h-4 w-4" /> : n}
                 </span>
                 <span className={`hidden w-full min-w-0 break-words text-xs leading-tight sm:block lg:text-[13px] ${current ? "font-medium text-ink" : "text-ink-2"}`}>{t(s)}</span>

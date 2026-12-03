@@ -5,7 +5,7 @@ import type { FemStatus } from "../types";
 
 type Variant = "primary" | "secondary" | "danger" | "ghost";
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-accent text-white hover:bg-accent-hover disabled:hover:bg-accent",
+ primary: "bg-accent-strong text-white enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active",
   secondary: "bg-card text-ink ring-1 ring-line-strong hover:bg-panel-2",
   danger: "bg-danger text-white hover:opacity-90",
   ghost: "text-ink-2 hover:bg-panel-2",

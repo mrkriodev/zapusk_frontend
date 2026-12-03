@@ -38,7 +38,7 @@ export default function InfraServices() {
                   type="button"
                   aria-pressed={filter === f}
                   onClick={() => setFilter(f)}
-                  className={`h-8 rounded-full px-3 text-[13px] font-medium ${filter === f ? "bg-accent text-white" : "bg-panel-2 text-ink-2 hover:bg-panel-3"}`}
+                  className={`h-8 rounded-full px-3 text-[13px] font-medium ${filter === f ? "bg-accent-strong text-white" : "bg-panel-2 text-ink-2 hover:bg-panel-3"}`}
                 >
                   {f ? STATE[f][0] : "Все"} <span className="tabular opacity-80">{f ? counts[f] : data.items.length}</span>
                 </button>

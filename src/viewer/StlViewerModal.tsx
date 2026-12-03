@@ -81,7 +81,7 @@ export default function StlViewerModal({ conversationId, version, title, onClose
             {t("Каркас")}
           </button>
           {onDownload && (
-            <button type="button" onClick={onDownload} className="flex h-9 items-center gap-1.5 rounded-full bg-accent px-4 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover">
+            <button type="button" onClick={onDownload} className="flex h-9 items-center gap-1.5 rounded-full bg-accent-strong px-4 text-[13px] font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active">
               <Download className="h-4 w-4" />
               {t("Скачать STL")}
             </button>

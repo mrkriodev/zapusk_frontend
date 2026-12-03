@@ -36,7 +36,7 @@ export default function MyPurchases() {
             <div className="mt-10 flex flex-col items-center text-center">
               <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-panel-2 text-ink-2"><ShoppingBag className="h-6 w-6" strokeWidth={1.6} /></span>
               <p className="mt-4 text-lg font-medium text-ink">{t("Запросов пока нет")}</p>
-              <Link to="/modelplace" className="mt-4 flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-white hover:bg-accent-hover">
+              <Link to="/modelplace" className="mt-4 flex items-center gap-2 rounded-full bg-accent-strong px-5 py-2.5 text-sm font-medium text-white hover:bg-accent-strong-hover active:bg-accent-strong-active">
                 <Store className="h-4 w-4" strokeWidth={1.7} />
                 {t("Открыть Моделплейс")}
               </Link>

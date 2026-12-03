@@ -91,7 +91,7 @@ function BuyBox({ card, onBuy, authed }: { card: CatalogCard; onBuy: () => void;
           <Link to="/account/purchases" className="mt-2 inline-block text-accent hover:underline">{t("Мои запросы на покупку")}</Link>
         </div>
       ) : (
-        <button type="button" onClick={onBuy} disabled={authed && card.can_request === false} className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-accent py-3 text-[15px] font-medium text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-panel-3 disabled:text-muted">
+        <button type="button" onClick={onBuy} disabled={authed && card.can_request === false} className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-accent-strong py-3 text-[15px] font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active disabled:cursor-not-allowed disabled:bg-panel-3 disabled:text-muted">
           <ShoppingCart className="h-[18px] w-[18px]" strokeWidth={1.8} />
           {card.price_rub > 0 ? t("Купить") : t("Получить")}
         </button>
