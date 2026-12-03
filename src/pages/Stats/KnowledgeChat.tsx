@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import type { FormEvent } from 'react';
 import { ArrowUp, BookOpen, ChevronDown, CornerDownLeft, FileSearch, Lightbulb, RotateCcw, Sparkles, Trash2 } from 'lucide-react';
 import { RAG_TIMEOUT_MS, useAskRagMutation } from '../../api/repository/RagApi';
@@ -164,6 +165,20 @@ export default function KnowledgeChat() {
       if (requestRef.current === request) requestRef.current = null;
     }
   };
+
+  // Переход из подсказки параметра в Лаборатории: /knowledge?ask=<вопрос> сразу задаёт вопрос (T76)
+  const [searchParams, setSearchParams] = useSearchParams();
+  const asked = useRef<string | null>(null);
+  const askParam = searchParams.get('ask');
+  useEffect(() => {
+    const query = askParam?.trim();
+    if (!query || asked.current === query) return;
+    asked.current = query;
+    setSearchParams((params) => { params.delete('ask'); return params; }, { replace: true });
+    void send(query, 'all');
+    // send читает только актуальное состояние запроса; повторять по его изменению не нужно
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [askParam]);
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
