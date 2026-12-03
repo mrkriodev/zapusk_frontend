@@ -5,6 +5,7 @@ import { getLang, getLocale, t } from "../../../i18n/i18n";
 import type { StudioToolProps, ViewerContext } from "../types";
 import { useGetMaterialsQuery, type Material } from "./materialsApi";
 import { meshProps, type MeshProps } from "./meshProps";
+import { matchMaterial, useObjectMaterial } from "./objectMaterial";
 
 const STORAGE_KEY = "zapusk.studio.material";
 const CUSTOM = "custom";
@@ -16,11 +17,13 @@ const fmt = (value: number, digits = 2) =>
 /** Число с разумной точностью: 3 значащие после запятой для малых, без дробной части для больших */
 const smart = (value: number) => fmt(value, Math.abs(value) >= 1000 ? 0 : Math.abs(value) >= 10 ? 1 : 2);
 
-function readStored(): string | null {
-  try { return localStorage.getItem(STORAGE_KEY); } catch { return null; }
+// Выбор пользователя запоминается для каждого объекта отдельно: чужой выбор не перекрывает материал объекта
+const storageKey = (conversationId: string) => `${STORAGE_KEY}:${conversationId}`;
+function readStored(conversationId: string): string | null {
+  try { return localStorage.getItem(storageKey(conversationId)); } catch { return null; }
 }
-function store(code: string) {
-  try { localStorage.setItem(STORAGE_KEY, code); } catch { /* недоступен */ }
+function store(conversationId: string, code: string) {
+  try { localStorage.setItem(storageKey(conversationId), code); } catch { /* недоступен */ }
 }
 
 const materialName = (m: Material) => `${m.name} — ${m.condition}, ${m.code}`;
@@ -80,21 +83,26 @@ function usePropsScene(viewer: ViewerContext, props: MeshProps, showBoundary: bo
 }
 
 /** T121: объём, площадь, центр масс, масса по материалу из справочника, замкнутость сетки */
-export default function PropsPanel({ viewer }: StudioToolProps) {
+export default function PropsPanel({ viewer, model }: StudioToolProps) {
   const props = useMemo(() => {
     const geometry = viewer.geometry.index ? viewer.geometry.toNonIndexed() : viewer.geometry;
     return meshProps(geometry.getAttribute("position").array as ArrayLike<number>);
   }, [viewer]);
   const materials = useGetMaterialsQuery(getLang());
   const items = useMemo(() => materials.data?.items ?? [], [materials.data]);
-  const [code, setCode] = useState<string | null>(readStored);
+  const [code, setCode] = useState<string | null>(() => readStored(model.conversationId));
+  const objectMaterial = useObjectMaterial(model);
+  const objectMatch = matchMaterial(items, objectMaterial.material);
   const [customDensity, setCustomDensity] = useState("7850");
   const [showBoundary, setShowBoundary] = useState(true);
   usePropsScene(viewer, props, showBoundary);
 
-  // Выбранный материал: сохранённый, иначе первый «по умолчанию для сплава»
+  // Выбранный материал: сохранённый для объекта, иначе материал объекта (params CAD или беседы),
+  // иначе первый «по умолчанию для сплава»
+  const stored = code === CUSTOM ? null : items.find((m) => m.code === code) ?? null;
   const selected: Material | null = code === CUSTOM ? null
-    : items.find((m) => m.code === code) ?? items.find((m) => m.default_for_alloy) ?? items[0] ?? null;
+    : stored ?? objectMatch ?? items.find((m) => m.default_for_alloy) ?? items[0] ?? null;
+  const origin = code === CUSTOM || stored ? "user" : objectMatch ? "object" : objectMaterial.pending ? "pending" : "fallback";
   const selectValue = code === CUSTOM ? CUSTOM : selected?.code ?? "";
   const custom = Number(customDensity.replace(",", "."));
   const density = code === CUSTOM ? (Number.isFinite(custom) && custom > 0 ? custom : null) : selected?.density_kg_m3 ?? null;
@@ -151,7 +159,8 @@ export default function PropsPanel({ viewer }: StudioToolProps) {
           <p className="flex items-center gap-2 text-[13px] text-muted"><Loader2 className="h-4 w-4 animate-spin" />{t("Загружаем справочник материалов…")}</p>
         ) : (
           <select id="studio-material" value={selectValue} data-props-material title={fullName}
-            onChange={(e) => { setCode(e.target.value); store(e.target.value); }}
+            data-props-material-origin={origin}
+            onChange={(e) => { setCode(e.target.value); store(model.conversationId, e.target.value); }}
             className="w-full truncate rounded-lg bg-card py-2 pl-2.5 pr-8 text-[13px] text-ink ring-1 ring-line [text-overflow:ellipsis]">
             {alloys.map(([name, list]) => (
               <optgroup key={name} label={name}>
@@ -165,6 +174,12 @@ export default function PropsPanel({ viewer }: StudioToolProps) {
         )}
         {selected && code !== CUSTOM && (
           <p className="text-xs text-ink-2" data-props-material-name>{fullName}</p>
+        )}
+        {origin === "object" && (
+          <p className="text-xs text-muted" data-props-material-note>{t("По материалу объекта: {name}", { name: objectMatch?.name ?? "" })}</p>
+        )}
+        {origin === "fallback" && objectMaterial.material && items.length > 0 && (
+          <p className="text-xs text-muted" data-props-material-note>{t("Материал объекта «{name}» не найден в справочнике — выбран первый.", { name: objectMaterial.material })}</p>
         )}
         {materials.isError && (
           <div className="rounded-lg bg-danger-soft px-3 py-2 text-xs text-ink" role="alert">
