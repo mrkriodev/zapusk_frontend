@@ -7,6 +7,7 @@ import type { RagDomain, RagKnowledgeStatus, RagSource } from '../../types/apiTy
 import { createUUID } from '../../utils/uuid';
 import { t } from '../../i18n/i18n';
 import SelectBox from '../../components/SelectBox';
+import MathText, { MathScope } from '../../math/MathText';
 
 type ChatMessage =
   | { id: string; role: 'user'; text: string; domain: RagDomain }
@@ -80,7 +81,9 @@ function Sources({ sources }: { sources: RagSource[] }) {
               </p>
             )}
             {source.excerpt && (
-              <p className="thin-scroll mt-1.5 max-h-40 overflow-y-auto whitespace-pre-wrap text-[13px] leading-relaxed text-ink-2">{source.excerpt}</p>
+              <MathScope texts={[source.excerpt]}>
+                <MathText text={source.excerpt} className="thin-scroll mt-1.5 max-h-40 overflow-y-auto whitespace-pre-wrap text-[13px] leading-relaxed text-ink-2" />
+              </MathScope>
             )}
           </li>
         ))}
@@ -198,6 +201,7 @@ export default function KnowledgeChat() {
       {hasChat ? (
         <div className="relative">
           <div ref={listRef} className="thin-scroll max-h-[min(440px,55vh)] min-h-[200px] space-y-5 overflow-y-auto pb-2 pr-2">
+            <MathScope texts={messages.map((message) => (message.role === 'assistant' ? message.text : null))}>
             {messages.map((message) => {
               if (message.role === 'user') {
                 return (
@@ -225,12 +229,13 @@ export default function KnowledgeChat() {
               const note = statusNotes[message.status];
               return (
                 <div key={message.id} className="max-w-full sm:max-w-[85%]">
-                  <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-ink">{message.text}</p>
+                  <MathText text={message.text} className="whitespace-pre-wrap text-[15px] leading-relaxed text-ink" />
                   {note && <p className="mt-2 text-xs text-muted">{t(note)}</p>}
                   {message.sources.length > 0 && <Sources sources={message.sources} />}
                 </div>
               );
             })}
+            </MathScope>
             {isLoading && <Pending elapsed={elapsed} />}
           </div>
           <div className="mt-2 flex justify-end">
