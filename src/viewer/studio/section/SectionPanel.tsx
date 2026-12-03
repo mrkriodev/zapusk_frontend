@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { ArrowLeftRight } from "lucide-react";
 import { getLocale, t } from "../../../i18n/i18n";
 import type { StudioToolProps, ViewerContext } from "../types";
+import { useToolState } from "../toolState";
 import { extentAlong, normalFromAngles, planeBasis, sliceMesh, type Section } from "./sectionMath";
 
 type Axis = "x" | "y" | "z" | "free";
@@ -100,17 +101,17 @@ function useSectionScene(viewer: ViewerContext, plane: THREE.Plane | null, secti
 }
 
 /** T120: сечение модели плоскостью */
-export default function SectionPanel({ viewer }: StudioToolProps) {
-  const [axis, setAxis] = useState<Axis>("z");
-  const [tilt, setTilt] = useState(45);
-  const [turn, setTurn] = useState(0);
-  const [flip, setFlip] = useState(false);
-  const [showCap, setShowCap] = useState(true);
+export default function SectionPanel({ viewer, model }: StudioToolProps) {
+  const [axis, setAxis] = useToolState<Axis>(model, "section.axis", "z");
+  const [tilt, setTilt] = useToolState(model, "section.tilt", 45);
+  const [turn, setTurn] = useToolState(model, "section.turn", 0);
+  const [flip, setFlip] = useToolState(model, "section.flip", false);
+  const [showCap, setShowCap] = useToolState(model, "section.showCap", true);
   const cadPositions = useCadPositions(viewer);
   const n = useMemo(() => cadNormal(axis, tilt, turn), [axis, tilt, turn]);
   const range = useMemo(() => extentAlong(cadPositions, n), [cadPositions, n]);
   // Сдвиг — доля диапазона (0…1), чтобы при смене оси плоскость оставалась внутри модели
-  const [fraction, setFraction] = useState(0.5);
+  const [fraction, setFraction] = useToolState(model, "section.fraction", 0.5);
   const offset = range.min + (range.max - range.min) * fraction;
   const span = range.max - range.min;
 

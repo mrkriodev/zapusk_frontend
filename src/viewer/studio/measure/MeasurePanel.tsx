@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { Trash2 } from "lucide-react";
 import { getLocale, t } from "../../../i18n/i18n";
 import type { StudioToolProps, ViewerContext } from "../types";
+import { useToolState } from "../toolState";
 import { angleDeg, circlePoints, circleThrough, closestOnSegment, POINTS_NEEDED, type MeasureMode, type MeasurePoint, type SnapKind } from "./measureMath";
 
 type Measurement = { id: number; mode: MeasureMode; points: MeasurePoint[] };
@@ -141,8 +142,12 @@ function useMeasureScene(viewer: ViewerContext, measurements: Measurement[], pen
     const place = () => {
       const w = viewer.overlay.clientWidth;
       const h = viewer.overlay.clientHeight;
-      // Подписи не должны перекрываться: каждую следующую сдвигаем вниз, пока не освободится место
+      // Подписи не должны перекрываться:
+      // для каждой ищем ближайшее свободное место, пробуя сдвиги поочерёдно вверх и вниз
+      const GAP = 4;
       const placed: { x: number; y: number; w: number; h: number }[] = [];
+      const collides = (x: number, y: number, bw: number, bh: number) =>
+        placed.some((r) => x < r.x + r.w + GAP && x + bw + GAP > r.x && y < r.y + r.h + GAP && y + bh + GAP > r.y);
       for (const { el, at } of labels) {
         v.copy(at).project(viewer.camera);
         const visible = v.z < 1 && Math.abs(v.x) <= 1.1 && Math.abs(v.y) <= 1.1;
@@ -150,13 +155,15 @@ function useMeasureScene(viewer: ViewerContext, measurements: Measurement[], pen
         if (!visible) continue;
         const bw = el.offsetWidth;
         const bh = el.offsetHeight;
-        const x = ((v.x + 1) / 2) * w - bw / 2;
-        let y = ((1 - v.y) / 2) * h - bh * 1.3;
-        for (let guard = 0; guard < labels.length; guard++) {
-          const hit = placed.find((r) => x < r.x + r.w + 2 && x + bw + 2 > r.x && y < r.y + r.h + 2 && y + bh + 2 > r.y);
-          if (!hit) break;
-          y = hit.y + hit.h + 3;
+        const x = Math.min(Math.max(((v.x + 1) / 2) * w - bw / 2, 0), Math.max(w - bw, 0));
+        const y0 = ((1 - v.y) / 2) * h - bh * 1.3;
+        const step = bh + GAP;
+        let y = y0;
+        const free = (yy: number) => yy >= 0 && yy + bh <= h && !collides(x, yy, bw, bh);
+        for (let k = 1; k <= 2 * placed.length + 2 && !free(y); k++) {
+          y = y0 + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * step;
         }
+        if (!free(y)) y = Math.max(...placed.map((r) => r.y + r.h), y0) + GAP;
         placed.push({ x, y, w: bw, h: bh });
         el.style.transform = `translate(${x}px, ${y}px)`;
       }
@@ -175,13 +182,12 @@ function useMeasureScene(viewer: ViewerContext, measurements: Measurement[], pen
 }
 
 /** T119: измерения расстояния, угла и радиуса по точкам модели */
-export default function MeasurePanel({ viewer }: StudioToolProps) {
-  const [mode, setMode] = useState<MeasureMode>("distance");
-  const [snap, setSnap] = useState(true);
+export default function MeasurePanel({ viewer, model }: StudioToolProps) {
+  const [mode, setMode] = useToolState<MeasureMode>(model, "measure.mode", "distance");
+  const [snap, setSnap] = useToolState(model, "measure.snap", true);
   const [pending, setPending] = useState<MeasurePoint[]>([]);
-  const [measurements, setMeasurements] = useState<Measurement[]>([]);
+  const [measurements, setMeasurements] = useToolState<Measurement[]>(model, "measure.list", []);
   const [hover, setHover] = useState<SnapKind | null>(null);
-  const nextId = useRef(1);
   const state = useRef({ mode, snap, pending });
   useEffect(() => { state.current = { mode, snap, pending }; }, [mode, snap, pending]);
 
@@ -210,8 +216,7 @@ export default function MeasurePanel({ viewer }: StudioToolProps) {
       state.current.pending = done ? [] : points;
       setPending(state.current.pending);
       if (done) {
-        const id = nextId.current++;
-        setMeasurements((list) => [...list, { id, mode: state.current.mode, points }]);
+        setMeasurements((list) => [...list, { id: list.reduce((m, x) => Math.max(m, x.id), 0) + 1, mode: state.current.mode, points }]);
       }
     };
     const onMove = (e: PointerEvent) => {
@@ -241,7 +246,7 @@ export default function MeasurePanel({ viewer }: StudioToolProps) {
       cursor.geometry.dispose();
       cursorMaterial.dispose();
     };
-  }, [viewer]);
+  }, [viewer, setMeasurements]);
 
   const current = MODES.find((m) => m.id === mode)!;
   const need = POINTS_NEEDED[mode];

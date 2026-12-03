@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Box, Download, Grid3x3, Loader2, RotateCcw, X } from "lucide-react";
 import { fetchStl } from "./stlSource";
 import { useStlViewer, type StlViewerOptions } from "./useStlViewer";
 import { studioTools } from "./studio/registry";
 import StudioPanel from "./studio/StudioPanel";
 import type { StudioModel } from "./studio/types";
+import { clearToolState, useToolState } from "./studio/toolState";
 import { getLocale, t } from "../i18n/i18n";
 
 export type StlViewerDownload = { label: string; onClick: () => void };
@@ -36,7 +37,9 @@ export default function StlViewerModal({ conversationId, version, title, onClose
   const { status, info, viewer, wire, setWire, reset, retry } = useStlViewer(mountRef, load ?? (() => fetchStl(conversationId, version)), `${conversationId}:${version}`, { parse, onReady });
   const model: StudioModel = useMemo(() => ({ conversationId, version, title }), [conversationId, version, title]);
   const tools = useMemo(() => studioTools.filter((tool) => tool.available?.(model) ?? true), [model]);
-  const [toolId, setToolId] = useState<string | null>(null);
+  // Активный инструмент и его данные переживают перемонтирование окна (смена раскладки, темы, языка)
+  const [toolId, setToolId] = useToolState<string | null>(model, "tool", null);
+  const close = useCallback(() => { clearToolState(model); onClose(); }, [model, onClose]);
   const active = tools.find((tool) => tool.id === toolId) ?? null;
   const buttons = downloads ?? (onDownload ? [{ label: t("Скачать STL"), onClick: onDownload }] : []);
 
@@ -44,45 +47,47 @@ export default function StlViewerModal({ conversationId, version, title, onClose
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       if (toolId) setToolId(null);
-      else onClose();
+      else close();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, toolId]);
+  }, [close, setToolId, toolId]);
 
   const toolBase = "flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium ring-1 transition-colors disabled:opacity-50";
   const tool = `${toolBase} bg-card text-ink ring-line hover:bg-panel-3`;
   const toolOn = `${toolBase} bg-accent-soft text-accent-text ring-accent/40`;
-  const tab = "flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors disabled:opacity-50";
+  const tab = "flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium transition-colors disabled:opacity-50 sm:px-3";
+  // На телефоне у неактивных вкладок — только значок (название остаётся для читалок и в подсказке), чтобы все вкладки помещались
+  const phoneHidden = "sr-only sm:not-sr-only";
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center p-2 sm:p-6">
-      <div className="absolute inset-0 bg-black/45" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/45" onClick={close} />
       <div role="dialog" aria-modal="true" aria-labelledby="stl-viewer-title" className="relative flex h-full max-h-[860px] w-full max-w-6xl flex-col overflow-hidden rounded-3xl bg-card shadow-[0_24px_64px_rgb(0_0_0/0.25)]">
         <div className="flex items-center gap-3 border-b border-line px-4 py-3 sm:px-5">
           <div className="min-w-0 flex-1">
             <h2 id="stl-viewer-title" className="truncate text-[15px] font-medium text-ink sm:text-base" title={title}>{title}</h2>
             <p className="text-xs text-muted">{formatLabel ?? t("STL · версия модели v{version}", { version })}</p>
           </div>
-          <button type="button" onClick={onClose} aria-label={t("Закрыть")} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink-2 text-surface transition-colors hover:bg-ink">
+          <button type="button" onClick={close} aria-label={t("Закрыть")} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink-2 text-surface transition-colors hover:bg-ink">
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {tools.length > 0 && (
           <div role="tablist" aria-label={t("Инструменты Студии")} data-studio-tabs
-            className="thin-scroll flex gap-1 overflow-x-auto border-b border-line px-3 py-2 sm:px-4">
-            <button type="button" role="tab" aria-selected={!active} onClick={() => setToolId(null)}
+            className="flex flex-wrap gap-1 border-b border-line px-3 py-2 sm:px-4">
+            <button type="button" role="tab" aria-selected={!active} onClick={() => setToolId(null)} title={t("Просмотр")}
               className={`${tab} ${!active ? "bg-panel-2 text-ink ring-1 ring-line" : "text-ink-2 hover:bg-panel-2"}`}>
               <Box aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />
-              {t("Просмотр")}
+              <span className={active ? phoneHidden : undefined}>{t("Просмотр")}</span>
             </button>
             {tools.map((item) => (
               <button key={item.id} type="button" role="tab" aria-selected={active?.id === item.id} data-studio-tool={item.id}
-                disabled={status !== "ready"} onClick={() => setToolId(active?.id === item.id ? null : item.id)}
+                disabled={status !== "ready"} onClick={() => setToolId(active?.id === item.id ? null : item.id)} title={t(item.label)}
                 className={`${tab} ${active?.id === item.id ? "bg-accent-soft text-accent-text ring-1 ring-accent/40" : "text-ink-2 hover:bg-panel-2"}`}>
                 <item.icon aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />
-                {t(item.label)}
+                <span className={active?.id === item.id ? undefined : phoneHidden}>{t(item.label)}</span>
               </button>
             ))}
           </div>
