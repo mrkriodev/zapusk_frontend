@@ -35,8 +35,18 @@ SATURATION = """() => {
   for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 200) continue;
     const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
     s += mx ? (mx - mn) / mx : 0; n++; }
-  return n ? s / n : 0;
+  return n ? s / n : null;
 }"""
+
+
+def saturation(page):
+    # Кадр WebGL без preserveDrawingBuffer иногда читается пустым — повторяем
+    for _ in range(25):
+        value = page.evaluate(SATURATION)
+        if value is not None:
+            return value
+        page.wait_for_timeout(200)
+    raise AssertionError("canvas пуст")
 
 
 def shot(page, name):
@@ -45,7 +55,7 @@ def shot(page, name):
 
 def open_fields(page, label="Поля результатов"):
     dialog = open_viewer(page)
-    plain = page.evaluate(SATURATION)
+    plain = saturation(page)
     dialog.get_by_role("tab", name=label).click()
     panel = dialog.locator("[data-studio-panel='fields']")
     expect(panel.get_by_test_id("fields-panel")).to_be_visible(timeout=15000)
@@ -61,7 +71,7 @@ def full_check(page):
     expect(legend).to_contain_text("Температура")
     expect(legend).to_contain_text("Единица: °C")
     expect(legend).to_contain_text("Тестовые данные")
-    colored = page.evaluate(SATURATION)
+    colored = saturation(page)
     assert colored > plain + 0.15, (plain, colored)
     stats = panel.get_by_test_id("fields-stats")
     expect(stats).to_contain_text("Мин.")
@@ -162,7 +172,7 @@ def main():
                 expect(dialog.locator("[data-studio-panel]")).to_have_count(0)
                 expect(dialog.get_by_test_id("field-legend")).to_have_count(0)
                 page.wait_for_timeout(400)
-                after = page.evaluate(SATURATION)
+                after = saturation(page)
                 if abs(after - plain) >= 0.05:
                     shot(page, f"debug-closed-{viewport}-{theme}")
                 assert abs(after - plain) < 0.05, (plain, after)
