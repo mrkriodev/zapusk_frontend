@@ -3,6 +3,10 @@ import type { DictPart } from ".";
 // Студия: тариф и скачивание (ТЗ §8, T118)
 const studioAccess: DictPart = {
   en: {
+    // Студия в admin.zapusk.io
+    "Открыть в Студии": "Open in Studio",
+    "Модель не загружена": "Model not loaded",
+    "STL · только просмотр": "STL · view only",
     "На тарифе FREE — только просмотр.": "FREE plan: view only.",
     "Скачивание — на MIN, PRO и MAX": "Downloads on MIN, PRO and MAX",
     "Скачивание недоступно на тарифе FREE": "Downloads are not available on the FREE plan",
@@ -19,6 +23,10 @@ const studioAccess: DictPart = {
     "Не удалось построить сетку для просмотра": "Could not build the preview mesh",
   },
   zh: {
+    // Студия в admin.zapusk.io
+    "Открыть в Студии": "在工作室中打开",
+    "Модель не загружена": "模型未加载",
+    "STL · только просмотр": "STL · 仅查看",
     "На тарифе FREE — только просмотр.": "FREE 套餐：仅可查看。",
     "Скачивание — на MIN, PRO и MAX": "MIN、PRO 和 MAX 套餐可下载",
     "Скачивание недоступно на тарифе FREE": "FREE 套餐不支持下载",
