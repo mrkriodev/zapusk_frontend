@@ -23,6 +23,8 @@ function store(code: string) {
   try { localStorage.setItem(STORAGE_KEY, code); } catch { /* недоступен */ }
 }
 
+const materialName = (m: Material) => `${m.name} — ${m.condition}, ${m.code}`;
+
 /** Масса: m[кг] = V[мм³] · 1e-9 · ρ[кг/м³] */
 function massText(volumeMm3: number, density: number) {
   const kg = volumeMm3 * 1e-9 * density;
@@ -97,6 +99,9 @@ export default function PropsPanel({ viewer }: StudioToolProps) {
   const custom = Number(customDensity.replace(",", "."));
   const density = code === CUSTOM ? (Number.isFinite(custom) && custom > 0 ? custom : null) : selected?.density_kg_m3 ?? null;
 
+  // Полное название под списком и во всплывающей подсказке: в закрытом списке длинное состояние обрезается многоточием
+  const fullName = selected && code !== CUSTOM ? materialName(selected) : code === CUSTOM ? t("Своя плотность…") : "";
+
   const alloys = useMemo(() => {
     const groups = new Map<string, Material[]>();
     for (const m of items) groups.set(m.name, [...(groups.get(m.name) ?? []), m]);
@@ -145,18 +150,21 @@ export default function PropsPanel({ viewer }: StudioToolProps) {
         {materials.isLoading ? (
           <p className="flex items-center gap-2 text-[13px] text-muted"><Loader2 className="h-4 w-4 animate-spin" />{t("Загружаем справочник материалов…")}</p>
         ) : (
-          <select id="studio-material" value={selectValue} data-props-material
+          <select id="studio-material" value={selectValue} data-props-material title={fullName}
             onChange={(e) => { setCode(e.target.value); store(e.target.value); }}
-            className="w-full rounded-lg bg-card px-2.5 py-2 text-[13px] text-ink ring-1 ring-line">
+            className="w-full truncate rounded-lg bg-card py-2 pl-2.5 pr-8 text-[13px] text-ink ring-1 ring-line [text-overflow:ellipsis]">
             {alloys.map(([name, list]) => (
               <optgroup key={name} label={name}>
                 {list.map((m) => (
-                  <option key={m.code} value={m.code}>{`${m.name} — ${m.condition} · ${fmt(m.density_g_cm3, 2)} ${t("г/см³")}`}</option>
+                  <option key={m.code} value={m.code} title={materialName(m)}>{`${m.name} — ${m.condition} · ${fmt(m.density_g_cm3, 2)} ${t("г/см³")}`}</option>
                 ))}
               </optgroup>
             ))}
             <option value={CUSTOM}>{t("Своя плотность…")}</option>
           </select>
+        )}
+        {selected && code !== CUSTOM && (
+          <p className="text-xs text-ink-2" data-props-material-name>{fullName}</p>
         )}
         {materials.isError && (
           <div className="rounded-lg bg-danger-soft px-3 py-2 text-xs text-ink" role="alert">

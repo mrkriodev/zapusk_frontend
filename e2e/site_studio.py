@@ -190,6 +190,11 @@ def props_scenario(page, dialog, viewport, theme):
     source = panel.locator("[data-props-source] a").first
     expect(source).to_have_attribute("href", re.compile(r"^https://"))
     expect(panel.locator("[data-props-source]")).to_contain_text("CU-05")
+    full = "CuCrZr — EOS M 400, 80 мкм, старение на прочность, CU-05"
+    expect(panel.locator("[data-props-material]")).to_have_attribute("title", full)
+    expect(panel.locator("[data-props-material-name]")).to_have_text(full)
+    overflow = panel.locator("[data-props-material]").evaluate("e => getComputedStyle(e).textOverflow")
+    assert overflow == "ellipsis", overflow
     expect(dialog.locator("[data-props-label='centroid']")).to_have_count(1)
     page.wait_for_timeout(300)
     shot(page, f"props-{viewport}-{theme}")
