@@ -6,6 +6,7 @@ import ModelItem from "./components/ModelItem";
 import ProfileCard from "./components/ProfileCard";
 import DeleteObjectModal from "./components/DeleteObjectModal";
 import LazyStlViewer from "../../viewer/LazyStlViewer";
+import { useStudioAccess } from "../../studio/access";
 import PublishModelModal, { type PublishFormValues } from "./components/PublishModelModal";
 import NotificationsPanel from "./components/NotificationsPanel";
 import { clearPublishIntent, peekPublishIntent, rememberPublishIntent } from "../../modelplace/listingStore";
@@ -48,6 +49,7 @@ export default function Profile() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const [downloadCadFile] = useLazyDownloadCadFileQuery();
+  const access = useStudioAccess();
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   const [toView, setToView] = useState<Conversation | null>(null);
@@ -98,6 +100,8 @@ export default function Profile() {
       saveBlob(file.blob, file.fileName ?? `${titleOf(item)}_v${item.current_version}.stl`);
     } catch (error) {
       console.error("Ошибка скачивания STL:", error);
+      // T118: сервер закрыл исходник для FREE (гость или старые данные профиля)
+      if ((error as { status?: number })?.status === 403) setActionError(t("Скачивание недоступно на тарифе FREE"));
     } finally {
       setDownloadingId(null);
     }
@@ -234,7 +238,7 @@ export default function Profile() {
                   model={item}
                   isDownloading={downloadingId === item.id}
                   onOpen={handleOpen}
-                  onDownload={handleDownload}
+                  onDownload={access.canDownload ? handleDownload : undefined}
                   onDelete={(target) => { setDeleteError(null); setToDelete(target); }}
                   listing={listings[item.id] ?? null}
                   listingBusy={busyListing === listings[item.id]?.id}
@@ -266,7 +270,8 @@ export default function Profile() {
           version={toView.current_version}
           title={titleOf(toView)}
           onClose={() => setToView(null)}
-          onDownload={() => void handleDownload(toView)}
+          onDownload={access.canDownload ? () => void handleDownload(toView) : undefined}
+          formatLabel={access.lightweight ? t("Облегчённая сетка · версия модели v{version}", { version: toView.current_version }) : undefined}
         />
       )}
 

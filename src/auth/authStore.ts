@@ -10,6 +10,10 @@ export type AccountUser = {
   created_at: string;
   last_login_at: string | null;
   conversation_count?: number;
+  /** Тариф (T118): FREE | MIN | PRO | MAX */
+  plan?: string | null;
+  /** Права в Студии от сервера (T118); если есть — главнее клиентского флага */
+  studio?: { lightweight_only?: boolean; can_download?: boolean } | null;
 };
 
 type AuthState = {
@@ -48,6 +52,7 @@ const subscribe = (cb: () => void) => {
 
 export const useAuth = () => useSyncExternalStore(subscribe, () => state);
 export const getAuthToken = () => state.token;
+export const getAuthUser = () => state.user;
 
 export const authStore = {
   signIn(token: string, user: AccountUser, notice: string | null) {
