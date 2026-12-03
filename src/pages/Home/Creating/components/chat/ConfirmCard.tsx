@@ -3,7 +3,8 @@ import { AlertTriangle, Check, OctagonX } from "lucide-react";
 import { useGetSettingsQuery, useUpdateSettingsMutation } from "../../../../../api/repository/SettingsApi";
 import ParamLabel from "../../../../../glossary/ParamLabel";
 import { getLocale, t } from "../../../../../i18n/i18n";
-import type { ConfirmCard as Card, ConfirmCardField, ConfirmLevel } from "../../../../../types/apiTypes/DialogTypes";
+import type { ConfirmCard as Card, ConfirmCardField, ConfirmLevel, PairCheck as PairCheckData } from "../../../../../types/apiTypes/DialogTypes";
+import PairCheck from "./PairCheck";
 
 type Props = {
   card: Card;
@@ -13,6 +14,9 @@ type Props = {
   launching: boolean;
   onLaunch: () => void;
   onFix: () => void;
+  /** Ранняя проверка пары (draft.pair_check, T83): под карточкой, запуск не блокирует */
+  pairCheck?: PairCheckData | null;
+  onApplyAlternative?: (text: string) => void;
 };
 
 const rowTone: Record<ConfirmLevel, string> = {
@@ -67,7 +71,7 @@ function Row({ field, product }: { field: ConfirmCardField; product?: string | n
 }
 
 /** Карточка «Как я понял» перед расчётом сборки (T80): значения с единицами СИ и «i», уровни ok / жёлтый / красный. */
-export default function ConfirmCard({ card, product, busy, launching, onLaunch, onFix }: Props) {
+export default function ConfirmCard({ card, product, busy, launching, onLaunch, onFix, pairCheck, onApplyAlternative }: Props) {
   // «Не спрашивать» хранится у пользователя (GET/PATCH /settings); пока ответа нет — skip_requested из карточки
   const settings = useGetSettingsQuery();
   const [updateSettings, update] = useUpdateSettingsMutation();
@@ -127,6 +131,7 @@ export default function ConfirmCard({ card, product, busy, launching, onLaunch, 
           </div>
         </div>
       </section>
+      {pairCheck && <PairCheck check={pairCheck} busy={busy} onApply={(text) => onApplyAlternative?.(text)} />}
     </li>
   );
 }
