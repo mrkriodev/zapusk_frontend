@@ -1,17 +1,21 @@
 import { lazy, Suspense } from "react";
-import MyIdeas from "../pages/Ideas/MyIdeas";
-import Activity from "../pages/Activity/Activity";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import Profile from '../pages/Profile/Profile';
 import NotFound from '../pages/NotFound/NotFound';
 import Creating from '../pages/Home/Creating/Creating';
 import PageMeta from '../seo/PageMeta';
 import RouteFallback from './RouteFallback';
-import {
-    FactoryPage, OrdersPage, PersonalCorePage, PlanPage, StudioPage,
-} from '../pages/ComingSoon/sections';
 
-// S17: редко открываемые разделы грузятся по требованию, отдельными чанками
+// S17: редко открываемые разделы грузятся по требованию, отдельными чанками.
+// Кабинет и разделы-заглушки — отдельными чанками (T75): в главном остаётся только «Создание» и 404
+const Profile = lazy(() => import("../pages/Profile/Profile"));
+const Activity = lazy(() => import("../pages/Activity/Activity"));
+const MyIdeas = lazy(() => import("../pages/Ideas/MyIdeas"));
+const sections = () => import("../pages/ComingSoon/sections");
+const FactoryPage = lazy(() => sections().then((m) => ({ default: m.FactoryPage })));
+const OrdersPage = lazy(() => sections().then((m) => ({ default: m.OrdersPage })));
+const PersonalCorePage = lazy(() => sections().then((m) => ({ default: m.PersonalCorePage })));
+const PlanPage = lazy(() => sections().then((m) => ({ default: m.PlanPage })));
+const StudioPage = lazy(() => sections().then((m) => ({ default: m.StudioPage })));
 const Settings = lazy(() => import("../pages/Settings/Settings"));
 const Stats = lazy(() => import("../pages/Stats/Stats"));
 const FactoryJoin = lazy(() => import("../pages/Factory/Join"));
