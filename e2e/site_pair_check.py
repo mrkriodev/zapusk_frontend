@@ -3,7 +3,7 @@
     npm run build && npx vite preview --port 4173 &  # другой порт: BASE=http://localhost:4791
     python3 e2e/site_pair_check.py [OUT_DIR]
 
-draft.pair_check — примеры бэкенда из PR mrkriodev/zapusk#42 (drafts/pair-precheck/: RP-1 + CuCrZr + 6 МПа → fail,
+draft.pair_check — примеры бэкенда из PR mrkriodev/zapusk#42 (e2e/fixtures/pair_check.*.json: RP-1 + CuCrZr + 6 МПа → fail,
 этанол → unknown), остальные статусы собраны по контракту. Сценарии:
 1. fail: красный блок, причина, шесть альтернатив в порядке ответа со статусами, «Запустить» доступна;
    «Применить» у метана → POST /chat «поменяй топливо на метан» → пара проходит (ok, тихая отметка).
@@ -23,9 +23,9 @@ sys.path.insert(0, str(Path(__file__).parent))
 from site_confirm_card import ARGS, BASE, CONV, OUT, CardMock, card, cc, draft, field  # noqa: E402
 from site_mock_api import USER  # noqa: E402
 
-DRAFTS = Path(sys.argv[2]) if len(sys.argv) > 2 else Path("/home/user/workspace/dev-manager/drafts/pair-precheck")
-FAIL = json.loads((DRAFTS / "example-rp1-cucrzr-6mpa.json").read_text(encoding="utf-8"))
-UNKNOWN = json.loads((DRAFTS / "example-ethanol-unknown.json").read_text(encoding="utf-8"))
+FIXTURES = Path(__file__).parent / "fixtures"
+FAIL = json.loads((FIXTURES / "pair_check.rp1-cucrzr-6mpa.json").read_text(encoding="utf-8"))
+UNKNOWN = json.loads((FIXTURES / "pair_check.ethanol-unknown.json").read_text(encoding="utf-8"))
 OK = {"status": "ok", "reason": "проходит: Twg 695 K ≤ 773 K, с завесой не больше 20 % (долю подберёт полный расчёт)", "fails": [], "flags": [],
       "alternatives": [], "reference": None, "method": "pair_precheck", "estimate": True, "elapsed_s": 0.2}
 WARN = {"status": "warn", "reason": "проходит с оговорками: Twg 767 K ≤ 773 K, завеса 20 %; Twg 767 K выше цели 723 K (запас до 773 K меньше 50 K)",
