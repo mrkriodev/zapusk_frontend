@@ -1,8 +1,10 @@
 import { API_BASE_URL } from "../api/baseApi";
 import { authHeaders } from "../api/authHeaders";
+import { previewMeshPath, studioMeshPath } from "../studio/access";
 
 // Загрузка STL модели объекта для просмотра на платформе.
 // Используется та же ручка, что и для «Скачать STL»: GET /conversations/{id}/cad/{version}/download?format=stl
+// На FREE при включённом ограничении (T118) вместо исходника берётся облегчённая сетка …/preview-mesh.
 // Последние файлы держим в памяти, чтобы миниатюра и окно просмотра не качали одно и то же дважды.
 const MAX_CACHED = 6;
 const cache = new Map<string, Promise<ArrayBuffer>>();
@@ -10,7 +12,8 @@ const cache = new Map<string, Promise<ArrayBuffer>>();
 export const stlKey = (conversationId: string, version: number) => `${conversationId}:${version}`;
 
 export function fetchStl(conversationId: string, version: number): Promise<ArrayBuffer> {
-  const key = stlKey(conversationId, version);
+  const path = studioMeshPath(conversationId, version) ?? `/conversations/${encodeURIComponent(conversationId)}/cad/${version}/download?format=stl`;
+  const key = path;
   const hit = cache.get(key);
   if (hit) {
     cache.delete(key);
@@ -18,8 +21,9 @@ export function fetchStl(conversationId: string, version: number): Promise<Array
     return hit;
   }
   const request = (async () => {
-    const url = `${API_BASE_URL}/conversations/${encodeURIComponent(conversationId)}/cad/${version}/download?format=stl`;
-    const response = await fetch(url, { headers: await authHeaders() });
+    let response = await fetch(API_BASE_URL + path, { headers: await authHeaders() });
+    // Гость на FREE при включённом ограничении сервера: исходник закрыт (403) — показываем облегчённую сетку
+    if (response.status === 403) response = await fetch(API_BASE_URL + previewMeshPath(conversationId, version), { headers: await authHeaders() });
     if (!response.ok) throw new Error(`STL ${response.status}`);
     return response.arrayBuffer();
   })();

@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { ArrowUpRight, Download, ExternalLink, Factory, PenLine, Rotate3d, Store, Trash2, Undo2 } from "lucide-react";
 import ModelThumbnail from "../../../viewer/ModelThumbnail";
+import PlanDownloadNote from "../../../studio/PlanDownloadNote";
 import ListingStatus, { ListingStatusBadge } from "./ListingStatus";
 import type { ModelItemProps } from "../../../types/UITypes/profileTypes";
 import { canResubmit, canWithdraw, hasPendingEdit } from "../../../modelplace/listingStatus";
@@ -74,6 +75,7 @@ export default function ModelItem({ model, isDownloading, listing, listingBusy, 
 
       {active && <ListingStatus listing={active} />}
 
+      {onDownload ? (
       <button
         type="button"
         onClick={() => onDownload(model)}
@@ -83,6 +85,9 @@ export default function ModelItem({ model, isDownloading, listing, listingBusy, 
         <Download className="h-4 w-4" />
         {isDownloading ? t("Скачивание…") : hasModel ? t("Скачать STL") : t("Модели ещё нет")}
       </button>
+      ) : (
+        <PlanDownloadNote />
+      )}
 
       {hasModel && !active && (
         <button

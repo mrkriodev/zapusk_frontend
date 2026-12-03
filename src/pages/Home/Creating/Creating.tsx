@@ -48,6 +48,7 @@ import { cadKey, isCadState, mergeCadVersions } from "./components/cad/cadPresen
 import type { CadPresentation } from "./components/cad/cadPresentation";
 import { t } from "../../../i18n/i18n";
 import LazyStlViewer from "../../../viewer/LazyStlViewer";
+import { useStudioAccess } from "../../../studio/access";
 import SpecPanel from "./components/spec/SpecPanel";
 import type { stripConfirmCardText } from "./utils/confirmCardText";
 // Окно «Параметры модели» открывается по кнопке — отдельным чанком вместе с карточками глоссария (T76)
@@ -117,6 +118,7 @@ export default function Creating() {
   }, [handoff, navigate, location.pathname]);
   // гет и стейт загрузка cad файла
   const [downloadCadFileTrigger, { isFetching: isDownloadingCadFile }] = useLazyDownloadCadFileQuery();
+  const studio = useStudioAccess();
   const [paramsTarget, setParamsTarget] = useState<{ conversationId: string; version: number; productId?: string } | null>(null);
   const [downloadingCadItemId, setDownloadingCadItemId] = useState<string | null>(null);
   
@@ -625,7 +627,7 @@ export default function Creating() {
             {timeline.map((event) => event.type === 'cad' ? (
               <li key={event.key} className="mb-4 w-full"><CadResultCard presentation={presentationFor(event.cad)} products={capabilities.data?.products} conversationId={activeChat || undefined} onView={event.cad.files.stl ? () => setViewTarget({ conversationId: event.cad.conversation_id || activeChat || "", version: event.cad.version }) : undefined} /></li>
             ) : lastAssistantMessage?.id === event.message.id && !lastAssistantMessage.content.trim() ? null : (
-              <MessageItem key={event.key} message={lastAssistantMessage?.id === event.message.id ? lastAssistantMessage : event.message} knowledge={dialog.knowledge[event.message.id]} clarify={event.message.id === lastAssistantId ? clarify : undefined} onDownloadCadFile={handleDownloadMessageCadFile} isDownloading={isDownloadingCadFile && downloadingCadItemId === event.message.id} />
+              <MessageItem key={event.key} message={lastAssistantMessage?.id === event.message.id ? lastAssistantMessage : event.message} knowledge={dialog.knowledge[event.message.id]} clarify={event.message.id === lastAssistantId ? clarify : undefined} onDownloadCadFile={studio.canDownload ? handleDownloadMessageCadFile : undefined} isDownloading={isDownloadingCadFile && downloadingCadItemId === event.message.id} />
             ))}
             {confirmCard && (
               <Suspense fallback={null}>
@@ -743,6 +745,7 @@ export default function Creating() {
           isLoading={isModalCadVersionsLoading}
           isDownloadingId={isDownloadingCadFile ? downloadingCadItemId : null}
           onDownload={handleDownloadCadFile}
+          canDownload={studio.canDownload}
           onReport={(model) => { setReportPresentation(presentationFor(model.cad)); setModelsPopoverChatId(null); }}
           onView={(model) => { setViewTarget({ conversationId: model.conversationId, version: model.version }); setModelsPopoverChatId(null); }}
           onClose={() => setModelsPopoverChatId(null)}
@@ -756,7 +759,8 @@ export default function Creating() {
           version={viewTarget.version}
           title={(chats.find((chat) => chat.id === viewTarget.conversationId)?.title?.trim() || t("Без названия"))}
           onClose={() => setViewTarget(null)}
-          onDownload={() => void handleDownloadCadFile({ id: `view-${viewTarget.version}-stl`, conversationId: viewTarget.conversationId, version: viewTarget.version, format: "stl", fileName: `model-v${viewTarget.version}.stl` })}
+          onDownload={studio.canDownload ? () => void handleDownloadCadFile({ id: `view-${viewTarget.version}-stl`, conversationId: viewTarget.conversationId, version: viewTarget.version, format: "stl", fileName: `model-v${viewTarget.version}.stl` }) : undefined}
+          formatLabel={studio.lightweight ? t("Облегчённая сетка · версия модели v{version}", { version: viewTarget.version }) : undefined}
         />
       )}
     </Layout>
