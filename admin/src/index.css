@@ -1,6 +1,9 @@
 /* Те же дизайн-токены, шрифты и цвета, что у основного сайта */
 @import "../../src/index.css";
 @source "./";
+/* Общий просмотр и окно Студии (src/studio/StudioPreview → src/viewer/StlViewerModal, инструменты) */
+@source "../../src/viewer";
+@source "../../src/studio";
 
 .tabular { font-variant-numeric: tabular-nums; }
 
