@@ -4,6 +4,7 @@ import { Trash2 } from "lucide-react";
 import { getLocale, t } from "../../../i18n/i18n";
 import type { StudioToolProps, ViewerContext } from "../types";
 import { useToolState } from "../toolState";
+import { createLeaders, layoutLabels } from "../labelLayout";
 import { angleDeg, circlePoints, circleThrough, closestOnSegment, POINTS_NEEDED, type MeasureMode, type MeasurePoint, type SnapKind } from "./measureMath";
 
 type Measurement = { id: number; mode: MeasureMode; points: MeasurePoint[] };
@@ -139,40 +140,25 @@ function useMeasureScene(viewer: ViewerContext, measurements: Measurement[], pen
     viewer.scene.add(group);
 
     const v = new THREE.Vector3();
+    const leaders = labels.length ? createLeaders(viewer.overlay) : null;
     const place = () => {
       const w = viewer.overlay.clientWidth;
       const h = viewer.overlay.clientHeight;
-      // Подписи не должны перекрываться:
-      // для каждой ищем ближайшее свободное место, пробуя сдвиги поочерёдно вверх и вниз
-      const GAP = 4;
-      const placed: { x: number; y: number; w: number; h: number }[] = [];
-      const collides = (x: number, y: number, bw: number, bh: number) =>
-        placed.some((r) => x < r.x + r.w + GAP && x + bw + GAP > r.x && y < r.y + r.h + GAP && y + bh + GAP > r.y);
-      for (const { el, at } of labels) {
+      const items = labels.map(({ el, at }) => {
         v.copy(at).project(viewer.camera);
         const visible = v.z < 1 && Math.abs(v.x) <= 1.1 && Math.abs(v.y) <= 1.1;
         el.style.display = visible ? "" : "none";
-        if (!visible) continue;
-        const bw = el.offsetWidth;
-        const bh = el.offsetHeight;
-        const x = Math.min(Math.max(((v.x + 1) / 2) * w - bw / 2, 0), Math.max(w - bw, 0));
-        const y0 = ((1 - v.y) / 2) * h - bh * 1.3;
-        const step = bh + GAP;
-        let y = y0;
-        const free = (yy: number) => yy >= 0 && yy + bh <= h && !collides(x, yy, bw, bh);
-        for (let k = 1; k <= 2 * placed.length + 2 && !free(y); k++) {
-          y = y0 + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * step;
-        }
-        if (!free(y)) y = Math.max(...placed.map((r) => r.y + r.h), y0) + GAP;
-        placed.push({ x, y, w: bw, h: bh });
-        el.style.transform = `translate(${x}px, ${y}px)`;
-      }
+        return { el, x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h };
+      });
+      // Общее разнесение: подписи не налезают друг на друга и на легенду, к сдвинутым тянется выноска
+      layoutLabels(viewer.overlay, items, leaders);
     };
     place();
     const off = viewer.onFrame(place);
     return () => {
       off();
       labels.forEach(({ el }) => el.remove());
+      leaders?.remove();
       viewer.scene.remove(group);
       group.traverse((o) => { if (o instanceof THREE.Line) o.geometry.dispose(); });
       sphere.dispose();

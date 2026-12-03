@@ -32,6 +32,7 @@ export default function FieldLegend(p: Props) {
   return createPortal(
     <div
       data-testid="field-legend"
+      data-studio-label-obstacle
       role="img"
       aria-label={t("Шкала «{name}»: от {min} до {max} {unit}", { name: p.name, min: fmtValue(p.min), max: fmtValue(p.max), unit })}
       className="pointer-events-auto absolute left-2 top-2 max-w-[46%] rounded-2xl bg-card/90 px-3 py-2.5 text-ink shadow-[0_4px_16px_rgb(0_0_0/0.12)] ring-1 ring-line backdrop-blur-sm sm:left-3 sm:top-3 sm:max-w-none"

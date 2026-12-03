@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FileUp, FlaskConical, MapPin } from "lucide-react";
 import SelectBox from "../../../components/SelectBox";
 import { t } from "../../../i18n/i18n";
 import type { StudioToolProps } from "../types";
+import { layoutLabels } from "../labelLayout";
 import { COLORMAPS, type ColormapId } from "./colormaps";
 import FieldLegend from "./FieldLegend";
 import { fmtMm, fmtValue } from "./fmt";
@@ -126,6 +127,12 @@ export default function FieldsPanel({ viewer, model }: StudioToolProps) {
       if (raf) cancelAnimationFrame(raf);
     };
   }, [viewer]);
+
+  // Подсказка ставится общим разнесением подписей Студии: не заходит на легенду и за край вида
+  const tipRef = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    if (probe && tipRef.current) layoutLabels(viewer.overlay, [{ el: tipRef.current, x: probe.x, y: probe.y }]);
+  }, [probe, viewer]);
 
   const fileRef = useRef<HTMLInputElement>(null);
   const onFile = async (file: File) => {
@@ -308,9 +315,9 @@ export default function FieldsPanel({ viewer, model }: StudioToolProps) {
       {probe &&
         createPortal(
           <span
+            ref={tipRef}
             data-testid="fields-probe-tip"
-            className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[calc(100%+10px)] whitespace-nowrap rounded-full bg-ink px-2.5 py-1 text-xs font-medium tabular-nums text-surface shadow"
-            style={{ left: probe.x, top: probe.y }}
+            className="pointer-events-none absolute left-0 top-0 z-10 whitespace-nowrap rounded-full bg-ink px-2.5 py-1 text-xs font-medium tabular-nums text-surface shadow"
           >
             {fmtValue(probe.value)} {u}
           </span>,

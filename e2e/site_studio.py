@@ -245,6 +245,22 @@ def fixes_scenario(page, dialog, viewport, theme):
     rects = [labels.nth(i).bounding_box() for i in range(4)]
     bad = [(i, j) for i in range(4) for j in range(i + 1, 4) if boxes_overlap(rects[i], rects[j])]
     assert not bad, (bad, rects)
+    # К сдвинутым подписям тянутся выноски
+    moved = dialog.locator("[data-measure-label][data-label-moved]").count()
+    assert moved >= 1, moved
+    expect(dialog.locator("[data-studio-leaders]")).to_have_count(1)
+    assert int(dialog.locator("[data-studio-leaders]").get_attribute("data-leaders")) >= 1
+    # Панель прокручивается до конца над футером: последняя строка видна целиком
+    scroll = dialog.locator("[data-studio-panel-scroll]")
+    scroll.evaluate("el => { el.scrollTop = el.scrollHeight; }")
+    page.wait_for_timeout(200)
+    sb = scroll.bounding_box()
+    last = scroll.evaluate("el => { const r = el.firstElementChild.getBoundingClientRect(); return r.bottom; }")
+    assert last <= sb["y"] + sb["height"] + 0.5, (last, sb)
+    expect(scroll).to_have_attribute("data-more", "no")
+    shot(page, f"fixes-panel-end-{viewport}-{theme}")
+    scroll.evaluate("el => { el.scrollTop = 0; }")
+    page.wait_for_timeout(200)
     shot(page, f"fixes-labels-{viewport}-{theme}")
     if viewport == "desktop" and theme == "light":
         # Изменение размера окна, в том числе через границу телефонной раскладки
