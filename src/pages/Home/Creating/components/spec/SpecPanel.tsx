@@ -4,6 +4,7 @@ import type { CapabilityField, ProductCapability } from '../../../../../types/ap
 import type { DialogDraft, DialogGeneration } from '../../../../../types/apiTypes/DialogTypes';
 import { t } from '../../../../../i18n/i18n';
 import SelectBox from '../../../../../components/SelectBox';
+import ParamLabel from '../../../../../glossary/ParamLabel';
 import { buildSpecView, clarificationText, numberProblem } from './specModel';
 import type { GroupId, SpecRow, SpecStatus, ValueStatus } from './specModel';
 
@@ -106,27 +107,31 @@ function Editor({ row, disabled, onSave, onCancel }: { row: SpecRow; disabled: b
   </div>;
 }
 
-function Row({ row, editing, busy, onEdit, onSave, onCancel }: { row: SpecRow; editing: boolean; busy: boolean; onEdit: () => void; onSave: (raw: string) => void; onCancel: () => void }) {
+function Row({ row, product, editing, busy, onEdit, onSave, onCancel }: { row: SpecRow; product: string; editing: boolean; busy: boolean; onEdit: () => void; onSave: (raw: string) => void; onCancel: () => void }) {
   const { field, display, status, attention } = row;
   const meta = VALUE_STATUS[status];
   const range = hint(field);
+  const locked = busy && !editing;
+  const toggle = () => { if (!locked) (editing ? onCancel : onEdit)(); };
+  // Строка нажимается целиком, как раньше; кнопка правки — справа, а «i» у названия — отдельная кнопка (T76)
   return <li className={`rounded-xl px-3 py-2.5 ${attention ? 'bg-warning-soft ring-1 ring-warning/40' : 'bg-card ring-1 ring-line/70'}`}>
-    <button type="button" disabled={busy && !editing} aria-expanded={editing} onClick={editing ? onCancel : onEdit}
-      className="group flex w-full items-start gap-3 text-left disabled:cursor-not-allowed">
+    <div onClick={toggle} className={`group flex w-full items-start gap-3 text-left ${locked ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
       <span className="min-w-0 flex-1">
-        <span className="block break-words text-[13px] leading-snug text-ink">{field.label}</span>
+        <ParamLabel className="block break-words text-[13px] leading-snug text-ink" label={field.label} glossaryKey={field.key} product={product} unit={field.unit} nameTap={false} />
         <span className={`mt-1 flex items-center gap-1.5 text-xs ${attention ? 'text-warning' : 'text-ink-2'}`}>
           <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dot}`} />{t(meta.label)}
         </span>
         {range && <span className="mt-0.5 block break-words text-xs text-muted">{range}</span>}
       </span>
-      <span className="flex max-w-[48%] shrink-0 items-start gap-1.5">
+      <button type="button" disabled={locked} aria-expanded={editing} aria-label={t('Изменить «{name}»', { name: field.label })}
+        onClick={(event) => { event.stopPropagation(); toggle(); }}
+        className="flex max-w-[48%] shrink-0 items-start gap-1.5 rounded-md text-right focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed">
         <span className={`break-words text-right text-[13px] font-medium leading-snug ${display == null ? 'text-muted' : 'text-ink'}`}>
           {display == null ? '—' : `${display}${field.unit ? ` ${field.unit}` : ''}`}
         </span>
         <Pencil aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted opacity-60 group-hover:opacity-100" />
-      </span>
-    </button>
+      </button>
+    </div>
     {editing && <Editor row={row} disabled={busy} onSave={onSave} onCancel={onCancel} />}
   </li>;
 }
@@ -173,7 +178,7 @@ export default function SpecPanel({ product, engine, draft, generation, started,
       {view.groups.map((group) => <section key={group.id} className="mb-4 last:mb-1">
         <h3 className="mb-2 text-sm font-medium text-ink">{t(GROUP_TITLES[group.id])}</h3>
         <ul className="space-y-1.5">
-          {group.rows.map((row) => <Row key={row.field.key} row={row} busy={busy} editing={editing === row.field.key}
+          {group.rows.map((row) => <Row key={row.field.key} row={row} product={product.id} busy={busy} editing={editing === row.field.key}
             onEdit={() => setEditing(row.field.key)} onCancel={() => setEditing(null)}
             onSave={(raw) => { if (onClarify(clarificationText(row.field, raw))) setEditing(null); }} />)}
         </ul>

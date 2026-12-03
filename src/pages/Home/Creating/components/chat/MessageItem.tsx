@@ -2,12 +2,17 @@ import { BookOpen, Download } from "lucide-react";
 import type { DialogChatOut, KnowledgeSource } from "../../../../../types/apiTypes/DialogTypes";
 import type { Message } from "../../../../../types/apiTypes/MessageTypes";
 import { t } from "../../../../../i18n/i18n";
+import ParamLabel from "../../../../../glossary/ParamLabel";
+
+/** Параметры, о которых спрашивает уточняющий вопрос ассистента: у каждого — «i» из глоссария (T76) */
+export type ClarifyParams = { product?: string | null; items: { key: string; label: string; unit?: string | null }[] };
 
 type MessageItemProps = {
   message: Message;
   onDownloadCadFile?: (message: Message) => void;
   isDownloading?: boolean;
   knowledge?: { status: DialogChatOut["knowledge_status"]; sources: KnowledgeSource[] };
+  clarify?: ClarifyParams;
 };
 
 const knowledgeNotes: Partial<Record<DialogChatOut["knowledge_status"], string>> = {
@@ -20,6 +25,7 @@ export default function MessageItem({
     onDownloadCadFile,
     isDownloading = false,
     knowledge,
+    clarify,
 } : MessageItemProps){
 
     const isUser = message.role === "user"
@@ -51,6 +57,18 @@ export default function MessageItem({
                 <Download className="h-4 w-4" />
                 {isDownloading ? t("Скачивание...") : t("Скачать модель")}
             </button>
+        )}
+        {clarify && clarify.items.length > 0 && (
+            <div className="mt-3 rounded-2xl bg-panel px-4 py-3">
+                <p className="text-xs font-medium text-ink-2">{t("Нужно уточнить")}</p>
+                <ul className="mt-2 flex flex-wrap gap-1.5">
+                    {clarify.items.map((item) => (
+                        <li key={item.key} className="rounded-full bg-card px-3 py-1 text-[13px] text-ink ring-1 ring-line">
+                            <ParamLabel label={item.label} suffix={item.unit ? `, ${item.unit}` : ""} glossaryKey={item.key} product={clarify.product} unit={item.unit} />
+                        </li>
+                    ))}
+                </ul>
+            </div>
         )}
         {knowledge && knowledge.sources.length > 0 && (
             <details className="mt-3 rounded-2xl bg-panel px-4 py-3 text-sm">

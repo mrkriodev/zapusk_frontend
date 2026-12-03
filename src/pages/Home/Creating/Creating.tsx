@@ -10,7 +10,7 @@ import type { CadDownloadFormat } from "../../../types/apiTypes/CadTypes";
 import ChatItem from "./components/chat/ChatItem";
 import ErrorMessage from "./components/chat/ErrorMessage";
 import LoadingMessage from "./components/chat/LoadingMessage";
-import MessageItem from "./components/chat/MessageItem";
+import MessageItem, { type ClarifyParams } from "./components/chat/MessageItem";
 import DeleteModal from "./components/modals/DeleteModal";
 import CreateModal from "./components/modals/CreateModal";
 import GenerateModal from "./components/modals/GenerateModal";
@@ -44,12 +44,13 @@ import ModelActions from "./components/chat/ModelActions";
 import { useJobPercent } from "./components/cad/useJobPercent";
 import CadJobCard from "./components/cad/CadJobCard";
 import CadReportModal from "./components/cad/CadReportModal";
-import ModelParamsViewer from "./components/cad/ModelParamsViewer";
 import { cadKey, isCadState, mergeCadVersions } from "./components/cad/cadPresentation";
 import type { CadPresentation } from "./components/cad/cadPresentation";
 import { t } from "../../../i18n/i18n";
 import LazyStlViewer from "../../../viewer/LazyStlViewer";
 import SpecPanel from "./components/spec/SpecPanel";
+// Окно «Параметры модели» открывается по кнопке — отдельным чанком вместе с карточками глоссария (T76)
+const ModelParamsViewer = lazy(() => import("./components/cad/ModelParamsViewer"));
 const LocalDocumentReader = import.meta.env.VITE_ENABLE_KOMPAS_LAB === "1"
   ? lazy(() => import("./components/local-docs/LocalDocumentReader"))
   : null;
@@ -373,6 +374,22 @@ export default function Creating() {
   const specStarted = Boolean(selection.product && specDraft && (messages.length > 0 || currentCad || specDraft.revision > 0));
   const specActiveTask = Boolean(activeJob || dialog.queueBusy || specGeneration?.active_job_id || specGeneration?.pending);
   const optimisticMessage = dialog.optimisticMessage;
+  // Уточняющий вопрос: под последним ответом ассистента — параметры, которых ещё не хватает (с «i» из глоссария)
+  const lastAssistantId = useMemo(() => [...messages].reverse().find((message) => message.role === "assistant")?.id ?? null, [messages]);
+  const clarify = useMemo((): ClarifyParams | undefined => {
+    const missing = specDraft && !specDraft.ready_to_generate ? specDraft.missing_inputs ?? [] : [];
+    if (!missing.length) return undefined;
+    const fields = [...(selection.product?.fields ?? []), ...(capabilities.data?.products.find((item) => item.id === "engine_assembly")?.fields ?? [])];
+    const summary = specDraft?.summary ?? [];
+    return {
+      product: selection.product?.id,
+      items: missing.map((key) => {
+        const field = fields.find((item) => item.key === key);
+        const named = summary.find((item) => item.key === key);
+        return { key, label: field?.label ?? named?.label ?? key, unit: field?.unit ?? named?.unit };
+      }),
+    };
+  }, [specDraft, selection.product, capabilities.data?.products]);
 
   const showEmptyChatsState = !conversationsLoading && !conversationsError && !hasChats; // флаг отсутствия чатов
   const inputPlaceholder = isGeneratingModel ? `${t("Идет генерация модели")}${jobPercent && !activeJob?.paused ? ` · ${jobPercent.estimated && jobPercent.value > 0 ? "≈" : ""}${jobPercent.value}%` : ""}` : t("Опишите нужную вам деталь");
@@ -588,7 +605,7 @@ export default function Creating() {
             {timeline.map((event) => event.type === 'cad' ? (
               <li key={event.key} className="mb-4 w-full"><CadResultCard presentation={presentationFor(event.cad)} products={capabilities.data?.products} conversationId={activeChat || undefined} onView={event.cad.files.stl ? () => setViewTarget({ conversationId: event.cad.conversation_id || activeChat || "", version: event.cad.version }) : undefined} /></li>
             ) : (
-              <MessageItem key={event.key} message={event.message} knowledge={dialog.knowledge[event.message.id]} onDownloadCadFile={handleDownloadMessageCadFile} isDownloading={isDownloadingCadFile && downloadingCadItemId === event.message.id} />
+              <MessageItem key={event.key} message={event.message} knowledge={dialog.knowledge[event.message.id]} clarify={event.message.id === lastAssistantId ? clarify : undefined} onDownloadCadFile={handleDownloadMessageCadFile} isDownloading={isDownloadingCadFile && downloadingCadItemId === event.message.id} />
             ))}
             {optimisticMessage?.conversation_id === activeChat && (
               <MessageItem message={optimisticMessage} />
@@ -667,7 +684,7 @@ export default function Creating() {
         </>
       )}
 
-      {paramsTarget && <ModelParamsViewer key={`${paramsTarget.conversationId}:${paramsTarget.version}`} {...paramsTarget} products={capabilities.data?.products} onClose={() => setParamsTarget(null)} />}
+      {paramsTarget && <Suspense fallback={null}><ModelParamsViewer key={`${paramsTarget.conversationId}:${paramsTarget.version}`} {...paramsTarget} products={capabilities.data?.products} onClose={() => setParamsTarget(null)} /></Suspense>}
 
       {reportPresentation && <CadReportModal presentation={reportPresentation} products={capabilities.data?.products} onClose={() => setReportPresentation(null)} />}
 
