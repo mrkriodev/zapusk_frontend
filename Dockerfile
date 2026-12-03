@@ -1,6 +1,11 @@
 FROM node:20-alpine AS builder
 WORKDIR /app/frontend
 
+# Chromium для пререндера публичных страниц (scripts/prerender.mjs, SEO этап 1).
+# Свой Chromium puppeteer не скачивает: на Alpine (musl) он не запускается.
+RUN apk add --no-cache chromium nss freetype harfbuzz ca-certificates ttf-freefont
+ENV PUPPETEER_SKIP_DOWNLOAD=true
+
 COPY package*.json ./
 
 RUN npm install -g typescript
@@ -12,8 +17,17 @@ COPY . .
 ARG VITE_API_URL
 ENV VITE_API_URL=$VITE_API_URL
 ARG VITE_ENABLE_KOMPAS_LAB=0
+# SEO и аналитика: номер счётчика Яндекс Метрики и коды подтверждения вебмастеров; пусто — не подключаются
+ARG VITE_YM_ID=
+ARG VITE_YANDEX_VERIFICATION=
+ARG VITE_GOOGLE_SITE_VERIFICATION=
 
-RUN VITE_ENABLE_KOMPAS_LAB="$VITE_ENABLE_KOMPAS_LAB" npm run build
+RUN export PUPPETEER_EXECUTABLE_PATH="$(command -v chromium-browser || command -v chromium)" \
+ && VITE_ENABLE_KOMPAS_LAB="$VITE_ENABLE_KOMPAS_LAB" \
+    VITE_YM_ID="$VITE_YM_ID" \
+    VITE_YANDEX_VERIFICATION="$VITE_YANDEX_VERIFICATION" \
+    VITE_GOOGLE_SITE_VERIFICATION="$VITE_GOOGLE_SITE_VERIFICATION" \
+    npm run build
 
 FROM nginx:alpine
 

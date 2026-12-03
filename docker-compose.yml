@@ -6,6 +6,10 @@ services:
       args:
         VITE_API_URL: ${VITE_API_URL}
         VITE_ENABLE_KOMPAS_LAB: ${VITE_ENABLE_KOMPAS_LAB:-0}
+        # SEO этап 1: задать в окружении или в .env рядом с docker-compose.yml; пусто — не подключаются
+        VITE_YM_ID: ${VITE_YM_ID:-}
+        VITE_YANDEX_VERIFICATION: ${VITE_YANDEX_VERIFICATION:-}
+        VITE_GOOGLE_SITE_VERIFICATION: ${VITE_GOOGLE_SITE_VERIFICATION:-}
     image: zapusk-frontend
     container_name: zapusk-frontend-compose
     volumes:

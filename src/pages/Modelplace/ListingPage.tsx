@@ -9,6 +9,7 @@ import { PURCHASE_STATUS, apiUrl, authorLabel, categoryLabel, distributionPoints
 import { authStore, useAuth } from "../../auth/authStore";
 import { getLang, getLocale, t } from "../../i18n/i18n";
 import type { CatalogCard } from "../../types/apiTypes/ModelplaceTypes";
+import Seo from "../../seo/Seo";
 
 const InlineStlViewer = lazy(() => import("../../viewer/InlineStlViewer"));
 
@@ -21,6 +22,13 @@ function Section({ title, children, id }: { title: string; children: React.React
     </section>
   );
 }
+
+/** Карточка не пререндерится (список моделей меняется без пересборки): заголовок и описание ставятся в рантайме */
+const clip = (text: string, max: number) => ([...text].length <= max ? text : [...text].slice(0, max - 1).join("").trimEnd() + "…");
+const LISTING_SUFFIX = " — Моделплейс | ZAPUSK";
+const listingTitle = (title: string) => clip(title, 60 - LISTING_SUFFIX.length) + LISTING_SUFFIX;
+const listingDescription = (card: CatalogCard) =>
+  clip(card.summary?.trim() || `${card.title}: инженерная 3D-модель на Моделплейсе ZAPUSK — характеристики, лицензия и 3D-просмотр.`, 160);
 
 function Specs({ card }: { card: CatalogCard }) {
   const groups = specGroups(card).filter((g) => g.items?.length);
@@ -143,6 +151,7 @@ export default function ListingPage() {
 
           {card && (
             <>
+              <Seo title={listingTitle(card.title)} description={listingDescription(card)} />
               <header className="mb-5">
                 <div className="mb-2 flex flex-wrap items-center gap-1.5">
                   <span className="rounded-full bg-panel-2 px-2.5 py-0.5 text-xs font-medium text-ink-2">{card.category_label || categoryLabel(card.category)}</span>
