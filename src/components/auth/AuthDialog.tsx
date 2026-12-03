@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { reachGoal } from "../../analytics/metrika";
 import { Eye, EyeOff, X } from "lucide-react";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import { t } from "../../i18n/i18n";
@@ -77,6 +78,7 @@ function AuthForm({ mode }: { mode: "login" | "register" }) {
       const result = mode === "login"
         ? await login({ email: cleanEmail, password }).unwrap()
         : await register({ email: cleanEmail, password, name: name.trim() || undefined, ...(LEGAL_CONSENT_REQUIRED ? { legal_acceptance: { ...LEGAL_ACCEPTANCE } } : {}) }).unwrap();
+      if (mode === "register") reachGoal("signup_done");
       const moved = result.claimed_conversations;
       authStore.signIn(result.token, result.user, moved > 0 ? t("Объекты этого браузера перенесены в аккаунт: {n}.", { n: moved }) : null);
       // Списки объектов и чатов перечитываются уже от имени аккаунта

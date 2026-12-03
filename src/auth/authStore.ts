@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { reachGoal } from "../analytics/metrika";
 
 // Аккаунт пользователя (почта + пароль, ТЗ 2.1). Токен и данные аккаунта хранятся в этом браузере.
 // Без входа API работает по отпечатку браузера (X-User-Id); при входе его объекты переходят в аккаунт.
@@ -64,7 +65,10 @@ export const authStore = {
     localStorage.removeItem(USER_KEY);
     emit({ token: null, user: null, notice: null });
   },
-  openDialog: (mode: "login" | "register" = "login") => emit({ dialog: mode, notice: null }),
+  openDialog: (mode: "login" | "register" = "login") => {
+    if (mode === "register") reachGoal("signup_start");
+    emit({ dialog: mode, notice: null });
+  },
   closeDialog: () => emit({ dialog: null }),
   dismissNotice: () => emit({ notice: null }),
 };
