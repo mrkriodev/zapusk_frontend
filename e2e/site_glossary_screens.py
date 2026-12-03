@@ -236,10 +236,27 @@ def run(p, theme, width):
     expect(card(page)).to_contain_text("По умолчанию")
     inside_viewport(page)
     page.wait_for_timeout(250)
-    page.screenshot(path=str(OUT / f"params_{tag}.png"))
+    page.screenshot(path=str(OUT / f"params_{tag}_ratio.png"))
     page.keyboard.press("Escape")
     expect(card(page)).to_have_count(0)
     expect(dialog).to_be_visible()
+
+    # Вложенные параметры: «Каналы охлаждения» раскрыты, с названиями и «i», без сырого ключа и «Объект»
+    expect(dialog.get_by_text("Каналы охлаждения")).to_be_visible()
+    assert dialog.get_by_text("cooling_channels").count() == 0 and dialog.get_by_text("Объект", exact=True).count() == 0
+    cbtn = dialog.get_by_role("button", name="Что означает «Количество каналов»")
+    expect(dialog.get_by_text("Ширина канала (мм)")).to_be_visible()
+    cbtn.scroll_into_view_if_needed()
+    if mobile:
+        cbtn.tap()
+    else:
+        cbtn.click()
+    expect(card(page)).to_contain_text("Число каналов охлаждения по окружности стенки")
+    inside_viewport(page)
+    page.wait_for_timeout(250)
+    page.screenshot(path=str(OUT / f"params_{tag}.png"))
+    page.keyboard.press("Escape")
+    expect(card(page)).to_have_count(0)
 
     if width == 1440 and theme == "light":
         # Клавиатура: Enter на «i» открывает карточку и переводит фокус в неё

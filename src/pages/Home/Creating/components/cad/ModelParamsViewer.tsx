@@ -22,6 +22,12 @@ const labels: Record<string, string> = {
   T_wall_max_K: 'Максимальная температура стенки (К)', sigma_vm_MPa: 'Напряжение Мизеса (МПа)',
   t_wall_mm: 'Расчётная толщина стенки (мм)', Isp_vac_s: 'Удельный импульс в вакууме (с)',
   c_star_m_s: 'Характеристическая скорость (м/с)', R_throat_mm: 'Радиус горла (мм)', R_chamber_mm: 'Радиус камеры (мм)',
+  cooling_channels: 'Каналы охлаждения', injector: 'Форсунки',
+};
+/** Названия вложенных входных параметров по полному пути (как ключи глоссария) */
+const nestedLabels: Record<string, [string, string?]> = {
+  'cooling_channels.n': ['Количество каналов'], 'cooling_channels.width_mm': ['Ширина канала', 'мм'], 'cooling_channels.depth_mm': ['Глубина канала', 'мм'],
+  'injector.n_elements': ['Число форсунок'], 'injector.hole_r_mm': ['Радиус отверстия форсунки', 'мм'], 'injector.r_pitch_mm': ['Радиус окружности форсунок', 'мм'],
 };
 const groups = [
   ['component_params', 'Параметры и размеры детали'], ['explicit_component_params', 'Явно заданные размеры'],
@@ -37,6 +43,17 @@ const INPUT_GROUPS = new Set(['component_params', 'explicit_component_params', '
 
 function Value({ value, source = false, path, product }: { value: unknown; source?: boolean; path?: string; product?: string }) {
   const [expanded, setExpanded] = useState(false);
+  // Вложенные входные параметры (каналы охлаждения, форсунки) раскрыты сразу: названия, значения и «i» из глоссария
+  if (path && value && typeof value === 'object' && !Array.isArray(value)) return <dl className="space-y-1.5">
+    {Object.entries(value).map(([key, item]) => {
+      const full = `${path}.${key}`;
+      const [name, unit] = nestedLabels[full] ?? [labels[key] ?? key];
+      return <div key={key} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2">
+        <dt className="min-w-0 break-words text-xs text-muted"><ParamLabel label={name === key ? key : t(name)} suffix={unit ? ` (${t(unit)})` : ''} glossaryKey={full} product={product} warn={false} /></dt>
+        <dd className="min-w-0 break-words text-right"><Value value={item} source={source} path={full} product={product} /></dd>
+      </div>;
+    })}
+  </dl>;
   if (value && typeof value === 'object') return <details onToggle={(event) => { if (event.target === event.currentTarget) setExpanded(event.currentTarget.open); }}>
     <summary className="cursor-pointer text-muted">{scalar(value)}</summary>
     {expanded && <dl className="mt-2 space-y-2 border-l border-line pl-3">{Object.entries(value).map(([key, item]) => <div key={key} className="min-w-0"><dt className="break-all text-xs text-muted">{path ? <ParamLabel label={labels[key] ? t(labels[key]) : key} glossaryKey={`${path}.${key}`} product={product} warn={false} /> : labels[key] ? t(labels[key]) : key}</dt><dd className="min-w-0 break-words"><Value value={item} source={source} path={path ? `${path}.${key}` : undefined} product={product} /></dd></div>)}</dl>}
@@ -64,7 +81,7 @@ export default function ModelParamsViewer({ conversationId, version, productId, 
     const field = fields.find((field) => field.key === key || field.key === `${group}.${key}`);
     let unit = field?.unit;
     if ((group === 'component_params' || group === 'explicit_component_params') && typeof item === 'number' && /diameter|height|length|thickness|radius|width|depth|size|pitch/.test(key) && dimensionUnit && (!unit || ['mm', 'мм', 'm', 'м', 'cm', 'см'].includes(unit))) unit = dimensionUnit;
-    return <div key={key} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 border-b border-line pb-2"><dt className="break-words text-muted"><ParamLabel label={field?.label ?? (labels[key] ? t(labels[key]) : key)} suffix={unit ? ` (${unit})` : ''} glossaryKey={INPUT_GROUPS.has(group) ? field?.key ?? key : ''} product={modelProduct} unit={unit} /></dt><dd className="min-w-0 break-words"><Value value={item} source={group === 'parameter_source'} path={INPUT_GROUPS.has(group) ? key : undefined} product={modelProduct} /></dd></div>;
+    return <div key={key} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 border-b border-line pb-2"><dt className="break-words text-muted"><ParamLabel label={field?.label ?? (labels[key] ? t(labels[key]) : key)} suffix={unit ? ` (${unit})` : ''} glossaryKey={INPUT_GROUPS.has(group) && !(item && typeof item === 'object') ? field?.key ?? key : ''} product={modelProduct} unit={unit} /></dt><dd className="min-w-0 break-words"><Value value={item} source={group === 'parameter_source'} path={INPUT_GROUPS.has(group) ? key : undefined} product={modelProduct} /></dd></div>;
   }) : <Value value={value} />}</dl>;
   const extra = valid ? Object.fromEntries(Object.entries(data).filter(([key]) => !groups.some(([group]) => group === key))) : {};
   return <dialog ref={dialog} aria-labelledby="model-params-title" aria-busy={query.isFetching} onCancel={(event) => { event.preventDefault(); onClose(); }} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }} className="m-auto w-[calc(100%_-_24px)] max-w-3xl overflow-visible border-0 bg-transparent p-0 text-ink backdrop:bg-black/35">
