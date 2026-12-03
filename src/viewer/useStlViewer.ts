@@ -53,7 +53,7 @@ export function useStlViewer(mountRef: RefObject<HTMLDivElement | null>, load: (
         (grid.material as THREE.Material).opacity = 0.5;
         scene.add(grid);
 
-        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true, stencil: true });
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.localClippingEnabled = true;
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -120,9 +120,12 @@ export function useStlViewer(mountRef: RefObject<HTMLDivElement | null>, load: (
           clipping: [],
           setClipping: (planes) => {
             ctx.clipping = planes;
-            material.clippingPlanes = planes.length ? planes : null;
-            material.clipShadows = true;
-            material.needsUpdate = true;
+            // Плоскости и для модели, и для рёбер каркаса
+            for (const m of [material, edges.material as THREE.Material]) {
+              m.clippingPlanes = planes.length ? planes : null;
+              m.clipShadows = true;
+              m.needsUpdate = true;
+            }
           },
         };
 

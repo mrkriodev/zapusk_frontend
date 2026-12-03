@@ -20,41 +20,15 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).parent))
-from site_mock_api import USER, SiteMock  # noqa: E402
+from site_mock_api import USER  # noqa: E402
+from site_studio_mock import STL, PlanMock  # noqa: E402
 
 BASE = os.environ.get("BASE", "http://localhost:4173")
 FLAG_BASE = os.environ.get("FLAG_BASE", "")
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e/out")
 OUT.mkdir(parents=True, exist_ok=True)
-STL = os.environ.get("STL", "/tmp/test_chamber.stl")
 ARGS = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
 TITLE = "Камера сгорания ЖРД 2 кН"
-
-
-class PlanMock(SiteMock):
-    """Тариф в /users/me и облегчённая сетка GET /conversations/{id}/cad/{v}/preview-mesh (бинарный STL)."""
-
-    def __init__(self, user, deny_download=False):
-        super().__init__(STL, listings=[], notifications=[])
-        self.user = user
-        self.deny_download = deny_download  # сервер с STUDIO_FREE_ENFORCE: download → 403 plan_download_forbidden
-
-    def handle(self, route):
-        path = re.sub(r"^/api", "", route.request.url.split("zapusk.io", 1)[1].split("?")[0])
-        authed = route.request.headers.get("authorization", "").startswith("Bearer ")
-        if path == "/users/me" and authed:
-            self.log.append(("GET", path, {}, True))
-            return self.ok(route, self.user)
-        if re.fullmatch(r"/conversations/[^/]+/cad/\d+/preview-mesh", path):
-            self.log.append(("GET", path, {}, authed))
-            return route.fulfill(status=200, body=self.stl, headers={"Content-Type": "model/stl", "X-Mesh-Triangles": "2048"})
-        if self.deny_download and re.fullmatch(r"/conversations/[^/]+/cad/\d+/download", path):
-            self.log.append(("GET", path, {}, authed))
-            return self.err(route, 403, "plan_download_forbidden", "Скачивание недоступно на тарифе FREE")
-        return super().handle(route)
-
-    def paths(self, part):
-        return [p for (_, p, _, _) in self.log if part in p]
 
 
 def new_page(browser, base, mock, user, width=1440, height=900, dark=False):
