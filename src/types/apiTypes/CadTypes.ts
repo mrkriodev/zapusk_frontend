@@ -19,7 +19,7 @@ export type EngineMaterial =
 
 export type CadBackend = "cadquery" | "sdf";
 
-export type CadDownloadFormat = "stl" | "step" | "model_params";
+export type CadDownloadFormat = "stl" | "step" | "3mf" | "model_params";
 
 export type JsonPrimitive = string | number | boolean | null;
 export type JsonValue = JsonPrimitive | JsonObject | JsonValue[];
@@ -88,6 +88,12 @@ export interface CadFiles {
   step?: string | null;
   tna_stl?: string | null;
   tna_step?: string | null;
+  /** T122: 3MF из STL версии; null — файла нет, поля нет — старый сервер */
+  three_mf?: string | null;
+  tna_three_mf?: string | null;
+  /** T118: облегчённая сетка (бинарный STL до 20 000 треугольников) */
+  preview_mesh?: string | null;
+  tna_preview_mesh?: string | null;
   model_params?: string | null;
 }
 
@@ -129,6 +135,10 @@ export interface CadState {
   physics?: Physics | null;
   generation_report?: GenerationReport | null;
   files: CadFiles;
+  /** T123: форматы основной модели, например ["stl","step","3mf"] */
+  formats?: string[];
+  /** T123: kernel — построило ядро; upload — загрузил пользователь (сетка от конвертера приёма) */
+  source?: "kernel" | "upload" | string;
   created_at: string;
 }
 
