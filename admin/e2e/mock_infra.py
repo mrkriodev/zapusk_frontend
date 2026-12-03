@@ -14,14 +14,14 @@ import random
 import re
 from datetime import datetime, timedelta, timezone
 
-STATE = {"scenario": "degraded", "calls": 0, "series_calls": 0}
+STATE = {"scenario": "degraded", "calls": 0, "series_calls": 0, "gen": "normal", "gen_calls": []}
 GB = 1024 ** 3
 MB = 1024 ** 2
 FULL = {"superadmin", "core_engineer"}
 
 
 def reset(scenario="degraded"):
-    STATE.update({"scenario": scenario, "calls": 0, "series_calls": 0})
+    STATE.update({"scenario": scenario, "calls": 0, "series_calls": 0, "gen": "normal", "gen_calls": []})
 
 
 def now():
@@ -167,6 +167,62 @@ def feed(sc):
     return sorted(items, key=lambda i: i["at"], reverse=True)
 
 
+GEN_STEPS = [  # T78: шаги pipeline.py в порядке выполнения: key, label, order, p50, p95 мс за 24 ч (order 5 общий)
+    ("thermochem", "Термохимия", 1, 1800, 3100),
+    ("chamber", "Оценка камеры", 2, 420, 900),
+    ("pinn_thermo", "PINN: термодинамика", 3, 6200, 11800),
+    ("pinn_nozzle", "PINN: сопло", 4, 5400, 9700),
+    ("pinn_heat_strength", "PINN: тепло + прочность", 5, 14800, 31200),
+    ("pinn_tpa", "PINN: ТНА", 5, 7300, 13900),
+    ("tpa_geometry", "Геометрия ТНА", 5, 3900, 7400),
+    ("rag_features", "RAG-фичи", 5, 2600, 6100),
+    ("geometry_advisor", "Советник по геометрии", 6, 21500, 64000),
+    ("step_stl", "STEP / STL", 7, 11200, 19800),
+]
+GEN_LLM = [  # вызовы модели в фиксированном порядке контракта: key, label, phase, p50, p95, timeouts, прочие ошибки
+    ("conversation_router.route_conversation", "Маршрутизация диалога", "before_calc", 4100, 12800, 0, 0),
+    ("numeric_interpretation.verify_operations", "Проверка операций", "before_calc", 6900, 31000, 1, 0),
+    ("numeric_interpretation.review_number_words", "Числа словами", "before_calc", 3200, 9400, 0, 0),
+    ("material_profiles.choose_profile", "Профиль материала", "before_calc", 5600, 18300, 0, 0),
+    ("feature_router.route_features", "Маршрутизация фич", "before_calc", 4800, 15200, 0, 0),
+    ("component_dialogue.decide", "Решение по компоненту", "before_calc", 5200, 90000, 3, 1),
+    ("dialogue.decide_dialogue", "Решение диалога", "before_calc", 3700, 11000, 0, 0),
+    ("geometry_advisor._qwen3_commentary", "Комментарий советника", "pipeline", 9800, 62000, 1, 0),
+]
+
+
+def generation_timings(period):
+    """Формат — dev-manager/drafts/gen-timings/backend-contract.md. STATE["gen"]: normal | empty | missing (404)."""
+    k = 1.0 if period == "24h" else 1.12
+    jobs = 20 if period == "24h" else 137
+    if STATE["gen"] == "empty":
+        jobs = 0
+    n = lambda v: None if not jobs else int(v * k)
+    failed = 1 if jobs else 0
+    clarified = 2 if jobs else 0
+    steps = [{"key": key, "label": label, "order": order, "count": jobs, "p50_ms": n(a), "p95_ms": n(b),
+              "failed": failed if key == "step_stl" else 0} for key, label, order, a, b in GEN_STEPS]
+    calls = []
+    for key, label, phase, a, b, t, other in GEN_LLM if jobs else []:
+        cnt = jobs * (2 if key.startswith("numeric") else 1)
+        to = t if period == "24h" else t * 6
+        calls.append({"key": key, "label": label, "phase": phase, "model": "qwen3:4b", "count": cnt, "p50_ms": n(a), "p95_ms": n(b),
+                      "timeouts": to, "failed": to + other, "timeout_share_pct": round(to / cnt * 100, 1),
+                      "tokens_p50": 900 + len(label) * 40, "tokens_out_p50": 30 + len(label)})
+    total_calls = sum(c["count"] for c in calls)
+    total_to = sum(c["timeouts"] for c in calls)
+    return {
+        "period": period, "generated_at": iso(now()), "since": iso(now() - timedelta(hours=24 if period == "24h" else 168)),
+        "jobs": jobs, "jobs_failed": failed, "jobs_clarified": clarified,
+        "total": {"p50_ms": n(118000), "p95_ms": n(254000), "count": max(0, jobs - failed - clarified)},
+        "to_start": {"p50_ms": n(41200), "p95_ms": n(168000), "count": max(0, jobs - clarified)},
+        "llm_calls_count": total_calls, "llm_timeouts": total_to,
+        "llm_timeout_share_pct": round(total_to / total_calls * 100, 1) if total_calls else None,
+        "steps": steps, "llm_calls": calls,
+        "advisor_zero_share_pct": None,
+    }
+
+
 POINTS = {"1h": (60, 60), "24h": (288, 300), "7d": (336, 1800), "30d": (360, 7200)}
 
 
@@ -236,6 +292,14 @@ def handle(path, method, q, me, ok, err):
         return ok(series("check", m.group(1), q.get("metric", ["latency"])[0], q.get("range", ["24h"])[0]))
     if not roles & FULL:
         return err(403, "forbidden", "Нет доступа")
+    if path == "/admin/infra/generation-timings":
+        period = q.get("period", ["24h"])[0]
+        STATE["gen_calls"].append(period)
+        if STATE["gen"] == "missing":
+            return err(404, "not_found", "Not Found")
+        if period not in ("24h", "7d"):
+            return err(422, "http_422", "period: 24h или 7d")  # на бэкенде — стандартный 422 FastAPI без своего code
+        return ok(generation_timings(period))
     if path == "/admin/infra/hosts":
         return ok({"items": hosts()})
     if path == "/admin/infra/services":
