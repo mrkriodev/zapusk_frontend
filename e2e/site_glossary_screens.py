@@ -3,8 +3,7 @@
     npm run build && npx vite preview --port 4173 &  # другой порт: BASE=http://localhost:4791
     python3 e2e/site_glossary_screens.py [OUT_DIR]
 
-Мок GET /params/glossary строится по e2e/fixtures/param_glossary.json (данные Исследователя):
-ключи PARAMETERS и полей деталей, ETag по version и языку, 304 на If-None-Match.
+Мок GET /params/glossary отдаёт реальные ответы API из e2e/fixtures/param_glossary.<lang>.json (2026-12-03.2), ETag по version и языку, 304 на If-None-Match.
 Проверяет: «i» в «Спецификации», «Параметрах модели» и уточняющем вопросе чата; наведение с задержкой 300 мс,
 клик, Escape (окно «Параметры» остаётся открытым), касание снаружи на телефоне, карточка не выходит за экран,
 нет ключа — нет «i», язык сайта и перезапрос при смене языка, 304 после перезагрузки, ссылка в RAG-чат.
@@ -26,27 +25,15 @@ OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e/out")
 OUT.mkdir(parents=True, exist_ok=True)
 ARGS = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
 LANG_BTN = re.compile(r"^(Язык интерфейса|Interface language|界面语言)")
-SOURCE = json.loads((Path(__file__).parent / "fixtures" / "param_glossary.json").read_text(encoding="utf-8"))
+# Реальные ответы GET https://zapusk.io/api/params/glossary?lang=ru|en|zh (версия 2026-12-03.2), сохранены как есть
+FIXTURES = {lang: json.loads((Path(__file__).parent / "fixtures" / f"param_glossary.{lang}.json").read_text(encoding="utf-8"))
+            for lang in ("ru", "en", "zh")}
 CONV = "c-nozzle"
 
 
-def pick(value, lang):
-    """В файле версии .2 unit/typical/default — объекты {ru,en,zh}, в первой версии — строки."""
-    if isinstance(value, dict):
-        return value.get(lang)
-    return value
-
-
 def glossary(lang):
-    titles = {s["registry_id"]: s["title"] for s in SOURCE["sources"].values()}
-    items = {}
-    for group in ("parameters", "component_fields"):
-        for key, item in SOURCE[group].items():
-            items[key] = {"text": item[lang], "unit": pick(item.get("unit"), lang), "typical": pick(item.get("typical"), lang),
-                          "default": pick(item.get("default"), lang),
-                          "sources": [{"registry_id": r, "title": titles.get(r)} for r in item.get("sources", [])]}
-    # Поле «custom_note» нарочно без описания: у него «i» быть не должно
-    return {"version": SOURCE["version"], "lang": lang, "items": items}
+    # Поле «custom_note» в боевом глоссарии отсутствует: у него «i» быть не должно
+    return FIXTURES[lang]
 
 
 NOZZLE_FIELDS = [
@@ -105,7 +92,7 @@ class LabMock(SiteMock):
         q = dict(p.split("=", 1) for p in req.url.split("?", 1)[1].split("&")) if "?" in req.url else {}
         if path == "/params/glossary":
             lang = q.get("lang", "ru")
-            etag = f'"glossary-{SOURCE["version"]}-{lang}"'
+            etag = f'"glossary-{FIXTURES[lang]["version"]}-{lang}"'
             sent = req.headers.get("if-none-match")
             status = 304 if sent == etag else 200
             self.glossary_calls.append((lang, sent, status))
@@ -236,10 +223,27 @@ def run(p, theme, width):
     expect(card(page)).to_contain_text("По умолчанию")
     inside_viewport(page)
     page.wait_for_timeout(250)
-    page.screenshot(path=str(OUT / f"params_{tag}.png"))
+    page.screenshot(path=str(OUT / f"params_{tag}_ratio.png"))
     page.keyboard.press("Escape")
     expect(card(page)).to_have_count(0)
     expect(dialog).to_be_visible()
+
+    # Вложенные параметры: «Каналы охлаждения» раскрыты, с названиями и «i», без сырого ключа и «Объект»
+    expect(dialog.get_by_text("Каналы охлаждения")).to_be_visible()
+    assert dialog.get_by_text("cooling_channels").count() == 0 and dialog.get_by_text("Объект", exact=True).count() == 0
+    cbtn = dialog.get_by_role("button", name="Что означает «Количество каналов»")
+    expect(dialog.get_by_text("Ширина канала (мм)")).to_be_visible()
+    cbtn.scroll_into_view_if_needed()
+    if mobile:
+        cbtn.tap()
+    else:
+        cbtn.click()
+    expect(card(page)).to_contain_text("Число каналов охлаждения по окружности стенки")
+    inside_viewport(page)
+    page.wait_for_timeout(250)
+    page.screenshot(path=str(OUT / f"params_{tag}.png"))
+    page.keyboard.press("Escape")
+    expect(card(page)).to_have_count(0)
 
     if width == 1440 and theme == "light":
         # Клавиатура: Enter на «i» открывает карточку и переводит фокус в неё
@@ -256,7 +260,7 @@ def run(p, theme, width):
         mock.glossary_calls.clear()
         page.reload()
         expect(chat_info(page, "Выходной диаметр")).to_be_visible(timeout=15000)
-        assert mock.glossary_calls and mock.glossary_calls[0][1] == f'"glossary-{SOURCE["version"]}-ru"' and mock.glossary_calls[0][2] == 304, mock.glossary_calls
+        assert mock.glossary_calls and mock.glossary_calls[0][1] == f'"glossary-{FIXTURES["ru"]["version"]}-ru"' and mock.glossary_calls[0][2] == 304, mock.glossary_calls
 
         # Смена языка: глоссарий перезапрашивается на новом языке, карточка на английском
         mock.glossary_calls.clear()
