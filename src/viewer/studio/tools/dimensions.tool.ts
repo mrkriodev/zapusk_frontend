@@ -7,5 +7,7 @@ export default {
   label: "Размеры и допуски",
   icon: DraftingCompass,
   order: 60,
+  // Нужен разговор пользователя (API техпаспорта); в админке (StudioPreview без conversationId) вкладки нет
+  available: (model) => Boolean(model.conversationId),
   load: () => import("../../../studio/dimensions/DimensionsPanel"),
 } satisfies StudioTool;
