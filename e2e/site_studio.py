@@ -10,6 +10,7 @@
 Функции open_viewer / shot переиспользуют сценарии отдельных инструментов (T119–T121).
 """
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -54,6 +55,80 @@ def shot(page, name):
     page.screenshot(path=str(OUT / f"{name}.png"))
 
 
+def canvas_point(dialog, fx, fy):
+    """Точка холста: смещение от центра в долях высоты холста (модель отцентрована и вписана по высоте)"""
+    box = dialog.locator("canvas").bounding_box()
+    h = box["height"]
+    return box["x"] + box["width"] / 2 + fx * h, box["y"] + h / 2 + fy * h
+
+
+def click_model(page, dialog, fx, fy):
+    x, y = canvas_point(dialog, fx, fy)
+    page.mouse.move(x, y)
+    page.wait_for_timeout(120)
+    page.mouse.click(x, y)
+    page.wait_for_timeout(120)
+
+
+def number(text):
+    m = re.search(r"-?\d[\d\s\u00a0\u202f]*(?:[.,]\d+)?", text)
+    return float(re.sub(r"[\s\u00a0\u202f]", "", m.group(0)).replace(",", "."))
+
+
+def measure_scenario(page, dialog, viewport, theme):
+    """T119: расстояние, угол, радиус; перетаскивание не ставит точку; удаление"""
+    dialog.locator("[data-studio-tool='measure']").click()
+    panel = dialog.locator("[data-studio-panel='measure']")
+    expect(panel.locator("[data-measure-hint]")).to_contain_text("Точка 1 из 2")
+    results = panel.locator("[data-measure-result]")
+    # Перетаскивание (вращение) точку не ставит
+    x, y = canvas_point(dialog, 0, 0.15)
+    page.mouse.move(x, y); page.mouse.down(); page.mouse.move(x + 60, y + 10, steps=5); page.mouse.up()
+    expect(panel.locator("[data-measure-hint]")).to_contain_text("Точка 1 из 2")
+    page.get_by_role("button", name="Исходный вид").click()
+    page.wait_for_timeout(300)
+    # Расстояние по вертикали цилиндрической части
+    click_model(page, dialog, 0, 0.08)
+    expect(panel.locator("[data-measure-hint]")).to_contain_text("Точка 2 из 2")
+    click_model(page, dialog, 0, 0.28)
+    expect(results).to_have_count(1)
+    dist = number(results.nth(0).locator("[data-measure-value]").inner_text())
+    assert 10 < dist < 120, dist
+    expect(results.nth(0)).to_contain_text("ΔZ")
+    # Радиус по трём точкам на цилиндре (без привязки): ожидаем R ≈ 27 мм у цилиндра Ø≈54
+    panel.get_by_label("Привязка к вершинам и рёбрам").uncheck()
+    panel.locator("[data-measure-mode='radius']").click()
+    for fx in (-0.08, 0, 0.08):
+        click_model(page, dialog, fx, 0.2)
+    expect(results).to_have_count(2)
+    r = number(results.nth(1).locator("[data-measure-value]").inner_text())
+    assert 18 < r < 40, r
+    # Угол с привязкой
+    panel.get_by_label("Привязка к вершинам и рёбрам").check()
+    panel.locator("[data-measure-mode='angle']").click()
+    for fx, fy in ((-0.08, 0.12), (0, 0.24), (0.08, 0.12)):
+        click_model(page, dialog, fx, fy)
+    expect(results).to_have_count(3)
+    a = number(results.nth(2).locator("[data-measure-value]").inner_text())
+    assert 0 < a < 180, a
+    expect(dialog.locator("[data-measure-label]")).to_have_count(3)
+    page.mouse.move(*canvas_point(dialog, 0.3, 0.45))
+    page.wait_for_timeout(300)
+    shot(page, f"measure-{viewport}-{theme}")
+    # Удаление одного и всех
+    panel.get_by_role("button", name="Удалить измерение 3").click()
+    expect(results).to_have_count(2)
+    panel.get_by_role("button", name="Удалить все измерения").click()
+    expect(results).to_have_count(0)
+    expect(dialog.locator("[data-measure-label]")).to_have_count(0)
+    print("  measure: distance", dist, "radius", r, "angle", a)
+    page.keyboard.press("Escape")
+    expect(panel).to_have_count(0)
+
+
+SCENARIOS = {"measure": measure_scenario}
+
+
 def main():
     with sync_playwright() as p:
         browser = p.chromium.launch(args=ARGS)
@@ -79,6 +154,9 @@ def main():
                     expect(dialog.locator("[data-studio-panel]")).to_have_count(0)
                     expect(dialog).to_be_visible()
                 shot(page, f"viewer-{viewport}-{theme}")
+                for tool_id, scenario in SCENARIOS.items():
+                    if dialog.locator(f"[data-studio-tool='{tool_id}']").count():
+                        scenario(page, dialog, viewport, theme)
                 page.keyboard.press("Escape")
                 expect(page.get_by_role("dialog")).to_have_count(0)
                 assert not errors, errors
