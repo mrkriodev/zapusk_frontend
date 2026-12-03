@@ -13,6 +13,36 @@ export interface DraftSummaryItem {
   value: string | number | boolean;
   unit?: string | null;
 }
+/** Уровень строки карточки «Как я понял» (T80): atypical — вне типичного (жёлтый), invalid — вне допустимого (красный, запуск заблокирован). */
+export type ConfirmLevel = 'ok' | 'atypical' | 'invalid';
+export interface ConfirmCardField {
+  key: string;
+  label: string;
+  value: string | number | boolean | null;
+  unit: string | null;
+  si_value: number | null;
+  si_unit: string | null;
+  display: string | null;
+  /** Что написал пользователь («60 бар», «5 кН»); null — значение не из текста. */
+  source_text: string | null;
+  origin: 'user' | 'user_message' | 'default' | 'previous' | null;
+  level: ConfirmLevel;
+  message: string | null;
+  glossary_key: string | null;
+}
+/** Карточка «Как я понял» перед запуском расчёта сборки (draft.confirm_card; для отдельных деталей null). */
+export interface ConfirmCard {
+  title: string;
+  revision: number;
+  status: ConfirmLevel;
+  blocking: boolean;
+  fields: ConfirmCardField[];
+  awaiting_confirmation: boolean;
+  skip_allowed: boolean;
+  skip_requested: boolean;
+  will_skip: boolean;
+  message: string | null;
+}
 export interface DialogDraft {
   params: JsonObject;
   revision: number;
@@ -23,6 +53,7 @@ export interface DialogDraft {
   base_version?: number | null;
   product_id?: string;
   ready_to_generate?: boolean;
+  confirm_card?: ConfirmCard | null;
 }
 export interface DialogGeneration {
   active_job_id?: string | null;
@@ -56,4 +87,7 @@ export interface DialogChatArgs {
   conversationId: string;
   request: Readonly<DialogChatRequest>;
   retryOnce?: boolean;
+}
+export interface UserSettings {
+  skip_confirm_card: boolean;
 }

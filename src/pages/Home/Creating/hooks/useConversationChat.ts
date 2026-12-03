@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useDispatch } from 'react-redux';
 import { skipToken } from '@reduxjs/toolkit/query';
 import type { FetchBaseQueryError } from '@reduxjs/toolkit/query';
 import {
-  canRetryChat, useChatMutation, useGetConservationByIdQuery, useLazyGetConservationByIdQuery,
+  canRetryChat, conversationApi, useChatMutation, useGetConservationByIdQuery, useLazyGetConservationByIdQuery,
 } from '../../../../api/repository/ConversationsApi';
 import type { DialogChatOut, DialogChatRequest, DialogDraft, KnowledgeSource } from '../../../../types/apiTypes/DialogTypes';
 import type { Message } from '../../../../types/apiTypes/MessageTypes';
+import type { AppDispatch } from '../../../../store/store';
 import { createUUID } from '../../../../utils/uuid';
 import { t } from "../../../../i18n/i18n";
 
@@ -42,6 +44,7 @@ function staleDraft(error: unknown): DialogDraft | null {
 }
 
 export function useConversationChat(conversationId: string | null, onCadJob: (id: string, conversationId: string) => void) {
+  const dispatch = useDispatch<AppDispatch>();
   const [sendChat] = useChatMutation();
   const [getConversation] = useLazyGetConservationByIdQuery();
   const [pending, setPending] = useState<Turn | null>(null);
@@ -121,7 +124,8 @@ export function useConversationChat(conversationId: string | null, onCadJob: (id
         setKnowledge((values) => ({ ...values, [response.assistant_message.id]: { status: response.knowledge_status, sources: response.sources ?? [] } }));
       }
       setPrompt((current) => current?.conversationId === turn.conversationId ? null : current);
-      if (response.action === 'draft_updated' && response.draft.ready_to_generate && currentVisit) {
+      // Для сборки подтверждение — карточка «Как я понял» в ленте (draft.confirm_card), отдельное окно не нужно
+      if (response.action === 'draft_updated' && response.draft.ready_to_generate && !response.draft.confirm_card && currentVisit) {
         setPrompt({ conversationId: turn.conversationId, draft: structuredClone(response.draft) });
       }
       if (turn.confirmation && turn.request.expected_draft_revision != null
@@ -143,12 +147,17 @@ export function useConversationChat(conversationId: string | null, onCadJob: (id
       const currentVisit = visit.current.conversationId === turn.conversationId && visit.current.token === turn.visit;
       if (draft) {
         const message = t('Параметры изменились. Проверьте актуальную сводку и подтвердите её заново.');
-        if (currentVisit) setPrompt({ conversationId: turn.conversationId, draft: structuredClone(draft), notice: message });
+        // В теле 409 свежий черновик: обновляем dialog_state, чтобы карточка «Как я понял» показала новую ревизию
+        dispatch(conversationApi.util.updateQueryData('getConservationById', turn.conversationId, (data) => {
+          if (data.dialog_state) data.dialog_state.draft = draft;
+        }));
+        if (draft.confirm_card) setNotices((values) => ({ ...values, [turn.conversationId]: message }));
+        else if (currentVisit) setPrompt({ conversationId: turn.conversationId, draft: structuredClone(draft), notice: message });
         else setNotices((values) => ({ ...values, [turn.conversationId]: message }));
       } else {
         const retryable = error && typeof error === 'object' && 'status' in error && canRetryChat(error as FetchBaseQueryError);
         setFailures((items) => [...items.filter((item) => item.turn.request.request_id !== turn.request.request_id), { turn, message: errorMessage(error), retryable: Boolean(retryable) }]);
-        if (turn.confirmation && currentVisit) {
+        if (turn.confirmation && currentVisit && !confirmationSnapshots.current[turn.request.request_id]?.confirm_card) {
           setPrompt((current) => current ?? {
             conversationId: turn.conversationId,
             draft: confirmationSnapshots.current[turn.request.request_id],
@@ -176,15 +185,17 @@ export function useConversationChat(conversationId: string | null, onCadJob: (id
   const confirm = (fallback?: DialogDraft) => {
     const current = prompt?.conversationId === conversationId ? prompt
       : fallback && conversationId ? { conversationId, draft: fallback, requestId: undefined } : null;
-    if (!current || !current.draft.ready_to_generate || lock.current) return;
+    // Карточка «Как я понял» (сборка): запуск разрешён, если она не блокирует; ревизия — confirm_card.revision
+    const card = current?.draft.confirm_card;
+    if (!current || (card ? card.blocking : !current.draft.ready_to_generate) || lock.current) return;
     const previous = failures.find((item) => item.turn.request.request_id === current.requestId);
     if (previous) {
       if (previous.retryable) void perform(previous.turn, false);
       return;
     }
-    const request = Object.freeze({ request_id: createUUID(), text: 'Сгенерируй модель', expected_draft_revision: current.draft.revision });
+    const request = Object.freeze({ request_id: createUUID(), text: 'Сгенерируй модель', expected_draft_revision: card?.revision ?? current.draft.revision });
     confirmationSnapshots.current[request.request_id] = structuredClone(current.draft);
-    approvedByRevision.current[`${current.conversationId}:${current.draft.revision}`] = structuredClone(current.draft);
+    approvedByRevision.current[`${current.conversationId}:${request.expected_draft_revision}`] = structuredClone(current.draft);
     void perform({ conversationId: current.conversationId, request, confirmation: true, visit: visit.current.token, createdAt: new Date().toISOString() }, true);
   };
   const retry = (id: string) => {
