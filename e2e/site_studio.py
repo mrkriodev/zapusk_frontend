@@ -212,7 +212,80 @@ def props_scenario(page, dialog, viewport, theme):
     page.keyboard.press("Escape")
 
 
-SCENARIOS = {"measure": measure_scenario, "section": section_scenario, "props": props_scenario}
+def boxes_overlap(a, b, gap=0):
+    return a["x"] < b["x"] + b["width"] + gap and a["x"] + a["width"] + gap > b["x"] and \
+        a["y"] < b["y"] + b["height"] + gap and a["y"] + a["height"] + gap > b["y"]
+
+
+def fixes_scenario(page, dialog, viewport, theme):
+    """Замечания живой проверки: вкладки помещаются; подписи близких измерений не налезают;
+    измерения переживают изменение размера окна и закрываются вместе с окном"""
+    d = dialog.bounding_box()
+    tabs = dialog.get_by_role("tab")
+    for i in range(tabs.count()):
+        b = tabs.nth(i).bounding_box()
+        assert b["x"] >= d["x"] - 0.5 and b["x"] + b["width"] <= d["x"] + d["width"] + 0.5, (i, b, d)
+        assert tabs.nth(i).get_attribute("title"), i
+    dialog.locator("[data-studio-tool='measure']").click()
+    panel = dialog.locator("[data-studio-panel='measure']")
+    results = panel.locator("[data-measure-result]")
+    # Режим, выбранный в прошлый раз, сохраняется, пока окно открыто
+    expect(panel.locator("[data-measure-mode='angle']")).to_have_attribute("aria-checked", "true")
+    panel.locator("[data-measure-mode='distance']").click()
+    page.get_by_role("button", name="Исходный вид").click()
+    page.wait_for_timeout(300)
+    # Четыре близких расстояния — подписи стоят почти в одной точке
+    for k in range(4):
+        click_model(page, dialog, -0.02 + 0.01 * k, 0.1)
+        click_model(page, dialog, 0.02 + 0.01 * k, 0.16)
+    expect(results).to_have_count(4)
+    labels = dialog.locator("[data-measure-label]")
+    expect(labels).to_have_count(4)
+    page.wait_for_timeout(300)
+    rects = [labels.nth(i).bounding_box() for i in range(4)]
+    bad = [(i, j) for i in range(4) for j in range(i + 1, 4) if boxes_overlap(rects[i], rects[j])]
+    assert not bad, (bad, rects)
+    # К сдвинутым подписям тянутся выноски
+    moved = dialog.locator("[data-measure-label][data-label-moved]").count()
+    assert moved >= 1, moved
+    expect(dialog.locator("[data-studio-leaders]")).to_have_count(1)
+    assert int(dialog.locator("[data-studio-leaders]").get_attribute("data-leaders")) >= 1
+    # Панель прокручивается до конца над футером: последняя строка видна целиком
+    scroll = dialog.locator("[data-studio-panel-scroll]")
+    scroll.evaluate("el => { el.scrollTop = el.scrollHeight; }")
+    page.wait_for_timeout(200)
+    sb = scroll.bounding_box()
+    last = scroll.evaluate("el => { const r = el.firstElementChild.getBoundingClientRect(); return r.bottom; }")
+    assert last <= sb["y"] + sb["height"] + 0.5, (last, sb)
+    expect(scroll).to_have_attribute("data-more", "no")
+    shot(page, f"fixes-panel-end-{viewport}-{theme}")
+    scroll.evaluate("el => { el.scrollTop = 0; }")
+    page.wait_for_timeout(200)
+    shot(page, f"fixes-labels-{viewport}-{theme}")
+    if viewport == "desktop" and theme == "light":
+        # Изменение размера окна, в том числе через границу телефонной раскладки
+        for w, h in ((1200, 800), (900, 800), (390, 844), (1440, 900)):
+            page.set_viewport_size({"width": w, "height": h})
+            page.wait_for_timeout(500)
+            expect(dialog.locator("[data-studio-panel='measure']")).to_be_visible()
+            expect(dialog.locator("[data-studio-panel='measure'] [data-measure-result]")).to_have_count(4)
+            expect(dialog.locator("[data-measure-label]")).to_have_count(4)
+        # Явное закрытие окна сбрасывает инструменты
+        dialog.get_by_role("button", name="Закрыть").first.click()
+        expect(page.get_by_role("dialog")).to_have_count(0)
+        dialog = open_viewer(page)
+        expect(dialog.locator("[data-studio-panel]")).to_have_count(0)
+        dialog.locator("[data-studio-tool='measure']").click()
+        expect(dialog.locator("[data-studio-panel='measure'] [data-measure-result]")).to_have_count(0)
+        print("  fixes: resize keeps 4 measurements, close resets")
+    else:
+        panel.get_by_role("button", name="Удалить все измерения").click()
+    page.keyboard.press("Escape")
+    expect(dialog.locator("[data-studio-panel]")).to_have_count(0)
+    print("  fixes: tabs fit, labels apart", viewport, theme)
+
+
+SCENARIOS = {"measure": measure_scenario, "section": section_scenario, "props": props_scenario, "fixes": fixes_scenario}
 
 
 def extra_checks(browser):
@@ -284,7 +357,8 @@ def main():
                     expect(dialog).to_be_visible()
                 shot(page, f"viewer-{viewport}-{theme}")
                 for tool_id, scenario in SCENARIOS.items():
-                    if dialog.locator(f"[data-studio-tool='{tool_id}']").count():
+                    needs = "measure" if tool_id == "fixes" else tool_id
+                    if dialog.locator(f"[data-studio-tool='{needs}']").count():
                         scenario(page, dialog, viewport, theme)
                 page.keyboard.press("Escape")
                 expect(page.get_by_role("dialog")).to_have_count(0)

@@ -112,6 +112,14 @@ def full_check(page):
     page.mouse.move(box["x"] + box["width"] / 2 + 2, box["y"] + box["height"] / 2 + 2)
     expect(panel.get_by_test_id("fields-probe")).to_contain_text("MPa", timeout=5000)
     expect(dialog.get_by_test_id("fields-probe-tip")).to_be_visible()
+    # Подсказка ставится общим разнесением подписей: у курсора (над ним, а если там легенда — рядом), не на легенде
+    page.wait_for_timeout(200)
+    tip = dialog.get_by_test_id("fields-probe-tip").bounding_box()
+    leg = dialog.get_by_test_id("field-legend").bounding_box()
+    cx, cy = box["x"] + box["width"] / 2 + 2, box["y"] + box["height"] / 2 + 2
+    assert abs(tip["x"] + tip["width"] / 2 - cx) < 120 and abs(tip["y"] + tip["height"] / 2 - cy) < 120, (tip, cx, cy)
+    assert not (tip["x"] < leg["x"] + leg["width"] and tip["x"] + tip["width"] > leg["x"]
+                and tip["y"] < leg["y"] + leg["height"] and tip["y"] + tip["height"] > leg["y"]), (tip, leg)
     return dialog, panel, plain
 
 
