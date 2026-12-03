@@ -114,6 +114,19 @@ def upload_check(page, dialog, panel):
     expect(panel.get_by_test_id("fields-error")).to_contain_text("для vertex нужно")
     file_input.set_input_files(files=[{"name": "broken.json", "mimeType": "application/json", "buffer": b"{oops"}])
     expect(panel.get_by_test_id("fields-error")).to_contain_text("корректным JSON")
+    # Только поля по точкам: mesh.triangles не указан, общие points на верхнем уровне (как отдаёт T103)
+    sample = json.loads(SAMPLE.read_text(encoding="utf-8"))
+    pts = sample["fields"][0]
+    shared = {"format": "zapusk.fields/1", "mesh": {"conversation_id": "c-chamber", "version": 3},
+              "source": {"kind": "fem", "solver": "CalculiX 2.21", "run_id": "fem-1"}, "points": pts["points"],
+              "points_count": len(pts["values"]),
+              "fields": [{"id": "p", "name": "Давление на стенку", "quantity": "pressure", "unit": "MPa", "location": "points", "values": pts["values"]},
+                         {"id": "p2", "name": "Давление ×2", "quantity": "pressure", "unit": "MPa", "location": "points", "values": [v * 2 for v in pts["values"]]}]}
+    file_input.set_input_files(files=[{"name": "fem.json", "mimeType": "application/json", "buffer": json.dumps(shared).encode()}])
+    expect(panel.get_by_test_id("fields-error")).to_have_count(0)
+    expect(panel.get_by_test_id("fields-source")).to_contain_text("Расчёт МКЭ · CalculiX 2.21")
+    panel.locator("#fields-field").select_option("p2")
+    expect(dialog.get_by_test_id("field-legend")).to_contain_text("Давление ×2")
     file_input.set_input_files(str(SAMPLE))
     expect(panel.get_by_test_id("fields-error")).to_have_count(0)
     expect(panel.get_by_test_id("fields-source")).to_contain_text("Импорт из файла")

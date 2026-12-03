@@ -40,7 +40,7 @@ export type ResultField = {
 
 export type FieldSet = {
   format: "zapusk.fields/1";
-  mesh: { conversation_id?: string; version?: number; triangles: number };
+  mesh: { conversation_id?: string; version?: number; triangles: number }; // triangles = 0 — неизвестно (только поля по точкам)
   source: FieldSource;
   fields: ResultField[];
 };
@@ -92,8 +92,14 @@ export function parseFieldSet(json: unknown, triangles: number): FieldSet {
   const o = json as Record<string, unknown>;
   if (o.format !== "zapusk.fields/1") throw new FieldFormatError("Поле format должно быть «zapusk.fields/1»");
   const mesh = (o.mesh ?? {}) as Record<string, unknown>;
-  const meshTriangles = Number(mesh.triangles);
-  if (!Number.isInteger(meshTriangles) || meshTriangles <= 0) throw new FieldFormatError("mesh.triangles: нужно целое число треугольников");
+  const rawList = Array.isArray(o.fields) ? (o.fields as Record<string, unknown>[]) : [];
+  const onlyPoints = rawList.length > 0 && rawList.every((f) => f?.location === "points");
+  // Для полей только по точкам число треугольников STL не нужно: mesh.triangles можно не указывать или указать 0
+  const meshTriangles = mesh.triangles === undefined || mesh.triangles === null ? 0 : Number(mesh.triangles);
+  if (!Number.isInteger(meshTriangles) || meshTriangles < 0 || (meshTriangles === 0 && !onlyPoints))
+    throw new FieldFormatError("mesh.triangles: нужно целое число треугольников");
+  // Общие точки для всех полей location = "points" (поле может задать свои)
+  const sharedPoints = o.points === undefined ? undefined : decodeFloats(o.points, "points");
   const src = (o.source ?? {}) as Record<string, unknown>;
   const kind = src.kind as FieldSourceKind;
   if (!SOURCES.includes(kind)) throw new FieldFormatError("source.kind: fem, test или import");
@@ -115,7 +121,7 @@ export function parseFieldSet(json: unknown, triangles: number): FieldSet {
     if (location === "triangle" && values.length !== triangles)
       throw new FieldFormatError("{at}: для triangle нужно {n} значений, в файле {got}", { at, n: triangles, got: values.length });
     if (location === "points") {
-      points = decodeFloats(f.points, `${at}.points`);
+      points = f.points === undefined && sharedPoints ? sharedPoints : decodeFloats(f.points, `${at}.points`);
       if (points.length !== values.length * 3) throw new FieldFormatError("{at}.points: нужно {n} координат (x, y, z на каждую точку)", { at, n: values.length * 3 });
     }
     const limit = f.limit === undefined || f.limit === null ? undefined : Number(f.limit);
