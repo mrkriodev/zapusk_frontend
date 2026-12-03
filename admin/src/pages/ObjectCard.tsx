@@ -19,7 +19,7 @@ function Messages({ items, onVersion }: { items: ConversationDetail["messages"];
         const user = m.role === "user";
         return (
           <li key={m.id} className={`flex gap-2.5 ${user ? "flex-row-reverse" : ""}`}>
-            <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${user ? "bg-panel-3 text-ink-2" : "bg-accent-soft text-accent"}`} title={user ? "Пользователь" : m.role === "assistant" ? "Ассистент" : m.role}>
+            <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${user ? "bg-panel-3 text-ink-2" : "bg-accent-soft text-accent-text"}`} title={user ? "Пользователь" : m.role === "assistant" ? "Ассистент" : m.role}>
               {user ? <User className="h-3.5 w-3.5" /> : <Bot className="h-3.5 w-3.5" />}
             </span>
             <div className={`min-w-0 max-w-[85%] rounded-2xl px-3.5 py-2.5 ${user ? "bg-panel-2" : "border border-line bg-card"}`}>
@@ -27,7 +27,7 @@ function Messages({ items, onVersion }: { items: ConversationDetail["messages"];
               <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-muted">
                 <span className="tabular">{fmtDateTime(m.created_at)}</span>
                 {m.cad_version !== null && m.cad_version !== undefined && (
-                  <button type="button" onClick={() => onVersion(m.cad_version as number)} className="rounded-full bg-accent-soft px-2 py-px font-medium text-accent hover:underline">
+                  <button type="button" onClick={() => onVersion(m.cad_version as number)} className="rounded-full bg-accent-soft px-2 py-px font-medium text-accent-text hover:underline">
                     CAD v{m.cad_version}
                   </button>
                 )}
@@ -112,7 +112,7 @@ export default function ObjectCard() {
             <span>
               Владелец:{" "}
               {c.owner_email ? (
-                <Link to={`/users/${c.owner}`} className="text-accent hover:underline">
+                <Link to={`/users/${c.owner}`} className="text-accent-text hover:underline">
                   {c.owner_email}
                 </Link>
               ) : (

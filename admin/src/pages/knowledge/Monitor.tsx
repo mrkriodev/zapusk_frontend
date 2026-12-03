@@ -171,7 +171,7 @@ export default function Monitor() {
                 <ul className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                   {(Object.keys(SOURCE_STATUS) as KSourceStatus[]).map((k) => (
                     <li key={k} className="flex items-baseline justify-between gap-2">
-                      <Link to={`/knowledge/sources?status=${k}`} className="min-w-0 break-words text-ink-2 hover:text-accent">
+                      <Link to={`/knowledge/sources?status=${k}`} className="min-w-0 break-words text-ink-2 hover:text-accent-text">
                         {SOURCE_STATUS[k][0]}
                       </Link>
                       <span className="tabular font-medium text-ink">{fmtNum(data.sources_by_status?.[k] ?? 0)}</span>
@@ -179,7 +179,7 @@ export default function Monitor() {
                   ))}
                 </ul>
               </Card>
-              <Card title="Последняя оценка" actions={<Link to="/knowledge/quality" className="text-sm font-medium text-accent hover:underline">Все прогоны</Link>}>
+              <Card title="Последняя оценка" actions={<Link to="/knowledge/quality" className="text-sm font-medium text-accent-text hover:underline">Все прогоны</Link>}>
                 {data.last_eval ? (
                   <div>
                     <div className="grid grid-cols-2 gap-3">

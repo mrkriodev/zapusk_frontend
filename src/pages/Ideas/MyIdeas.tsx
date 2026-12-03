@@ -9,9 +9,9 @@ import { IDEA_SECTIONS, IDEA_TYPES, clearIdeasHighlight, getIdeasHighlight, idea
 import type { Idea, IdeaStatus } from "../../types/apiTypes/IdeaTypes";
 
 const STATUS: Record<IdeaStatus, { label: string; tone: string }> = {
-  submitted: { label: "Отправлена", tone: "bg-accent-soft text-accent" },
+  submitted: { label: "Отправлена", tone: "bg-accent-soft text-accent-text" },
   in_review: { label: "На рассмотрении", tone: "bg-warning-soft text-warning" },
-  planned: { label: "Принята в план", tone: "bg-accent-soft text-accent" },
+  planned: { label: "Принята в план", tone: "bg-accent-soft text-accent-text" },
   done: { label: "Реализована", tone: "bg-success-soft text-success" },
   rejected: { label: "Отклонена", tone: "bg-danger-soft text-danger" },
   merged: { label: "Объединена", tone: "bg-panel-2 text-ink-2" },
@@ -48,7 +48,7 @@ function IdeaAnswer({ idea }: { idea: Idea }) {
           )}
           {idea.status === "done" && link && (
             <p className={text ? "mt-2 border-t border-line/70 pt-2" : ""}>
-              <a href={link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 break-all font-medium text-accent hover:underline">
+              <a href={link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 break-all font-medium text-accent-text hover:underline">
                 <ExternalLink className="h-4 w-4 shrink-0" strokeWidth={1.8} />
                 {t("Где посмотреть")}
               </a>
@@ -154,7 +154,7 @@ export default function MyIdeas() {
                     </p>
                     <span className="flex shrink-0 flex-wrap items-center gap-1.5">
                     {highlight.has(idea.id) && (
-                      <span className="rounded-full bg-danger px-2 py-0.5 text-xs font-medium text-white">{highlight.get(idea.id) === "reply" ? t("Новый ответ") : t("Новый статус")}</span>
+                      <span className="rounded-full bg-danger-strong px-2 py-0.5 text-xs font-medium text-white">{highlight.get(idea.id) === "reply" ? t("Новый ответ") : t("Новый статус")}</span>
                     )}
                     <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS[idea.status]?.tone ?? "bg-panel-2 text-ink-2"}`}>
                       {STATUS[idea.status] ? t(STATUS[idea.status].label) : idea.status}

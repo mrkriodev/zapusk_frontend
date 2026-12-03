@@ -18,7 +18,7 @@ export const CLASS_NAME: Record<TechClass, string> = {
 
 export const ORG_STATUS: Record<OrgStatus, { label: string; tone: string }> = {
   draft: { label: "Черновик", tone: "bg-panel-2 text-ink-2" },
-  submitted: { label: "На проверке", tone: "bg-accent-soft text-accent" },
+  submitted: { label: "На проверке", tone: "bg-accent-soft text-accent-text" },
   changes_requested: { label: "Нужны исправления", tone: "bg-warning-soft text-warning" },
   approved: { label: "Проверена", tone: "bg-success-soft text-success" },
   rejected: { label: "Отклонена", tone: "bg-danger-soft text-danger" },

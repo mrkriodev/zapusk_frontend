@@ -50,7 +50,7 @@ export function StatusBanner({ data }: { data: InfraOverview }) {
             <li key={a.id}>
               <span
                 title={`${a.message ? `${a.message} · ` : ""}с ${fmtDateTime(a.since)}`}
-                className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${a.severity === "critical" ? "bg-danger text-white" : "bg-card text-warning ring-1 ring-warning/30"}`}
+                className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${a.severity === "critical" ? "bg-danger-strong text-white" : "bg-card text-warning ring-1 ring-warning/30"}`}
               >
                 <span className="min-w-0 break-words">{a.title}</span>
               </span>
@@ -223,7 +223,7 @@ export function ServicesTable({ items, range, tick, expandable = false }: { item
                 <tr data-service={s.id} data-state={s.state} className={s.state === "down" ? "bg-danger-soft/50" : undefined}>
                   <td className={td}>
                     {expandable ? (
-                      <button type="button" aria-expanded={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)} className="flex items-start gap-1.5 text-left hover:text-accent">
+                      <button type="button" aria-expanded={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)} className="flex items-start gap-1.5 text-left hover:text-accent-text">
                         {open === s.id ? <ChevronDown className="mt-0.5 h-4 w-4 shrink-0 text-muted" /> : <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-muted" />}
                         <ServiceName s={s} />
                       </button>
@@ -279,7 +279,7 @@ export function ServicesTable({ items, range, tick, expandable = false }: { item
               <dd className="min-w-0 break-all text-right font-mono text-ink-2">{s.version ?? "—"}</dd>
             </dl>
             {expandable && (
-              <button type="button" aria-expanded={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)} className="mt-2 text-xs font-medium text-accent">
+              <button type="button" aria-expanded={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)} className="mt-2 text-xs font-medium text-accent-text">
                 {open === s.id ? "Скрыть графики" : "Графики CPU и памяти"}
               </button>
             )}

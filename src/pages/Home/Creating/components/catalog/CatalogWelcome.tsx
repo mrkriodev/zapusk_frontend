@@ -4,7 +4,7 @@ import { t } from "../../../../../i18n/i18n";
 function FieldList({ fields }: { fields: CapabilityField[] }) {
   return <ul className="mt-2 space-y-2 text-sm">{fields.map((field) => <li key={field.key}>
     <span className="text-ink">{field.label}{field.unit ? ` (${field.unit})` : ''}</span>
-    {field.required && <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent">{t("Обязательно")}</span>}
+    {field.required && <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent-text">{t("Обязательно")}</span>}
     {field.options?.length ? <p className="mt-0.5 text-xs text-muted">{field.options.join(', ')}</p> : null}
     {(field.minimum != null || field.maximum != null) && <p className="text-xs text-muted">{field.minimum != null ? t('От {value}', { value: field.minimum }) : ''}{field.minimum != null && field.maximum != null ? ' · ' : ''}{field.maximum != null ? t('До {value}', { value: field.maximum }) : ''}{field.unit ? ` ${field.unit}` : ''}</p>}
   </li>)}</ul>;

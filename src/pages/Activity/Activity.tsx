@@ -21,7 +21,7 @@ const PAGE = 30;
 
 const ICON: Record<ActivityKind, LucideIcon> = { objects: Box, listings: Store, purchases: ShoppingBag, ideas: Lightbulb, factory: Factory };
 const TONE: Record<ActivityTone, string> = {
-  accent: "bg-accent-soft text-accent",
+  accent: "bg-accent-soft text-accent-text",
   success: "bg-success-soft text-success",
   warning: "bg-warning-soft text-warning",
   danger: "bg-danger-soft text-danger",
@@ -180,7 +180,7 @@ export default function Activity() {
                       {failed.length > 0 && partialCad ? " " : null}
                       {partialCad && !cad.isError ? t("Версии части моделей не загрузились.") : null}
                     </p>
-                    <button type="button" onClick={() => { failed.forEach((s) => s.q.refetch()); if (partialCad) cad.refetch(); }} className="mt-2 font-medium text-accent hover:underline">{t("Повторить")}</button>
+                    <button type="button" onClick={() => { failed.forEach((s) => s.q.refetch()); if (partialCad) cad.refetch(); }} className="mt-2 font-medium text-accent-text hover:underline">{t("Повторить")}</button>
                   </div>
                 </div>
               )}

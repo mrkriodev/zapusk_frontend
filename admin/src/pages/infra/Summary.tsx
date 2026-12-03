@@ -81,7 +81,7 @@ export default function InfraSummary() {
           )}
 
           {full && (
-            <Card title="Серверы" actions={<Link to="/infra/servers" className="text-sm font-medium text-accent hover:underline">Подробнее</Link>}>
+            <Card title="Серверы" actions={<Link to="/infra/servers" className="text-sm font-medium text-accent-text hover:underline">Подробнее</Link>}>
               {hosts.error && !hosts.data ? (
                 <ErrorBox error={hosts.error} onRetry={reload} />
               ) : !hosts.data ? (
@@ -99,7 +99,7 @@ export default function InfraSummary() {
           )}
 
           {full && (
-            <Card title="Сервисы" actions={<Link to="/infra/services" className="text-sm font-medium text-accent hover:underline">Подробнее</Link>} bodyClassName="">
+            <Card title="Сервисы" actions={<Link to="/infra/services" className="text-sm font-medium text-accent-text hover:underline">Подробнее</Link>} bodyClassName="">
               {services.error && !services.data ? (
                 <div className="p-4">
                   <ErrorBox error={services.error} onRetry={reload} />

@@ -288,7 +288,7 @@ function PublishForm({ initialTitle, version, conversationId, initial, draft, fi
             </li>
           ))}
         </ul>
-        {!lk("params") && <button type="button" onClick={() => setParams((ps) => [...ps, { label: "", value: "", unit: "" }])} className="mt-2 flex items-center gap-1.5 rounded-full px-2 py-1 text-sm font-medium text-accent hover:bg-accent-soft">
+        {!lk("params") && <button type="button" onClick={() => setParams((ps) => [...ps, { label: "", value: "", unit: "" }])} className="mt-2 flex items-center gap-1.5 rounded-full px-2 py-1 text-sm font-medium text-accent-text hover:bg-accent-soft">
           <Plus className="h-4 w-4" /> {t("Добавить параметр")}
         </button>}
         {locked.size > 0 && <p className="mt-3 flex items-start gap-1.5 text-xs text-muted"><Lock className="mt-px h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />{t("Поля с замком берутся из модели и меняются только вместе с ней.")}</p>}

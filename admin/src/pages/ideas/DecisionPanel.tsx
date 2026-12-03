@@ -173,7 +173,7 @@ export default function DecisionPanel({ idea, roles, templates, draft, onDone }:
                 title={allowed ? undefined : "Только суперадминистратор"}
                 onClick={() => pick(a)}
                 className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-                  action === a ? (a === "rejected" ? "bg-danger text-white" : "bg-ink text-surface") : "bg-card text-ink-2 ring-1 ring-line-strong hover:bg-panel-2"
+                  action === a ? (a === "rejected" ? "bg-danger-strong text-white" : "bg-ink text-surface") : "bg-card text-ink-2 ring-1 ring-line-strong hover:bg-panel-2"
                 }`}
               >
                 {!allowed && <Lock className="h-3.5 w-3.5" />}

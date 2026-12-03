@@ -178,7 +178,7 @@ export default function Published() {
                         <div className="flex gap-3">
                           <Thumb m={m} />
                           <div className="min-w-0">
-                            <Link to={`/moderation/${m.id}`} className="line-clamp-2 font-medium text-ink hover:text-accent">{m.title}</Link>
+                            <Link to={`/moderation/${m.id}`} className="line-clamp-2 font-medium text-ink hover:text-accent-text">{m.title}</Link>
                             <div className="mt-1 flex flex-wrap items-center gap-1">
                               {m.category && <span className="text-xs text-muted">{categoryLabel(m.category)}</span>}
                               {m.lre_label && <Badge tone="accent">ЖРД</Badge>}
@@ -201,7 +201,7 @@ export default function Published() {
                       <td className={`${td} tabular whitespace-nowrap`}>
                         <div>{fmtNum(m.views)} <span className="text-xs text-muted">просм.</span></div>
                         {m.purchase_requests > 0 ? (
-                          <Link to={`/modelplace/requests?listing=${encodeURIComponent(m.id)}`} className="text-sm text-accent hover:underline">{fmtNum(m.purchase_requests)} запр.</Link>
+                          <Link to={`/modelplace/requests?listing=${encodeURIComponent(m.id)}`} className="text-sm text-accent-text hover:underline">{fmtNum(m.purchase_requests)} запр.</Link>
                         ) : (
                           <div className="text-xs text-muted">запросов нет</div>
                         )}

@@ -13,7 +13,7 @@ const PASSWORD_MIN = 8;
 const field = "h-11 w-full rounded-xl bg-card px-3 text-[15px] text-ink ring-1 ring-line-strong outline-none placeholder:text-subtle focus:ring-2 focus:ring-accent";
 const label = "mb-1.5 block text-sm font-medium text-ink-2";
 
-const docLink = "font-medium text-accent underline-offset-2 hover:underline";
+const docLink = "font-medium text-accent-text underline-offset-2 hover:underline";
 
 /** Переведённая строка с подстановкой ссылок на документы: t("… {terms} …") + { terms: ["terms", "Пользовательского соглашения"] } */
 function withDocLinks(template: string, links: Record<string, [LegalDocSlug, string]>): ReactNode[] {
@@ -172,7 +172,7 @@ function AuthForm({ mode }: { mode: "login" | "register" }) {
       )}
       <p className="text-center text-sm text-muted">
         {mode === "login" ? t("Нет аккаунта?") : t("Уже есть аккаунт?")}{" "}
-        <button type="button" onClick={() => authStore.openDialog(mode === "login" ? "register" : "login")} className="font-medium text-accent hover:underline">
+        <button type="button" onClick={() => authStore.openDialog(mode === "login" ? "register" : "login")} className="font-medium text-accent-text hover:underline">
           {mode === "login" ? t("Зарегистрироваться") : t("Войти")}
         </button>
       </p>

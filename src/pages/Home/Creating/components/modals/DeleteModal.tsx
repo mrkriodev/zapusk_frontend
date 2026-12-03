@@ -28,7 +28,7 @@ export default function DeleteModal({chat, onCancel, onConfirm}: DeleteModalProp
               </button>
               <button
                 onClick={onConfirm}
-                className="flex-1 rounded-full bg-danger py-3 text-sm font-medium text-white transition-colors hover:bg-red-700"
+                className="flex-1 rounded-full bg-danger-strong py-3 text-sm font-medium text-white transition-colors enabled:hover:bg-danger-strong-hover enabled:active:bg-danger-strong-active"
               >
                 {t("Удалить")}
               </button>

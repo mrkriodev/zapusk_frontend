@@ -23,6 +23,14 @@
   --color-accent-strong: #0a74d6;         /* 4.69:1 */
   --color-accent-strong-hover: #0866c0;   /* 5.72:1 */
   --color-accent-strong-active: #0759a8;  /* 6.99:1 */
+  /* Текст и ссылки цвета accent. #0a74d6 дал бы 4.37:1 на panel и 4.16:1 на бейджах accent-soft,
+     поэтому на ступень темнее: surface 5.19, panel 4.85, panel-2 4.60, accent-soft 4.61, warning-soft 5.01 */
+  --color-accent-text: #0a6dc9;
+  --color-accent-text-hover: #0759a8;
+  /* Фон кнопок и бейджей danger с белым текстом */
+  --color-danger-strong: #dc2626;         /* 4.83:1 */
+  --color-danger-strong-hover: #b91c1c;   /* 6.47:1 */
+  --color-danger-strong-active: #991b1b;  /* 8.31:1 */
   --color-success: #16a34a;
   --color-warning: #b45309;
   --color-danger: #dc2626;
@@ -54,6 +62,12 @@
   --color-accent-strong: #0b6fcc;         /* 5.05:1 */
   --color-accent-strong-hover: #0a74d6;   /* 4.69:1 */
   --color-accent-strong-active: #0866c0;  /* 5.72:1 */
+  --color-accent-text: #3aa4ff;           /* 5.06:1 и выше на всех тёмных фонах */
+  --color-accent-text-hover: #5ab3ff;
+  /* danger #f87171 под белым текстом — 2.77:1; для фона кнопок свой красный, hover светлее покоя */
+  --color-danger-strong: #d32f2f;         /* 4.98:1 */
+  --color-danger-strong-hover: #dc2626;   /* 4.83:1 */
+  --color-danger-strong-active: #c62828;  /* 5.62:1 */
   --color-success: #34d399;
   --color-warning: #fbbf24;
   --color-danger: #f87171;
@@ -162,7 +176,7 @@ summary { list-style-position: outside; }
 .legal-doc h3 { font-size: 1.1em; }
 .legal-doc p > strong:only-child { display: inline-block; margin-top: 0.6em; }
 .legal-doc strong { font-weight: 600; }
-.legal-doc a { color: var(--color-accent); text-decoration: underline; text-underline-offset: 2px; }
+.legal-doc a { color: var(--color-accent-text); text-decoration: underline; text-underline-offset: 2px; }
 .legal-doc ul, .legal-doc ol { padding-left: 1.4em; }
 .legal-doc ul { list-style: disc; }
 .legal-doc ol { list-style: decimal; }

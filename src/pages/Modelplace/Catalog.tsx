@@ -42,7 +42,7 @@ function Toggle({ on, onChange, icon, label }: { on: boolean; onChange: (v: bool
       type="button"
       aria-pressed={on}
       onClick={() => onChange(!on)}
-      className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium ring-1 transition-colors ${on ? "bg-accent-soft text-accent ring-accent/40" : "bg-card text-ink-2 ring-line hover:bg-panel-2"}`}
+      className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium ring-1 transition-colors ${on ? "bg-accent-soft text-accent-text ring-accent/40" : "bg-card text-ink-2 ring-line hover:bg-panel-2"}`}
     >
       {icon}
       <span className="min-w-0 flex-1 text-left">{label}</span>
@@ -230,7 +230,7 @@ export default function Catalog() {
                   ))}
                 </SelectBox>
                 {anyQuery && (
-                  <button type="button" onClick={() => setParams(new URLSearchParams(), { replace: true })} className="rounded-full px-3 py-2 text-sm text-accent hover:bg-accent-soft">
+                  <button type="button" onClick={() => setParams(new URLSearchParams(), { replace: true })} className="rounded-full px-3 py-2 text-sm text-accent-text hover:bg-accent-soft">
                     {t("Сбросить")}
                   </button>
                 )}

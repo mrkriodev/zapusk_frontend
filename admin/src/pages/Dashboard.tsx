@@ -17,7 +17,7 @@ function IdeasStats({ data }: { data: Stats }) {
   return (
     <div>
       <h2 className="mb-2 flex items-center gap-2 text-sm font-medium text-ink-2">
-        <Link to="/ideas" className="hover:text-accent">Идеи</Link>
+        <Link to="/ideas" className="hover:text-accent-text">Идеи</Link>
       </h2>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatCard label="Открытых идей" value={fmtNum(data.ideas_open ?? 0)} sub="новые и на рассмотрении" />

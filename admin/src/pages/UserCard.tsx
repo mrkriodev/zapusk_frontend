@@ -118,7 +118,7 @@ export default function UserCard() {
             {u.conversations.map((c) => (
               <tr key={c.id} className="hover:bg-panel">
                 <td className={td}>
-                  <Link to={`/objects/${c.id}`} className="font-medium text-ink hover:text-accent">
+                  <Link to={`/objects/${c.id}`} className="font-medium text-ink hover:text-accent-text">
                     {c.title || `Без названия · ${shortId(c.id)}`}
                   </Link>
                 </td>

@@ -132,7 +132,7 @@ export function LineChart({
         {h ? (
           <span className="tabular">
             {dayLabel(h.day)}: <b className="font-semibold text-ink">{typeof h.value === "number" ? format(h.value) : "нет данных"}</b>
-            {hm.length > 0 && <span className="ml-2 text-accent">· {hm.map((m) => m.title).join(", ")}</span>}
+            {hm.length > 0 && <span className="ml-2 text-accent-text">· {hm.map((m) => m.title).join(", ")}</span>}
           </span>
         ) : (
           "\u00a0"
@@ -256,7 +256,7 @@ export function StageTimeline({ job, uploadPct, uploadTotal }: { job: KJob | nul
             <div className="flex items-center gap-1.5 text-sm font-medium text-ink">
               <span
                 className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${
-                  state === "done" ? "bg-success text-white" : state === "current" ? "bg-accent-strong text-white" : state === "failed" ? "bg-danger text-white" : state === "cancelled" ? "bg-warning text-white" : "bg-panel-2 text-muted"
+                  state === "done" ? "bg-success text-white" : state === "current" ? "bg-accent-strong text-white" : state === "failed" ? "bg-danger-strong text-white" : state === "cancelled" ? "bg-warning text-white" : "bg-panel-2 text-muted"
                 }`}
               >
                 {state === "done" ? <Check className="h-3 w-3" /> : state === "failed" || state === "cancelled" ? <X className="h-3 w-3" /> : i + 1}

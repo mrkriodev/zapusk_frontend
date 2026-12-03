@@ -59,7 +59,7 @@ function Chip({ active, onClick, children, tone }: { active: boolean; onClick: (
       aria-pressed={active}
       onClick={onClick}
       className={`inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors ${
-        active ? (tone === "danger" ? "bg-danger text-white" : "bg-ink text-surface") : "bg-card text-ink-2 ring-1 ring-line-strong hover:bg-panel-2"
+        active ? (tone === "danger" ? "bg-danger-strong text-white" : "bg-ink text-surface") : "bg-card text-ink-2 ring-1 ring-line-strong hover:bg-panel-2"
       }`}
     >
       {children}
@@ -70,7 +70,7 @@ function Chip({ active, onClick, children, tone }: { active: boolean; onClick: (
 function Name({ it }: { it: AdminOrgItem }) {
   return (
     <>
-      <Link to={`/factory/${it.id}`} onClick={(e) => e.stopPropagation()} className="line-clamp-2 font-medium text-ink hover:text-accent">
+      <Link to={`/factory/${it.id}`} onClick={(e) => e.stopPropagation()} className="line-clamp-2 font-medium text-ink hover:text-accent-text">
         {it.short_name || it.legal_name}
       </Link>
       <div className="mt-0.5 text-xs text-muted">
