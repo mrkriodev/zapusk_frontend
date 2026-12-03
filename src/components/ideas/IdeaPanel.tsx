@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import { Paperclip, X } from "lucide-react";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import { t } from "../../i18n/i18n";
+import SelectBox from "../SelectBox";
 import { useSubmitIdeaMutation } from "../../api/repository/IdeasApi";
 import type { IdeaSection, IdeaType } from "../../types/apiTypes/IdeaTypes";
 import { IDEA_SECTIONS, IDEA_TYPES, ideasUi, useIdeasUi } from "./ideasUi";
@@ -102,15 +103,15 @@ function IdeaForm() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label htmlFor="idea-section" className={label}>{t("Раздел платформы")}</label>
-            <select id="idea-section" value={section} onChange={(e) => setSection(e.target.value as IdeaSection)} className={field}>
+            <SelectBox id="idea-section" value={section} onChange={(e) => setSection(e.target.value as IdeaSection)} className="!bg-panel">
               {IDEA_SECTIONS.map((item) => <option key={item.value} value={item.value}>{t(item.label)}</option>)}
-            </select>
+            </SelectBox>
           </div>
           <div>
             <label htmlFor="idea-type" className={label}>{t("Тип")}</label>
-            <select id="idea-type" value={type} onChange={(e) => setType(e.target.value as IdeaType)} className={field}>
+            <SelectBox id="idea-type" value={type} onChange={(e) => setType(e.target.value as IdeaType)} className="!bg-panel">
               {IDEA_TYPES.map((item) => <option key={item.value} value={item.value}>{t(item.label)}</option>)}
-            </select>
+            </SelectBox>
           </div>
         </div>
         <p className="-mt-2 text-xs text-muted">{t("Если что-то работает с ошибкой, опишите это — сообщение сразу уйдёт в поддержку.")}</p>

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Flame, Gift, Plus, Search, ServerOff, SlidersHorizontal, Store, X } from "lucide-react";
 import Layout from "../../components/Layout";
+import SelectBox from "../../components/SelectBox";
 import CatalogTileCard from "./components/CatalogTileCard";
 import { useGetCatalogQuery } from "../../api/repository/ModelplaceApi";
 import { CATEGORIES, LICENSE_SHORT } from "../../modelplace/catalog";
@@ -19,7 +20,8 @@ const SORTS: { value: CatalogSort; label: string }[] = [
   { value: "price_desc", label: "Сначала дорогие" },
 ];
 
-const select = "w-full appearance-none rounded-xl bg-card px-3 py-2.5 text-sm text-ink ring-1 ring-line focus:outline-none focus:ring-accent/60";
+// Поле цены — в одну высоту и рамку с выпадающими фильтрами (SelectBox variant="field")
+const input = "h-11 w-full rounded-xl bg-card px-3.5 text-base text-ink ring-1 ring-line-strong outline-none transition-[box-shadow] placeholder:text-subtle hover:ring-subtle focus:ring-2 focus:ring-accent sm:text-[15px]";
 const num = (v: string) => (v.trim() === "" || !Number.isFinite(Number(v)) ? undefined : Number(v));
 
 function FilterGroup({ title, children }: { title: string; children: ReactNode }) {
@@ -70,36 +72,36 @@ function Filters({ v, set, facets, labels }: { v: Record<Key, string>; set: (p: 
   return (
     <div className="space-y-4">
       <FilterGroup title={t("Категория")}>
-        <select aria-label={t("Категория")} className={select} value={v.category} onChange={(e) => set({ category: e.target.value, page: "" })}>
+        <SelectBox aria-label={t("Категория")} value={v.category} onChange={(e) => set({ category: e.target.value, page: "" })}>
           <option value="">{t("Все категории")}</option>
           {CATEGORIES.map((c) => (
             <option key={c.value} value={c.value}>{label("category", c.value, t(c.label))}{count("category", c.value)}</option>
           ))}
-        </select>
+        </SelectBox>
       </FilterGroup>
       <FilterGroup title={t("Лицензия")}>
-        <select aria-label={t("Лицензия")} className={select} value={v.license} onChange={(e) => set({ license: e.target.value, page: "" })}>
+        <SelectBox aria-label={t("Лицензия")} value={v.license} onChange={(e) => set({ license: e.target.value, page: "" })}>
           <option value="">{t("Любая лицензия")}</option>
           {(Object.keys(LICENSE_SHORT) as (keyof typeof LICENSE_SHORT)[]).map((l) => (
             <option key={l} value={l}>{t(LICENSE_SHORT[l])}{count("license", l)}</option>
           ))}
-        </select>
+        </SelectBox>
       </FilterGroup>
       <FilterGroup title={t("Материал")}>
-        <select aria-label={t("Материал")} className={select} value={v.material} onChange={(e) => set({ material: e.target.value, page: "" })}>
+        <SelectBox aria-label={t("Материал")} value={v.material} onChange={(e) => set({ material: e.target.value, page: "" })}>
           <option value="">{t("Любой материал")}</option>
           {[...new Set([...materials, ...(v.material ? [v.material] : [])])].map((m) => (
             <option key={m} value={m}>{label("material", m, m)}{count("material", m)}</option>
           ))}
-        </select>
+        </SelectBox>
       </FilterGroup>
       <FilterGroup title={t("Технология")}>
-        <select aria-label={t("Технология")} className={select} value={v.technology} onChange={(e) => set({ technology: e.target.value, page: "" })}>
+        <SelectBox aria-label={t("Технология")} value={v.technology} onChange={(e) => set({ technology: e.target.value, page: "" })}>
           <option value="">{t("Любая технология")}</option>
           {[...new Set([...technologies, ...(v.technology ? [v.technology] : [])])].map((m) => (
             <option key={m} value={m}>{label("technology", m, m)}{count("technology", m)}</option>
           ))}
-        </select>
+        </SelectBox>
       </FilterGroup>
       <FilterGroup title={t("Цена, ₽")}>
         <form
@@ -109,9 +111,9 @@ function Filters({ v, set, facets, labels }: { v: Record<Key, string>; set: (p: 
             set({ price_min: pmin, price_max: pmax, page: "" });
           }}
         >
-          <input aria-label={t("Цена от")} inputMode="numeric" placeholder={t("от")} value={pmin} onChange={(e) => setPmin(e.target.value.replace(/[^\d]/g, ""))} onBlur={() => set({ price_min: pmin, page: "" })} className={`${select} min-w-0`} />
+          <input aria-label={t("Цена от")} inputMode="numeric" placeholder={t("от")} value={pmin} onChange={(e) => setPmin(e.target.value.replace(/[^\d]/g, ""))} onBlur={() => set({ price_min: pmin, page: "" })} className={`${input} min-w-0`} />
           <span className="text-muted">—</span>
-          <input aria-label={t("Цена до")} inputMode="numeric" placeholder={t("до")} value={pmax} onChange={(e) => setPmax(e.target.value.replace(/[^\d]/g, ""))} onBlur={() => set({ price_max: pmax, page: "" })} className={`${select} min-w-0`} />
+          <input aria-label={t("Цена до")} inputMode="numeric" placeholder={t("до")} value={pmax} onChange={(e) => setPmax(e.target.value.replace(/[^\d]/g, ""))} onBlur={() => set({ price_max: pmax, page: "" })} className={`${input} min-w-0`} />
           <button type="submit" className="sr-only">{t("Применить")}</button>
         </form>
         {priceHint && <p className="mt-1.5 text-xs text-muted">{priceHint}</p>}
@@ -222,11 +224,11 @@ export default function Catalog() {
                   {t("Фильтры")}
                   {activeFilters > 0 && <span className="rounded-full bg-accent px-1.5 text-[11px] font-semibold text-white">{activeFilters}</span>}
                 </button>
-                <select aria-label={t("Сортировка")} value={v.sort || "new"} onChange={(e) => set({ sort: e.target.value === "new" ? "" : e.target.value, page: "" })} className="appearance-none rounded-full bg-card px-4 py-2 text-sm text-ink ring-1 ring-line focus:outline-none focus:ring-accent/60">
+                <SelectBox variant="pill" aria-label={t("Сортировка")} value={v.sort || "new"} onChange={(e) => set({ sort: e.target.value === "new" ? "" : e.target.value, page: "" })}>
                   {SORTS.map((s) => (
                     <option key={s.value} value={s.value}>{t(s.label)}</option>
                   ))}
-                </select>
+                </SelectBox>
                 {anyQuery && (
                   <button type="button" onClick={() => setParams(new URLSearchParams(), { replace: true })} className="rounded-full px-3 py-2 text-sm text-accent hover:bg-accent-soft">
                     {t("Сбросить")}

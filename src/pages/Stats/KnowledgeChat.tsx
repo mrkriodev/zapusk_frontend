@@ -5,6 +5,7 @@ import { RAG_TIMEOUT_MS, useAskRagMutation } from '../../api/repository/RagApi';
 import type { RagDomain, RagKnowledgeStatus, RagSource } from '../../types/apiTypes/RagTypes';
 import { createUUID } from '../../utils/uuid';
 import { t } from '../../i18n/i18n';
+import SelectBox from '../../components/SelectBox';
 
 type ChatMessage =
   | { id: string; role: 'user'; text: string; domain: RagDomain }
@@ -248,16 +249,12 @@ export default function KnowledgeChat() {
           aria-label={t("Вопрос ИИ-инженеру")}
           className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-subtle"
         />
-        <label className="relative hidden shrink-0 sm:block">
+        <label className="shrink-0">
           <span className="sr-only">{t("Раздел ядра знаний")}</span>
-          <select
-            value={domain}
-            onChange={(event) => setDomain(event.target.value as RagDomain)}
-            className="appearance-none rounded-full bg-panel py-1.5 pl-3 pr-7 text-xs text-ink-2 outline-none transition-colors hover:bg-panel-3 focus-visible:ring-2 focus-visible:ring-accent"
-          >
+          {/* На телефоне раздел тоже выбирается: чип сужается, длинное название обрезается многоточием (T74) */}
+          <SelectBox variant="chip" value={domain} onChange={(event) => setDomain(event.target.value as RagDomain)} className="max-w-[8.5rem] sm:max-w-none">
             {domains.map((item) => <option key={item.id} value={item.id}>{t(item.label)}</option>)}
-          </select>
-          <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" strokeWidth={1.8} />
+          </SelectBox>
         </label>
         <button type="submit" disabled={!question.trim() || isLoading} aria-label={t("Спросить")} className="ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-white transition-colors hover:bg-accent-hover disabled:bg-line-strong">
           <ArrowUp className="h-[18px] w-[18px]" strokeWidth={2} />

@@ -6,7 +6,8 @@ import { errorDetail, useCreateInviteMutation, useRemoveMemberMutation, useRevok
 import type { Org, OrgRole } from "../../types/apiTypes/FactoryTypes";
 import { ROLES, ROLE_HINT, ROLE_LABEL, emailValid, factoryErrorText } from "./factory";
 import { fmtDate } from "./util";
-import { Btn, Notice, Pill, Select, TextInput, fieldCls } from "./ui";
+import { Btn, Notice, Pill, Select, TextInput } from "./ui";
+import SelectBox from "../../components/SelectBox";
 
 /** Ссылка-приглашение с сервера относительная: добавляем адрес сайта */
 const absLink = (link: string) => (/^https?:/.test(link) ? link : `${window.location.origin}${link.startsWith("/") ? "" : "/"}${link}`);
@@ -63,9 +64,9 @@ export default function MembersBlock({ org }: { org: Org }) {
               <p className="truncate text-xs text-muted">{m.email} · {t("с {date}", { date: fmtDate(m.added_at) })}</p>
             </div>
             {manage && !m.is_me ? (
-              <select aria-label={t("Роль {name}", { name: m.name || m.email })} value={m.role} onChange={(e) => act(() => updateRole({ id: org.id, userId: m.user_id, role: e.target.value as OrgRole }).unwrap())} className={`${fieldCls} !w-auto !py-1.5 text-sm`}>
+              <SelectBox variant="pill" aria-label={t("Роль {name}", { name: m.name || m.email })} value={m.role} onChange={(e) => act(() => updateRole({ id: org.id, userId: m.user_id, role: e.target.value as OrgRole }).unwrap())}>
                 {ROLES.map((r) => <option key={r} value={r}>{t(ROLE_LABEL[r])}</option>)}
-              </select>
+              </SelectBox>
             ) : (
               <Pill tone={m.role === "owner" ? "bg-accent-soft text-accent" : "bg-panel-2 text-ink-2"}>{t(ROLE_LABEL[m.role])}</Pill>
             )}

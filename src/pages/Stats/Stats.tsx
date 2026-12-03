@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { AlertTriangle, BookMarked, CalendarPlus, FolderTree, Plus, ServerOff, Sigma, Waypoints } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -119,31 +119,68 @@ function NoBackend({ text, className = '' }: { text: string; className?: string 
 }
 
 function InfoTip({ info }: { info: Metric['info'] }) {
-  const [open, setOpen] = useState(false);
+  // Подсказка «что означает показатель» (T74): мышью — по наведению, пальцем и с клавиатуры — по нажатию.
+  // Раньше касание давало mouseenter (открыть) и сразу click (закрыть), и на телефоне она не открывалась.
+  // Позиция — fixed с поправкой на края окна: у левых карточек на 390 px подсказка уходила за экран.
+  const [pos, setPos] = useState<{ top: number; left: number; anchorTop: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const tipRef = useRef<HTMLDivElement>(null);
+  const tipId = useId();
+  const WIDTH = 288;
+
+  const show = () => {
+    const r = ref.current?.getBoundingClientRect();
+    if (!r) return;
+    const left = Math.min(Math.max(8, r.right - WIDTH), window.innerWidth - WIDTH - 8);
+    setPos({ top: r.bottom + 8, left: Math.max(8, left), anchorTop: r.top });
+  };
+  const hide = () => setPos(null);
+
+  // Не хватает места снизу — подсказка открывается над кнопкой
+  useLayoutEffect(() => {
+    const h = tipRef.current?.offsetHeight ?? 0;
+    if (!pos || !h || pos.top + h <= window.innerHeight - 8) return;
+    const above = pos.anchorTop - 8 - h;
+    if (above >= 8 && above !== pos.top) setPos({ ...pos, top: above });
+  }, [pos]);
 
   useEffect(() => {
-    if (!open) return;
-    const close = (event: PointerEvent) => {
-      if (event.target instanceof Node && !ref.current?.contains(event.target)) setOpen(false);
+    if (!pos) return;
+    const outside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !ref.current?.contains(event.target)) hide();
     };
-    document.addEventListener('pointerdown', close);
-    return () => document.removeEventListener('pointerdown', close);
-  }, [open]);
+    const key = (event: KeyboardEvent) => { if (event.key === 'Escape') hide(); };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', key);
+    window.addEventListener('scroll', hide, true);
+    window.addEventListener('resize', hide);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', key);
+      window.removeEventListener('scroll', hide, true);
+      window.removeEventListener('resize', hide);
+    };
+  }, [pos]);
 
   return (
-    <div ref={ref} className="absolute right-3 top-3" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
+    <div
+      ref={ref}
+      className="absolute right-3 top-3"
+      onPointerEnter={(event) => { if (event.pointerType === 'mouse') show(); }}
+      onPointerLeave={(event) => { if (event.pointerType === 'mouse') hide(); }}
+    >
       <button
         type="button"
         aria-label={t("Что означает показатель")}
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-        className="flex h-5 w-5 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-surface transition-colors hover:bg-ink-2"
+        aria-expanded={!!pos}
+        aria-describedby={pos ? tipId : undefined}
+        onClick={() => (pos ? hide() : show())}
+        className="flex h-5 w-5 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-surface transition-colors before:absolute before:-inset-2.5 before:content-[''] hover:bg-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         ?
       </button>
-      {open && (
-        <div role="tooltip" className="absolute right-0 top-7 z-30 w-72 rounded-2xl bg-card p-4 text-[13px] leading-snug shadow-[0_12px_40px_rgb(0_0_0/0.14)] ring-1 ring-line">
+      {pos && (
+        <div ref={tipRef} id={tipId} role="tooltip" style={{ top: pos.top, left: pos.left, width: WIDTH }} className="fixed z-30 max-w-[calc(100vw-16px)] rounded-2xl bg-card p-4 text-[13px] leading-snug shadow-[0_12px_40px_rgb(0_0_0/0.14)] ring-1 ring-line">
           <p className="text-ink">{t(info.what)}</p>
           <p className="mt-3 font-medium text-ink">{t("Как считается")}</p>
           <p className="text-muted">{t(info.how)}</p>
