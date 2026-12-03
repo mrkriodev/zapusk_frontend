@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 
-export type ModelInfo = { size: THREE.Vector3; triangles: number };
+/** size — габариты в системе CAD (X, Y, Z), center — сдвиг (в координатах сцены), снятый при центровке. */
+export type ModelInfo = { size: THREE.Vector3; triangles: number; center?: THREE.Vector3 };
 
 const loader = new STLLoader();
 
@@ -18,7 +19,7 @@ export function parseStl(data: ArrayBuffer): { geometry: THREE.BufferGeometry; i
   geometry.computeBoundingSphere();
   // Размеры в системе CAD: X, Y (глубина), Z (высота) — после поворота это x, z, y
   const s = box.getSize(new THREE.Vector3());
-  return { geometry, info: { size: new THREE.Vector3(s.x, s.z, s.y), triangles: geometry.getAttribute("position").count / 3 } };
+  return { geometry, info: { size: new THREE.Vector3(s.x, s.z, s.y), triangles: geometry.getAttribute("position").count / 3, center } };
 }
 
 export function readColors() {
