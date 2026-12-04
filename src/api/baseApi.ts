@@ -1,8 +1,8 @@
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 import type { BaseQueryFn, FetchArgs, FetchBaseQueryError } from "@reduxjs/toolkit/query";
-import { tokenStorage } from "../store/tokenStore";
 import { authStore, getAuthToken } from "../auth/authStore";
-import { getLang } from "../i18n/i18n";
+import { gateFromError } from "../access/gate";
+import { authHeaders } from "./authHeaders";
 
 export const API_BASE_URL =
   import.meta.env.VITE_API_URL?.replace(/\/$/, "") || "https://zapusk.io/api";
@@ -10,16 +10,10 @@ export const API_BASE_URL =
 const rawBaseQuery = fetchBaseQuery({
   baseUrl: API_BASE_URL,
 
+  // Отпечаток браузера, токен устройства гостя (T132), язык интерфейса (на нём сервер называет параметры
+  // и единицы в ответах диалога) и токен аккаунта — те же заголовки, что у прямых fetch.
   prepareHeaders: async (headers) => {
-    const token = await tokenStorage.getToken();
-
-    headers.set("X-User-Id", token);
-    // Язык интерфейса: на нём сервер называет параметры и единицы в ответах диалога.
-    headers.set("Accept-Language", getLang());
-
-    const authToken = getAuthToken();
-    if (authToken) headers.set("Authorization", `Bearer ${authToken}`);
-
+    for (const [name, value] of Object.entries(await authHeaders())) headers.set(name, value);
     return headers;
   },
 });
@@ -33,6 +27,10 @@ const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> =
     authStore.openDialog("login");
     api.dispatch(baseApi.util.resetApiState());
   }
+  // T132: пробный лимит гостя, генерация без регистрации, функция платного тарифа — экран-ограничение.
+  // Диалог (chat) показывает такое ограничение в ленте сам.
+  const gate = result.error && api.type === "mutation" && api.endpoint !== "chat" ? gateFromError(result.error) : null;
+  if (gate) authStore.showGate(gate);
   return result;
 };
 
@@ -41,7 +39,7 @@ export const baseApi = createApi({
 
   baseQuery,
 
-  tagTypes: ["Conversations", "Messages", "Jobs", "Cad", "Fem", "Ideas", "Me", "Listings", "Notifications", "Modelplace", "PurchaseRequests", "FactoryOrgs", "FactoryOrg", "FactoryCaps", "Settings"],
+  tagTypes: ["Conversations", "Messages", "Jobs", "Cad", "Fem", "Ideas", "Me", "Listings", "Notifications", "Modelplace", "PurchaseRequests", "FactoryOrgs", "FactoryOrg", "FactoryCaps", "Settings", "Usage"],
 
   endpoints: () => ({}),
 });

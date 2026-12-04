@@ -4,6 +4,7 @@ import { BookOpen } from "lucide-react";
 import { Link } from "react-router-dom";
 import { getLang, t } from "../i18n/i18n";
 import type { GlossaryItem } from "./paramGlossary";
+import MathText from "../math/MathText";
 
 const WIDTH = 320;
 const GAP = 8;
@@ -113,7 +114,7 @@ export default function ParamCard({ id, anchorRef, ownerRef, item, label, unit, 
         {label}
         {unit && <span className="font-normal text-muted"> · {unit}</span>}
       </p>
-      <p id={`${id}-text`} className="mt-1.5 text-ink-2">{item.text}</p>
+      <MathText id={`${id}-text`} text={item.text} className="mt-1.5 text-ink-2" />
       {(item.typical || item.default) && (
         <dl className="mt-2.5 space-y-1">
           {item.typical && <div><dt className="inline text-muted">{t("Типично")}: </dt><dd className="inline text-ink">{item.typical}</dd></div>}

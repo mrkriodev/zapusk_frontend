@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState, type FormEvent, type ReactNode } from "r
 import { reachGoal } from "../../analytics/metrika";
 import { Eye, EyeOff, X } from "lucide-react";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
+import { AccessSlot } from "../../access/lazy";
 import { t } from "../../i18n/i18n";
 import { authStore, useAuth } from "../../auth/authStore";
 import { baseApi } from "../../api/baseApi";
@@ -192,7 +193,7 @@ function MeRefresher() {
 }
 
 export default function AuthDialog() {
-  const { dialog, token } = useAuth();
+  const { dialog, token, gate, notice } = useAuth();
 
   useEffect(() => {
     if (!dialog) return;
@@ -204,6 +205,8 @@ export default function AuthDialog() {
   return (
     <>
       {token && <MeRefresher />}
+      {/* T132: экран-ограничение пробного режима или тарифа и сообщение «История перенесена» — ленивый чанк */}
+      {(gate || notice) && <AccessSlot ui="host" />}
       {dialog && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/40" onClick={authStore.closeDialog} />

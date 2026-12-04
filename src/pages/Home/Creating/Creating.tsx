@@ -50,7 +50,9 @@ import type { CadPresentation } from "./components/cad/cadPresentation";
 import { t } from "../../../i18n/i18n";
 import LazyStudioViewer from "../../../studio/LazyStudioViewer";
 import { useStudioAccess } from "../../../studio/access";
+import { AccessSlot } from "../../../access/lazy";
 import SpecPanel from "./components/spec/SpecPanel";
+import { MathScope } from "../../../math/MathText";
 import type { stripConfirmCardText } from "./utils/confirmCardText";
 // Окно «Параметры модели» открывается по кнопке — отдельным чанком вместе с карточками глоссария (T76)
 const ModelParamsViewer = lazy(() => import("./components/cad/ModelParamsViewer"));
@@ -414,15 +416,41 @@ export default function Creating() {
     if (!missing.length) return undefined;
     const fields = [...(selection.product?.fields ?? []), ...(capabilities.data?.products.find((item) => item.id === "engine_assembly")?.fields ?? [])];
     const summary = specDraft?.summary ?? [];
+    // Если одна половина пары уже выбрана, вторую предлагаем только из допустимых пар /capabilities.
+    const pairs = capabilities.data?.propellant_pairs ?? [];
+    const chosen = (key: string) => { const value = summary.find((item) => item.key === key)?.value; return typeof value === "string" ? value : undefined; };
+    const pairFilter = (key: string, options?: string[] | null) => {
+      const other = key === "oxidizer" ? "fuel" : key === "fuel" ? "oxidizer" : undefined;
+      const picked = other && chosen(other);
+      if (!options || !picked || !pairs.length) return options;
+      const allowed = new Set(pairs.filter((pair) => pair[other as "fuel" | "oxidizer"] === picked).map((pair) => pair[key as "fuel" | "oxidizer"]));
+      const filtered = options.filter((option) => allowed.has(option));
+      return filtered.length ? filtered : options;
+    };
     return {
       product: selection.product?.id,
       items: missing.map((key) => {
         const field = fields.find((item) => item.key === key);
         const named = summary.find((item) => item.key === key);
-        return { key, label: field?.label ?? named?.label ?? key, unit: field?.unit ?? named?.unit };
+        return { key, label: field?.label ?? named?.label ?? key, unit: field?.unit ?? named?.unit, options: pairFilter(key, field?.options) };
       }),
     };
-  }, [specDraft, selection.product, capabilities.data?.products]);
+  }, [specDraft, selection.product, capabilities.data?.products, capabilities.data?.propellant_pairs]);
+  // Варианты чипов «Нужно уточнить» (T128): выбор уходит в /chat строкой «<поле>: <значение>»,
+  // которую бэкенд разбирает без языковой модели; «Другое значение» ставит префикс в строку диалога.
+  const clarifyWithActions: ClarifyParams | undefined = clarify && {
+    ...clarify,
+    pending: isWaitingForMessage,
+    onPick: handleSpecClarify,
+    onOther: (prefix: string) => {
+      setInput(prefix);
+      window.requestAnimationFrame(() => {
+        const field = document.getElementById("lab-chat-input") as HTMLInputElement | null;
+        field?.focus();
+        field?.setSelectionRange(prefix.length, prefix.length);
+      });
+    },
+  };
 
   const showEmptyChatsState = !conversationsLoading && !conversationsError && !hasChats; // флаг отсутствия чатов
   const inputPlaceholder = isGeneratingModel ? `${t("Идет генерация модели")}${jobPercent && !activeJob?.paused ? ` · ${jobPercent.estimated && jobPercent.value > 0 ? "≈" : ""}${jobPercent.value}%` : ""}` : t("Опишите нужную вам деталь");
@@ -635,11 +663,13 @@ export default function Creating() {
                 error={capabilities.isError} onChoose={selection.choose} onRetry={() => void capabilities.refetch()}
               />
             </>}
+            <MathScope texts={timeline.map((event) => (event.type === 'cad' ? null : event.message.content))}>
             {timeline.map((event) => event.type === 'cad' ? (
               <li key={event.key} className="mb-4 w-full"><CadResultCard presentation={presentationFor(event.cad)} products={capabilities.data?.products} conversationId={activeChat || undefined} onView={event.cad.files.stl ? () => setViewTarget({ conversationId: event.cad.conversation_id || activeChat || "", version: event.cad.version }) : undefined} /></li>
             ) : lastAssistantMessage?.id === event.message.id && !lastAssistantMessage.content.trim() ? null : (
-              <MessageItem key={event.key} message={lastAssistantMessage?.id === event.message.id ? lastAssistantMessage : event.message} knowledge={dialog.knowledge[event.message.id]} clarify={event.message.id === lastAssistantId ? clarify : undefined} onDownloadCadFile={studio.canDownload ? handleDownloadMessageCadFile : undefined} isDownloading={isDownloadingCadFile && downloadingCadItemId === event.message.id} />
+              <MessageItem key={event.key} message={lastAssistantMessage?.id === event.message.id ? lastAssistantMessage : event.message} knowledge={dialog.knowledge[event.message.id]} clarify={event.message.id === lastAssistantId ? clarifyWithActions : undefined} onDownloadCadFile={studio.canDownload ? handleDownloadMessageCadFile : undefined} isDownloading={isDownloadingCadFile && downloadingCadItemId === event.message.id} />
             ))}
+            </MathScope>
             {confirmCard && (
               <Suspense fallback={null}>
                 <ConfirmCard
@@ -659,7 +689,9 @@ export default function Creating() {
             {isWaitingForMessage && <LoadingMessage />}
             {activeJob?.conversationId === activeChat && <CadJobCard job={jobData} percent={jobPercent} paused={Boolean(activeJob.paused)} error={jobFailure?.conversationId === activeChat ? jobFailure.message : undefined} reading={readingCad} onRetry={() => void retryCad()} />}
             {dialog.notice && <li role="status" className="mb-4 rounded-2xl bg-panel px-4 py-3 text-sm text-ink-2">{dialog.notice}</li>}
-            {dialog.failures.filter(({ turn }) => turn.request.request_id !== dialog.prompt?.requestId).map(({ turn, message, retryable }) => (
+            {dialog.failures.filter(({ turn }) => turn.request.request_id !== dialog.prompt?.requestId).map(({ turn, message, retryable, gate }) => gate ? (
+              <AccessSlot key={turn.request.request_id} ui="note" gate={gate} />
+            ) : (
               <li key={turn.request.request_id} role="alert" className="mb-4 rounded-2xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger">
                 <p>{message}</p>
                 {retryable && <button type="button" disabled={isInputBusy} onClick={() => dialog.retry(turn.request.request_id)} className="mt-2 rounded-full bg-card px-4 py-1.5 text-ink ring-1 ring-danger/30 transition-colors hover:bg-danger/20 disabled:opacity-40">{t("Повторить")}</button>}
@@ -685,6 +717,8 @@ export default function Creating() {
                 onConfirm={handleGenerate}
               />
             )}
+            {/* T132: счётчик пробных диалогов гостя, плашка тарифа FREE, предупреждение о расходе лимита (ленивый чанк) */}
+            <AccessSlot ui="bar" usage={dialog.usage} />
             <InputSendLine
               value={input}
               placeholder={inputPlaceholder}
@@ -693,7 +727,7 @@ export default function Creating() {
               isAssistantDisabled={
                 isInputBusy || !activeChat || !selection.canEnter || !input.trim()
               }
-              isInputDisabled={isInputBusy || !activeChat || !selection.canEnter}
+              isInputDisabled={isInputBusy || !activeChat || !selection.canEnter || dialog.stopped}
               needsAssistantPrompt={messages.length === 0}
               canViewModelParams={Boolean(currentCad?.files.model_params)}
               canStartFem={fem.canStart}

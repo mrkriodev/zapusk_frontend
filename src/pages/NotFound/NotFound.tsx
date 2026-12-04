@@ -6,7 +6,8 @@ import { t } from "../../i18n/i18n";
 /** Неизвестный адрес: вместо пустой страницы — понятное сообщение и путь назад. */
 export default function NotFound() {
   return (
-    <Layout title={t("Страница не найдена")}>
+    // T137: h1 «Страница не найдена» стоит сразу под шапкой — в шапке название не повторяем
+    <Layout>
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-10 sm:px-6">
         <div className="mx-auto max-w-xl pb-8 pt-10 text-center sm:pt-16">
           <span className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-panel-2 text-ink">

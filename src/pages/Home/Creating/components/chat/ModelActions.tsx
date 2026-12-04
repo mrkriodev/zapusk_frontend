@@ -1,4 +1,5 @@
 import { Box, Factory, Store } from "lucide-react";
+import { AccessSlot } from "../../../../../access/lazy";
 import { Link } from "react-router-dom";
 import { t } from "../../../../../i18n/i18n";
 
@@ -6,8 +7,9 @@ const base = "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] fon
 
 /** Кнопки из дизайна в шапке чата с готовой моделью. «Студия» пока неактивна (раздела нет). */
 export default function ModelActions() {
+  // T132: на FREE Фабрика и публикация ведут на страницу тарифа (ленивый чанк подменяет кнопки)
   return (
-    <div className="flex shrink-0 items-center gap-1.5">
+    <AccessSlot ui="actions"><div className="flex shrink-0 items-center gap-1.5">
       <Link to="/factory" title={t("Изготовить деталь")} className={`${base} bg-accent-strong text-white hover:bg-accent-strong-hover active:bg-accent-strong-active`}>
         <Factory className="h-4 w-4" strokeWidth={1.7} />
         <span className="hidden md:inline">{t("Изготовить деталь")}</span>
@@ -29,6 +31,6 @@ export default function ModelActions() {
         <span className="hidden xl:inline">{t("Открыть в студии")}</span>
         <span className="hidden rounded-full bg-panel-3 px-1.5 py-px text-[11px] font-medium xl:inline">{t("скоро")}</span>
       </span>
-    </div>
+    </div></AccessSlot>
   );
 }
