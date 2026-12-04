@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AccessSlot } from '../../../../../access/lazy';
 import { Check, Pencil } from 'lucide-react';
 import type { CapabilityField, ProductCapability } from '../../../../../types/apiTypes/CapabilityTypes';
 import type { DialogDraft, DialogGeneration } from '../../../../../types/apiTypes/DialogTypes';
@@ -188,10 +189,10 @@ export default function SpecPanel({ product, engine, draft, generation, started,
     <footer className="shrink-0 border-t border-line px-4 pb-4 pt-3">
       {notice && <p role="status" className="mb-2 text-xs text-warning">{notice}</p>}
       {error && <p role="alert" className="mb-2 text-xs text-danger">{error}</p>}
-      <button type="button" disabled={!canLaunch || launching} onClick={() => onLaunch(draft)}
+      <AccessSlot ui="launch" wide><button type="button" disabled={!canLaunch || launching} onClick={() => onLaunch(draft)}
         className="flex w-full items-center justify-center gap-2 rounded-full bg-accent-strong px-4 py-2.5 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:bg-panel-3 disabled:text-ink-2">
         <Check aria-hidden className="h-4 w-4" />{launching ? t('Запуск…') : t('Подтвердить и запустить')}
-      </button>
+      </button></AccessSlot>
       {!canLaunch && !launching && reason && <p className="mt-2 text-center text-xs text-ink-2">{reason}</p>}
     </footer>
   </div>;

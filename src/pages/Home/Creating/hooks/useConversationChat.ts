@@ -10,6 +10,7 @@ import type { Message } from '../../../../types/apiTypes/MessageTypes';
 import type { AppDispatch } from '../../../../store/store';
 import { createUUID } from '../../../../utils/uuid';
 import { t } from "../../../../i18n/i18n";
+import { gateFromError, type Gate } from '../../../../access/gate';
 
 interface Turn {
   conversationId: string;
@@ -18,7 +19,7 @@ interface Turn {
   visit: symbol;
   createdAt: string;
 }
-interface FailedTurn { turn: Turn; message: string; retryable: boolean }
+interface FailedTurn { turn: Turn; message: string; retryable: boolean; gate?: Gate | null }
 interface Prompt {
   conversationId: string;
   draft: DialogDraft;
@@ -45,7 +46,7 @@ function staleDraft(error: unknown): DialogDraft | null {
 
 export function useConversationChat(conversationId: string | null, onCadJob: (id: string, conversationId: string) => void) {
   const dispatch = useDispatch<AppDispatch>();
-  const [sendChat] = useChatMutation();
+  const [sendChat, chat] = useChatMutation();
   const [getConversation] = useLazyGetConservationByIdQuery();
   const [pending, setPending] = useState<Turn | null>(null);
   const [failures, setFailures] = useState<FailedTurn[]>([]);
@@ -155,9 +156,12 @@ export function useConversationChat(conversationId: string | null, onCadJob: (id
         else if (currentVisit) setPrompt({ conversationId: turn.conversationId, draft: structuredClone(draft), notice: message });
         else setNotices((values) => ({ ...values, [turn.conversationId]: message }));
       } else {
+        // Ограничение пробного режима или тарифа (T132, 402/403/429 — не повторяются): в ленте текст с кнопкой регистрации или тарифа
+        const gate = gateFromError(error);
         const retryable = error && typeof error === 'object' && 'status' in error && canRetryChat(error as FetchBaseQueryError);
-        setFailures((items) => [...items.filter((item) => item.turn.request.request_id !== turn.request.request_id), { turn, message: errorMessage(error), retryable: Boolean(retryable) }]);
-        if (turn.confirmation && currentVisit && !confirmationSnapshots.current[turn.request.request_id]?.confirm_card) {
+        setFailures((items) => [...items.filter((item) => item.turn.request.request_id !== turn.request.request_id), { turn, message: errorMessage(error), retryable: Boolean(retryable), gate }]);
+        if (gate && turn.confirmation) setPrompt(null);
+        else if (turn.confirmation && currentVisit && !confirmationSnapshots.current[turn.request.request_id]?.confirm_card) {
           setPrompt((current) => current ?? {
             conversationId: turn.conversationId,
             draft: confirmationSnapshots.current[turn.request.request_id],
@@ -222,6 +226,10 @@ export function useConversationChat(conversationId: string | null, onCadJob: (id
     promptCanRetry: promptFailure?.retryable ?? false,
     promptHasFailed: Boolean(promptFailure),
     failures: failures.filter((item) => item.turn.conversationId === conversationId),
+    // T132: лимит токенов или генераций тарифа исчерпан — диалог остановлен (лимит общий для аккаунта)
+    stopped: failures.some(({ gate }) => gate?.code.endsWith('_reached')),
+    // PRO: доля израсходованного лимита из последнего ответа диалога (с 80 %)
+    usage: chat.data?.usage_warning,
     notice: conversationId ? notices[conversationId] : '',
     busy: Boolean(pending),
     isConfirming: Boolean(pending?.confirmation),

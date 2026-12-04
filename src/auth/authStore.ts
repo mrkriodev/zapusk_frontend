@@ -23,6 +23,8 @@ type AuthState = {
   dialog: null | "login" | "register";
   /** Сообщение после входа: сколько объектов перешло в аккаунт */
   notice: string | null;
+  /** T132: открытое экран-ограничение пробного режима или тарифа */
+  gate?: import("../access/gate").Gate | null;
 };
 
 const TOKEN_KEY = "zapusk.authToken";
@@ -72,6 +74,7 @@ export const authStore = {
   openDialog: (mode: "login" | "register" = "login") => emit({ dialog: mode, notice: null }),
   closeDialog: () => emit({ dialog: null }),
   dismissNotice: () => emit({ notice: null }),
+  showGate: (gate: AuthState["gate"]) => emit({ gate }),
 };
 
 /** Имя для показа: имя аккаунта или часть почты до @ */

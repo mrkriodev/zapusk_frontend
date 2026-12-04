@@ -1,4 +1,5 @@
 import { RefreshCcw } from 'lucide-react';
+import { AccessSlot } from '../../../../../access/lazy';
 import type { ConversationFem } from '../../hooks/useConversationFem';
 import { canReviseFem } from '../../hooks/useConversationFem';
 import { isFemPending } from '../../../../../api/repository/FemApi';
@@ -67,9 +68,9 @@ export default function FemReports({ fem, conversationId }: { fem: ConversationF
             {fem.errors[run.id] && <p role="alert" className="mt-3 text-warning">{fem.errors[run.id]}</p>}
             <div className="mt-3 flex flex-wrap gap-2">
               {pending && <button type="button" onClick={() => void fem.cancel(run)} disabled={fem.cancellingIds.includes(run.id)} className={buttonClass}>{fem.cancellingIds.includes(run.id) ? t('Отмена запрошена…') : t('Отменить FEM')}</button>}
-              {canReviseFem(run) && <button type="button" onClick={() => void fem.revise(run)} disabled={fem.actionsDisabled || fem.revisedIds.includes(run.id)} className={`${buttonClass} !bg-accent-strong !text-white !ring-0 enabled:hover:!bg-accent-strong-hover enabled:active:!bg-accent-strong-active`}>
+                            {canReviseFem(run) && <AccessSlot ui="plan" feature="revise"><button type="button" onClick={() => void fem.revise(run)} disabled={fem.actionsDisabled || fem.revisedIds.includes(run.id)} className={`${buttonClass} !bg-accent-strong !text-white !ring-0 enabled:hover:!bg-accent-strong-hover enabled:active:!bg-accent-strong-active`}>
                 {fem.revisedIds.includes(run.id) ? t('Пересборка запущена') : fem.revising ? t('Запуск пересборки…') : t('Пересобрать по рекомендациям')}
-              </button>}
+              </button></AccessSlot>}
               {Object.entries(run.files ?? {}).filter(([, url]) => Boolean(url)).map(([format]) => (
                 <button key={format} type="button" onClick={() => void fem.download(run, format)} disabled={fem.downloading === `${run.id}:${format}`} className={buttonClass}>
                   {fem.downloading === `${run.id}:${format}` ? t('Скачивание…') : format === 'report' ? t('Скачать отчёт') : t('Скачать {format}', { format })}

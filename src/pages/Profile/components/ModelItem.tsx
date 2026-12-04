@@ -6,6 +6,8 @@ import ListingStatus, { ListingStatusBadge } from "./ListingStatus";
 import type { ModelItemProps } from "../../../types/UITypes/profileTypes";
 import { canResubmit, canWithdraw, hasPendingEdit } from "../../../modelplace/listingStatus";
 import { getLocale, t } from "../../../i18n/i18n";
+import { useAccess } from "../../../access/trial";
+import { PlanLink } from "../../../access/AccessUI";
 
 const formatDate = (value: string) =>
   new Date(value).toLocaleDateString(getLocale(), { day: "2-digit", month: "2-digit", year: "numeric" });
@@ -13,6 +15,8 @@ const formatDate = (value: string) =>
 const secondary = "mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-panel-2 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-panel-3 disabled:opacity-60";
 
 export default function ModelItem({ model, isDownloading, listing, listingBusy, onOpen, onDownload, onDelete, onPublish, onEditListing, onWithdraw, onView, onOrder }: ModelItemProps) {
+  // T132: на FREE публикация и заказ на Фабрике — на платном тарифе
+  const access = useAccess();
   const title = model.title?.trim() || t("Без названия");
   const hasModel = model.current_version != null;
   // Отозванная заявка не мешает подать новую
@@ -75,7 +79,8 @@ export default function ModelItem({ model, isDownloading, listing, listingBusy, 
 
       {active && <ListingStatus listing={active} />}
 
-      {onDownload ? (
+      {/* скачивание: studio.can_download (родитель) и features.download из GET /trial при STUDIO_FREE_ENFORCE */}
+      {onDownload && !access.blocked("download") ? (
       <button
         type="button"
         onClick={() => onDownload(model)}
@@ -89,7 +94,13 @@ export default function ModelItem({ model, isDownloading, listing, listingBusy, 
         <PlanDownloadNote />
       )}
 
-      {hasModel && !active && (
+      {hasModel && !active && access.blocked("publish") && (
+        <PlanLink feature="publish" name="Разместить в Моделплейсе" className={secondary}>
+          <Store className="h-4 w-4" strokeWidth={1.7} />{t("Разместить в Моделплейсе")}
+        </PlanLink>
+      )}
+
+      {hasModel && !active && !access.blocked("publish") && (
         <button
           type="button"
           onClick={() => onPublish(model)}
@@ -134,7 +145,13 @@ export default function ModelItem({ model, isDownloading, listing, listingBusy, 
         </button>
       )}
 
-      {hasModel && (
+      {hasModel && access.blocked("factory") && (
+        <PlanLink feature="factory" name="Разместить заказ на производство" className={secondary}>
+          <Factory className="h-4 w-4" strokeWidth={1.7} />{t("Разместить заказ на производство")}
+        </PlanLink>
+      )}
+
+      {hasModel && !access.blocked("factory") && (
         <button
           type="button"
           onClick={() => onOrder(model)}

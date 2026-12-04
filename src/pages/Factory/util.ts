@@ -1,6 +1,5 @@
 import { API_BASE_URL } from "../../api/baseApi";
-import { getAuthToken } from "../../auth/authStore";
-import { tokenStorage } from "../../store/tokenStore";
+import { authHeaders } from "../../api/authHeaders";
 import { getLocale } from "../../i18n/i18n";
 import { orgFilePath } from "../../api/repository/FactoryApi";
 import type { OrgFile } from "../../types/apiTypes/FactoryTypes";
@@ -17,9 +16,7 @@ export const isStaleExtract = (f: OrgFile) => f.kind === "egrul_extract" && !!f.
 
 /** Скачивание файла организации: GET с токеном, сохраняем как blob */
 export async function downloadOrgFile(orgId: string, file: OrgFile) {
-  const headers: Record<string, string> = { "X-User-Id": await tokenStorage.getToken() };
-  const token = getAuthToken();
-  if (token) headers.Authorization = `Bearer ${token}`;
+  const headers = await authHeaders();
   const res = await fetch(`${API_BASE_URL}${orgFilePath(orgId, file.id)}`, { headers });
   if (!res.ok) throw new Error(String(res.status));
   const url = URL.createObjectURL(await res.blob());
