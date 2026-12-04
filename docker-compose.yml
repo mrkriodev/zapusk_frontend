@@ -6,6 +6,7 @@ services:
       args:
         VITE_API_URL: ${VITE_API_URL}
         VITE_ENABLE_KOMPAS_LAB: ${VITE_ENABLE_KOMPAS_LAB:-0}
+        VITE_USER_FILES_ENABLED: ${VITE_USER_FILES_ENABLED:-0}
     image: zapusk-frontend
     container_name: zapusk-frontend-compose
     volumes:

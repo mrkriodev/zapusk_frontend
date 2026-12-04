@@ -249,7 +249,7 @@ def drop(page, names):
 
 
 def drop_big(page, name, size):
-    """Перетаскивание файла с настоящим размером > 200 МБ: у File переопределён size, содержимое не создаётся."""
+    """Перетаскивание файла с настоящим размером > 100 МБ: у File переопределён size, содержимое не создаётся."""
     page.locator("[data-dropzone]").evaluate("""(zone, [name, size]) => {
         const f = new File([new Uint8Array(1024).fill(73)], name, { type: 'application/step' });
         Object.defineProperty(f, 'size', { get: () => size });
@@ -310,6 +310,7 @@ def run_ru(p, theme, width, lab=True):
     files = page.locator("li[data-file]")
     expect(files).to_have_count(4)
     expect(page.get_by_text("В общее ядро ZAPUSK файлы не попадают", exact=False)).to_be_visible()
+    expect(page.get_by_text("PDF, DOCX, XLSX, CSV, STEP, STL, 3MF, OBJ — до 100 МБ каждый")).to_be_visible()
     note = page.locator(f"li[data-file='{F_NOTE}']")
     expect(note.locator("[data-status-badge]")).to_have_text("Прочитан")
     expect(note.locator("[data-counts]")).to_have_text("фрагментов: 14 · значений: 6 · ждут подтверждения: 2")
@@ -354,8 +355,12 @@ def run_ru(p, theme, width, lab=True):
     expect(page.locator("li[data-upload='error']").first).to_contain_text("В проекте закончилось место для файлов")
     drop_big(page, "Сборка ТНА.step", BIG)
     big = page.locator("li[data-upload='error']").filter(has_text="Сборка ТНА.step")
-    expect(big).to_contain_text("Файл больше 200 МБ")
+    expect(big).to_contain_text("Файл больше 100 МБ")
     expect(big).to_contain_text("1,2 ГБ")
+    # лимит 100 МБ: 150 МБ уже не проходит
+    drop_big(page, "Корпус ТНА.step", 150 * 1024 * 1024)
+    mid = page.locator("li[data-upload='error']").filter(has_text="Корпус ТНА.step")
+    expect(mid).to_contain_text("Файл больше 100 МБ")
     page.locator("[data-file-input]").set_input_files({"name": "макрос.xlsm", "mimeType": "application/octet-stream", "buffer": b"PK" * 64})
     expect(page.locator("li[data-upload='error']").first).to_contain_text("Формат .xlsm не читается")
     assert len(mock.uploads) == 2, mock.uploads

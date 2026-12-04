@@ -198,7 +198,7 @@ export default function UserFilesPage() {
       const check = checkFile(file);
       if (check.ok) { accepted.push({ file, uid }); continue; }
       if (check.reason === "closed") { setHints((prev) => [{ uid, name: file.name, cad: check.cad, drawing: check.drawing }, ...prev]); continue; }
-      const error = check.reason === "too_big" ? t("Файл больше 200 МБ")
+      const error = check.reason === "too_big" ? t("Файл больше 100 МБ")
         : check.reason === "empty" ? t("Файл пустой")
         : t("Формат {ext} не читается. Подойдут: {list}", { ext: check.ext || "?", list: ACCEPTED.join(" ") });
       setUploads((prev) => [{ uid, name: file.name, size: file.size, loaded: 0, state: "error", error }, ...prev]);
