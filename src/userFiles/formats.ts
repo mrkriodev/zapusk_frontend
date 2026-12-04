@@ -4,7 +4,7 @@
 export const USER_FILES_ENABLED = import.meta.env.VITE_USER_FILES_ENABLED === "1";
 
 /** Лимит одного файла по плану P0, если сервер не прислал свой */
-export const MAX_FILE_BYTES = 200 * 1024 * 1024;
+export const MAX_FILE_BYTES = 100 * 1024 * 1024;
 
 /** Читатели P0 (контракт T146-A): DOCX и PDF, XLSX/CSV, STEP/STL/3MF/OBJ */
 export const ACCEPTED = [".pdf", ".docx", ".xlsx", ".csv", ".step", ".stp", ".stl", ".3mf", ".obj"] as const;
