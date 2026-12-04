@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Check, Loader2, Pencil, RotateCcw } from "lucide-react";
+import { Link } from "react-router-dom";
 import { getLocale, t } from "../../i18n/i18n";
+import { useAccess } from "../../access/trial";
+import { useStudioAccess } from "../access";
 import type { StudioToolProps } from "../../viewer/studio/types";
 import {
   DimensionsError, dimensionValue, fetchDimensions, parseNumber, patchDimension,
@@ -39,6 +42,10 @@ const toField = (v: number | null) => (v == null ? "" : String(v).replace(".", g
 
 /** T126: размеры и допуски техпаспорта 12.9 поверх модели — подтверждение и исправление */
 export default function DimensionsPanel({ viewer, model }: StudioToolProps) {
+  // T132: на FREE Студия только на просмотр — размеры видны, подтвердить и исправить нельзя
+  const planLocked = useAccess().blocked("revise");
+  const lightweight = useStudioAccess().lightweight;
+  const readOnly = planLocked || lightweight;
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
@@ -140,7 +147,12 @@ export default function DimensionsPanel({ viewer, model }: StudioToolProps) {
         <>
           <div className="rounded-xl bg-accent-soft px-3 py-2 text-[13px] text-accent-text">
             <p data-dimensions-summary>{t("Проверено {n} из {total}", { n: checked, total: items.length })}</p>
-            <p className="mt-0.5 text-xs opacity-80">{t("Проверьте значения из техпаспорта 12.9: подтвердите или исправьте, допуски — по чертежу.")}</p>
+            {readOnly ? (
+              <p className="mt-0.5 text-xs opacity-80" data-dimensions-readonly>
+                {t("На тарифе FREE Студия открывается только для просмотра.")}{" "}
+                <Link to="/account/plan" className="font-medium underline">{t("Правка размеров — на платном тарифе")}</Link>
+              </p>
+            ) : <p className="mt-0.5 text-xs opacity-80">{t("Проверьте значения из техпаспорта 12.9: подтвердите или исправьте, допуски — по чертежу.")}</p>}
           </div>
           <label className="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
             <input type="checkbox" checked={showOnModel} onChange={(e) => setShowOnModel(e.target.checked)} className="h-4 w-4 accent-[var(--color-accent-strong)]" />
@@ -213,7 +225,7 @@ export default function DimensionsPanel({ viewer, model }: StudioToolProps) {
                         </button>
                       </div>
                     </form>
-                  ) : (
+                  ) : readOnly ? null : (
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {(dim.status !== "confirmed" || dim.stale) && (
                         <button type="button" disabled={isBusy}

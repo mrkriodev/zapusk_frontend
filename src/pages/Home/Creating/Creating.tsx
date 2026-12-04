@@ -49,6 +49,7 @@ import type { CadPresentation } from "./components/cad/cadPresentation";
 import { t } from "../../../i18n/i18n";
 import LazyStudioViewer from "../../../studio/LazyStudioViewer";
 import { useStudioAccess } from "../../../studio/access";
+import { AccessSlot } from "../../../access/lazy";
 import SpecPanel from "./components/spec/SpecPanel";
 import { MathScope } from "../../../math/MathText";
 import type { stripConfirmCardText } from "./utils/confirmCardText";
@@ -686,7 +687,9 @@ export default function Creating() {
             {isWaitingForMessage && <LoadingMessage />}
             {activeJob?.conversationId === activeChat && <CadJobCard job={jobData} percent={jobPercent} paused={Boolean(activeJob.paused)} error={jobFailure?.conversationId === activeChat ? jobFailure.message : undefined} reading={readingCad} onRetry={() => void retryCad()} />}
             {dialog.notice && <li role="status" className="mb-4 rounded-2xl bg-panel px-4 py-3 text-sm text-ink-2">{dialog.notice}</li>}
-            {dialog.failures.filter(({ turn }) => turn.request.request_id !== dialog.prompt?.requestId).map(({ turn, message, retryable }) => (
+            {dialog.failures.filter(({ turn }) => turn.request.request_id !== dialog.prompt?.requestId).map(({ turn, message, retryable, gate }) => gate ? (
+              <AccessSlot key={turn.request.request_id} ui="note" gate={gate} />
+            ) : (
               <li key={turn.request.request_id} role="alert" className="mb-4 rounded-2xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger">
                 <p>{message}</p>
                 {retryable && <button type="button" disabled={isInputBusy} onClick={() => dialog.retry(turn.request.request_id)} className="mt-2 rounded-full bg-card px-4 py-1.5 text-ink ring-1 ring-danger/30 transition-colors hover:bg-danger/20 disabled:opacity-40">{t("Повторить")}</button>}
@@ -712,6 +715,8 @@ export default function Creating() {
                 onConfirm={handleGenerate}
               />
             )}
+            {/* T132: счётчик пробных диалогов гостя, плашка тарифа FREE, предупреждение о расходе лимита (ленивый чанк) */}
+            <AccessSlot ui="bar" usage={dialog.usage} />
             <InputSendLine
               value={input}
               placeholder={inputPlaceholder}
@@ -720,7 +725,7 @@ export default function Creating() {
               isAssistantDisabled={
                 isInputBusy || !activeChat || !selection.canEnter || !input.trim()
               }
-              isInputDisabled={isInputBusy || !activeChat || !selection.canEnter}
+              isInputDisabled={isInputBusy || !activeChat || !selection.canEnter || dialog.stopped}
               needsAssistantPrompt={messages.length === 0}
               canViewModelParams={Boolean(currentCad?.files.model_params)}
               canStartFem={fem.canStart}

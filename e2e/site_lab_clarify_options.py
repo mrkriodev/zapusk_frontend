@@ -269,7 +269,7 @@ def run(p, theme, width):
 
     assert [c["text"] for c in mock.chats] == list(EXACT)[:4], [c["text"] for c in mock.chats]
     assert not errors, errors
-    assert not [u for u in mock.unmatched if not u[1].startswith(("/ideas", "/listings", "/notifications", "/knowledge"))], mock.unmatched
+    assert not [u for u in mock.unmatched if not u[1].startswith(("/ideas", "/listings", "/notifications", "/knowledge", "/trial"))], mock.unmatched
     browser.close()
     print("ok", tag)
 

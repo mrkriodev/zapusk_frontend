@@ -286,7 +286,7 @@ def run(p, theme, width):
         assert mock.rag and mock.rag[0]["query"] == "Что такое выходной диаметр в ЖРД?", mock.rag
 
     assert not errors, errors
-    assert not [u for u in mock.unmatched if not u[1].startswith(("/ideas", "/listings", "/notifications", "/knowledge"))], mock.unmatched
+    assert not [u for u in mock.unmatched if not u[1].startswith(("/ideas", "/listings", "/notifications", "/knowledge", "/trial"))], mock.unmatched
     browser.close()
     print("ok", tag)
 

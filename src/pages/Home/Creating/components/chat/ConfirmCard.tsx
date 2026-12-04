@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { AccessSlot } from "../../../../../access/lazy";
 import { AlertTriangle, Check, OctagonX } from "lucide-react";
 import { useGetSettingsQuery, useUpdateSettingsMutation } from "../../../../../api/repository/SettingsApi";
 import ParamLabel from "../../../../../glossary/ParamLabel";
@@ -121,12 +122,13 @@ export default function ConfirmCard({ card, product, busy, launching, onLaunch, 
               className="flex-1 rounded-full bg-panel-2 px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-panel-3 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50 sm:flex-none">
               {t("Исправить")}
             </button>
+            {/* T132: вместо «Запустить» — CTA регистрации (гость) или тарифа (FREE) */}
             {!card.blocking && (
-              <button type="button" onClick={onLaunch} disabled={busy}
+              <AccessSlot ui="launch"><button type="button" onClick={onLaunch} disabled={busy}
                 className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-accent-strong px-4 py-2 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50 sm:flex-none">
                 <Check aria-hidden="true" className="h-4 w-4" />
                 {launching ? t("Запуск…") : t("Запустить")}
-              </button>
+              </button></AccessSlot>
             )}
           </div>
         </div>
