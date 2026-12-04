@@ -20,7 +20,8 @@ export type ComingSoonProps = {
 
 export default function ComingSoon({ title, icon: Icon, heading, subtitle, features, intro, notice }: ComingSoonProps) {
   return (
-    <Layout title={t(title)}>
+    // T137: если h1 раздела совпадает с названием (Заказы, Тарифный план), в шапке его не повторяем
+    <Layout title={t(title) === t(heading) ? undefined : t(title)}>
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-10 sm:px-6">
         <div className="mx-auto max-w-4xl">
           <div className="pb-8 pt-6 text-center sm:pt-10">

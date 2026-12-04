@@ -10,6 +10,8 @@ import AccountButton from "./auth/AccountButton";
 import AuthDialog from "./auth/AuthDialog";
 import ListingsSync from "./modelplace/ListingsSync";
 import { t } from "../i18n/i18n";
+import { useLocation } from "react-router-dom";
+import { activeNavLabel } from "./navConfig";
 
 type LayoutProps = {
   title?: ReactNode;
@@ -33,6 +35,11 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
     localStorage.setItem(COLLAPSE_KEY, value ? "1" : "0");
   };
   const isMobileOpen = mobileOpen ?? innerOpen;
+  // T137: название раздела в шапке повторяет подсвеченный пункт развёрнутого меню — на десктопе его не показываем.
+  // При свёрнутом меню (только значки) и на телефоне (меню скрыто) оно остаётся: это единственная подпись раздела.
+  const { pathname } = useLocation();
+  const activeLabel = activeNavLabel(pathname);
+  const duplicateTitle = !collapsed && typeof title === "string" && activeLabel !== null && title === t(activeLabel);
   const setMobileOpen = (open: boolean) => (onMobileOpenChange ?? setInnerOpen)(open);
 
   return (
@@ -63,7 +70,8 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
           <button type="button" onClick={() => setMobileOpen(true)} aria-label={t("Открыть панель")} className="rounded-lg p-1.5 text-ink-2 hover:bg-panel-2 lg:hidden">
             <PanelLeft className="h-5 w-5" strokeWidth={1.6} />
           </button>
-          <div className="min-w-0 flex-1 truncate text-lg font-medium tracking-tight lg:text-[22px]">{title}</div>
+          <div className={`min-w-0 flex-1 truncate text-lg font-medium tracking-tight lg:text-[22px] ${duplicateTitle ? "lg:invisible" : ""}`}
+            data-header-title data-duplicate={duplicateTitle ? "yes" : undefined}>{title}</div>
           {actions}
           <IdeaLamp />
           <LangButton />
