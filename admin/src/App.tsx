@@ -33,6 +33,10 @@ import FactoryOrgCard from "./pages/factory/OrgCard";
 import MpPublished from "./pages/modelplace/Published";
 import MpRequests from "./pages/modelplace/Requests";
 import MpLicenses from "./pages/modelplace/Licenses";
+import AgentsList from "./pages/agents/List";
+import AgentsLog from "./pages/agents/Log";
+import AgentsReview from "./pages/agents/Review";
+import AgentCard from "./pages/agents/AgentCard";
 
 // Инфраструктура — отдельный чанк: не утяжеляет остальные экраны
 const InfraSummary = lazy(() => import("./pages/infra/Summary"));
@@ -89,6 +93,10 @@ export default function App() {
           <Route path="knowledge/upload" element={<Guard section="knowledge"><KnowledgeUpload /></Guard>} />
           <Route path="knowledge/jobs" element={<Guard section="knowledge"><KnowledgeJobs /></Guard>} />
           <Route path="knowledge/quality" element={<Guard section="knowledge"><KnowledgeQuality /></Guard>} />
+          <Route path="agents" element={<Guard section="agents"><AgentsList /></Guard>} />
+          <Route path="agents/log" element={<Guard section="agents"><AgentsLog /></Guard>} />
+          <Route path="agents/review" element={<Guard section="agents"><AgentsReview /></Guard>} />
+          <Route path="agents/:key" element={<Guard section="agents"><AgentCard /></Guard>} />
           <Route path="infra" element={<Guard section="infra"><InfraSummary /></Guard>} />
           <Route path="infra/servers" element={<Guard section="infra_details"><InfraServers /></Guard>} />
           <Route path="infra/services" element={<Guard section="infra_details"><InfraServices /></Guard>} />

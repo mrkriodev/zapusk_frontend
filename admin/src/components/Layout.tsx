@@ -28,6 +28,7 @@ const ITEMS: Item[] = [
   { to: "/idea-templates", label: "Шаблоны ответов", icon: MessageSquareText, section: "idea_templates" },
   { to: "/knowledge", label: "Ядро знаний", icon: Library, section: "knowledge" },
   { to: "/infra", label: "Инфраструктура", icon: Server, section: "infra" },
+  { to: "/agents", label: "Агенты", icon: Bot, section: "agents" },
   { to: "/members", label: "Администраторы", icon: ShieldCheck, section: "members" },
   { to: "/audit", label: "Журнал", icon: ScrollText, section: "audit" },
 ];
@@ -35,7 +36,6 @@ const ITEMS: Item[] = [
 const SOON: { label: string; icon: typeof Users }[] = [
   { label: "Экспортный контроль", icon: ClipboardList },
   { label: "Финансы", icon: Banknote },
-  { label: "ИИ-агенты", icon: Bot },
 ];
 
 async function logout() {
