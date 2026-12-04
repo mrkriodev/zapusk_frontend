@@ -19,6 +19,7 @@ export default function AgentReview({ review }: { review: Review }) {
         <Badge tone={tone}>{label}</Badge>
         <span className="text-xs text-muted">{review.agent} · {fmtDateTime(review.at)}</span>
       </div>
+      {review.comment && <p className="mt-2 break-words text-sm text-ink-2">{review.comment}</p>}
       {review.notes.length === 0 ? (
         <p className="mt-2 flex items-center gap-1.5 text-sm text-success"><CheckCircle2 className="h-4 w-4" /> Агент не нашёл проблем в этой версии</p>
       ) : (

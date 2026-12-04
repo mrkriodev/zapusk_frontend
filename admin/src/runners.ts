@@ -40,6 +40,8 @@ export type RunnerOut = {
   actions_24h: number;
   errors_24h: number;
   last_error: (RunError & { at: string }) | null;
+  /** токен агента задан в env сервера (нет — запуски пропускаются с token_missing) */
+  token_configured?: boolean;
 };
 export type RunnerDetail = RunnerOut & { runs: RunOut[] };
 
@@ -66,6 +68,8 @@ export type AgentReview = {
   at: string;
   status: "ok" | "warnings" | "errors";
   notes: { code: string; severity: "info" | "warning" | "error"; message: string; values?: Record<string, unknown> | null }[];
+  comment?: string | null;
+  run_id?: string | null;
 };
 
 type Tone = "neutral" | "success" | "danger" | "warning" | "accent";

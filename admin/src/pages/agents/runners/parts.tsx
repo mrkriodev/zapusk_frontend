@@ -64,6 +64,12 @@ export function RunnerSummary({ r, link }: { r: RunnerOut; link?: boolean }) {
         <ModeBadge mode={r.mode} />
       </div>
       <FlagState r={r} />
+      {r.token_configured === false && (
+        <div data-testid="runner-token-missing" className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span className="min-w-0 break-words">Токен агента не задан на сервере — запуски пропускаются</span>
+        </div>
+      )}
       <div>
         <div className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">Последний запуск</div>
         {r.last_run ? <RunLine run={r.last_run} /> : <p className="text-sm text-muted">Запусков ещё не было</p>}

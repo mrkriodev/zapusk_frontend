@@ -43,19 +43,19 @@ def runners():
     ]
     return {
         "support_l1": {"agent_key": "support_l1", "name": "Поддержка первой линии", "flag": {"name": "AGENT_SUPPORT_L1_ENABLED", "enabled": True},
-                       "agent_status": "active", "mode": "auto", "schedule": "каждые 5 мин", "last_run": sup_runs[0], "next_run_at": iso(NOW + timedelta(minutes=3)),
-                       "runs_24h": 288, "actions_24h": 41, "errors_24h": 2, "last_error": {"at": sup_runs[3]["started_at"], **sup_runs[3]["error"]}, "runs": sup_runs},
+                       "agent_status": "active", "mode": "auto", "schedule": "по новым идеям, проверка каждую минуту", "last_run": sup_runs[0], "next_run_at": None,
+                       "runs_24h": 288, "actions_24h": 41, "errors_24h": 2, "token_configured": True, "last_error": {"at": sup_runs[3]["started_at"], **sup_runs[3]["error"]}, "runs": sup_runs},
         "knowledge_analyst": {"agent_key": "knowledge_analyst", "name": "Аналитик ядра знаний", "flag": {"name": "AGENT_KNOWLEDGE_ANALYST_ENABLED", "enabled": True},
                               "agent_status": "active", "mode": "prepare", "schedule": "раз в сутки, 04:00 МСК", "last_run": ka_runs[0], "next_run_at": iso(NOW.replace(hour=1, minute=0) + timedelta(days=1)),
-                              "runs_24h": 1, "actions_24h": 14, "errors_24h": 0, "last_error": {"at": ka_runs[2]["started_at"], **ka_runs[2]["error"]}, "runs": ka_runs},
+                              "runs_24h": 1, "actions_24h": 14, "errors_24h": 0, "token_configured": True, "last_error": {"at": ka_runs[2]["started_at"], **ka_runs[2]["error"]}, "runs": ka_runs},
         "lab_engineer": {"agent_key": "lab_engineer", "name": "ИИ-инженер Лаборатории", "flag": {"name": "AGENT_LAB_ENGINEER_ENABLED", "enabled": False},
-                         "agent_status": "active", "mode": "auto", "schedule": "по событию: новая версия модели", "last_run": lab_runs[0], "next_run_at": None,
-                         "runs_24h": 5, "actions_24h": 0, "errors_24h": 0, "last_error": None, "runs": lab_runs},
+                         "agent_status": "active", "mode": "auto", "schedule": "по готовым генерациям, проверка каждую минуту", "last_run": lab_runs[0], "next_run_at": None,
+                         "runs_24h": 5, "actions_24h": 0, "errors_24h": 0, "last_error": None, "token_configured": False, "runs": lab_runs},
     }
 
 
 REPORT = {
-    "id": "rep-2026-12-04", "run_id": "run-300", "status": "draft", "created_at": ago(hours=9, minutes=26),
+    "id": "rep-2026-12-04", "run_id": "run-300", "eval_run_id": "eval-77", "status": "draft", "created_at": ago(hours=9, minutes=26),
     "period_from": "2026-11-27", "period_to": "2026-12-03", "questions_total": 412, "unanswered": 37,
     "items": [
         {"topic": "Теплообмен в регенеративных каналах при сверхкритическом метане", "priority": "high", "reason": "11 вопросов без источников: в ядре только данные для керосина и водорода.",
@@ -75,7 +75,7 @@ REPORT = {
     "unanswered_by_domain": {"термо": {"total": 128, "empty": 17}, "аддитив": {"total": 96, "empty": 11}, "прочность": {"total": 84, "empty": 6}, "гидро": {"total": 61, "empty": 2}, "CAD": {"total": 43, "empty": 1}},
 }
 
-AGENT_REVIEW = {"agent": "lab_engineer", "at": ago(hours=2, minutes=50), "status": "warnings", "notes": [
+AGENT_REVIEW = {"agent": "lab_engineer", "at": ago(hours=2, minutes=50), "status": "warnings", "run_id": "run-201", "comment": "Версия печатается, но перед заказом проверить массу и поддержки коллектора.", "notes": [
     {"code": "overhang_angle", "severity": "warning", "message": "Угол нависания больше 45° в зоне коллектора — нужны поддержки", "values": {"angle_deg": 52, "limit_deg": 45}},
     {"code": "min_wall", "severity": "info", "message": "Минимальная стенка на границе возможностей SLM", "values": {"min_wall_mm": 1.2, "limit_mm": 1.0}},
     {"code": "mass_check", "severity": "error", "message": "Масса по отчёту не совпадает с объёмом × плотность", "values": {"mass_g": 1497.5, "expected_g": 1500.8}},
@@ -128,6 +128,7 @@ def install_runners(page, state):
                 r["runs"].insert(0, new)
                 r["last_run"] = new
                 r["runs_24h"] += 1
+                new["agent_key"] = m.group(1)
                 return ok(route, new, 202)
             return ok(route, out(r, True))
         return route.fallback()
