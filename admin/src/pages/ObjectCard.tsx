@@ -4,12 +4,15 @@ import { Bot, Download, User } from "lucide-react";
 import { apiPath, downloadFile } from "../api";
 import { useApi } from "../useApi";
 import type { ConversationDetail, Version } from "../types";
+import type { AgentReview as AgentReviewData } from "../runners";
 import { fmtDateTime, fmtDuration, shortId } from "../format";
 import BackLink from "../components/BackLink";
 import DataView from "../components/DataView";
 import { Badge, Button, Card, Empty, ErrorBox, FemStatusBadge, PageHeader, Spinner, StatusBadge, Table, td } from "../components/ui";
 
 const StlPreview = lazy(() => import("../components/StlPreview"));
+// T147: замечания lab_engineer — отдельный чанк, грузится только если они есть
+const AgentReview = lazy(() => import("./agents/runners/AgentReview"));
 
 function Messages({ items, onVersion }: { items: ConversationDetail["messages"]; onVersion: (v: number) => void }) {
   if (!items.length) return <Empty>Сообщений нет</Empty>;
@@ -44,6 +47,7 @@ function VersionPanel({ v, title }: { v: Version; title: string }) {
   const [busy, setBusy] = useState<"stl" | "step" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const stl = v.stl_url ? apiPath(v.stl_url) : null;
+  const { agent_review: review, ...report } = (v.generation_report ?? {}) as { agent_review?: AgentReviewData };
   const step = v.step_url ? apiPath(v.step_url) : null;
   const safe = (title || "model").replace(/[\\/:*?"<>|]+/g, "_").slice(0, 60);
 
@@ -84,7 +88,8 @@ function VersionPanel({ v, title }: { v: Version; title: string }) {
       </div>
       <div>
         <h3 className="mb-2 text-sm font-semibold text-ink">Отчёт генерации</h3>
-        <DataView data={v.generation_report} empty="Отчёта нет" />
+        {review && <div className="mb-3"><Suspense fallback={null}><AgentReview review={review} /></Suspense></div>}
+        <DataView data={v.generation_report && report} empty="Отчёта нет" />
       </div>
     </div>
   );

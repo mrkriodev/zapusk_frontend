@@ -18,4 +18,5 @@ site_studio_compare.py
 site_knowledge_layout.py
 # админка (T145): сборка admin/dist и preview :4240 — в ci_mock_e2e.sh
 admin/e2e/updates_screens.py
+admin/e2e/runners_screens.py
 site_user_files.py

@@ -11,6 +11,7 @@ export function AgentsTabs() {
     ["/agents", "Агенты", true],
     ["/agents/log", "Журнал действий"],
     ["/agents/review", "Разметка выборки"],
+    ["/agents/runners", "Запуски"],
   ];
   return (
     <nav aria-label="Агенты" className="thin-scroll -mx-1 mb-4 flex gap-1 overflow-x-auto px-1 py-1">
