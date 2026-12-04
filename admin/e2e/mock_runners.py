@@ -75,7 +75,7 @@ REPORT = {
     "unanswered_by_domain": {"термо": {"total": 128, "empty": 17}, "аддитив": {"total": 96, "empty": 11}, "прочность": {"total": 84, "empty": 6}, "гидро": {"total": 61, "empty": 2}, "CAD": {"total": 43, "empty": 1}},
 }
 
-AGENT_REVIEW = {"agent": "lab_engineer", "at": ago(hours=2, minutes=50), "status": "warnings", "run_id": "run-201", "comment": "Версия печатается, но перед заказом проверить массу и поддержки коллектора.", "notes": [
+AGENT_REVIEW = {"agent": "lab_engineer", "at": ago(hours=2, minutes=50), "status": "warnings", "machine_generated": True, "run_id": "run-201", "comment": "Версия печатается, но перед заказом проверить массу и поддержки коллектора.", "notes": [
     {"code": "overhang_angle", "severity": "warning", "message": "Угол нависания больше 45° в зоне коллектора — нужны поддержки", "values": {"angle_deg": 52, "limit_deg": 45}},
     {"code": "min_wall", "severity": "info", "message": "Минимальная стенка на границе возможностей SLM", "values": {"min_wall_mm": 1.2, "limit_mm": 1.0}},
     {"code": "mass_check", "severity": "error", "message": "Масса по отчёту не совпадает с объёмом × плотность", "values": {"mass_g": 1497.5, "expected_g": 1500.8}},

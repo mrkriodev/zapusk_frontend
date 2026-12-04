@@ -368,6 +368,8 @@ export type IdeaEvent = {
   notified?: boolean;
   actor: { id?: string | null; email?: string | null; name?: string | null } | null;
   details?: Record<string, unknown> | null;
+  /** событие сделал агент (support_l1) от имени ответственного */
+  author_agent?: string | null;
   created_at: string;
 };
 

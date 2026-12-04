@@ -182,7 +182,8 @@ with sync_playwright() as p:
         expect(rv).to_be_visible(timeout=15000)
         expect(rv).to_contain_text("Угол нависания")
         expect(rv).to_contain_text("mass_check")
-        expect(rv).to_contain_text("проверить массу")
+        expect(rv).to_contain_text("машинный комментарий")
+        expect(rv.get_by_test_id("agent-review-comment")).to_contain_text("проверить массу")
         rv.scroll_into_view_if_needed()
         no_hscroll(page, f"object {w}")
         page.wait_for_timeout(300)
@@ -192,7 +193,21 @@ with sync_playwright() as p:
         all_errors += errs
         page.context.close()
 
-    # 8. Скриншоты 1440/390, светлая/тёмная + 360 без прокрутки
+    # 8. События идеи, сделанные support_l1 от имени ответственного (author_agent)
+    import mock_ideas
+    i43 = next(x for x in mock_ideas.STATE["ideas"] if x["id"] == "idea-43")
+    i43["events"].append({"id": "e43-agent", "created_at": mock_ideas.ago(days=1), "actor": mock_ideas.SUP, "kind": "note", "author_agent": "support_l1",
+                          "note": "Автор уточнил: нужны режимы для EOS M290.", "details": {"via": "agent", "agent": "support_l1"}})
+    i43["events"].append({"id": "e43-agent-r", "created_at": mock_ideas.ago(hours=20), "actor": mock_ideas.SUP, "kind": "reply", "author_agent": "support_l1",
+                          "reply": "Спасибо, передали технологам.", "details": {"via": "agent", "agent": "support_l1"}})
+    page, errs, st = admin_page(browser)
+    page.goto(f"{BASE}/ideas/idea-43")
+    expect(page.get_by_text("Ольга Кузнецова · агент support_l1").first).to_be_visible(timeout=15000)
+    expect(page.get_by_text(re.compile("агент support_l1"))).to_have_count(2)
+    all_errors += errs
+    page.context.close()
+
+    # 9. Скриншоты 1440/390, светлая/тёмная + 360 без прокрутки
     pages = [("list", "/agents/runners", "runner-card"), ("runner", "/agents/runners/knowledge_analyst", "runner-flag"), ("report", "/agents/runners/knowledge_analyst/report", "report-item")]
     for w in (1440, 390, 360):
         for dark in (False, True):

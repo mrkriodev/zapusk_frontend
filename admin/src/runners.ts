@@ -69,6 +69,8 @@ export type AgentReview = {
   status: "ok" | "warnings" | "errors";
   notes: { code: string; severity: "info" | "warning" | "error"; message: string; values?: Record<string, unknown> | null }[];
   comment?: string | null;
+  /** всегда true: замечания и comment пишет модель */
+  machine_generated?: boolean;
   run_id?: string | null;
 };
 
@@ -88,6 +90,7 @@ export const SKIPPED: Record<string, string> = {
   agent_stopped: "агент остановлен",
   agent_disabled: "агент выключен",
   token_missing: "нет токена агента",
+  prep_mode: "агент в режиме «Подготовка»",
   busy: "предыдущий запуск ещё идёт",
 };
 export const skippedLabel = (r: string | null) => (r ? SKIPPED[r] ?? r : null);
