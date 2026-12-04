@@ -13,7 +13,7 @@ export function AgentsTabs() {
     ["/agents/review", "Разметка выборки"],
   ];
   return (
-    <nav aria-label="Агенты" className="thin-scroll -mx-1 mb-5 flex gap-1 overflow-x-auto px-1 pb-1">
+    <nav aria-label="Агенты" className="thin-scroll -mx-1 mb-4 flex gap-1 overflow-x-auto px-1 py-1">
       {tabs.map(([to, label, end]) => (
         <NavLink
           key={to}
