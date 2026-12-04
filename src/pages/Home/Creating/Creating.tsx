@@ -1,4 +1,5 @@
 import { Plus } from "lucide-react";
+import { reachGoal } from "../../../analytics/metrika";
 import Layout from "../../../components/Layout";
 import { useLocation, useNavigate } from "react-router-dom";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState, useRef, useMemo } from "react";
@@ -133,6 +134,7 @@ export default function Creating() {
   const canPollJob = Boolean(activeJob && !activeJob.paused);
   const [readingCad, setReadingCad] = useState(false);
   const startJob = useCallback((jobId: string, conversationId: string) => {
+    reachGoal("generation_start");
     setJobFailure((current) => current?.conversationId === conversationId ? null : current);
     setActiveJob({ jobId, conversationId });
   }, []);

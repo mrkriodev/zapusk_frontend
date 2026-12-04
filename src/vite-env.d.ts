@@ -6,6 +6,8 @@ interface ImportMetaEnv {
   readonly VITE_STUDIO_FREE_LIMIT?: string;
   /** «1» — показать кнопку оплаты тарифа (T133), по умолчанию выключено: «Оплата скоро» */
   readonly VITE_BILLING_ENABLED?: string;
+  /** Номер счётчика Яндекс Метрики; пусто — счётчик не подключается */
+  readonly VITE_YM_ID?: string;
 }
 
 interface ImportMeta {
