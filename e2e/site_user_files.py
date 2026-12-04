@@ -19,6 +19,7 @@ en и zh: тот же экран без кириллицы, кроме соде�
 Без флага: /account/knowledge — прежняя заглушка, меток источника нет.
 """
 import json
+import copy
 import os
 import re
 import sys
@@ -102,6 +103,10 @@ class FilesMock(CardMock):
 
     def __init__(self):
         super().__init__()
+        # После «Перенести в Лабораторию» тяга в карточке — из файла пользователя (origin=user_file, T146-A)
+        self.state = copy.deepcopy(self.state)
+        thrust = next(f for f in self.state["confirm_card"]["fields"] if f["key"] == "thrust_N")
+        thrust.update(origin="user_file", source_text="Тяга номинальная: 5000 Н")
         self.projects = [dict(PROJECT)]
         self.files = [
             ufile(F_XLSX, "Параметры камеры.xlsx", ".xlsx", 48_213, "reading", created=ago(minutes=1)),
@@ -368,6 +373,7 @@ def run_ru(p, theme, width, lab=True):
         box.fill("Какая тяга в моей записке?")
         box.press("Enter")
         expect(page.get_by_text("По вашей записке тяга 2000 Н")).to_be_visible(timeout=10000)
+        expect(page.locator("[data-field-key='thrust_N']").first).to_contain_text("из вашего файла: «Тяга номинальная: 5000 Н»")
         src = page.locator("details").filter(has_text="Источники из ядра знаний (3)").last
         src.locator("summary").click()
         expect(src.locator("[data-source-origin='user']").first).to_have_text("ваш файл: записка.docx, с. 4")

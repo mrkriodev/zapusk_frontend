@@ -12,13 +12,14 @@ ADMIN_PREVIEW=
 PREVIEW_UF=
 # Вторая сборка с VITE_USER_FILES_ENABLED=1 (T146-F), если есть.
 if [ -d dist-user-files ]; then
-  npx vite preview --outDir dist-user-files --port 4174 --strictPort >/tmp/ci_preview_uf.log 2>&1 &
+  npx vite preview --outDir dist-user-files --port 4174 --strictPort --bypass-lock >/tmp/ci_preview_uf.log 2>&1 &
   PREVIEW_UF=$!
 fi
 trap 'kill $PREVIEW $ADMIN_PREVIEW $PREVIEW_UF 2>/dev/null' EXIT
 for i in $(seq 1 30); do curl -sf http://localhost:4173/ >/dev/null && break; sleep 1; done
 if [ -n "$PREVIEW_UF" ]; then
   for i in $(seq 1 30); do curl -sf http://localhost:4174/ >/dev/null && break; sleep 1; done
+  curl -sf http://localhost:4174/ >/dev/null || { echo "preview :4174 не поднялся"; tail -20 /tmp/ci_preview_uf.log; }
 fi
 
 SCRIPTS=${SCRIPTS:-"$(cat e2e/ci_mock_e2e.list | grep -v '^#' | grep .)"}

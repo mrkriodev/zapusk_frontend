@@ -191,6 +191,6 @@ export interface ConfirmValuesRequest {
 export interface LabTransfer {
   conversation_id: string;
   applied: string[];
-  skipped: { value_id: string; reason: string }[];
+  skipped: { value_id: string; reason: string; message?: string }[];
   draft?: unknown;
 }

@@ -32,6 +32,9 @@ function number(value: number) {
 }
 
 function originNote(field: ConfirmCardField) {
+  if (field.origin === "user_file") {
+    return field.source_text ? t("из вашего файла: «{text}»", { text: field.source_text }) : t("из вашего файла");
+  }
   if (field.source_text) return t("вы написали «{text}»", { text: field.source_text });
   if (field.origin === "default") return t("по умолчанию");
   if (field.origin === "previous") return t("из прошлой версии");
