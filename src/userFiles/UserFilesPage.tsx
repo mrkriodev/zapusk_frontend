@@ -157,11 +157,12 @@ function FileRow({ file, canEdit, open, onToggle, onDelete }: { file: UserFile; 
 let uidSeq = 0;
 
 /** «Мои файлы» (T146): загрузка в личное ядро знаний проекта, статус чтения, «Как я понял», удаление вместе с фрагментами. */
-type ProjectItem = { id: string; files_count?: number; created_at?: string };
-// По умолчанию — самый старый проект с файлами, иначе самый старый
+type ProjectItem = { id: string; role?: string; files_count?: number; created_at?: string };
+// По умолчанию — только свои проекты (role owner): самый старый с файлами, иначе самый старый.
+// Чужие (editor/viewer, у всех автопроект тоже «Мои файлы») выбираются только вручную в списке.
 function defaultProject<P extends ProjectItem>(items: P[]): P | null {
-  const byAge = [...items].sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? ""));
-  return byAge.find((p) => (p.files_count ?? 0) > 0) ?? byAge[0] ?? null;
+  const own = items.filter((p) => p.role === "owner").sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? ""));
+  return own.find((p) => (p.files_count ?? 0) > 0) ?? own[0] ?? null;
 }
 
 export default function UserFilesPage() {
@@ -173,7 +174,7 @@ export default function UserFilesPage() {
   const [projectId, setProjectId] = useState<string | null>(null);
   const project = projects.data?.items.find((p) => p.id === projectId) ?? defaultProject(projects.data?.items ?? []);
   // Пока список проектов не пришёл, загрузка заблокирована: иначе ensureProject создал бы второй «Мои файлы»
-  const projectsReady = projects.isSuccess && !projects.isFetching;
+  const projectsReady = projects.isSuccess;
   const activeId = project?.id ?? null;
   const canEdit = !project || project.role !== "viewer";
   const files = useGetUserFilesQuery(activeId ?? undefined, { skip: guest || !activeId });
@@ -200,7 +201,7 @@ export default function UserFilesPage() {
     if (!creating.current) {
       creating.current = (async () => {
         const fresh = (await projects.refetch().unwrap()).items;
-        const existing = fresh.find((p) => p.title === t("Мои файлы") && p.role !== "viewer") ?? defaultProject(fresh.filter((p) => p.role !== "viewer"));
+        const existing = defaultProject(fresh);
         const id = existing?.id ?? (await createProject({ title: t("Мои файлы") }).unwrap()).id;
         setProjectId(id);
         return id;
@@ -266,12 +267,13 @@ export default function UserFilesPage() {
         </p>
         {guest ? <GuestState /> : (
           <>
-            {(projects.data?.items.length ?? 0) > 1 && (
+            {((projects.data?.items.length ?? 0) > 1 || (!project && (projects.data?.items.length ?? 0) > 0)) && (
               <label className="mt-4 flex max-w-xs flex-col gap-1 text-xs text-muted">
                 {t("Проект")}
                 <select value={activeId ?? ""} onChange={(event) => { setProjectId(event.target.value); setOpenId(null); }}
                   className="rounded-xl bg-panel-2 px-3 py-2 text-sm text-ink ring-1 ring-line focus-visible:outline-2 focus-visible:outline-accent">
-                  {projects.data?.items.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+                  {!project && <option value="">{t("Мои файлы")}</option>}
+                  {projects.data?.items.map((p) => <option key={p.id} value={p.id}>{p.role === "owner" ? p.title : t("{title} — общий доступ", { title: p.title })}</option>)}
                 </select>
               </label>
             )}

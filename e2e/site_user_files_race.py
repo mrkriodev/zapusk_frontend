@@ -11,6 +11,9 @@
   B. Проектов нет: первая загрузка создаёт ровно один «Мои файлы», вторая идёт в него же.
   C. Первый GET /projects устарел (пусто), а при загрузке «Мои файлы» уже есть (создан в другой вкладке) —
      берётся он, второй не создаётся.
+  D. Есть чужой «Мои файлы» (role editor, старше и с файлами) и свой пустой: по умолчанию открыт свой,
+     загрузка идёт в свой; чужой в списке подписан «— общий доступ».
+  E. Только чужой editor-проект «Мои файлы»: он не выбран по умолчанию, загрузка создаёт свой «Мои файлы».
 """
 import json
 import re
@@ -29,6 +32,8 @@ OUT.mkdir(parents=True, exist_ok=True)
 
 OLD = {"id": "p-old", "title": "Мои файлы", "role": "owner", "owner_id": USER["id"], "files_count": 1, "created_at": ago(days=2)}
 EMPTY = {"id": "p-empty", "title": "Мои файлы", "role": "owner", "owner_id": USER["id"], "files_count": 0, "created_at": ago(hours=1)}
+FOREIGN = {"id": "p-foreign", "title": "Мои файлы", "role": "editor", "owner_id": "u-2002", "files_count": 5, "created_at": ago(days=5)}
+OWN_EMPTY = {**EMPTY, "id": "p-own"}
 NAME = "QA-расчётная-записка.docx"
 
 
@@ -42,7 +47,8 @@ class RaceMock(SiteMock):
         self.held = []
         self.created = []
         self.uploads = []
-        self.files = {"p-old": [ufile("f-old", NAME, ".docx", 3_145_728, "ready", "note", total=10, confirm=3, chunks=17)]}
+        self.files = {"p-old": [ufile("f-old", NAME, ".docx", 3_145_728, "ready", "note", total=10, confirm=3, chunks=17)],
+                      "p-foreign": [ufile("f-foreign", "Чужая записка.docx", ".docx", 1_048_576, "ready", "note", total=4, chunks=6)]}
 
     def handle(self, route):
         req = route.request
@@ -152,10 +158,45 @@ def scenario_c(p):
     browser.close()
 
 
+def scenario_d(p, theme, width, tag):
+    mock = RaceMock([OWN_EMPTY, FOREIGN])
+    browser, page, errors = page_for(p, mock, theme, width)
+    page.goto(BASE + "/account/knowledge")
+    sel = page.locator("[data-user-files] select")
+    expect(sel).to_have_value("p-own", timeout=15000)
+    expect(sel.locator("option[value='p-foreign']")).to_have_text("Мои файлы — общий доступ")
+    expect(page.locator("li[data-file]").filter(has_text="Чужая записка.docx")).to_have_count(0)
+    drop(page, ["своя.docx"])
+    expect(page.locator("li[data-file]").filter(has_text="своя.docx")).to_be_visible(timeout=15000)
+    assert mock.uploads == ["p-own"], f"загрузка не уходит в чужой проект: {mock.uploads}"
+    assert not mock.created, mock.created
+    page.screenshot(path=str(OUT / f"race_{tag}_foreign_editor.png"), full_page=True)
+    assert not errors, errors
+    browser.close()
+
+
+def scenario_e(p):
+    mock = RaceMock([FOREIGN])
+    browser, page, errors = page_for(p, mock, "light", 1440)
+    page.goto(BASE + "/account/knowledge")
+    sel = page.locator("[data-user-files] select")
+    expect(sel).to_have_value("", timeout=15000)
+    expect(page.locator("li[data-file]")).to_have_count(0)
+    drop(page, ["своя.docx"])
+    expect(page.locator("li[data-file]").filter(has_text="своя.docx")).to_be_visible(timeout=15000)
+    assert len(mock.created) == 1 and mock.uploads == ["p-new-1"], (mock.created, mock.uploads)
+    expect(sel).to_have_value("p-new-1")
+    assert not errors, errors
+    browser.close()
+
+
 if __name__ == "__main__":
     with sync_playwright() as p:
         scenario_a(p, "light", 1440, "1440_light")
         scenario_a(p, "dark", 390, "390_dark")
         scenario_b(p)
         scenario_c(p)
+        scenario_d(p, "light", 1440, "1440_light")
+        scenario_d(p, "dark", 390, "390_dark")
+        scenario_e(p)
     print("ok", OUT)
