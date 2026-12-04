@@ -9,6 +9,9 @@ import { fmtDateTime } from "../format";
 import SearchInput from "../components/SearchInput";
 import { selectCls } from "../components/selectCls";
 import { Badge, Button, Card, Empty, ErrorBox, Field, Modal, PageHeader, Spinner, Table, inputCls, td } from "../components/ui";
+import Crumbs from "../components/Crumbs";
+import { canAccess } from "../roles";
+import { t as tr } from "../i18n";
 
 const textareaCls =
   "w-full resize-y rounded-xl border border-line-strong bg-card px-3 py-2 text-sm text-ink outline-none placeholder:text-subtle focus:border-accent focus:ring-2 focus:ring-accent/20";
@@ -143,7 +146,8 @@ export default function Terms() {
   return (
     <>
       <PageHeader
-        title="Словари автопроверки"
+        back={<Crumbs items={[{ label: tr("nav.modelplace"), to: canAccess(me?.roles, "modelplace") ? "/modelplace" : undefined }, { label: tr("nav.terms") }]} />}
+        title={tr("nav.terms")}
         subtitle="Термины, по которым автопроверка ищет совпадения в названии, описании и параметрах заявки. Решение всегда принимает человек."
         actions={
           canEdit ? (
