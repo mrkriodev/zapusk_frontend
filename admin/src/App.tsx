@@ -43,6 +43,8 @@ const InfraSummary = lazy(() => import("./pages/infra/Summary"));
 const InfraServers = lazy(() => import("./pages/infra/Servers"));
 const InfraServices = lazy(() => import("./pages/infra/Services"));
 const InfraLater = lazy(() => import("./pages/infra/Later"));
+// Обновления платформы — свои маршруты в отдельном чанке (Markdown, KaTeX, галерея)
+const UpdatesRoutes = lazy(() => import("./pages/updates/Routes"));
 const INFRA_LATER = ["queues", "data", "security", "deploys", "incidents", "alert-rules"];
 
 function Guard({ section, children }: { section: Section; children: ReactNode }) {
@@ -97,6 +99,7 @@ export default function App() {
           <Route path="agents/log" element={<Guard section="agents"><AgentsLog /></Guard>} />
           <Route path="agents/review" element={<Guard section="agents"><AgentsReview /></Guard>} />
           <Route path="agents/:key" element={<Guard section="agents"><AgentCard /></Guard>} />
+          <Route path="updates/*" element={<Guard section="updates"><UpdatesRoutes /></Guard>} />
           <Route path="infra" element={<Guard section="infra"><InfraSummary /></Guard>} />
           <Route path="infra/servers" element={<Guard section="infra_details"><InfraServers /></Guard>} />
           <Route path="infra/services" element={<Guard section="infra_details"><InfraServices /></Guard>} />
