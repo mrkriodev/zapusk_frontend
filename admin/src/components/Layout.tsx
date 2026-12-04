@@ -192,13 +192,17 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
           );
         })}
       </ul>
-      <div className="mt-5 px-3 pb-1.5 text-[11px] font-medium uppercase tracking-wide text-muted">Модули</div>
+      <div className="mt-5 flex items-center gap-2 px-3 pb-1.5 text-[11px] font-medium uppercase tracking-wide text-muted">
+        Модули
+        <span className="rounded-full bg-panel-3 px-1.5 py-px text-[10px] font-medium normal-case tracking-normal">скоро</span>
+      </div>
       <ul className="space-y-0.5" aria-label="Будущие модули">
         {SOON.map(({ label, icon: Icon }) => (
-          <li key={label} aria-disabled="true" title="Модуль появится в следующих этапах" className="flex min-h-9 cursor-default select-none items-center gap-3 rounded-xl px-3 py-1.5 text-[13px] leading-tight text-muted">
+          <li key={label} aria-disabled="true" title="Модуль появится в следующих этапах" className="flex h-9 cursor-default select-none items-center gap-3 rounded-xl px-3 text-[13px] leading-tight text-muted">
             <Icon className="h-[18px] w-[18px] shrink-0 opacity-70" strokeWidth={1.6} />
-            <span className="min-w-0 flex-1">{label}</span>
-            <span className="shrink-0 rounded-full bg-panel-3 px-1.5 py-px text-[10px] font-medium text-muted">скоро</span>
+            {/* Одной строкой: раньше рядом стоял бейдж «скоро», подпись переносилась и «контроль» срезался
+                внизу прокручиваемого меню. Теперь «скоро» — в заголовке блока, подписи помещаются целиком. */}
+            <span className="min-w-0 flex-1 whitespace-nowrap">{label}</span>
           </li>
         ))}
       </ul>

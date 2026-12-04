@@ -90,6 +90,15 @@ with sync_playwright() as p:
         mp.click(); expect(side.get_by_role("link", name="Словари автопроверки")).to_be_visible()
         page.mouse.move(700, 400); page.wait_for_timeout(300)
         page.screenshot(path=str(OUT / f"after_menu_groups_{'dark' if dark else 'light'}.png"))
+        expect(side.get_by_role("link", name="Агенты")).to_be_visible()  # раздел из #86 на месте
+        # «Модули»: подписи в одну строку, последняя видна целиком после прокрутки меню
+        mods = page.evaluate("""() => { const n = document.querySelector('nav[aria-label="Разделы"]'); n.scrollTop = 1e5;
+          const nb = n.getBoundingClientRect();
+          return [...n.querySelectorAll('li[aria-disabled]')].map(l => { const s = l.querySelector('span'), r = l.getBoundingClientRect();
+            return {t: s.textContent, h: Math.round(r.height), over: s.scrollWidth > s.clientWidth + 1, lines: Math.round(s.getBoundingClientRect().height / 16), inside: r.bottom <= nb.bottom + 1}; }); }""")
+        assert all(m["h"] == 36 and not m["over"] and m["lines"] == 1 and m["inside"] for m in mods), mods
+        page.wait_for_timeout(200)
+        page.screenshot(path=str(OUT / f"after_menu_modules_{'dark' if dark else 'light'}.png"), clip={"x": 0, "y": 900 - 420, "width": 264, "height": 420})
         # Переход в «Шаблоны ответов»: подсветка, крошки
         side.get_by_role("link", name="Шаблоны ответов").click()
         expect(page.get_by_role("heading", name="Шаблоны ответов", exact=True)).to_be_visible()
