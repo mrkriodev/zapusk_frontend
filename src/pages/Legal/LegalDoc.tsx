@@ -38,6 +38,8 @@ export default function LegalDoc() {
             <ArrowLeft className="h-4 w-4" strokeWidth={1.7} />
             {t("Все документы")}
           </Link>
+          {/* Название документа уже стоит в шапке и первой строкой текста; <h1> нужен поисковикам и скринридерам (SEO этап 1) */}
+          <h1 className="sr-only">{doc ? t(doc.title) : t("Документы")}</h1>
           {doc && <DraftNote className="mt-4" />}
           <RussianOnlyNote className="mt-4" />
           {!doc ? (
