@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ApiError } from "../api";
 import { Button, ErrorBox, Field, Modal } from "./ui";
 
@@ -10,6 +10,7 @@ export default function ReasonModal({
   danger,
   hint = "Причина сохраняется в журнале действий администраторов.",
   minLength = 1,
+  extra,
   onSubmit,
   onClose,
 }: {
@@ -20,6 +21,8 @@ export default function ReasonModal({
   hint?: string;
   /** Минимум символов после обрезки пробелов (отзыв токена, удаление сотрудника, сброс 2FA — 3) */
   minLength?: number;
+  /** Доп. поля над причиной (например, выбор режима) */
+  extra?: ReactNode;
   onSubmit: (reason: string) => Promise<void>;
   onClose: () => void;
 }) {
@@ -59,6 +62,7 @@ export default function ReasonModal({
       }
     >
       {description && <p className="mb-4 text-sm text-ink-2">{description}</p>}
+      {extra}
       <Field label="Причина (обязательно)" hint={hint}>
         <textarea
           value={reason}

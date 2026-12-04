@@ -4,6 +4,8 @@ interface ImportMetaEnv {
   readonly VITE_API_URL?: string;
   /** «1» — включить ограничение FREE в Студии (T118), по умолчанию выключено */
   readonly VITE_STUDIO_FREE_LIMIT?: string;
+  /** «1» — показать кнопку оплаты тарифа (T133), по умолчанию выключено: «Оплата скоро» */
+  readonly VITE_BILLING_ENABLED?: string;
 }
 
 interface ImportMeta {

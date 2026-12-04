@@ -6,6 +6,8 @@ import type { ModerationReason, ReasonList } from "../types";
 import { KIND_LABEL } from "../moderation";
 import { selectCls } from "../components/selectCls";
 import { Badge, Button, Card, Empty, ErrorBox, Field, Modal, PageHeader, Spinner, Table, inputCls, td } from "../components/ui";
+import Crumbs from "../components/Crumbs";
+import { t as tr } from "../i18n";
 
 const textareaCls =
   "w-full resize-y rounded-xl border border-line-strong bg-card px-3 py-2 text-sm text-ink outline-none placeholder:text-subtle focus:border-accent focus:ring-2 focus:ring-accent/20";
@@ -125,7 +127,8 @@ export default function Reasons() {
   return (
     <>
       <PageHeader
-        title="Причины модерации"
+        back={<Crumbs items={[{ label: tr("nav.modelplace"), to: "/modelplace" }, { label: tr("reasons.title") }]} />}
+        title={tr("reasons.title")}
         subtitle="Справочник причин для решений «На доработку» и «Отклонить». Текст уходит автору на языке заявки."
         actions={
           <Button variant="primary" onClick={() => setEdit({ draft: EMPTY, isNew: true })}>

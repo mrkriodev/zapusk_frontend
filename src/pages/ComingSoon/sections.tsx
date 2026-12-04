@@ -1,4 +1,4 @@
-import { Box, CreditCard, Factory, Library, ShoppingCart } from "lucide-react";
+import { Box, Factory, Library, ShoppingCart } from "lucide-react";
 import ComingSoon from "./ComingSoon";
 import FactoryOrderObject from "./FactoryOrderObject";
 import VendorEntry from "../Factory/VendorEntry";
@@ -62,19 +62,6 @@ export const PersonalCorePage = () => (
     features={[
       { title: "Загрузка источников", text: "PDF, TXT, CSV или Markdown перетаскиванием или через выбор файла." },
       { title: "Личное ядро", text: "Список загруженных документов с размером и датой добавления." },
-    ]}
-  />
-);
-
-export const PlanPage = () => (
-  <ComingSoon
-    title="Тарифный план"
-    icon={CreditCard}
-    heading="Тарифный план"
-    subtitle="Лимиты токенов, проектов и личных источников знаний"
-    features={[
-      { title: "Использование", text: "Расход токенов за месяц и число личных источников." },
-      { title: "Тарифы MIN, PRO и MAX", text: "Сравнение лимитов и смена тарифа." },
     ]}
   />
 );

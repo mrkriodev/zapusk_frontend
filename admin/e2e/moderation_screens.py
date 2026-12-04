@@ -51,7 +51,7 @@ with sync_playwright() as p:
     expect(page.get_by_text("Сопло Лаваля 1:8").first).to_be_visible()
     nav = page.get_by_role("link", name="Модерация")
     expect(nav).to_contain_text("6")
-    expect(page.get_by_role("link", name="Причины модерации")).to_have_count(0)
+    expect(page.get_by_role("link", name="Правила модерации")).to_have_count(0)
     shot(page, "01_queue")
     page.get_by_role("button", name="Просроченные").click()
     expect(page.get_by_text("Крыльчатка ТНА")).to_have_count(0)

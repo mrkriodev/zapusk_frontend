@@ -159,7 +159,7 @@ export default function Moderation() {
             )}
             {canAccess(me?.roles, "reasons") && (
               <Link to="/reasons" className="inline-flex h-10 items-center gap-1.5 rounded-full bg-card px-4 text-sm font-medium text-ink ring-1 ring-line-strong hover:bg-panel-2">
-                <BookText className="h-4 w-4" /> Причины
+                <BookText className="h-4 w-4" /> Правила
               </Link>
             )}
             <Button onClick={() => { reload(); void refreshModerationCounts(); }} disabled={loading}>
