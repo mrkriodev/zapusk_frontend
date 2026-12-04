@@ -93,8 +93,8 @@ export default function MessageItem({
                         <li key={`${source.citation_id}-${source.chunk_id}`} className="border-t border-line pt-3 first:border-t-0 first:pt-0">
                             <p className="font-medium text-ink">[{source.citation_id}] {source.file_name ?? source.source} <SourceBadge source={source} /></p>
                             {/* У файла пользователя место в файле — в метке источника */}
-                            {(source.chapter || (source.page != null && source.origin !== "user")) && (
-                                <p className="text-xs text-muted">{[source.chapter, source.page != null && source.origin !== "user" ? t("стр. {page}", { page: source.page }) : null].filter(Boolean).join(" · ")}</p>
+                            {(source.chapter || (source.page != null && source.origin !== "user_file")) && (
+                                <p className="text-xs text-muted">{[source.chapter, source.page != null && source.origin !== "user_file" ? t("стр. {page}", { page: source.page }) : null].filter(Boolean).join(" · ")}</p>
                             )}
                             <MathScope texts={[source.excerpt]}>
                                 <MathText text={source.excerpt} className="mt-1 whitespace-pre-wrap text-[13px] leading-snug text-ink-2" />

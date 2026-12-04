@@ -79,8 +79,10 @@ function DeleteFileModal({ file, onCancel, onDone }: { file: UserFile; onCancel:
       await remove(file.id).unwrap();
       onDone();
     } catch (e) {
-      if ((e as FetchBaseQueryError).status === 404) return onDone();
-      setError(t("Не удалось удалить файл. Попробуйте ещё раз."));
+      const err = e as FetchBaseQueryError;
+      if (err.status === 404) return onDone();
+      const code = (err.data as { detail?: { code?: string } } | undefined)?.detail?.code;
+      setError(code === "file_busy" ? errorText(code) : t("Не удалось удалить файл. Попробуйте ещё раз."));
     }
   };
   useEffect(() => {
@@ -97,7 +99,7 @@ function DeleteFileModal({ file, onCancel, onDone }: { file: UserFile; onCancel:
         <p id="delete-file-text" className="mb-6 text-sm leading-relaxed text-muted [overflow-wrap:anywhere]">
           {t("Файл «{name}» будет удалён безвозвратно. Удалятся и фрагменты из поиска, и подтверждённые значения.", { name: file.name })}
         </p>
-        {error && <p role="alert" className="-mt-3 mb-4 text-sm text-danger">{error}</p>}
+        {error && <p role="alert" data-delete-error className="-mt-3 mb-4 text-sm text-danger">{error}</p>}
         <div className="flex gap-2">
           <button type="button" onClick={onCancel} disabled={busy} className="flex-1 rounded-full bg-panel-2 py-3 text-sm font-medium text-ink transition-colors hover:bg-panel-3 disabled:opacity-60">{t("Отмена")}</button>
           <button type="button" data-confirm-delete onClick={confirm} disabled={busy} autoFocus className="flex-1 rounded-full bg-danger-strong py-3 text-sm font-medium text-white transition-colors enabled:hover:bg-danger-strong-hover enabled:active:bg-danger-strong-active disabled:opacity-60">

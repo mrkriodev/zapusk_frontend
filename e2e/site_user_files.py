@@ -83,7 +83,7 @@ DOC_STL = {
 }
 
 # Слова из содержимого файлов: на en/zh они остаются как в файле
-FILE_TEXT = [NOTE, "Камера охлаждения.stl", "Параметры камеры.xlsx", "Скан ТЗ.pdf", "Отчёт по испытаниям.docx", "Корпус форсунок.sldprt", "Сборка ТНА.step",
+FILE_TEXT = [NOTE, "Камера охлаждения.stl", "Параметры камеры.xlsx", "Скан ТЗ.pdf", "Отчёт по испытаниям.docx", "Корпус форсунок.sldprt", "Сборка ТНА.step", "Сопло.step",
              "Двигатель 2 кН", "Тяга номинальная", "Давление в камере сгорания", "Горючее", "керосин РГ-1", "Окислитель", "жидкий кислород", "Км",
              "Расход охладителя", "кг/с", "МПа", "мм³", "мм", "Н"] + [title for _, title, _ in CONVS]  # названия диалогов в выборе — данные пользователя
 
@@ -91,9 +91,9 @@ FILE_TEXT = [NOTE, "Камера охлаждения.stl", "Параметры 
 def chat_sources():
     return [
         {"citation_id": 1, "chunk_id": "u-1", "source": NOTE, "page": 4, "chapter": "", "excerpt": "Номинальная тяга двигателя P = 2000 Н при давлении 6 МПа.",
-         "origin": "user", "file_id": F_NOTE, "file_name": "записка.docx", "ref": {"page": 4}},
+         "origin": "user_file", "file_id": F_NOTE, "file_name": "записка.docx", "ref": {"page": 4}},
         {"citation_id": 2, "chunk_id": "u-2", "source": "Параметры камеры.xlsx", "page": None, "chapter": "", "excerpt": "Км = 2,6",
-         "origin": "user", "file_id": F_XLSX, "file_name": "Параметры камеры.xlsx", "ref": {"sheet": "Расчёт", "cell": "B3"}},
+         "origin": "user_file", "file_id": F_XLSX, "file_name": "Параметры камеры.xlsx", "ref": {"sheet": "Расчёт", "cell": "B3"}},
         {"citation_id": 3, "chunk_id": "c-1", "source": "Добровольский. Жидкостные ракетные двигатели", "page": 112, "chapter": "Гл. 3", "excerpt": "Удельный импульс …", "origin": "core"},
     ]
 
@@ -118,6 +118,8 @@ class FilesMock(CardMock):
         self.uploads = []
         self.held = []
         self.deleted = []
+        self.sources = chat_sources()
+        self.busy_once = False  # первый DELETE → 409 file_busy (файл ещё индексируется)
         self.confirmed = {}
         self.value_posts = []
         self.to_lab = []
@@ -158,7 +160,7 @@ class FilesMock(CardMock):
             self.uploads.append({"project_id": fields.get("project_id"), "name": name})
             if self.fail_next_upload:
                 self.fail_next_upload = False
-                return self.err(route, 413, "file_too_large", "Файл больше 200 МБ")
+                return self.err(route, 413, "quota_exceeded", "В проекте закончилось место для файлов")
             self.held.append((route, name))  # ответ — из сценария, чтобы увидеть прогресс
             return None
         m = re.fullmatch(r"/user-files/([^/]+)(/document|/values|/to-lab)?", path)
@@ -167,6 +169,9 @@ class FilesMock(CardMock):
             f = next((x for x in self.files if x["id"] == fid), None)
             if not f:
                 return self.err(route, 404, "not_found")
+            if not sub and req.method == "DELETE" and self.busy_once:
+                self.busy_once = False
+                return self.err(route, 409, "file_busy", "Файл сейчас индексируется, повторите удаление через несколько секунд")
             if not sub and req.method == "DELETE":
                 self.deleted.append(fid)
                 self.files.remove(f)
@@ -199,7 +204,7 @@ class FilesMock(CardMock):
         if path == "/rag/ask" and req.method == "POST":
             self.rag.append(body)
             return self.ok(route, {"query": body.get("query"), "answer": "Номинальная тяга по вашей записке — 2000 Н [1], Км = 2,6 [2]; типичный диапазон Км для керосина и кислорода — 2,3–2,8 [3].",
-                                   "knowledge_status": "grounded", "sources": chat_sources()})
+                                   "knowledge_status": "grounded", "sources": self.sources})
         if path == f"/conversations/{CONV}/chat" and "моей записке" in (json.loads(req.post_data or "{}").get("text") or ""):
             text = json.loads(req.post_data)["text"]
             n = len(self.messages)
@@ -209,7 +214,7 @@ class FilesMock(CardMock):
                       "cad_state_id": None, "has_model_params": False, "created_at": iso(now)}
             self.messages += [user, answer]
             return self.ok(route, {"conversation_id": CONV, "request_id": "r", "user_message": user, "assistant_message": answer, "action": "answered",
-                                   "knowledge_status": "grounded", "sources": chat_sources(), "draft": self.state, "generation": {}})
+                                   "knowledge_status": "grounded", "sources": self.sources, "draft": self.state, "generation": {}})
         return super().handle(route)
 
     def release(self, status=202):
@@ -241,6 +246,22 @@ def drop(page, names):
     zone = page.locator("[data-dropzone]")
     zone.dispatch_event("dragover", {"dataTransfer": dt})
     zone.dispatch_event("drop", {"dataTransfer": dt})
+
+
+def drop_big(page, name, size):
+    """Перетаскивание файла с настоящим размером > 200 МБ: у File переопределён size, содержимое не создаётся."""
+    page.locator("[data-dropzone]").evaluate("""(zone, [name, size]) => {
+        const f = new File([new Uint8Array(1024).fill(73)], name, { type: 'application/step' });
+        Object.defineProperty(f, 'size', { get: () => size });
+        for (const type of ['dragover', 'drop']) {
+            const ev = new DragEvent(type, { bubbles: true, cancelable: true });
+            Object.defineProperty(ev, 'dataTransfer', { value: { files: [f], types: ['Files'], dropEffect: 'copy' } });
+            zone.dispatchEvent(ev);
+        }
+    }""", [name, size])
+
+
+BIG = 1_288_490_189  # 1,2 ГБ
 
 
 def no_overflow(page):
@@ -329,8 +350,12 @@ def run_ru(p, theme, width, lab=True):
     expect(page.locator("li[data-file]").first).to_contain_text("Отчёт по испытаниям.docx")
     expect(page.locator("li[data-file]").first.locator("[data-status-badge]")).to_have_text("В очереди")
     mock.fail_next_upload = True
-    page.locator("[data-file-input]").set_input_files({"name": "Сборка ТНА.step", "mimeType": "application/step", "buffer": b"ISO-10303-21;" * 64})
-    expect(page.locator("li[data-upload='error']")).to_contain_text("Файл больше 200 МБ")
+    page.locator("[data-file-input]").set_input_files({"name": "Сопло.step", "mimeType": "application/step", "buffer": b"ISO-10303-21;" * 64})
+    expect(page.locator("li[data-upload='error']").first).to_contain_text("В проекте закончилось место для файлов")
+    drop_big(page, "Сборка ТНА.step", BIG)
+    big = page.locator("li[data-upload='error']").filter(has_text="Сборка ТНА.step")
+    expect(big).to_contain_text("Файл больше 200 МБ")
+    expect(big).to_contain_text("1,2 ГБ")
     page.locator("[data-file-input]").set_input_files({"name": "макрос.xlsm", "mimeType": "application/octet-stream", "buffer": b"PK" * 64})
     expect(page.locator("li[data-upload='error']").first).to_contain_text("Формат .xlsm не читается")
     assert len(mock.uploads) == 2, mock.uploads
@@ -376,8 +401,8 @@ def run_ru(p, theme, width, lab=True):
         expect(page.locator("[data-field-key='thrust_N']").first).to_contain_text("из вашего файла: «Тяга номинальная: 5000 Н»")
         src = page.locator("details").filter(has_text="Источники из ядра знаний (3)").last
         src.locator("summary").click()
-        expect(src.locator("[data-source-origin='user']").first).to_have_text("ваш файл: записка.docx, с. 4")
-        expect(src.locator("[data-source-origin='user']").nth(1)).to_have_text("ваш файл: Параметры камеры.xlsx, лист Расчёт, B3")
+        expect(src.locator("[data-source-origin='user_file']").first).to_have_text("ваш файл: записка.docx, с. 4")
+        expect(src.locator("[data-source-origin='user_file']").nth(1)).to_have_text("ваш файл: Параметры камеры.xlsx, лист Расчёт, B3")
         expect(src.locator("[data-source-origin='core']")).to_have_text("ядро ZAPUSK")
         src.scroll_into_view_if_needed()
         shot(page, f"lab_{tag}_sources")
@@ -390,6 +415,10 @@ def run_ru(p, theme, width, lab=True):
     expect(dialog).to_contain_text("Удалятся и фрагменты из поиска")
     expect(dialog).to_contain_text("Камера охлаждения.stl")
     shot(page, f"files_{tag}_delete")
+    mock.busy_once = True
+    dialog.get_by_role("button", name="Удалить").click()
+    expect(dialog.locator("[data-delete-error]")).to_have_text("Файл ещё читается, попробуйте удалить через несколько секунд")
+    assert mock.deleted == [], mock.deleted
     dialog.get_by_role("button", name="Удалить").click()
     expect(dialog).to_have_count(0)
     expect(page.locator(f"li[data-file='{F_STL}']")).to_have_count(0)
@@ -403,7 +432,7 @@ def run_ru(p, theme, width, lab=True):
         box.press("Enter")
         src = page.locator("details").filter(has_text="Источники из ядра знаний (3)")
         src.locator("summary").click()
-        expect(src.locator("[data-source-origin='user']").first).to_have_text("ваш файл: записка.docx, с. 4")
+        expect(src.locator("[data-source-origin='user_file']").first).to_have_text("ваш файл: записка.docx, с. 4")
         expect(src.locator("[data-source-origin='core']")).to_have_text("ядро ZAPUSK")
         src.scroll_into_view_if_needed()
         shot(page, f"knowledge_{tag}_sources")
@@ -427,9 +456,8 @@ def run_lang(p, lang, theme, width):
     expect(page.locator("[data-header-title]")).to_have_text({"en": "My files", "zh": "我的文件"}[lang])
     drop(page, ["Корпус форсунок.sldprt"])
     page.locator("[data-closed-hint] summary").click()
-    mock.fail_next_upload = True
-    page.locator("[data-file-input]").set_input_files({"name": "Сборка ТНА.step", "mimeType": "application/step", "buffer": b"ISO-10303-21;" * 64})
-    expect(page.locator("li[data-upload='error']")).to_be_visible()
+    drop_big(page, "Сборка ТНА.step", BIG)
+    expect(page.locator("li[data-upload='error']")).to_contain_text({"en": "1.2 GB", "zh": "1.2 GB"}[lang])
     page.locator(f"li[data-file='{F_NOTE}'] [data-open-card]").click()
     expect(card(page)).to_be_visible()
     expect(row(page, {"en": "Chamber pressure", "zh": "燃烧室压力"}[lang])).to_contain_text({"en": "table 1, r2c3", "zh": "表 1，r2c3"}[lang])
@@ -442,6 +470,9 @@ def run_lang(p, lang, theme, width):
     shot(page, f"files_{tag}_full")
     page.locator(f"li[data-file='{F_PDF}'] [data-delete]").click()
     expect(page.get_by_role("alertdialog")).to_be_visible()
+    mock.busy_once = True
+    page.locator("[data-confirm-delete]").click()
+    expect(page.locator("[data-delete-error]")).to_have_text({"en": "The file is still being read. Try deleting it again in a few seconds", "zh": "文件仍在读取中，请过几秒再删除"}[lang])
     left = cyrillic_left(page)
     assert not left, f"{tag}: кириллица в окне удаления: {left}"
     shot(page, f"files_{tag}_delete")
@@ -476,6 +507,65 @@ def run_layout(p, theme, width):
     print("ok layout", width, theme, flush=True)
 
 
+XSS_DOCX = '<img src=x onerror="window.__xss=1">.docx'
+XSS_PDF = '"><svg onload="window.__xss=2">.pdf'
+XSS_EXCERPT = 'Тяга $\\href{javascript:window.__xss=3}{P}$ и $\\url{javascript:window.__xss=4}$, $\\htmlClass{x}{y}$ <b onclick="window.__xss=5">жирный</b>'
+
+
+def no_injected(page, scope):
+    found = page.evaluate("""(sel) => {
+        const root = document.querySelector(sel);
+        if (!root) return ['нет ' + sel];
+        const bad = [...root.querySelectorAll('img[src="x"], svg[onload], [onerror], [onload], [onclick], b')].map((e) => e.outerHTML.slice(0, 80));
+        bad.push(...[...root.querySelectorAll('a[href]')].filter((a) => /^\\s*javascript:/i.test(a.getAttribute('href'))).map((a) => a.outerHTML.slice(0, 80)));
+        if (window.__xss) bad.push('window.__xss=' + window.__xss);
+        return bad;
+    }""", scope)
+    assert not found, f"разметка из данных попала в DOM ({scope}): {found}"
+
+
+def run_xss(p, base, flag):
+    """Имена файлов с HTML и excerpt с \\href/\\url/\\htmlClass выводятся текстом (замечание 2 ревью #95)."""
+    mock = FilesMock()
+    mock.sources = [dict(mock.sources[0], source=XSS_DOCX, file_name=XSS_DOCX, excerpt=XSS_EXCERPT),
+                    dict(mock.sources[1], source=XSS_PDF, file_name=XSS_PDF, ref={"page": 2}), mock.sources[2]]
+    browser, ctx = context(p, "ru", "light", 1440)
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("dialog", lambda d: (errors.append("alert: " + d.message), d.dismiss()))
+    mock.install(page)
+    if flag:
+        mock.files[0].update(name=XSS_DOCX)
+        mock.files[3].update(name=XSS_PDF)
+        page.goto(base + "/account/knowledge")
+        expect(page.locator("li[data-file]")).to_have_count(4)
+        expect(page.locator("li[data-file]").filter(has_text=XSS_DOCX)).to_have_count(1)
+        expect(page.locator("li[data-file]").filter(has_text=XSS_PDF)).to_have_count(1)
+        no_injected(page, "[data-user-files]")
+        page.locator("li[data-file]").filter(has_text=XSS_PDF).locator("[data-delete]").click()
+        expect(page.get_by_role("alertdialog")).to_contain_text(f"Файл «{XSS_PDF}» будет удалён")
+        no_injected(page, "[role=alertdialog]")
+        shot(page, "files_ru_1440_light_xss")
+        page.keyboard.press("Escape")
+    page.goto(base + "/knowledge")
+    box = page.get_by_label("Вопрос ИИ-инженеру")
+    box.fill("Какая тяга в моей записке?")
+    box.press("Enter")
+    src = page.locator("details").filter(has_text="Источники из ядра знаний (3)")
+    src.locator("summary").click()
+    expect(src.locator("[data-source-origin='user_file']").first).to_have_text(f"ваш файл: {XSS_DOCX}, с. 4")
+    expect(src.locator("[data-source-origin='user_file']").nth(1)).to_have_text(f"ваш файл: {XSS_PDF}, с. 2")
+    expect(src).to_contain_text(XSS_DOCX)
+    expect(src).to_contain_text('<b onclick="window.__xss=5">жирный</b>')
+    page.evaluate("document.querySelector('details[open]')?.setAttribute('data-xss-scope', '')")
+    no_injected(page, "[data-xss-scope]")
+    shot(page, f"knowledge_xss_{'on' if flag else 'off'}")
+    assert not errors, errors
+    browser.close()
+    print("ok xss", "on" if flag else "off", flush=True)
+
+
 def run_flag_off(p):
     """Сборка без VITE_USER_FILES_ENABLED: прежняя заглушка, меток источника нет."""
     mock = FilesMock()
@@ -492,7 +582,11 @@ def run_flag_off(p):
     src = page.locator("details").filter(has_text="Источники из ядра знаний (3)")
     src.locator("summary").click()
     expect(src.locator("li")).to_have_count(3)
-    expect(page.locator("[data-source-origin]")).to_have_count(0)
+    # Флаги фронта и сервера могут разойтись: «ваш файл» показывается всегда, «ядро ZAPUSK» — только с флагом
+    expect(src.locator("[data-source-origin='user_file']")).to_have_count(2)
+    expect(src.locator("[data-source-origin='user_file']").first).to_have_text("ваш файл: записка.docx, с. 4")
+    expect(src.locator("[data-source-origin='core']")).to_have_count(0)
+    shot(page, "knowledge_flag_off_sources")
     assert not [x for x in mock.paths if x.startswith(("/user-files", "/projects"))], "без флага экран не ходит в /user-files"
     browser.close()
     print("ok flag-off", flush=True)
@@ -503,6 +597,9 @@ if __name__ == "__main__":
     with sync_playwright() as p:
         if only in ("", "off"):
             run_flag_off(p)
+        if only in ("", "xss"):
+            run_xss(p, BASE, True)
+            run_xss(p, BASE_OFF, False)
         if only in ("", "ru"):
             run_ru(p, "light", 1440)
             run_ru(p, "dark", 390)

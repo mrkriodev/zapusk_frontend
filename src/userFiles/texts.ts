@@ -22,6 +22,7 @@ const ERRORS: Record<string, string> = {
   feature_disabled: "Загрузка файлов пока выключена на сервере",
   forbidden: "Нет прав на загрузку в этот проект",
   not_ready: "Файл ещё читается",
+  file_busy: "Файл ещё читается, попробуйте удалить через несколько секунд",
   network: "Нет связи с сервером. Проверьте подключение и попробуйте ещё раз",
   reader_not_available: "Для этого формата пока нет читателя",
   reader_failed: "Читатель не смог разобрать файл",
@@ -42,7 +43,8 @@ export function formatSize(bytes: number): string {
   const locale = getLocale();
   if (bytes < 1024) return t("{n} Б", { n: bytes });
   if (bytes < 1024 * 1024) return t("{n} КБ", { n: (bytes / 1024).toLocaleString(locale, { maximumFractionDigits: 0 }) });
-  return t("{n} МБ", { n: (bytes / 1024 / 1024).toLocaleString(locale, { maximumFractionDigits: 1 }) });
+  if (bytes < 1024 * 1024 * 1024) return t("{n} МБ", { n: (bytes / 1024 / 1024).toLocaleString(locale, { maximumFractionDigits: 1 }) });
+  return t("{n} ГБ", { n: (bytes / 1024 / 1024 / 1024).toLocaleString(locale, { maximumFractionDigits: 1 }) });
 }
 
 export function formatDate(iso: string): string {

@@ -77,9 +77,9 @@ function Sources({ sources }: { sources: RagSource[] }) {
               {source.file_name ?? source.source} <SourceBadge source={source} />
             </p>
             {/* У файла пользователя место в файле — в метке источника */}
-            {(source.chapter || (source.page != null && source.origin !== 'user')) && (
+            {(source.chapter || (source.page != null && source.origin !== 'user_file')) && (
               <p className="mt-0.5 text-xs text-muted">
-                {[source.chapter, source.page != null && source.origin !== 'user' ? t('стр. {page}', { page: source.page }) : null].filter(Boolean).join(' · ')}
+                {[source.chapter, source.page != null && source.origin !== 'user_file' ? t('стр. {page}', { page: source.page }) : null].filter(Boolean).join(' · ')}
               </p>
             )}
             {source.excerpt && (

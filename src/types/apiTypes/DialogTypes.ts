@@ -101,7 +101,7 @@ export interface KnowledgeSource {
   chapter: string;
   excerpt: string;
   /** T146: «user» — файл пользователя (user_kb), «core» или нет поля — общее ядро ZAPUSK */
-  origin?: "user" | "core" | null;
+  origin?: "user_file" | "core" | null;
   file_id?: string | null;
   file_name?: string | null;
   /** Место в файле пользователя (zapusk.doc/1 ref) */
