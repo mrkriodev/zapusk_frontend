@@ -28,10 +28,10 @@ ARGS = ["--disable-gpu"]  # на странице нет 3D: WebGL не нуже
 DEMO_USER = {**USER, "name": "Демо-профиль", "email": "demo@example.test", "plan": "FREE"}
 
 PLANS = [
-    {"id": "free", "title": "FREE", "price_rub": 0, "currency": "RUB", "period_days": 30, "paid": False,
-     "limits": {"generations": 1, "llm_tokens": 200000}, "download": False},
-    {"id": "pro", "title": "PRO", "price_rub": 1990, "currency": "RUB", "period_days": 30, "paid": True,
-     "limits": {"generations": 300, "llm_tokens": 5000000}, "download": True},
+    {"id": "free", "title": "FREE", "price_rub": 0, "currency": "RUB", "period": "calendar_month", "period_days": None, "paid": False,
+     "limits": {"generations": 1, "llm_tokens": 200000}, "download": False, "warn_pct": None, "stop_pct": 100},
+    {"id": "pro", "title": "PRO", "price_rub": 1990, "currency": "RUB", "period": "30d_from_payment", "period_days": 30, "paid": True,
+     "limits": {"generations": 300, "llm_tokens": 5000000}, "download": True, "warn_pct": 80, "stop_pct": 100},
 ]
 
 
@@ -48,11 +48,13 @@ def _days(today):
 class PlanMock(SiteMock):
     """SiteMock + /account/usage, /account/plans и /billing/* (мок-провайдер)."""
 
-    def __init__(self, billing=False, fail=False):
+    def __init__(self, billing=False, fail=False, enforce=False, paid=False, gens=None):
         super().__init__(os.devnull)
         self.billing = billing
         self.fail = fail
-        self.paid = False
+        self.enforce = enforce
+        self.paid = paid
+        self.gens = gens
         self.calls = []
         self.payments = {}
 
@@ -63,15 +65,25 @@ class PlanMock(SiteMock):
         tout = sum(d["tokens_out"] for d in days)
         plan = PLANS[1] if self.paid else PLANS[0]
         lim = plan["limits"]
-        gens = 37 if self.paid else 1
+        gens = self.gens if self.gens is not None else (37 if self.paid else 1)
         if self.paid:
             start, end, basis = now, now + timedelta(days=30), "paid_period"
         else:
             start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
             end = (start + timedelta(days=32)).replace(day=1)
             basis = "calendar_month"
+        pct = {"generations": round(100 * gens / lim["generations"], 1),
+               "llm_tokens": round(100 * (tin + tout) / lim["llm_tokens"], 1)}
+
+        def state(v):
+            if v >= plan["stop_pct"]:
+                return "stop"
+            return "warn" if plan["warn_pct"] is not None and v >= plan["warn_pct"] else "ok"
         return {"plan": plan["id"], "plan_title": plan["title"], "paid": plan["paid"],
-                "period": {"start": start.isoformat(), "end": end.isoformat(), "basis": basis},
+                "thresholds": {"warn_pct": plan["warn_pct"], "stop_pct": plan["stop_pct"]},
+                "state": {k: state(v) for k, v in pct.items()}, "enforce": self.enforce,
+                "period": {"start": start.isoformat(), "end": end.isoformat(), "basis": basis,
+                           "kind": plan["period"], "days": plan["period_days"]},
                 "limits": lim, "download": plan["download"],
                 "usage": {"generations": gens, "llm_tokens": tin + tout, "llm_tokens_in": tin, "llm_tokens_out": tout,
                           "llm_calls": sum(d["calls"] for d in days)},
@@ -178,6 +190,14 @@ with sync_playwright() as p:
     expect(page.get_by_test_id("plan-card-free")).to_contain_text("Только просмотр в Студии, без скачивания")
     expect(page.get_by_test_id("plan-card-pro")).to_contain_text("300 генераций моделей за период")
     expect(page.get_by_test_id("plan-card-pro")).to_contain_text("Скачивание моделей")
+    expect(page.get_by_test_id("plan-card-free")).to_contain_text("Лимиты на календарный месяц")
+    expect(page.get_by_test_id("plan-card-free")).not_to_contain_text("30 дней")
+    expect(page.get_by_test_id("plan-card-pro")).to_contain_text("за 30 дней с даты оплаты")
+    # enforce=false (T132 выключен): расход информативный, без плашек и красного цвета
+    expect(page.get_by_test_id("plan-not-enforced")).to_contain_text("Ограничения пока не действуют")
+    expect(page.get_by_test_id("plan-limit-stop")).to_have_count(0)
+    expect(page.get_by_test_id("plan-limit-warn")).to_have_count(0)
+    expect(page.get_by_test_id("plan-meter-generations")).to_have_attribute("data-state", "ok")
     expect(page.get_by_test_id("plan-meter-tokens")).to_contain_text("из 200")
     expect(page.get_by_test_id("plan-card-free")).to_have_attribute("aria-current", "true")
     expect(page.get_by_test_id("plan-card-free")).to_contain_text("Бесплатно")
@@ -244,6 +264,37 @@ with sync_playwright() as p:
     expect(page.get_by_role("dialog")).to_be_visible()
     assert not errors, errors
 
+    # 7b. Лимиты действуют (enforce): FREE 1/1 — «Лимит исчерпан»; PRO 83 % — предупреждение; PRO 100 % — «Лимит исчерпан»
+    page, errors = new_page(browser, PlanMock(enforce=True), BASE)
+    open_plan(page, BASE)
+    expect(page.get_by_test_id("plan-limit-stop")).to_contain_text("Лимит исчерпан")
+    expect(page.get_by_test_id("plan-limit-stop")).to_contain_text("генераций моделей")
+    expect(page.get_by_test_id("plan-meter-generations")).to_have_attribute("data-state", "stop")
+    expect(page.get_by_test_id("plan-not-enforced")).to_have_count(0)
+    shot(page, "t133_11_enforce_free_stop", full=False)
+    assert not errors, errors
+    for dark, width, name in ((False, 1440, "t133_12_enforce_pro_warn"), (True, 390, "t133_13_enforce_pro_warn_390_dark")):
+        page, errors = new_page(browser, PlanMock(enforce=True, paid=True, gens=250), BASE, width=width, height=900 if width > 400 else 844, dark=dark)
+        open_plan(page, BASE)
+        expect(page.get_by_test_id("plan-limit-warn")).to_contain_text("Лимит скоро закончится")
+        expect(page.get_by_test_id("plan-limit-warn")).to_contain_text("83,3%")
+        expect(page.get_by_test_id("plan-meter-generations")).to_have_attribute("data-state", "warn")
+        expect(page.get_by_test_id("plan-limit-stop")).to_have_count(0)
+        shot(page, name, full=False)
+        assert not errors, errors
+    page, errors = new_page(browser, PlanMock(enforce=True, paid=True, gens=300), BASE)
+    open_plan(page, BASE)
+    expect(page.get_by_test_id("plan-limit-stop")).to_contain_text("Лимит исчерпан")
+    expect(page.get_by_test_id("plan-limit-warn")).to_have_count(0)
+    shot(page, "t133_14_enforce_pro_stop", full=False)
+    assert not errors, errors
+    # PRO 83 % без enforce — без плашки
+    page, errors = new_page(browser, PlanMock(paid=True, gens=250), BASE)
+    open_plan(page, BASE)
+    expect(page.get_by_test_id("plan-limit-warn")).to_have_count(0)
+    expect(page.get_by_test_id("plan-not-enforced")).to_be_visible()
+    assert not errors, errors
+
     # 8. Ошибка сервера: сообщение и «Повторить»
     page, errors = new_page(browser, PlanMock(fail=True), BASE)
     page.goto(BASE + "/account/plan")
@@ -261,6 +312,11 @@ with sync_playwright() as p:
         expect(page.get_by_test_id("plan-pay-soon")).to_contain_text(soon)
         expect(page.get_by_test_id("plan-card-free")).to_contain_text(free_gen)
         expect(page.get_by_test_id("plan-card-free")).to_contain_text(view)
+        page2, errors2 = new_page(browser, PlanMock(enforce=True, paid=True, gens=250), BASE, lang=lang, width=390, height=844, dark=dark)
+        open_plan(page2, BASE)
+        expect(page2.get_by_test_id("plan-limit-warn")).to_be_visible()
+        shot(page2, f"t133_15_{lang}_warn_390")
+        assert not errors2, errors2
         shot(page, f"t133_09_{lang}_1440", full=False)
         page.set_viewport_size({"width": 390, "height": 844})
         shot(page, f"t133_10_{lang}_390")

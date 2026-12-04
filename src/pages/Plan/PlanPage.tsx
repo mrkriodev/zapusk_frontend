@@ -1,13 +1,13 @@
 import { useMemo, useState, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { AlertTriangle, Box, Check, Clock, CreditCard, Cpu, LogIn, Sparkles } from "lucide-react";
+import { AlertTriangle, Ban, Box, Check, Clock, CreditCard, Cpu, Info, LogIn, Sparkles } from "lucide-react";
 import Layout from "../../components/Layout";
 import { authStore, useAuth } from "../../auth/authStore";
 import { getLang, getLocale, t } from "../../i18n/i18n";
 import {
   useCompleteMockPaymentMutation, useCreatePaymentMutation, useGetAccountPlansQuery, useGetAccountUsageQuery,
 } from "../../api/repository/BillingApi";
-import type { AccountUsage, Payment, PlanInfo, UsageDay } from "../../types/apiTypes/BillingTypes";
+import type { AccountUsage, LimitState, Payment, PlanInfo, UsageDay } from "../../types/apiTypes/BillingTypes";
 
 // T133: тариф, лимиты и использование; сравнение FREE и платного.
 // Оплата — только при VITE_BILLING_ENABLED=1 и включённом BILLING_ENABLED на сервере, иначе «Оплата скоро».
@@ -45,13 +45,26 @@ function fillDays(days: UsageDay[], now = new Date()): UsageDay[] {
   return out;
 }
 
-function Meter({ icon: Icon, label, used, limit, percent, testId, format = fmt }: {
-  icon: LucideIcon; label: string; used: number; limit?: number | null; percent?: number | null; testId: string; format?: (n: number) => string;
+/** Состояние лимита: с сервера (state), иначе по порогам тарифа */
+function limitState(u: AccountUsage, key: "generations" | "llm_tokens"): LimitState {
+  const server = u.state?.[key];
+  if (server) return server;
+  const p = u.percent[key];
+  const th = u.thresholds ?? { warn_pct: null, stop_pct: 100 };
+  if (p == null) return "ok";
+  if (p >= th.stop_pct) return "stop";
+  return th.warn_pct != null && p >= th.warn_pct ? "warn" : "ok";
+}
+
+function Meter({ icon: Icon, label, used, limit, percent, testId, state = "ok", format = fmt }: {
+  icon: LucideIcon; label: string; used: number; limit?: number | null; percent?: number | null; testId: string;
+  state?: LimitState; format?: (n: number) => string;
 }) {
   const pct = Math.min(100, Math.max(0, percent ?? 0));
-  const tone = pct >= 100 ? "bg-danger" : pct >= 80 ? "bg-warning" : "bg-accent-strong";
+  // Цвет — только при действующих ограничениях (enforce); иначе расход информативный
+  const tone = state === "stop" ? "bg-danger" : state === "warn" ? "bg-warning" : "bg-accent-strong";
   return (
-    <div data-testid={testId} className="min-w-0 rounded-2xl bg-panel p-4 ring-1 ring-line/70">
+    <div data-testid={testId} data-state={state} className="min-w-0 rounded-2xl bg-panel p-4 ring-1 ring-line/70">
       <span className="flex items-center gap-2 text-sm text-muted">
         <Icon className="h-4 w-4 shrink-0" strokeWidth={1.8} />
         <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
@@ -101,7 +114,9 @@ function DailyTokens({ days }: { days: UsageDay[] }) {
 
 function PlanCard({ plan, current, action }: { plan: PlanInfo; current: boolean; action?: ReactNode }) {
   const lim = plan.limits;
+  const monthly = plan.period ? plan.period === "calendar_month" : !plan.period_days;
   const rows: string[] = [
+    monthly ? t("Лимиты на календарный месяц") : t("Лимиты на {n} дней с даты оплаты", { n: plan.period_days ?? 30 }),
     lim.generations ? generationsLabel(lim.generations) : t("Генерации без лимита"),
     lim.llm_tokens ? t("{n} токенов ИИ-инженера за период", { n: compact(lim.llm_tokens) }) : t("Токены без лимита"),
     (plan.download ?? plan.paid) ? t("Скачивание моделей") : t("Только просмотр в Студии, без скачивания"),
@@ -115,7 +130,7 @@ function PlanCard({ plan, current, action }: { plan: PlanInfo; current: boolean;
       </div>
       <p className="mt-2 flex flex-wrap items-baseline gap-x-1.5">
         <span className="text-3xl font-semibold tracking-tight text-ink">{plan.price_rub ? rub(plan.price_rub) : t("Бесплатно")}</span>
-        {plan.price_rub ? <span className="text-sm text-muted">{t("за {n} дней", { n: plan.period_days })}</span> : null}
+        {plan.price_rub && plan.period_days ? <span className="text-sm text-muted">{t("за {n} дней с даты оплаты", { n: plan.period_days })}</span> : null}
       </p>
       <ul className="mt-4 flex-1 space-y-2">
         {rows.map((r) => (
@@ -193,6 +208,44 @@ function PayAction({ plan, serverEnabled, provider, onPaid }: { plan: PlanInfo; 
   );
 }
 
+const LIMIT_NAMES: Record<"generations" | "llm_tokens", string> = { generations: "генераций моделей", llm_tokens: "токенов ИИ-инженера" };
+
+/** Плашки 80 % и 100 % — только когда лимиты действуют (enforce, T132) */
+function LimitNotice({ u }: { u: AccountUsage }) {
+  if (!u.enforce) {
+    return <p data-testid="plan-not-enforced" className="mt-2 flex items-center gap-1.5 text-xs text-muted"><Info className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />{t("Ограничения пока не действуют")}</p>;
+  }
+  const keys = ["generations", "llm_tokens"] as const;
+  const stop = keys.filter((k) => limitState(u, k) === "stop");
+  const warn = keys.filter((k) => limitState(u, k) === "warn");
+  const end = new Date(new Date(u.period.end).getTime() - 1).toISOString();
+  const names = (ks: readonly ("generations" | "llm_tokens")[]) => ks.map((k) => t(LIMIT_NAMES[k])).join(t(" и "));
+  if (stop.length) {
+    return (
+      <div role="alert" data-testid="plan-limit-stop" className="mt-4 flex items-start gap-3 rounded-2xl bg-danger-soft p-4 text-sm text-ink ring-1 ring-danger/30">
+        <Ban className="mt-0.5 h-5 w-5 shrink-0 text-danger" strokeWidth={1.7} />
+        <div className="min-w-0">
+          <p className="font-medium">{t("Лимит исчерпан")}</p>
+          <p className="mt-1 text-ink-2">{t("Лимит {what} на этот период закончился. Новый период начнётся {date}", { what: names(stop), date: shortDate(u.period.end) })}</p>
+        </div>
+      </div>
+    );
+  }
+  if (warn.length) {
+    const p = Math.max(...warn.map((k) => u.percent[k] ?? 0));
+    return (
+      <div role="status" data-testid="plan-limit-warn" className="mt-4 flex items-start gap-3 rounded-2xl bg-warning-soft p-4 text-sm text-ink ring-1 ring-warning/30">
+        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warning" strokeWidth={1.7} />
+        <div className="min-w-0">
+          <p className="font-medium">{t("Лимит скоро закончится")}</p>
+          <p className="mt-1 text-ink-2">{t("Использовано {p}% лимита {what}. Период действует до {date}", { p: p.toLocaleString(getLocale(), { maximumFractionDigits: 1 }), what: names(warn), date: shortDate(end) })}</p>
+        </div>
+      </div>
+    );
+  }
+  return null;
+}
+
 function PeriodLine({ u }: { u: AccountUsage }) {
   const end = new Date(new Date(u.period.end).getTime() - 1).toISOString();
   const range = `${shortDate(u.period.start)} — ${shortDate(end)}`;
@@ -241,10 +294,13 @@ export default function PlanPage() {
               <PeriodLine u={u} />
               <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Meter testId="plan-meter-generations" icon={Box} label={t("Генерации моделей")}
+                  state={u.enforce ? limitState(u, "generations") : "ok"}
                   used={u.usage.generations} limit={u.limits.generations} percent={u.percent.generations} />
                 <Meter testId="plan-meter-tokens" icon={Cpu} label={t("Токены ИИ-инженера")} format={compact}
+                  state={u.enforce ? limitState(u, "llm_tokens") : "ok"}
                   used={u.usage.llm_tokens} limit={u.limits.llm_tokens} percent={u.percent.llm_tokens} />
               </div>
+              <LimitNotice u={u} />
               <p className="mt-2 text-xs text-muted">
                 {t("Запрос {i} · ответ {o} · вызовов модели {c}", { i: compact(u.usage.llm_tokens_in), o: compact(u.usage.llm_tokens_out), c: fmt(u.usage.llm_calls) })}
               </p>
