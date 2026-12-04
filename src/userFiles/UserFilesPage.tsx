@@ -277,6 +277,12 @@ export default function UserFilesPage() {
                 </select>
               </label>
             )}
+            {project && project.role !== "owner" && canEdit && (
+              <p data-foreign-project role="note" className="mt-3 flex items-start gap-2 rounded-2xl bg-warning-soft px-4 py-3 text-sm text-ink ring-1 ring-warning/40">
+                <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+                <span>{t("Это чужой проект: загруженные сюда файлы принадлежат его владельцу — он их видит и может удалить, они занимают его место. Для личных файлов выберите свой проект.")}</span>
+              </p>
+            )}
             {canEdit ? (
               <div data-dropzone data-drag={drag || undefined} data-disabled={!projectsReady || undefined} aria-busy={!projectsReady || undefined}
                 onDragOver={(event) => { event.preventDefault(); if (projectsReady) setDrag(true); }}

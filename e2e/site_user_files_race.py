@@ -14,6 +14,8 @@
   D. Есть чужой «Мои файлы» (role editor, старше и с файлами) и свой пустой: по умолчанию открыт свой,
      загрузка идёт в свой; чужой в списке подписан «— общий доступ».
   E. Только чужой editor-проект «Мои файлы»: он не выбран по умолчанию, загрузка создаёт свой «Мои файлы».
+  F. Ручной выбор чужого editor-проекта → предупреждение, что файлы принадлежат его владельцу; у своего — нет
+     (ru: 1440 и 390, светлая и тёмная; en и zh — без кириллицы).
 """
 import json
 import re
@@ -90,8 +92,8 @@ class RaceMock(SiteMock):
             self.ok(self.held.pop(0), {"items": self.projects})
 
 
-def page_for(p, mock, theme, width):
-    browser, ctx = context(p, "ru", theme, width)
+def page_for(p, mock, theme, width, lang="ru"):
+    browser, ctx = context(p, lang, theme, width)
     page = ctx.new_page()
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -190,6 +192,29 @@ def scenario_e(p):
     browser.close()
 
 
+def scenario_f(p, theme, width, lang="ru"):
+    mock = RaceMock([OWN_EMPTY, FOREIGN])
+    browser, page, errors = page_for(p, mock, theme, width, lang)
+    page.goto(BASE + "/account/knowledge")
+    sel = page.locator("[data-user-files] select")
+    warn = page.locator("[data-foreign-project]")
+    expect(sel).to_have_value("p-own", timeout=15000)
+    expect(warn).to_have_count(0)
+    sel.select_option("p-foreign")
+    expect(warn).to_be_visible()
+    expect(page.locator("li[data-file]").filter(has_text="Чужая записка.docx")).to_be_visible()
+    text = warn.inner_text()
+    if lang == "ru":
+        assert "принадлежат его владельцу" in text, text
+    else:
+        assert not re.search("[а-яё]", text, re.I), text
+    page.screenshot(path=str(OUT / f"foreign_warning_{lang}_{width}_{theme}.png"), full_page=True)
+    sel.select_option("p-own")
+    expect(warn).to_have_count(0)
+    assert not errors, errors
+    browser.close()
+
+
 if __name__ == "__main__":
     with sync_playwright() as p:
         scenario_a(p, "light", 1440, "1440_light")
@@ -199,4 +224,9 @@ if __name__ == "__main__":
         scenario_d(p, "light", 1440, "1440_light")
         scenario_d(p, "dark", 390, "390_dark")
         scenario_e(p)
+        for theme in ("light", "dark"):
+            for width in (1440, 390):
+                scenario_f(p, theme, width)
+        scenario_f(p, "light", 1440, "en")
+        scenario_f(p, "dark", 390, "zh")
     print("ok", OUT)
