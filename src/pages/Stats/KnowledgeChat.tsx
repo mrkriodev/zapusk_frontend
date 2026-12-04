@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { FormEvent } from 'react';
 import { ArrowUp, BookOpen, ChevronDown, CornerDownLeft, FileSearch, Lightbulb, RotateCcw, Sparkles, Trash2 } from 'lucide-react';
-import { RAG_TIMEOUT_MS, useAskRagMutation } from '../../api/repository/RagApi';
+import { RAG_BACKEND_TIMEOUT_S, RAG_SLOW_NOTICE_S, RAG_TIMEOUT_MS, useAskRagMutation } from '../../api/repository/RagApi';
 import type { RagDomain, RagKnowledgeStatus, RagSource } from '../../types/apiTypes/RagTypes';
 import { createUUID } from '../../utils/uuid';
 import { t } from '../../i18n/i18n';
@@ -106,9 +106,12 @@ function Pending({ elapsed }: { elapsed: number }) {
           </p>
         );
       })}
-      <p className="pl-6 text-xs text-subtle">
-        {t('{sec} с · ответ обычно занимает до 2 минут', { sec: elapsed })}
-      </p>
+      <p className="pl-6 text-xs text-subtle">{t('{sec} с', { sec: elapsed })}</p>
+      {elapsed >= RAG_SLOW_NOTICE_S && (
+        <p data-testid="rag-slow-notice" className="pl-6 text-xs text-ink-2">
+          {t('Модель думает, ответ может занять до {min} минут', { min: Math.ceil(RAG_BACKEND_TIMEOUT_S / 60) })}
+        </p>
+      )}
     </div>
   );
 }
