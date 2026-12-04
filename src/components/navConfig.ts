@@ -28,3 +28,17 @@ export const accountSections = [
 ];
 
 export const isAccountPath = (pathname: string) => pathname === "/profile" || pathname.startsWith("/account/");
+
+/** Как у NavLink: точное совпадение или вложенный путь; «/» — только точно */
+const matches = (pathname: string, path: string) =>
+  path === "/" ? pathname === "/" : pathname === path || pathname.startsWith(`${path}/`);
+
+/**
+ * Название пункта, подсвеченного в развёрнутом меню для этого адреса (непереведённое), или null.
+ * Берётся самый длинный совпавший путь; «Документы» — ссылка внизу меню.
+ */
+export function activeNavLabel(pathname: string): string | null {
+  const items = isAccountPath(pathname) ? accountSections.flatMap((section) => section.items) : [...navItems, { path: "/legal", label: "Документы" }];
+  const hit = items.filter((item) => matches(pathname, item.path)).sort((a, b) => b.path.length - a.path.length)[0];
+  return hit?.label ?? null;
+}

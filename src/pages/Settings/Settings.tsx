@@ -15,7 +15,8 @@ export default function Settings() {
   const dark = theme === "dark";
 
   return (
-    <Layout title={t("Настройки")}>
+    // T137: h1 «Настройки» стоит сразу под шапкой — в шапке название не повторяем
+    <Layout>
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-10 sm:px-6">
         <div className="mx-auto max-w-2xl pt-6 sm:pt-10">
           <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[36px]">{t("Настройки")}</h1>
