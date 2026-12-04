@@ -157,6 +157,14 @@ function FileRow({ file, canEdit, open, onToggle, onDelete }: { file: UserFile; 
 let uidSeq = 0;
 
 /** «Мои файлы» (T146): загрузка в личное ядро знаний проекта, статус чтения, «Как я понял», удаление вместе с фрагментами. */
+type ProjectItem = { id: string; role?: string; files_count?: number; created_at?: string };
+// По умолчанию — только свои проекты (role owner): самый старый с файлами, иначе самый старый.
+// Чужие (editor/viewer, у всех автопроект тоже «Мои файлы») выбираются только вручную в списке.
+function defaultProject<P extends ProjectItem>(items: P[]): P | null {
+  const own = items.filter((p) => p.role === "owner").sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? ""));
+  return own.find((p) => (p.files_count ?? 0) > 0) ?? own[0] ?? null;
+}
+
 export default function UserFilesPage() {
   const { token } = useAuth();
   const guest = !token;
@@ -164,7 +172,9 @@ export default function UserFilesPage() {
   const projects = useGetProjectsQuery(undefined, { skip: guest });
   const [createProject] = useCreateProjectMutation();
   const [projectId, setProjectId] = useState<string | null>(null);
-  const project = projects.data?.items.find((p) => p.id === projectId) ?? projects.data?.items[0] ?? null;
+  const project = projects.data?.items.find((p) => p.id === projectId) ?? defaultProject(projects.data?.items ?? []);
+  // Пока список проектов не пришёл, загрузка заблокирована: иначе ensureProject создал бы второй «Мои файлы»
+  const projectsReady = projects.isSuccess;
   const activeId = project?.id ?? null;
   const canEdit = !project || project.role !== "viewer";
   const files = useGetUserFilesQuery(activeId ?? undefined, { skip: guest || !activeId });
@@ -184,12 +194,21 @@ export default function UserFilesPage() {
 
   const patch = (uid: string, next: Partial<Upload>) => setUploads((prev) => prev.map((u) => (u.uid === uid ? { ...u, ...next } : u)));
 
+  const creating = useRef<Promise<string> | null>(null);
   const ensureProject = useCallback(async () => {
     if (activeId) return activeId;
-    const created = await createProject({ title: t("Мои файлы") }).unwrap();
-    setProjectId(created.id);
-    return created.id;
-  }, [activeId, createProject]);
+    // Второй вызов во время создания ждёт тот же проект, а не создаёт ещё один
+    if (!creating.current) {
+      creating.current = (async () => {
+        const fresh = (await projects.refetch().unwrap()).items;
+        const existing = defaultProject(fresh);
+        const id = existing?.id ?? (await createProject({ title: t("Мои файлы") }).unwrap()).id;
+        setProjectId(id);
+        return id;
+      })().finally(() => { creating.current = null; });
+    }
+    return creating.current;
+  }, [activeId, createProject, projects]);
 
   const addFiles = async (list: FileList | File[]) => {
     const accepted: { file: File; uid: string }[] = [];
@@ -234,7 +253,7 @@ export default function UserFilesPage() {
   const onDrop = (event: DragEvent) => {
     event.preventDefault();
     setDrag(false);
-    if (canEdit && event.dataTransfer.files.length) void addFiles(event.dataTransfer.files);
+    if (canEdit && projectsReady && event.dataTransfer.files.length) void addFiles(event.dataTransfer.files);
   };
 
   const status = (files.error as FetchBaseQueryError | undefined)?.status ?? (projects.error as FetchBaseQueryError | undefined)?.status;
@@ -248,28 +267,29 @@ export default function UserFilesPage() {
         </p>
         {guest ? <GuestState /> : (
           <>
-            {(projects.data?.items.length ?? 0) > 1 && (
+            {((projects.data?.items.length ?? 0) > 1 || (!project && (projects.data?.items.length ?? 0) > 0)) && (
               <label className="mt-4 flex max-w-xs flex-col gap-1 text-xs text-muted">
                 {t("Проект")}
                 <select value={activeId ?? ""} onChange={(event) => { setProjectId(event.target.value); setOpenId(null); }}
                   className="rounded-xl bg-panel-2 px-3 py-2 text-sm text-ink ring-1 ring-line focus-visible:outline-2 focus-visible:outline-accent">
-                  {projects.data?.items.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+                  {!project && <option value="">{t("Мои файлы")}</option>}
+                  {projects.data?.items.map((p) => <option key={p.id} value={p.id}>{p.role === "owner" ? p.title : t("{title} — общий доступ", { title: p.title })}</option>)}
                 </select>
               </label>
             )}
             {canEdit ? (
-              <div data-dropzone data-drag={drag || undefined}
-                onDragOver={(event) => { event.preventDefault(); setDrag(true); }}
+              <div data-dropzone data-drag={drag || undefined} data-disabled={!projectsReady || undefined} aria-busy={!projectsReady || undefined}
+                onDragOver={(event) => { event.preventDefault(); if (projectsReady) setDrag(true); }}
                 onDragLeave={() => setDrag(false)} onDrop={onDrop}
                 className={`mt-4 flex flex-col items-center rounded-2xl border-2 border-dashed px-4 py-8 text-center transition-colors ${drag ? "border-accent bg-accent-soft" : "border-line-strong bg-panel"}`}>
                 <Upload aria-hidden="true" className="h-7 w-7 text-ink-2" strokeWidth={1.6} />
                 <p className="mt-2 text-[15px] font-medium text-ink">{t("Перетащите файлы сюда")}</p>
                 <p className="mt-1 text-xs text-muted">{t("PDF, DOCX, XLSX, CSV, STEP, STL, 3MF, OBJ — до {size} каждый", { size: formatSize(MAX_FILE_BYTES) })}</p>
-                <button type="button" onClick={() => inputRef.current?.click()}
-                  className="mt-3 rounded-full bg-accent-strong px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-strong-hover active:bg-accent-strong-active focus-visible:outline-2 focus-visible:outline-accent">
+                <button type="button" disabled={!projectsReady} onClick={() => inputRef.current?.click()}
+                  className="mt-3 rounded-full bg-accent-strong px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-strong-hover active:bg-accent-strong-active focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50">
                   {t("Выбрать файлы")}
                 </button>
-                <input ref={inputRef} type="file" multiple hidden data-file-input accept={[...ACCEPTED, ...CLOSED_EXTENSIONS].join(",")}
+                <input ref={inputRef} type="file" multiple hidden data-file-input disabled={!projectsReady} accept={[...ACCEPTED, ...CLOSED_EXTENSIONS].join(",")}
                   onChange={(event) => { if (event.target.files) void addFiles(event.target.files); event.target.value = ""; }} />
               </div>
             ) : (
