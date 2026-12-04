@@ -15,7 +15,7 @@ export const ROLES: { id: Role; label: string }[] = [
 
 export const roleLabel = (r: string) => ROLES.find((x) => x.id === r)?.label ?? r;
 
-export type Section = "dashboard" | "users" | "objects" | "jobs" | "members" | "audit" | "moderation" | "reasons" | "terms" | "ideas" | "idea_templates" | "knowledge" | "modelplace" | "factory" | "infra" | "infra_details";
+export type Section = "dashboard" | "users" | "objects" | "jobs" | "members" | "audit" | "moderation" | "reasons" | "terms" | "ideas" | "idea_templates" | "knowledge" | "modelplace" | "factory" | "infra" | "infra_details" | "agents";
 
 /** Права этапа 1 — по контракту API. */
 const ACCESS: Record<Section, Role[] | "any"> = {
@@ -43,6 +43,8 @@ const ACCESS: Record<Section, Role[] | "any"> = {
   // Инфраструктура: superadmin и core_engineer видят всё, support — только общий статус и внешние проверки (детали — в infra.ts)
   infra: ["superadmin", "core_engineer", "support"],
   infra_details: ["superadmin", "core_engineer"],
+  // Агенты платформы этапа 1 (T134): статус, журнал, разметка, стоп и пауза — superadmin и владелец агентов
+  agents: ["superadmin", "agent_owner"],
 };
 
 /** Снять модель с публикации / сменить статус запроса — moderator и superadmin */
