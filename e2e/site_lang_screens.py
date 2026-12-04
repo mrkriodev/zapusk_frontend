@@ -70,6 +70,6 @@ with sync_playwright() as p:
     page.wait_for_timeout(500)
     assert mock.langs and all(lang == "zh" for _, lang in mock.langs), mock.langs
     assert not errors, errors
-    assert not [u for u in mock.unmatched if u[1] != "/ideas"], mock.unmatched  # идеи вне этой задачи
+    assert not [u for u in mock.unmatched if u[1] not in ("/ideas", "/trial")], mock.unmatched  # идеи вне этой задачи; /trial (T132) старому моку не нужен
     browser.close()
 print("OK")

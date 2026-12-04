@@ -42,8 +42,11 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
   const duplicateTitle = !collapsed && typeof title === "string" && activeLabel !== null && title === t(activeLabel);
   const setMobileOpen = (open: boolean) => (onMobileOpenChange ?? setInnerOpen)(open);
 
+  // relative: каркас — блок-контейнер для всех absolute внутри. Без него sr-only и прочие absolute без
+  // позиционированного предка выпадают из overflow-hidden и растягивают документ: страница уезжает
+  // целиком, снизу открывается белая полоса (T142, /knowledge при 1024×768).
   return (
-    <div className="flex h-dvh w-full overflow-hidden bg-surface text-ink">
+    <div className="relative flex h-dvh w-full overflow-hidden bg-surface text-ink">
       {collapsed ? (
         <aside className="hidden w-16 shrink-0 border-r border-line/60 lg:block">
           <SidebarRail onNewChat={onNewChat} onExpand={() => setCollapsed(false)} />
