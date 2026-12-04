@@ -12,6 +12,9 @@ import { Badge, Button, Card, Empty, ErrorBox, Field, KV, Modal, PageHeader, Spi
 import { AgentStatusBadge, ControlButtons, ControlDialog, ModeBadge, type Op } from "./common";
 import { ErrorRate } from "./List";
 
+// Агенты с исполнителем (T147) — раздел «Запуски»
+const RUNNER_KEYS = ["support_l1", "knowledge_analyst", "lab_engineer"];
+
 type Created = { token: string; item: AgentToken };
 
 function IssueDialog({ agent, onClose, onCreated }: { agent: AgentDetail; onClose: () => void; onCreated: (c: Created) => void }) {
@@ -190,6 +193,7 @@ export default function AgentCard() {
           <div className="mt-4 flex flex-wrap gap-3 text-sm">
             <Link to={`/agents/log?agent=${a.key}`} className="text-accent-text hover:underline">Журнал действий</Link>
             <Link to={`/agents/review?agent=${a.key}`} className="text-accent-text hover:underline">Разметка выборки</Link>
+            {RUNNER_KEYS.includes(a.key) && <Link to={`/agents/runners/${a.key}`} className="text-accent-text hover:underline">Запуски исполнителя</Link>}
           </div>
         </Card>
         <Card title={`Паспорт: разрешённые действия (${a.allowlist.length})`} bodyClassName="">
