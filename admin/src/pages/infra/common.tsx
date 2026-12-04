@@ -52,7 +52,7 @@ export function InfraTabs() {
   const tabs = full ? TABS.filter((t) => !t.superOnly || canEditAlertRules(me?.roles)) : TABS.slice(0, 1);
   if (tabs.length < 2) return null;
   return (
-    <nav aria-label="Инфраструктура" className="thin-scroll -mx-1 mb-5 flex gap-1 overflow-x-auto px-1 pb-1 xl:flex-wrap">
+    <nav aria-label="Инфраструктура" className="thin-scroll -mx-1 mb-4 flex gap-1 overflow-x-auto px-1 py-1 xl:flex-wrap">
       {tabs.map((t) => (
         <NavLink
           key={t.path}
