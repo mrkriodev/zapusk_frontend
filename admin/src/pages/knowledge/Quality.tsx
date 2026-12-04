@@ -121,6 +121,10 @@ export default function Quality() {
         subtitle="Качество поиска по набору контрольных запросов: hit@k и MRR"
         actions={
           <>
+            {/* Иконка — первой: на телефоне не остаётся одна во второй строке */}
+            <Button onClick={reload} disabled={loading} aria-label="Обновить" title="Обновить" className="w-10 px-0">
+              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+            </Button>
             {canInventory(me?.roles) && (
               <Button onClick={() => setConfirm("inventory")}>
                 <ClipboardCheck className="h-4 w-4" /> Инвентаризация
@@ -131,9 +135,6 @@ export default function Quality() {
                 <PlayCircle className="h-4 w-4" /> Запустить оценку
               </Button>
             )}
-            <Button onClick={reload} disabled={loading} aria-label="Обновить">
-              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-            </Button>
           </>
         }
       />

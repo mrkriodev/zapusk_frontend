@@ -7,31 +7,47 @@ import { Badge } from "../../components/ui";
 import { canUpload, fmtBytes, JOB_STATUS, SOURCE_STATUS, STAGES, type KJob, type KJobStatus, type KSourceStatus } from "../../knowledge";
 import { fmtNum } from "../../format";
 
+/**
+ * Панель разделов Ядра знаний. Отдельный стиль «сегментов» в общей подложке, чтобы
+ * не путать с кнопками действий в шапке; высота подложки = высоте кнопок (40 px).
+ * На узком экране (< 640 px) — сетка одинаковых ячеек в две строки: все пункты видны без прокрутки.
+ */
 export function KnowledgeTabs() {
   const { me } = useSession();
-  const tabs: [string, string, boolean?][] = [
-    ["/knowledge", "Мониторинг", true],
-    ["/knowledge/sources", "Источники"],
-    ...(canUpload(me?.roles) ? ([["/knowledge/upload", "Добавить источник"]] as [string, string][]) : []),
-    ["/knowledge/jobs", "Задания"],
-    ["/knowledge/quality", "Качество"],
+  const tabs: { to: string; label: string; short?: string; end?: boolean }[] = [
+    { to: "/knowledge", label: "Мониторинг", end: true },
+    { to: "/knowledge/sources", label: "Источники" },
+    ...(canUpload(me?.roles) ? [{ to: "/knowledge/upload", label: "Добавить источник", short: "Добавить" }] : []),
+    { to: "/knowledge/jobs", label: "Задания" },
+    { to: "/knowledge/quality", label: "Качество" },
   ];
   return (
-    <nav aria-label="Ядро знаний" className="thin-scroll -mx-1 mb-5 flex gap-1 overflow-x-auto px-1 pb-1">
-      {tabs.map(([to, label, end]) => (
-        <NavLink
-          key={to}
-          to={to}
-          end={end}
-          className={({ isActive }) =>
-            `inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors ${
-              isActive ? "bg-ink text-surface" : "bg-card text-ink-2 ring-1 ring-line-strong hover:bg-panel-2"
-            }`
-          }
-        >
-          {label}
-        </NavLink>
-      ))}
+    <nav aria-label="Ядро знаний" className="mb-5 max-w-full">
+      <ul className={`grid max-w-full gap-1 rounded-[20px] bg-panel-2 p-1 ring-1 ring-inset ring-line sm:inline-flex sm:flex-wrap ${tabs.length % 3 === 0 || tabs.length === 5 ? "grid-cols-3" : "grid-cols-2"}`}>
+        {tabs.map(({ to, label, short, end }) => (
+          <li key={to} className="min-w-0">
+            <NavLink
+              to={to}
+              end={end}
+              aria-label={short ? label : undefined}
+              className={({ isActive }) =>
+                `flex h-8 w-full items-center justify-center whitespace-nowrap rounded-full px-2 text-sm font-medium sm:px-3.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent ${
+                  isActive ? "bg-accent-strong text-white shadow-sm" : "text-ink-2 hover:bg-panel-3 hover:text-ink"
+                }`
+              }
+            >
+              {short ? (
+                <>
+                  <span className="sm:hidden">{short}</span>
+                  <span className="max-sm:hidden">{label}</span>
+                </>
+              ) : (
+                label
+              )}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
     </nav>
   );
 }

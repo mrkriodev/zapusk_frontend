@@ -5,9 +5,11 @@ import { useApi } from "../useApi";
 import { useSession } from "../session";
 import type { IdeaStatus, IdeaTemplate } from "../types";
 import { IDEA_STATUS, isOwner } from "../ideas";
-import BackLink from "../components/BackLink";
 import { selectCls } from "../components/selectCls";
 import { Badge, Button, Card, Empty, ErrorBox, Field, Modal, PageHeader, Spinner, Table, inputCls, td } from "../components/ui";
+import Crumbs from "../components/Crumbs";
+import { canAccess } from "../roles";
+import { t as tr } from "../i18n";
 
 const textareaCls =
   "w-full resize-y rounded-xl border border-line-strong bg-card px-3 py-2 text-sm text-ink outline-none placeholder:text-subtle focus:border-accent focus:ring-2 focus:ring-accent/20";
@@ -140,8 +142,8 @@ export default function IdeaTemplates() {
   return (
     <>
       <PageHeader
-        back={<BackLink to="/ideas" label="Идеи" />}
-        title="Шаблоны ответов"
+        back={<Crumbs items={[{ label: tr("nav.ideas"), to: canAccess(me?.roles, "ideas") ? "/ideas" : undefined }, { label: tr("nav.idea_templates") }]} />}
+        title={tr("nav.idea_templates")}
         subtitle={
           <>
             Заготовки ответов авторам идей на русском, английском и китайском. В тексте можно использовать {"{number}"} и {"{title}"}; этап, ссылку и номер основной идеи уведомление добавит само.
