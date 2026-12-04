@@ -43,13 +43,11 @@ function Messages({ items, onVersion }: { items: ConversationDetail["messages"];
   );
 }
 
-const withoutReview = (r: unknown) => Object.fromEntries(Object.entries(r as Record<string, unknown>).filter(([k]) => k !== "agent_review"));
-
 function VersionPanel({ v, title }: { v: Version; title: string }) {
   const [busy, setBusy] = useState<"stl" | "step" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const stl = v.stl_url ? apiPath(v.stl_url) : null;
-  const review = (v.generation_report as { agent_review?: AgentReviewData } | null)?.agent_review;
+  const { agent_review: review, ...report } = (v.generation_report ?? {}) as { agent_review?: AgentReviewData };
   const step = v.step_url ? apiPath(v.step_url) : null;
   const safe = (title || "model").replace(/[\\/:*?"<>|]+/g, "_").slice(0, 60);
 
@@ -91,7 +89,7 @@ function VersionPanel({ v, title }: { v: Version; title: string }) {
       <div>
         <h3 className="mb-2 text-sm font-semibold text-ink">Отчёт генерации</h3>
         {review && <div className="mb-3"><Suspense fallback={null}><AgentReview review={review} /></Suspense></div>}
-        <DataView data={review ? withoutReview(v.generation_report) : v.generation_report} empty="Отчёта нет" />
+        <DataView data={v.generation_report && report} empty="Отчёта нет" />
       </div>
     </div>
   );

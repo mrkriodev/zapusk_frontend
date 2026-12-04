@@ -91,6 +91,7 @@ export default function App() {
           <Route path="ideas" element={<Guard section="ideas"><Ideas /></Guard>} />
           <Route path="ideas/:id" element={<Guard section="ideas"><IdeaCard /></Guard>} />
           <Route path="idea-templates" element={<Guard section="idea_templates"><IdeaTemplates /></Guard>} />
+          <Route path="knowledge/report" element={<Guard section="analyst_report"><AgentRunners report /></Guard>} />
           <Route path="knowledge" element={<Guard section="knowledge"><KnowledgeMonitor /></Guard>} />
           <Route path="knowledge/sources" element={<Guard section="knowledge"><KnowledgeSources /></Guard>} />
           <Route path="knowledge/sources/:id" element={<Guard section="knowledge"><KnowledgeSourceCard /></Guard>} />

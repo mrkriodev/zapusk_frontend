@@ -2,22 +2,28 @@ import { Link } from "react-router-dom";
 import { ExternalLink, RefreshCw } from "lucide-react";
 import { useApi } from "../../../useApi";
 import { fmtDate, fmtDateTime, fmtNum } from "../../../format";
-import { PRIORITY, REPORT_AGENT, runnerErrorText, type ReportOut, type ReportPriority } from "../../../runners";
+import { PRIORITY, REPORT_AGENT, runnerErrorText, safeHref, type ReportOut, type ReportPriority } from "../../../runners";
 import Crumbs from "../../../components/Crumbs";
+import { KnowledgeTabs } from "../../knowledge/common";
 import { Badge, Button, Card, Empty, ErrorBox, PageHeader, Spinner } from "../../../components/ui";
 
 const ORDER: Record<ReportPriority, number> = { high: 0, medium: 1, low: 2 };
 
 /** /agents/runners/knowledge_analyst/report — последний отчёт аналитика «что добавить в ядро знаний» */
-export default function AnalystReport() {
+/** from="knowledge" — /knowledge/report (вкладка «Ядро знаний») для инженера ядра и трейнера: без ссылок в раздел «Агенты» */
+export default function AnalystReport({ from = "agents" }: { from?: "agents" | "knowledge" }) {
   const { data: rep, error, loading, reload } = useApi<ReportOut>(`/admin/agents/${REPORT_AGENT}/reports/latest`);
-  const crumbs = <Crumbs items={[{ label: "Агенты", to: "/agents" }, { label: "Запуски", to: "/agents/runners" }, { label: "Аналитик ядра знаний", to: `/agents/runners/${REPORT_AGENT}` }, { label: "Отчёт" }]} />;
+  const kb = from === "knowledge";
+  const crumbs = kb ? null : <Crumbs items={[{ label: "Агенты", to: "/agents" }, { label: "Запуски", to: "/agents/runners" }, { label: "Аналитик ядра знаний", to: `/agents/runners/${REPORT_AGENT}` }, { label: "Отчёт" }]} />;
   const header = (
-    <PageHeader
-      title="Отчёт «что добавить»"
-      subtitle="Темы, по которым ядру знаний не хватает источников: аналитик готовит, решает человек"
-      actions={<Button onClick={reload} disabled={loading}><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Обновить</Button>}
-    />
+    <>
+      <PageHeader
+        title="Отчёт «что добавить»"
+        subtitle="Темы, по которым ядру знаний не хватает источников: аналитик готовит, решает человек"
+        actions={<Button onClick={reload} disabled={loading}><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Обновить</Button>}
+      />
+      {kb && <KnowledgeTabs />}
+    </>
   );
   if (error && !rep) {
     const none = "code" in error && error.code === "report_not_found";
@@ -94,17 +100,23 @@ export default function AnalystReport() {
                   <div className="mt-3">
                     <div className="text-xs font-medium uppercase tracking-wide text-muted">Предлагаемые источники</div>
                     <ul className="mt-1 space-y-0.5 text-sm">
-                      {it.suggested_sources.map((s) => (
-                        <li key={s.title} className="break-words">
-                          {s.url ? (
-                            <a href={s.url} target="_blank" rel="noreferrer noopener" className="inline-flex items-start gap-1 text-accent-text hover:underline">
+                      {it.suggested_sources.map((s) => {
+                        const href = safeHref(s.url);
+                        return (
+                        <li key={s.title} className="break-words" data-testid="suggested-source">
+                          {href ? (
+                            <a href={href} target="_blank" rel="noreferrer noopener" className="inline-flex items-start gap-1 text-accent-text hover:underline">
                               <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0" /> <span className="[overflow-wrap:anywhere]">{s.title}</span>
                             </a>
                           ) : (
-                            <span className="text-ink-2">{s.title}</span>
+                            <span className="text-ink-2">
+                              {s.title}
+                              {s.url && <span className="ml-1 font-mono text-xs text-muted [overflow-wrap:anywhere]">{s.url}</span>}
+                            </span>
                           )}
                         </li>
-                      ))}
+                        );
+                      })}
                     </ul>
                   </div>
                 )}

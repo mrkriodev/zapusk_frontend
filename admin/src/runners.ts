@@ -117,3 +117,14 @@ export const runnerErrorText = (e: unknown) => {
   }
   return e instanceof Error ? e.message : String(e);
 };
+
+/** Ссылка из отчёта модели: в href только http(s), остальное (javascript:, data: и т. п.) — текстом */
+export function safeHref(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url.trim());
+    return u.protocol === "http:" || u.protocol === "https:" ? u.href : null;
+  } catch {
+    return null;
+  }
+}

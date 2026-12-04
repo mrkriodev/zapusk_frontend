@@ -20,6 +20,7 @@ export function KnowledgeTabs() {
     ...(canUpload(me?.roles) ? [{ to: "/knowledge/upload", label: "Добавить источник", short: "Добавить" }] : []),
     { to: "/knowledge/jobs", label: "Задания" },
     { to: "/knowledge/quality", label: "Качество" },
+    { to: "/knowledge/report", label: "Отчёт аналитика", short: "Отчёт" },
   ];
   return (
     <nav aria-label="Ядро знаний" className="mb-5 max-w-full">

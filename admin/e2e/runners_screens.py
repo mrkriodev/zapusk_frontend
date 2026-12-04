@@ -148,6 +148,12 @@ with sync_playwright() as p:
     expect(page.get_by_test_id("report-sources-missing").get_by_role("link").first).to_have_attribute("href", re.compile("/knowledge/sources/src-0142"))
     expect(page.get_by_test_id("report-item").first).to_contain_text("сверхкритическом метане")
     expect(page.get_by_test_id("report-item").last).to_contain_text("3MF")
+    # suggested_sources.url: в href только http(s), javascript: — текстом
+    expect(page.locator("a[href^='javascript' i]")).to_have_count(0)
+    bad = page.get_by_test_id("suggested-source").filter(has_text="Подозрительная ссылка")
+    expect(bad).to_contain_text("javascript:alert")
+    expect(bad.locator("a")).to_have_count(0)
+    expect(page.get_by_role("link", name="NASA TM-2015-218749: Methane heat transfer in cooling channels")).to_have_attribute("href", "https://ntrs.nasa.gov/citations/20150018876")
     all_errors += errs
     page.context.close()
     st0 = initial_state(ME)
@@ -171,6 +177,45 @@ with sync_playwright() as p:
     page.goto(f"{BASE}/agents/runners")
     expect(page.get_by_test_id("runner-card")).to_have_count(0)
     expect(page.get_by_role("button", name=re.compile("Запустить сейчас"))).to_have_count(0)
+    all_errors += errs
+    page.context.close()
+
+    # 6а. core_engineer и knowledge_trainer: только страница отчёта (вкладка «Ядро знаний» → «Отчёт аналитика»), без раздела «Агенты»
+    KT = {"user_id": "u-1010", "email": "trainer@zapusk.io", "name": "Анна Белова", "roles": ["knowledge_trainer"], "is_bootstrap": False}
+    for me, w, dark in ((CORE, 1440, False), (CORE, 390, True), (KT, 1440, False)):
+        page, errs, st = admin_page(browser, me=me, width=w, dark=dark)
+        page.goto(f"{BASE}/knowledge")
+        expect(page.get_by_role("link", name="Агенты")).to_have_count(0)
+        page.get_by_role("navigation", name="Ядро знаний").get_by_role("link", name="Отчёт аналитика").click()
+        expect(page).to_have_url(re.compile("/knowledge/report$"))
+        expect(page.get_by_test_id("report-item")).to_have_count(4)
+        expect(page.get_by_test_id("report-meta")).to_contain_text("412")
+        expect(page.get_by_role("link", name="Запуски")).to_have_count(0)
+        expect(page.locator("a[href^='/agents']")).to_have_count(0)
+        expect(page.get_by_role("navigation", name=re.compile("крошк|Breadcrumb", re.I)).filter(has_text="Агенты")).to_have_count(0)
+        expect(page.locator("main")).not_to_contain_text("Запуски")
+        expect(page.get_by_role("button", name=re.compile("Запустить"))).to_have_count(0)
+        assert ("GET", "/admin/agents/knowledge_analyst/reports/latest") in st["log"]
+        assert not [x for x in st["log"] if x[1] == "/admin/agents/runners" or x[1].endswith("/runner")], st["log"]
+        no_hscroll(page, f"knowledge/report {w}")
+        wait_ready(page)
+        if me is CORE:
+            shot(page, f"knowledge_report_core_{w}_{'dark' if dark else 'light'}")
+        for url in ("/agents/runners", "/agents/runners/knowledge_analyst/report", "/agents"):
+            page.goto(f"{BASE}{url}")
+            wait_ready(page)
+            expect(page.get_by_test_id("report-item")).to_have_count(0)
+            expect(page.get_by_test_id("runner-card")).to_have_count(0)
+            expect(page.get_by_role("button", name=re.compile("Запустить"))).to_have_count(0)
+        all_errors += errs
+        page.context.close()
+    # support в отчёт не пускают
+    page, errs, st = admin_page(browser, me=SUPPORT)
+    page.goto(f"{BASE}/knowledge/report")
+    wait_ready(page)
+    expect(page.get_by_test_id("report-item")).to_have_count(0)
+    expect(page.get_by_role("link", name="Отчёт аналитика")).to_have_count(0)
+    assert ("GET", "/admin/agents/knowledge_analyst/reports/latest") not in st["log"]
     all_errors += errs
     page.context.close()
 

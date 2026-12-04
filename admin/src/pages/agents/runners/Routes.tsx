@@ -3,8 +3,9 @@ import RunnersList from "./List";
 import RunnerCard from "./Runner";
 import AnalystReport from "./Report";
 
-/** /agents/runners, /agents/runners/:key, /agents/runners/knowledge_analyst/report */
-export default function RunnersRoutes() {
+/** /agents/runners, /agents/runners/:key, /agents/runners/knowledge_analyst/report; report — /knowledge/report (тот же чанк) */
+export default function RunnersRoutes({ report }: { report?: boolean }) {
+  if (report) return <AnalystReport from="knowledge" />;
   return (
     <Routes>
       <Route index element={<RunnersList />} />

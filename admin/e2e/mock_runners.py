@@ -60,7 +60,8 @@ REPORT = {
     "items": [
         {"topic": "Теплообмен в регенеративных каналах при сверхкритическом метане", "priority": "high", "reason": "11 вопросов без источников: в ядре только данные для керосина и водорода.",
          "count": 11, "examples": ["Какой коэффициент теплоотдачи брать для метана при 150 бар в канале 1×2 мм?", "Есть ли корреляция Нуссельта для сверхкритического CH4?"],
-         "suggested_sources": [{"title": "NASA TM-2015-218749: Methane heat transfer in cooling channels", "url": "https://ntrs.nasa.gov/citations/20150018876"}, {"title": "Пелевин Ф. В. Теплообмен в ЖРД", "url": None}]},
+         "suggested_sources": [{"title": "NASA TM-2015-218749: Methane heat transfer in cooling channels", "url": "https://ntrs.nasa.gov/citations/20150018876"}, {"title": "Пелевин Ф. В. Теплообмен в ЖРД", "url": None},
+                               {"title": "Подозрительная ссылка из ответа модели", "url": "javascript:alert(document.cookie)"}]},
         {"topic": "Допуски SLM для тонких стенок из Inconel 718", "priority": "high", "reason": "Пользователи спрашивают минимальную стенку и шероховатость каналов, ответы противоречат друг другу.",
          "count": 9, "examples": ["Минимальная толщина стенки для SLM Inconel 718?"], "suggested_sources": [{"title": "ГОСТ Р 59036-2020 Аддитивные технологии", "url": None}]},
         {"topic": "Расчёт прочности кронштейнов по ГОСТ 25.504", "priority": "medium", "reason": "Есть общие методики, но нет примеров для алюминиевых сплавов АМг6.", "count": 6,
@@ -108,7 +109,7 @@ def install_runners(page, state):
         if path == "/admin/agents/runners":
             return ok(route, {"items": [out(r) for r in R.values()]})
         if path == "/admin/agents/knowledge_analyst/reports/latest":
-            if not roles & {"superadmin", "agent_owner", "core_engineer"}:
+            if not roles & {"superadmin", "agent_owner", "core_engineer", "knowledge_trainer"}:
                 return err(route, 403, "forbidden", "Нет доступа")
             if state["report"] is None:
                 return err(route, 404, "report_not_found", "Отчёта нет")
