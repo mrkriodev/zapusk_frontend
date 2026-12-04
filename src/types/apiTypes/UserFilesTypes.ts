@@ -1,0 +1,196 @@
+// T146: пользовательские инженерные файлы и личное ядро знаний.
+// Контракт T146-A (mrkriodev/zapusk, ветка feature/user-files): api/openapi.yaml, тег user-files;
+// модель документа zapusk.doc/1 — api/user_files_doc.py.
+
+/** Статус чтения: queued → reading → ready | partial | error */
+export type UserFileStatus = "queued" | "reading" | "ready" | "partial" | "error";
+
+export type DocKind = "model3d" | "drawing" | "note" | "table" | "fields";
+
+export interface UserFile {
+  id: string;
+  project_id: string;
+  name: string;
+  ext: string;
+  size: number;
+  sha256?: string;
+  status: UserFileStatus;
+  error_code: string | null;
+  kind: DocKind | null;
+  reader?: { name: string; version: string } | null;
+  values_total: number;
+  /** Значения с confidence < 0,8 — ждут ручного подтверждения */
+  values_confirm: number;
+  values_confirmed: number;
+  /** Фрагментов (text_chunks) в личном ядре user_kb; null — чтение или индексация не закончены */
+  chunks?: number | null;
+  uploaded_by?: string;
+  created_at: string;
+  read_at?: string | null;
+}
+
+export interface UserFileList {
+  items: UserFile[];
+}
+
+export type ProjectRole = "owner" | "editor" | "viewer";
+
+export interface Project {
+  id: string;
+  title: string;
+  role: ProjectRole;
+  owner_id?: string;
+  files_count?: number;
+  created_at?: string;
+}
+
+export interface ProjectList {
+  items: Project[];
+}
+
+/** Ошибка API T146: {detail: {code, message}} */
+export type UserFilesErrorCode =
+  | "feature_disabled" | "file_too_large" | "quota_exceeded" | "invalid_extension"
+  | "signature_mismatch" | "macro_not_allowed" | "not_ready" | "forbidden";
+
+// ---- zapusk.doc/1 ----
+
+/** Место в файле. page с 1; paragraph и table с 0; face — индекс или "all"; bbox — pt (PDF) или мм (геометрия) */
+export interface DocRef {
+  page?: number | null;
+  sheet?: string | null;
+  cell?: string | null;
+  range?: string | null;
+  paragraph?: number | null;
+  table?: number | null;
+  block?: string | null;
+  face?: number | "all" | null;
+  bbox?: number[] | null;
+}
+
+/** Поля, которые сервер добавляет каждому значению в GET /document */
+interface ServerValue {
+  /** «params/3», «dimensions/0», «title_block/mass_kg», «geometry/volume_mm3» */
+  value_id?: string;
+  /** confidence < 0,8 */
+  needs_confirm?: boolean;
+}
+
+export interface DocError {
+  code: string;
+  message: string;
+  ref?: DocRef | null;
+}
+
+export interface DocParam extends ServerValue {
+  /** Ключ словаря Лаборатории (thrust_N, Pc_MPa, fuel, oxidizer, OF_ratio…) или null */
+  key: string | null;
+  label_raw: string;
+  value: number | string | boolean;
+  unit: string | null;
+  /** В базовых СИ (Н, Па, К, кг, м) */
+  si_value?: number | null;
+  ref: DocRef;
+  confidence: number;
+}
+
+export interface DocDimension extends ServerValue {
+  value: number;
+  unit: string;
+  tol_plus?: number | null;
+  tol_minus?: number | null;
+  fit?: string | null;
+  ref: DocRef;
+  confidence: number;
+}
+
+export interface GeomValue extends ServerValue {
+  value: number;
+  unit: string;
+  ref: DocRef;
+  confidence: number;
+}
+
+export interface DocGeometry {
+  bbox_mm: [number, number, number] | number[];
+  volume_mm3?: number | null;
+  area_mm2?: number | null;
+  watertight?: boolean | null;
+  min_wall_mm?: number | null;
+  overhang_area_mm2?: number | null;
+  units_guess?: "mm" | "cm" | "m" | "inch" | "unknown";
+  mass_kg?: number | null;
+  density_kg_m3?: number | null;
+  material_code?: string | null;
+  bodies?: number | null;
+  triangles?: number | null;
+  build_axis?: "X" | "Y" | "Z";
+  overhang_angle_deg?: number;
+  checks?: Record<string, Record<string, unknown>>;
+  values?: Record<string, GeomValue>;
+}
+
+export interface DocTitleBlock extends ServerValue {
+  designation?: string | null;
+  name?: string | null;
+  material?: string | null;
+  mass_kg?: number | null;
+  scale?: string | null;
+  sheet?: string | null;
+  ref: DocRef;
+  confidence: number;
+}
+
+export interface DocTable {
+  title?: string | null;
+  header: string[];
+  rows: (number | string | null)[][];
+  units?: (string | null)[];
+  ref: DocRef;
+  kind?: "materials" | "params" | "timeseries" | "other";
+}
+
+export interface EngineeringDocument {
+  schema: "zapusk.doc/1";
+  file_id: string;
+  kind: DocKind;
+  reader: { name: string; version: string };
+  status: "ok" | "partial" | "error";
+  errors: DocError[];
+  geometry?: DocGeometry | null;
+  title_block?: DocTitleBlock | null;
+  dimensions: DocDimension[];
+  params: DocParam[];
+  tables: DocTable[];
+  formulas: { latex: string; ref: DocRef }[];
+  text_chunks: { text: string; ref: DocRef }[];
+}
+
+export interface ConfirmedValue {
+  value_id: string;
+  key: string | null;
+  label_raw?: string | null;
+  value: unknown;
+  unit: string | null;
+  si_value?: number | null;
+  ref: DocRef;
+  confidence: number;
+  source: "read" | "corrected";
+  confirmed_by?: string;
+  confirmed_at?: string;
+}
+
+export interface ConfirmedValueList {
+  items: ConfirmedValue[];
+}
+
+export interface ConfirmValuesRequest {
+  values: { value_id: string; value?: unknown; unit?: string | null; key?: string | null; remove?: boolean }[];
+}
+
+export interface LabTransfer {
+  conversation_id: string;
+  applied: string[];
+  skipped: { value_id: string; reason: string; message?: string }[];
+  draft?: unknown;
+}
