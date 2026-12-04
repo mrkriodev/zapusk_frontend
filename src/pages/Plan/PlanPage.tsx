@@ -3,7 +3,7 @@ import type { LucideIcon } from "lucide-react";
 import { AlertTriangle, Box, Check, Clock, CreditCard, Cpu, LogIn, Sparkles } from "lucide-react";
 import Layout from "../../components/Layout";
 import { authStore, useAuth } from "../../auth/authStore";
-import { getLocale, t } from "../../i18n/i18n";
+import { getLang, getLocale, t } from "../../i18n/i18n";
 import {
   useCompleteMockPaymentMutation, useCreatePaymentMutation, useGetAccountPlansQuery, useGetAccountUsageQuery,
 } from "../../api/repository/BillingApi";
@@ -19,6 +19,19 @@ const fmt = (n: number) => n.toLocaleString(getLocale());
 const compact = (n: number) => new Intl.NumberFormat(getLocale(), { notation: "compact", maximumFractionDigits: 1 }).format(n);
 const rub = (n: number) => t("{n} ₽", { n: fmt(n) });
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString(getLocale(), { day: "numeric", month: "short", timeZone: "UTC" });
+
+// Склонение «генерация»: по-русски три формы, в en/zh — по правилам языка (одна или «много»)
+const GENERATIONS: Record<"one" | "few" | "many", string> = {
+  one: "{n} генерация модели за период",
+  few: "{n} генерации моделей за период",
+  many: "{n} генераций моделей за период",
+};
+function generationsLabel(n: number): string {
+  const lang = getLang();
+  const form = new Intl.PluralRules(lang === "ru" ? "ru-RU" : lang).select(n);
+  const key = lang === "ru" ? (form === "one" ? "one" : form === "few" ? "few" : "many") : (form === "one" ? "one" : "many");
+  return t(GENERATIONS[key], { n: fmt(n) });
+}
 
 /** Последние CHART_DAYS дней, включая сегодня (UTC); дни без вызовов — нули */
 function fillDays(days: UsageDay[], now = new Date()): UsageDay[] {
@@ -89,9 +102,9 @@ function DailyTokens({ days }: { days: UsageDay[] }) {
 function PlanCard({ plan, current, action }: { plan: PlanInfo; current: boolean; action?: ReactNode }) {
   const lim = plan.limits;
   const rows: string[] = [
-    lim.generations ? t("{n} генераций моделей за период", { n: fmt(lim.generations) }) : t("Генерации без лимита"),
+    lim.generations ? generationsLabel(lim.generations) : t("Генерации без лимита"),
     lim.llm_tokens ? t("{n} токенов ИИ-инженера за период", { n: compact(lim.llm_tokens) }) : t("Токены без лимита"),
-    plan.paid ? t("Скачивание моделей в Студии") : t("Просмотр моделей в Студии"),
+    (plan.download ?? plan.paid) ? t("Скачивание моделей") : t("Только просмотр в Студии, без скачивания"),
   ];
   return (
     <article data-testid={`plan-card-${plan.id}`} aria-current={current ? "true" : undefined}

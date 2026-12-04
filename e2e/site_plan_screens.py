@@ -29,9 +29,9 @@ DEMO_USER = {**USER, "name": "Демо-профиль", "email": "demo@example.t
 
 PLANS = [
     {"id": "free", "title": "FREE", "price_rub": 0, "currency": "RUB", "period_days": 30, "paid": False,
-     "limits": {"generations": 20, "llm_tokens": 200000}},
+     "limits": {"generations": 1, "llm_tokens": 200000}, "download": False},
     {"id": "pro", "title": "PRO", "price_rub": 1990, "currency": "RUB", "period_days": 30, "paid": True,
-     "limits": {"generations": 300, "llm_tokens": 5000000}},
+     "limits": {"generations": 300, "llm_tokens": 5000000}, "download": True},
 ]
 
 
@@ -63,7 +63,7 @@ class PlanMock(SiteMock):
         tout = sum(d["tokens_out"] for d in days)
         plan = PLANS[1] if self.paid else PLANS[0]
         lim = plan["limits"]
-        gens = 14
+        gens = 37 if self.paid else 1
         if self.paid:
             start, end, basis = now, now + timedelta(days=30), "paid_period"
         else:
@@ -72,7 +72,7 @@ class PlanMock(SiteMock):
             basis = "calendar_month"
         return {"plan": plan["id"], "plan_title": plan["title"], "paid": plan["paid"],
                 "period": {"start": start.isoformat(), "end": end.isoformat(), "basis": basis},
-                "limits": lim,
+                "limits": lim, "download": plan["download"],
                 "usage": {"generations": gens, "llm_tokens": tin + tout, "llm_tokens_in": tin, "llm_tokens_out": tout,
                           "llm_calls": sum(d["calls"] for d in days)},
                 "percent": {"generations": round(100 * gens / lim["generations"], 1),
@@ -171,9 +171,13 @@ with sync_playwright() as p:
     open_plan(page, BASE)
     expect(page.get_by_test_id("plan-current")).to_contain_text("Ваш тариф: FREE")
     expect(page.get_by_test_id("plan-current")).to_contain_text("Лимиты за календарный месяц")
-    expect(page.get_by_test_id("plan-meter-generations")).to_contain_text("14")
-    expect(page.get_by_test_id("plan-meter-generations")).to_contain_text("из 20")
-    expect(page.get_by_test_id("plan-meter-generations")).to_contain_text("использовано 70%")
+    expect(page.get_by_test_id("plan-meter-generations")).to_contain_text("1")
+    expect(page.get_by_test_id("plan-meter-generations")).to_contain_text("из 1")
+    expect(page.get_by_test_id("plan-meter-generations")).to_contain_text("использовано 100%")
+    expect(page.get_by_test_id("plan-card-free")).to_contain_text("1 генерация модели за период")
+    expect(page.get_by_test_id("plan-card-free")).to_contain_text("Только просмотр в Студии, без скачивания")
+    expect(page.get_by_test_id("plan-card-pro")).to_contain_text("300 генераций моделей за период")
+    expect(page.get_by_test_id("plan-card-pro")).to_contain_text("Скачивание моделей")
     expect(page.get_by_test_id("plan-meter-tokens")).to_contain_text("из 200")
     expect(page.get_by_test_id("plan-card-free")).to_have_attribute("aria-current", "true")
     expect(page.get_by_test_id("plan-card-free")).to_contain_text("Бесплатно")
@@ -248,11 +252,15 @@ with sync_playwright() as p:
     assert not errors, errors
 
     # 9. Перевод: английский и китайский (390, тёмная для zh)
-    for lang, title, soon, dark in (("en", "Your plan: FREE", "Payment coming soon", False), ("zh", "您的套餐：FREE", "即将开放付款", True)):
+    for lang, title, soon, dark, free_gen, view in (
+            ("en", "Your plan: FREE", "Payment coming soon", False, "1 model generation per period", "View only in the Studio, no downloads"),
+            ("zh", "您的套餐：FREE", "即将开放付款", True, "每周期 1 次模型生成", "仅可在工作室中查看，不可下载")):
         page, errors = new_page(browser, PlanMock(), BASE, lang=lang, dark=dark)
         open_plan(page, BASE)
         expect(page.get_by_test_id("plan-current")).to_contain_text(title)
         expect(page.get_by_test_id("plan-pay-soon")).to_contain_text(soon)
+        expect(page.get_by_test_id("plan-card-free")).to_contain_text(free_gen)
+        expect(page.get_by_test_id("plan-card-free")).to_contain_text(view)
         shot(page, f"t133_09_{lang}_1440", full=False)
         page.set_viewport_size({"width": 390, "height": 844})
         shot(page, f"t133_10_{lang}_390")

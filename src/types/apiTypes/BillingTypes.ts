@@ -10,6 +10,8 @@ export type PlanInfo = {
   period_days: number;
   paid: boolean;
   limits: PlanLimits;
+  /** Скачивание моделей в Студии (решение 41: на FREE — только просмотр). Запрет проверяет сервер (T132). */
+  download?: boolean;
 };
 
 export type AccountPlans = {
@@ -28,6 +30,7 @@ export type AccountUsage = {
   paid: boolean;
   period: { start: string; end: string; basis: "calendar_month" | "paid_period" };
   limits: PlanLimits;
+  download?: boolean;
   usage: { generations: number; llm_tokens: number; llm_tokens_in: number; llm_tokens_out: number; llm_calls: number };
   percent: { generations: number | null; llm_tokens: number | null };
   days: UsageDay[];
