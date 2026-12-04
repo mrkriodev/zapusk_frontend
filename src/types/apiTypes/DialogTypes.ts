@@ -1,3 +1,4 @@
+import type { DocRef } from "./UserFilesTypes";
 import type { JsonObject } from './CadTypes';
 import type { Message } from './MessageTypes';
 
@@ -25,7 +26,7 @@ export interface ConfirmCardField {
   display: string | null;
   /** Что написал пользователь («60 бар», «5 кН»); null — значение не из текста. */
   source_text: string | null;
-  origin: 'user' | 'user_message' | 'default' | 'previous' | null;
+  origin: 'user' | 'user_message' | 'default' | 'previous' | 'user_file' | null;
   level: ConfirmLevel;
   message: string | null;
   glossary_key: string | null;
@@ -99,6 +100,12 @@ export interface KnowledgeSource {
   page: number;
   chapter: string;
   excerpt: string;
+  /** T146: «user» — файл пользователя (user_kb), «core» или нет поля — общее ядро ZAPUSK */
+  origin?: "user_file" | "core" | null;
+  file_id?: string | null;
+  file_name?: string | null;
+  /** Место в файле пользователя (zapusk.doc/1 ref) */
+  ref?: DocRef | null;
 }
 export interface DialogChatOut extends DialogState {
   conversation_id: string;

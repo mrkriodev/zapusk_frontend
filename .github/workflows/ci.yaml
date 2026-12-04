@@ -34,6 +34,8 @@ jobs:
         run: npm run lint
       - name: build
         run: npm run build
+      - name: build с флагом «Мои файлы» (T146-F)
+        run: VITE_USER_FILES_ENABLED=1 npx vite build --outDir dist-user-files
       - name: math checks (node, без браузера)
         run: |
           for f in math_parse_check measure_math_check section_math_check props_math_check; do

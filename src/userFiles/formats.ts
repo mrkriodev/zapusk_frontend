@@ -1,0 +1,71 @@
+// T146: какие файлы читаем, какие форматы закрыты и как из них сохранить STEP и PDF.
+
+/** Включён ли экран «Мои файлы» и метки источника в ответах (сборка с VITE_USER_FILES_ENABLED=1) */
+export const USER_FILES_ENABLED = import.meta.env.VITE_USER_FILES_ENABLED === "1";
+
+/** Лимит одного файла по плану P0, если сервер не прислал свой */
+export const MAX_FILE_BYTES = 200 * 1024 * 1024;
+
+/** Читатели P0 (контракт T146-A): DOCX и PDF, XLSX/CSV, STEP/STL/3MF/OBJ */
+export const ACCEPTED = [".pdf", ".docx", ".xlsx", ".csv", ".step", ".stp", ".stl", ".3mf", ".obj"] as const;
+
+export type CadSystem = "kompas" | "tflex" | "solidworks" | "nx" | "inventor" | "nanocad" | "catia";
+
+/** Закрытые форматы САПР: прочитать их без самой САПР нельзя, просим сохранить в STEP (модель) и PDF (чертёж) */
+const CLOSED: Record<string, CadSystem> = {
+  ".m3d": "kompas", ".a3d": "kompas", ".cdw": "kompas", ".frw": "kompas", ".spw": "kompas",
+  ".grb": "tflex", ".grs": "tflex",
+  ".sldprt": "solidworks", ".sldasm": "solidworks", ".slddrw": "solidworks",
+  ".prt": "nx",
+  ".ipt": "inventor", ".iam": "inventor", ".idw": "inventor",
+  ".dwg": "nanocad",
+  ".catpart": "catia", ".catproduct": "catia", ".catdrawing": "catia",
+};
+
+/** Расширения закрытых форматов: в выборе файла, чтобы показать подсказку про STEP и PDF */
+export const CLOSED_EXTENSIONS = Object.keys(CLOSED);
+
+/** Чертёжные расширения: для них важнее PDF, для моделей — STEP */
+const DRAWINGS = new Set([".cdw", ".frw", ".spw", ".grs", ".slddrw", ".idw", ".dwg", ".catdrawing"]);
+
+export const CAD_SYSTEMS: CadSystem[] = ["kompas", "tflex", "solidworks", "nx", "inventor", "nanocad", "catia"];
+
+/** Название САПР (имена собственные; КОМПАС-3D переводится как KOMPAS-3D — ключ словаря) */
+export const CAD_NAME: Record<CadSystem, string> = {
+  kompas: "КОМПАС-3D", tflex: "T-FLEX CAD", solidworks: "SolidWorks", nx: "Siemens NX", inventor: "Autodesk Inventor",
+  nanocad: "nanoCAD", catia: "CATIA",
+};
+
+/** Пути в меню: модель → STEP, чертёж → PDF. Строки — ключи перевода (en/zh в словаре userFiles) */
+export const CAD_STEPS: Record<CadSystem, { step: string; pdf: string }> = {
+  kompas: { step: "Файл → Сохранить как… → тип файла STEP AP214 (*.stp)", pdf: "Файл → Сохранить как… → тип файла PDF" },
+  tflex: { step: "Файл → Экспорт → STEP", pdf: "Файл → Экспорт → PDF" },
+  solidworks: { step: "Файл → Сохранить как… → STEP AP214 (*.step)", pdf: "Файл → Сохранить как… → Adobe PDF (*.pdf)" },
+  nx: { step: "Файл → Экспорт → STEP", pdf: "Файл → Экспорт → PDF" },
+  inventor: { step: "Файл → Экспорт → Формат САПР → STEP (*.stp)", pdf: "Файл → Экспорт → Экспорт в PDF" },
+  nanocad: { step: "Файл → Экспорт → STEP", pdf: "Файл → Печать → принтер PDF" },
+  catia: { step: "Файл → Сохранить как… → тип stp", pdf: "Файл → Сохранить как… → тип pdf" },
+};
+
+export const extOf = (name: string) => {
+  const dot = name.lastIndexOf(".");
+  return dot > 0 ? name.slice(dot).toLowerCase() : "";
+};
+
+export type FileCheck =
+  | { ok: true }
+  | { ok: false; reason: "closed"; cad: CadSystem; drawing: boolean; ext: string }
+  | { ok: false; reason: "unsupported"; ext: string }
+  | { ok: false; reason: "too_big"; limit: number }
+  | { ok: false; reason: "empty" };
+
+/** Проверка до загрузки; сервер всё равно проверяет расширение, сигнатуру и лимиты сам */
+export function checkFile(file: { name: string; size: number }, limit = MAX_FILE_BYTES): FileCheck {
+  const ext = extOf(file.name);
+  const cad = CLOSED[ext];
+  if (cad) return { ok: false, reason: "closed", cad, drawing: DRAWINGS.has(ext), ext };
+  if (!(ACCEPTED as readonly string[]).includes(ext)) return { ok: false, reason: "unsupported", ext };
+  if (file.size === 0) return { ok: false, reason: "empty" };
+  if (file.size > limit) return { ok: false, reason: "too_big", limit };
+  return { ok: true };
+}
