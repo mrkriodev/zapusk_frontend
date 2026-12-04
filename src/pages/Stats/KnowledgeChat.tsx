@@ -7,6 +7,7 @@ import type { RagDomain, RagKnowledgeStatus, RagSource } from '../../types/apiTy
 import { createUUID } from '../../utils/uuid';
 import { t } from '../../i18n/i18n';
 import SelectBox from '../../components/SelectBox';
+import SourceBadge from '../../userFiles/SourceBadge';
 import MathText, { MathScope } from '../../math/MathText';
 
 type ChatMessage =
@@ -73,11 +74,12 @@ function Sources({ sources }: { sources: RagSource[] }) {
           <li key={source.chunk_id ?? index} className="border-t border-line pt-3 first:border-t-0 first:pt-0">
             <p className="font-medium text-ink">
               <span className="mr-1.5 text-accent-text">[{source.citation_id ?? index + 1}]</span>
-              {source.source}
+              {source.file_name ?? source.source} <SourceBadge source={source} />
             </p>
-            {(source.chapter || source.page != null) && (
+            {/* У файла пользователя место в файле — в метке источника */}
+            {(source.chapter || (source.page != null && source.origin !== 'user')) && (
               <p className="mt-0.5 text-xs text-muted">
-                {[source.chapter, source.page != null ? t('стр. {page}', { page: source.page }) : null].filter(Boolean).join(' · ')}
+                {[source.chapter, source.page != null && source.origin !== 'user' ? t('стр. {page}', { page: source.page }) : null].filter(Boolean).join(' · ')}
               </p>
             )}
             {source.excerpt && (

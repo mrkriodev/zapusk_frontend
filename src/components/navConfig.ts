@@ -19,7 +19,8 @@ export const accountSections = [
     { path: "/account/ideas", label: "Мои идеи", icon: Lightbulb },
   ] },
   { title: "Знания", items: [
-    { path: "/account/knowledge", label: "Личное ядро знаний", icon: Library },
+    // T146: за флагом VITE_USER_FILES_ENABLED раздел — «Мои файлы» (личное ядро из файлов пользователя)
+    { path: "/account/knowledge", label: import.meta.env.VITE_USER_FILES_ENABLED === "1" ? "Мои файлы" : "Личное ядро знаний", icon: Library },
   ] },
   { title: "Аккаунт", items: [
     { path: "/account/plan", label: "Тарифный план", icon: CreditCard },

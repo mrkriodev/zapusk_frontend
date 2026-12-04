@@ -1,0 +1,95 @@
+import { API_BASE_URL, baseApi } from "../baseApi";
+import { authHeaders } from "../authHeaders";
+import type {
+  ConfirmValuesRequest, ConfirmedValueList, EngineeringDocument, LabTransfer, Project, ProjectList, UserFile, UserFileList,
+} from "../../types/apiTypes/UserFilesTypes";
+
+// T146: «Мои файлы» — личное ядро знаний. Контракт T146-A (api/openapi.yaml, тег user-files), только аккаунт по Bearer.
+// Удаление файла каскадно удаляет документ, подтверждённые значения и фрагменты user_kb.
+const userFilesApi = baseApi.injectEndpoints({
+  endpoints: (builder) => ({
+    getProjects: builder.query<ProjectList, void>({
+      query: () => "/projects",
+      providesTags: [{ type: "UserFiles", id: "projects" }],
+    }),
+    createProject: builder.mutation<Project, { title: string }>({
+      query: (body) => ({ url: "/projects", method: "POST", body }),
+      invalidatesTags: [{ type: "UserFiles", id: "projects" }],
+    }),
+    getUserFiles: builder.query<UserFileList, string | void>({
+      query: (projectId) => (projectId ? `/user-files?project_id=${encodeURIComponent(projectId)}` : "/user-files"),
+      providesTags: [{ type: "UserFiles", id: "list" }],
+    }),
+    getUserFileDocument: builder.query<EngineeringDocument, string>({
+      query: (id) => `/user-files/${encodeURIComponent(id)}/document`,
+      providesTags: (_r, _e, id) => [{ type: "UserFiles", id: `doc-${id}` }],
+    }),
+    getUserFileValues: builder.query<ConfirmedValueList, string>({
+      query: (id) => `/user-files/${encodeURIComponent(id)}/values`,
+      providesTags: (_r, _e, id) => [{ type: "UserFiles", id: `values-${id}` }],
+    }),
+    confirmUserFileValues: builder.mutation<ConfirmedValueList, { id: string } & ConfirmValuesRequest>({
+      query: ({ id, values }) => ({ url: `/user-files/${encodeURIComponent(id)}/values`, method: "POST", body: { values } }),
+      invalidatesTags: (_r, _e, { id }) => [{ type: "UserFiles", id: `values-${id}` }, { type: "UserFiles", id: "list" }],
+    }),
+    deleteUserFile: builder.mutation<void, string>({
+      query: (id) => ({ url: `/user-files/${encodeURIComponent(id)}`, method: "DELETE" }),
+      invalidatesTags: [{ type: "UserFiles", id: "list" }],
+    }),
+    /** Подтверждённые значения с ключом словаря → confirmed_fields черновика Лаборатории */
+    sendFileToLab: builder.mutation<LabTransfer, { id: string; conversation_id: string; expected_draft_revision?: number }>({
+      query: ({ id, ...body }) => ({ url: `/user-files/${encodeURIComponent(id)}/to-lab`, method: "POST", body }),
+      invalidatesTags: (r) => (r ? [{ type: "Conversations", id: r.conversation_id }, "Conversations"] : []),
+    }),
+  }),
+});
+
+export const {
+  useGetProjectsQuery, useCreateProjectMutation, useGetUserFilesQuery, useGetUserFileDocumentQuery,
+  useGetUserFileValuesQuery, useConfirmUserFileValuesMutation, useDeleteUserFileMutation, useSendFileToLabMutation,
+} = userFilesApi;
+export const invalidateUserFiles = () => userFilesApi.util.invalidateTags([{ type: "UserFiles", id: "list" }]);
+
+export type UploadHandle = { promise: Promise<UserFile>; abort: () => void };
+
+export class UploadError extends Error {
+  status: number;
+  code: string;
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+/** Загрузка с прогрессом (fetch не сообщает о прогрессе отправки — XMLHttpRequest). Ответ 202 — UserFile со status=queued. */
+export function uploadUserFile(
+  file: File, projectId: string, onProgress: (loaded: number, total: number) => void, material?: string | null,
+): UploadHandle {
+  const xhr = new XMLHttpRequest();
+  const promise = (async () => {
+    const headers = await authHeaders();
+    return new Promise<UserFile>((resolve, reject) => {
+      xhr.open("POST", `${API_BASE_URL}/user-files`);
+      for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value);
+      xhr.responseType = "json";
+      xhr.upload.onprogress = (event) => onProgress(event.loaded, event.lengthComputable ? event.total : file.size);
+      xhr.onload = () => {
+        const body = xhr.response as (UserFile & { detail?: { code?: string; message?: string } | string }) | null;
+        if (xhr.status >= 200 && xhr.status < 300 && body) return resolve(body);
+        const detail = body?.detail;
+        const code = typeof detail === "object" && detail?.code ? detail.code : `http_${xhr.status}`;
+        const message = typeof detail === "object" ? detail?.message ?? "" : detail ?? "";
+        reject(new UploadError(xhr.status, code, message));
+      };
+      xhr.onerror = () => reject(new UploadError(0, "network", ""));
+      xhr.onabort = () => reject(new UploadError(0, "aborted", ""));
+      const body = new FormData();
+      body.append("project_id", projectId);
+      if (material) body.append("material", material);
+      body.append("file", file, file.name);
+      xhr.send(body);
+    });
+  })();
+  return { promise, abort: () => xhr.abort() };
+}

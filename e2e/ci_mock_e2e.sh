@@ -9,8 +9,17 @@ mkdir -p "$OUT"
 npx vite preview --port 4173 --strictPort >/tmp/ci_preview.log 2>&1 &
 PREVIEW=$!
 ADMIN_PREVIEW=
-trap 'kill $PREVIEW $ADMIN_PREVIEW 2>/dev/null' EXIT
+PREVIEW_UF=
+# Вторая сборка с VITE_USER_FILES_ENABLED=1 (T146-F), если есть.
+if [ -d dist-user-files ]; then
+  npx vite preview --outDir dist-user-files --port 4174 --strictPort >/tmp/ci_preview_uf.log 2>&1 &
+  PREVIEW_UF=$!
+fi
+trap 'kill $PREVIEW $ADMIN_PREVIEW $PREVIEW_UF 2>/dev/null' EXIT
 for i in $(seq 1 30); do curl -sf http://localhost:4173/ >/dev/null && break; sleep 1; done
+if [ -n "$PREVIEW_UF" ]; then
+  for i in $(seq 1 30); do curl -sf http://localhost:4174/ >/dev/null && break; sleep 1; done
+fi
 
 SCRIPTS=${SCRIPTS:-"$(cat e2e/ci_mock_e2e.list | grep -v '^#' | grep .)"}
 fail=0
@@ -33,7 +42,7 @@ for s in $SCRIPTS; do
     cmd=(env BASE=http://localhost:4240 timeout 240 python "$s" "$OUT/admin_$name")
     log="$OUT/admin_$name.log"
   else
-    cmd=(env BASE=http://localhost:4173 SITE_E2E_URL=http://localhost:4173 timeout 240 python "e2e/$s" "$OUT/$name")
+    cmd=(env BASE=http://localhost:4173 SITE_E2E_URL=http://localhost:4173 SITE_E2E_URL_USER_FILES=http://localhost:4174 timeout 240 python "e2e/$s" "$OUT/$name")
     log="$OUT/$name.log"
   fi
   if "${cmd[@]}" >"$log" 2>&1; then

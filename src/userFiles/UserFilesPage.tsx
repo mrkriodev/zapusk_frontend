@@ -1,0 +1,334 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { useDispatch } from "react-redux";
+import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
+import {
+  AlertTriangle, CheckCircle2, ChevronDown, Clock, FileText, FolderOpen, Loader2, LogIn, Table2, Trash2, Upload, UserPlus, X, Box,
+} from "lucide-react";
+import Layout from "../components/Layout";
+import { authStore, useAuth } from "../auth/authStore";
+import { t } from "../i18n/i18n";
+import {
+  invalidateUserFiles, uploadUserFile, UploadError, useCreateProjectMutation, useDeleteUserFileMutation, useGetProjectsQuery,
+  useGetUserFilesQuery,
+} from "../api/repository/UserFilesApi";
+import type { UserFile } from "../types/apiTypes/UserFilesTypes";
+import { ACCEPTED, checkFile, CLOSED_EXTENSIONS, MAX_FILE_BYTES, type CadSystem } from "./formats";
+import ClosedFormatHint from "./ClosedFormatHint";
+import FileCard from "./FileCard";
+import { errorText, formatDate, formatSize, STATUS_LABEL } from "./texts";
+
+type Upload = {
+  uid: string;
+  name: string;
+  size: number;
+  loaded: number;
+  state: "uploading" | "error";
+  error?: string;
+  abort?: () => void;
+};
+type Hint = { uid: string; name: string; cad: CadSystem; drawing: boolean };
+
+const STATUS_TONE: Record<UserFile["status"], string> = {
+  queued: "bg-panel-2 text-ink-2 ring-line",
+  reading: "bg-accent-soft text-accent-text ring-accent/30",
+  ready: "bg-success-soft text-ink ring-success/40",
+  partial: "bg-warning-soft text-warning ring-warning/40",
+  error: "bg-danger-soft text-danger ring-danger/40",
+};
+
+function StatusIcon({ status }: { status: UserFile["status"] }) {
+  const cls = "h-3.5 w-3.5 shrink-0";
+  if (status === "reading") return <Loader2 aria-hidden="true" className={`${cls} animate-spin`} />;
+  if (status === "queued") return <Clock aria-hidden="true" className={cls} />;
+  if (status === "ready") return <CheckCircle2 aria-hidden="true" className={cls} />;
+  return <AlertTriangle aria-hidden="true" className={cls} />;
+}
+
+function KindIcon({ file }: { file: UserFile }) {
+  const cls = "h-5 w-5";
+  if (file.kind === "model3d" || [".step", ".stp", ".stl", ".3mf", ".obj"].includes(file.ext)) return <Box aria-hidden="true" className={cls} strokeWidth={1.6} />;
+  if (file.kind === "table" || [".xlsx", ".csv"].includes(file.ext)) return <Table2 aria-hidden="true" className={cls} strokeWidth={1.6} />;
+  return <FileText aria-hidden="true" className={cls} strokeWidth={1.6} />;
+}
+
+function GuestState() {
+  return (
+    <div data-testid="user-files-guest" className="mt-6 flex flex-col items-center rounded-2xl bg-panel p-6 text-center ring-1 ring-line/70">
+      <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-panel-2 text-ink-2"><FolderOpen className="h-6 w-6" strokeWidth={1.6} /></span>
+      <p className="mt-4 text-lg font-medium text-ink">{t("Войдите, чтобы загружать свои файлы")}</p>
+      <p className="mt-1 max-w-md text-sm text-muted">{t("Файлы хранятся в личном ядре знаний аккаунта и доступны только вам и участникам проекта.")}</p>
+      <div className="mt-4 flex flex-wrap justify-center gap-2">
+        <button type="button" onClick={() => authStore.openDialog("login")} className="inline-flex items-center gap-1.5 rounded-full bg-accent-strong px-4 py-2 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active">
+          <LogIn className="h-4 w-4" strokeWidth={1.8} />{t("Войти")}
+        </button>
+        <button type="button" onClick={() => authStore.openDialog("register")} className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-ink-2 ring-1 ring-line-strong transition-colors hover:bg-panel-3">
+          <UserPlus className="h-4 w-4" strokeWidth={1.8} />{t("Зарегистрироваться")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function DeleteFileModal({ file, onCancel, onDone }: { file: UserFile; onCancel: () => void; onDone: () => void }) {
+  const [remove, state] = useDeleteUserFileMutation();
+  const [error, setError] = useState<string | null>(null);
+  const busy = state.isLoading;
+  const confirm = async () => {
+    setError(null);
+    try {
+      await remove(file.id).unwrap();
+      onDone();
+    } catch (e) {
+      if ((e as FetchBaseQueryError).status === 404) return onDone();
+      setError(t("Не удалось удалить файл. Попробуйте ещё раз."));
+    }
+  };
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && !busy && onCancel();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [busy, onCancel]);
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/35" onClick={busy ? undefined : onCancel} />
+      <div role="alertdialog" aria-modal="true" aria-labelledby="delete-file-title" aria-describedby="delete-file-text" className="relative w-full max-w-sm rounded-3xl bg-card p-6 shadow-[0_24px_64px_rgb(0_0_0/0.18)]">
+        <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-full bg-danger-soft"><Trash2 className="h-5 w-5 text-danger" strokeWidth={1.8} /></div>
+        <h2 id="delete-file-title" className="mb-2 text-xl font-medium tracking-tight text-ink">{t("Удалить файл?")}</h2>
+        <p id="delete-file-text" className="mb-6 text-sm leading-relaxed text-muted [overflow-wrap:anywhere]">
+          {t("Файл «{name}» будет удалён безвозвратно. Удалятся и фрагменты из поиска, и подтверждённые значения.", { name: file.name })}
+        </p>
+        {error && <p role="alert" className="-mt-3 mb-4 text-sm text-danger">{error}</p>}
+        <div className="flex gap-2">
+          <button type="button" onClick={onCancel} disabled={busy} className="flex-1 rounded-full bg-panel-2 py-3 text-sm font-medium text-ink transition-colors hover:bg-panel-3 disabled:opacity-60">{t("Отмена")}</button>
+          <button type="button" data-confirm-delete onClick={confirm} disabled={busy} autoFocus className="flex-1 rounded-full bg-danger-strong py-3 text-sm font-medium text-white transition-colors enabled:hover:bg-danger-strong-hover enabled:active:bg-danger-strong-active disabled:opacity-60">
+            {busy ? t("Удаление…") : t("Удалить")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FileRow({ file, canEdit, open, onToggle, onDelete }: { file: UserFile; canEdit: boolean; open: boolean; onToggle: () => void; onDelete: () => void }) {
+  const readable = file.status === "ready" || file.status === "partial";
+  const counts = [
+    file.chunks != null ? t("фрагментов: {n}", { n: file.chunks }) : null,
+    readable ? t("значений: {n}", { n: file.values_total }) : null,
+    readable && file.values_confirm > 0 ? t("ждут подтверждения: {n}", { n: file.values_confirm }) : null,
+  ].filter(Boolean);
+  return (
+    <li data-file={file.id} data-status={file.status} className="rounded-2xl bg-panel ring-1 ring-line/70">
+      <div className="flex items-start gap-3 p-3 sm:p-4">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-panel-2 text-ink-2"><KindIcon file={file} /></span>
+        <div className="min-w-0 flex-1">
+          <p className="font-medium text-ink [overflow-wrap:anywhere]">{file.name}</p>
+          <p className="mt-0.5 text-xs text-muted">{formatSize(file.size)} · {formatDate(file.created_at)}</p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+            <span data-status-badge className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium ring-1 ${STATUS_TONE[file.status]}`}>
+              <StatusIcon status={file.status} />{t(STATUS_LABEL[file.status])}
+            </span>
+            {counts.length > 0 && <span data-counts className="text-muted">{counts.join(" · ")}</span>}
+          </div>
+          {file.error_code && <p data-file-error className="mt-1 text-xs text-danger">{errorText(file.error_code)}</p>}
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          {readable && (
+            <button type="button" data-open-card onClick={onToggle} aria-expanded={open}
+              className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[13px] font-medium text-accent-text transition-colors hover:bg-panel-3 focus-visible:outline-2 focus-visible:outline-accent">
+              <span className="max-sm:sr-only">{t("Как я понял")}</span>
+              <ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} />
+            </button>
+          )}
+          {canEdit && (
+            <button type="button" data-delete onClick={onDelete} aria-label={t("Удалить «{name}»", { name: file.name })}
+              className="rounded-full p-2 text-muted transition-colors hover:bg-danger-soft hover:text-danger focus-visible:outline-2 focus-visible:outline-accent">
+              <Trash2 aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />
+            </button>
+          )}
+        </div>
+      </div>
+      {open && readable && <div className="px-3 pb-3 sm:px-4 sm:pb-4"><FileCard file={file} canEdit={canEdit} /></div>}
+    </li>
+  );
+}
+
+let uidSeq = 0;
+
+/** «Мои файлы» (T146): загрузка в личное ядро знаний проекта, статус чтения, «Как я понял», удаление вместе с фрагментами. */
+export default function UserFilesPage() {
+  const { token } = useAuth();
+  const guest = !token;
+  const dispatch = useDispatch();
+  const projects = useGetProjectsQuery(undefined, { skip: guest });
+  const [createProject] = useCreateProjectMutation();
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const project = projects.data?.items.find((p) => p.id === projectId) ?? projects.data?.items[0] ?? null;
+  const activeId = project?.id ?? null;
+  const canEdit = !project || project.role !== "viewer";
+  const files = useGetUserFilesQuery(activeId ?? undefined, { skip: guest || !activeId });
+  const items = useMemo(() => files.data?.items ?? [], [files.data]);
+  // Пока есть файлы в очереди или в чтении — вторая подписка на тот же запрос опрашивает список раз в 3 с
+  const pending = items.some((f) => f.status === "queued" || f.status === "reading");
+  useGetUserFilesQuery(activeId ?? undefined, { skip: guest || !activeId || !pending, pollingInterval: 3000 });
+
+  const [uploads, setUploads] = useState<Upload[]>([]);
+  const [hints, setHints] = useState<Hint[]>([]);
+  const [drag, setDrag] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<UserFile | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const aborts = useRef(new Set<() => void>());
+  useEffect(() => () => aborts.current.forEach((abort) => abort()), []);
+
+  const patch = (uid: string, next: Partial<Upload>) => setUploads((prev) => prev.map((u) => (u.uid === uid ? { ...u, ...next } : u)));
+
+  const ensureProject = useCallback(async () => {
+    if (activeId) return activeId;
+    const created = await createProject({ title: t("Мои файлы") }).unwrap();
+    setProjectId(created.id);
+    return created.id;
+  }, [activeId, createProject]);
+
+  const addFiles = async (list: FileList | File[]) => {
+    const accepted: { file: File; uid: string }[] = [];
+    for (const file of Array.from(list)) {
+      const uid = `u${++uidSeq}`;
+      const check = checkFile(file);
+      if (check.ok) { accepted.push({ file, uid }); continue; }
+      if (check.reason === "closed") { setHints((prev) => [{ uid, name: file.name, cad: check.cad, drawing: check.drawing }, ...prev]); continue; }
+      const error = check.reason === "too_big" ? t("Файл больше 200 МБ")
+        : check.reason === "empty" ? t("Файл пустой")
+        : t("Формат {ext} не читается. Подойдут: {list}", { ext: check.ext || "?", list: ACCEPTED.join(" ") });
+      setUploads((prev) => [{ uid, name: file.name, size: file.size, loaded: 0, state: "error", error }, ...prev]);
+    }
+    if (!accepted.length) return;
+    setUploads((prev) => [...accepted.map(({ file, uid }) => ({ uid, name: file.name, size: file.size, loaded: 0, state: "uploading" as const })), ...prev]);
+    let pid: string;
+    try {
+      pid = await ensureProject();
+    } catch {
+      accepted.forEach(({ uid }) => patch(uid, { state: "error", error: t("Не удалось создать проект для файлов") }));
+      return;
+    }
+    // По одному: большие файлы не делят канал, прогресс понятнее
+    for (const { file, uid } of accepted) {
+      const handle = uploadUserFile(file, pid, (loaded, total) => patch(uid, { loaded: Math.min(loaded, total) }));
+      aborts.current.add(handle.abort);
+      patch(uid, { abort: handle.abort });
+      try {
+        await handle.promise;
+        setUploads((prev) => prev.filter((u) => u.uid !== uid));
+        dispatch(invalidateUserFiles());
+      } catch (e) {
+        const err = e as UploadError;
+        if (err.code === "aborted") setUploads((prev) => prev.filter((u) => u.uid !== uid));
+        else patch(uid, { state: "error", error: errorText(err.code, err.message) });
+      } finally {
+        aborts.current.delete(handle.abort);
+      }
+    }
+  };
+
+  const onDrop = (event: DragEvent) => {
+    event.preventDefault();
+    setDrag(false);
+    if (canEdit && event.dataTransfer.files.length) void addFiles(event.dataTransfer.files);
+  };
+
+  const status = (files.error as FetchBaseQueryError | undefined)?.status ?? (projects.error as FetchBaseQueryError | undefined)?.status;
+  const notConnected = status === 404 || status === 405 || status === 501;
+
+  return (
+    <Layout title={t("Мои файлы")}>
+      <div className="mx-auto max-w-4xl pt-4" data-user-files>
+        <p className="max-w-2xl text-sm text-muted">
+          {t("Записки, чертежи, таблицы и модели проекта — ваше личное ядро знаний. Лаборатория и поиск берут из них значения со ссылкой на место в файле. В общее ядро ZAPUSK файлы не попадают.")}
+        </p>
+        {guest ? <GuestState /> : (
+          <>
+            {(projects.data?.items.length ?? 0) > 1 && (
+              <label className="mt-4 flex max-w-xs flex-col gap-1 text-xs text-muted">
+                {t("Проект")}
+                <select value={activeId ?? ""} onChange={(event) => { setProjectId(event.target.value); setOpenId(null); }}
+                  className="rounded-xl bg-panel-2 px-3 py-2 text-sm text-ink ring-1 ring-line focus-visible:outline-2 focus-visible:outline-accent">
+                  {projects.data?.items.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+                </select>
+              </label>
+            )}
+            {canEdit ? (
+              <div data-dropzone data-drag={drag || undefined}
+                onDragOver={(event) => { event.preventDefault(); setDrag(true); }}
+                onDragLeave={() => setDrag(false)} onDrop={onDrop}
+                className={`mt-4 flex flex-col items-center rounded-2xl border-2 border-dashed px-4 py-8 text-center transition-colors ${drag ? "border-accent bg-accent-soft" : "border-line-strong bg-panel"}`}>
+                <Upload aria-hidden="true" className="h-7 w-7 text-ink-2" strokeWidth={1.6} />
+                <p className="mt-2 text-[15px] font-medium text-ink">{t("Перетащите файлы сюда")}</p>
+                <p className="mt-1 text-xs text-muted">{t("PDF, DOCX, XLSX, CSV, STEP, STL, 3MF, OBJ — до {size} каждый", { size: formatSize(MAX_FILE_BYTES) })}</p>
+                <button type="button" onClick={() => inputRef.current?.click()}
+                  className="mt-3 rounded-full bg-accent-strong px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-strong-hover active:bg-accent-strong-active focus-visible:outline-2 focus-visible:outline-accent">
+                  {t("Выбрать файлы")}
+                </button>
+                <input ref={inputRef} type="file" multiple hidden data-file-input accept={[...ACCEPTED, ...CLOSED_EXTENSIONS].join(",")}
+                  onChange={(event) => { if (event.target.files) void addFiles(event.target.files); event.target.value = ""; }} />
+              </div>
+            ) : (
+              <p className="mt-4 rounded-2xl bg-panel px-4 py-3 text-sm text-muted ring-1 ring-line/70">{t("У вас доступ только для чтения: загружать и подтверждать значения может владелец или редактор проекта.")}</p>
+            )}
+
+            {hints.length > 0 && <div className="mt-3 space-y-2">{hints.map((h) => (
+              <ClosedFormatHint key={h.uid} name={h.name} cad={h.cad} drawing={h.drawing} onClose={() => setHints((prev) => prev.filter((x) => x.uid !== h.uid))} />
+            ))}</div>}
+
+            {uploads.length > 0 && (
+              <ul className="mt-3 space-y-2" aria-label={t("Загрузки")}>
+                {uploads.map((u) => {
+                  const pct = u.size ? Math.round((u.loaded / u.size) * 100) : 0;
+                  return (
+                    <li key={u.uid} data-upload={u.state} className={`rounded-2xl px-4 py-3 text-sm ring-1 ${u.state === "error" ? "bg-danger-soft ring-danger/40" : "bg-panel ring-line/70"}`}>
+                      <div className="flex items-center gap-3">
+                        <span className="min-w-0 flex-1 font-medium text-ink [overflow-wrap:anywhere]">{u.name}</span>
+                        <span className="shrink-0 text-xs text-muted">{u.state === "uploading" ? `${pct} %` : formatSize(u.size)}</span>
+                        <button type="button" aria-label={u.state === "uploading" ? t("Отменить загрузку") : t("Скрыть")}
+                          onClick={() => (u.state === "uploading" ? u.abort?.() : setUploads((prev) => prev.filter((x) => x.uid !== u.uid)))}
+                          className="-m-1 shrink-0 rounded-full p-1 text-muted hover:bg-panel-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent">
+                          <X aria-hidden="true" className="h-4 w-4" />
+                        </button>
+                      </div>
+                      {u.state === "uploading" ? (
+                        <div role="progressbar" aria-label={t("Загрузка «{name}»", { name: u.name })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}
+                          className="mt-2 h-1.5 overflow-hidden rounded-full bg-panel-3">
+                          <div className="h-full rounded-full bg-accent-strong transition-[width]" style={{ width: `${pct}%` }} />
+                        </div>
+                      ) : <p role="alert" className="mt-1 text-xs text-danger">{u.error}</p>}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            <h2 className="mt-6 text-[15px] font-medium text-ink">{t("Файлы")}{items.length ? ` · ${items.length}` : ""}</h2>
+            {notConnected ? (
+              <p data-not-connected className="mt-2 text-sm text-muted">{t("Загрузка файлов на сервере пока не включена.")}</p>
+            ) : files.isError || projects.isError ? (
+              <p role="alert" className="mt-2 text-sm text-danger">
+                {t("Не удалось загрузить список файлов.")}{" "}
+                <button type="button" onClick={() => { void projects.refetch(); if (activeId) void files.refetch(); }} className="font-medium text-accent-text underline">{t("Повторить")}</button>
+              </p>
+            ) : files.isLoading || projects.isLoading ? (
+              <p className="mt-2 text-sm text-muted">{t("Загружаем…")}</p>
+            ) : items.length === 0 ? (
+              <p data-empty className="mt-2 text-sm text-muted">{t("Пока нет файлов. Начните с расчётной записки или таблицы параметров.")}</p>
+            ) : (
+              <ul className="mt-2 space-y-2">
+                {items.map((file) => (
+                  <FileRow key={file.id} file={file} canEdit={canEdit} open={openId === file.id}
+                    onToggle={() => setOpenId((prev) => (prev === file.id ? null : file.id))} onDelete={() => setDeleting(file)} />
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </div>
+      {deleting && <DeleteFileModal file={deleting} onCancel={() => setDeleting(null)} onDone={() => { if (openId === deleting.id) setOpenId(null); setDeleting(null); }} />}
+    </Layout>
+  );
+}

@@ -1,3 +1,4 @@
+import type { DocRef } from "./UserFilesTypes";
 import type { JsonObject } from './CadTypes';
 import type { Message } from './MessageTypes';
 
@@ -99,6 +100,12 @@ export interface KnowledgeSource {
   page: number;
   chapter: string;
   excerpt: string;
+  /** T146: «user» — файл пользователя (user_kb), «core» или нет поля — общее ядро ZAPUSK */
+  origin?: "user" | "core" | null;
+  file_id?: string | null;
+  file_name?: string | null;
+  /** Место в файле пользователя (zapusk.doc/1 ref) */
+  ref?: DocRef | null;
 }
 export interface DialogChatOut extends DialogState {
   conversation_id: string;
