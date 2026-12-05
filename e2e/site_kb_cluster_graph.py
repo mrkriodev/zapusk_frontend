@@ -5,7 +5,8 @@
 
 1440 светлая (ru): заголовок «Выберите кластер, чтобы изучить его роль», пустая карточка «Кластер»;
 после клика по узлу — «Связанные кластеры». Подсказка чата — «…формулам и кластерам ядра знаний».
-en/zh: Cluster / Related clusters, 知识簇 / 相关知识簇. Старых строк («концепт», Select a concept / Related concepts, 选择一个概念 / 相关概念) в блоке нет.
+en/zh: Cluster / Related clusters, 知识簇 / 相关知识簇. Пустая карточка: «Кластеров», «где кластер встречается», легенда «…хотя бы с одним кластером из словаря»;
+aria-label графа «Граф кластеров ядра знаний». Слов «концепт» / «понятие» / concept / 概念 в блоке нет.
 Скриншоты: t173-graph-1440-light.png, t173-graph-selected-1440-light.png.
 """
 import json
@@ -52,9 +53,9 @@ GRAPH = {
     "edges": [{"source": a, "target": b, "fragments": f, "pmi": 2.1, "npmi": 0.42, "jaccard": 0.18} for a, b, f in E],
 }
 TEXT = {
-    "ru": ("Выберите кластер, чтобы изучить его роль", "Кластер", "Связанные кластеры", ["концепт"]),
-    "en": ("Select a cluster to explore its role", "Cluster", "Related clusters", ["Select a concept", "Related concepts"]),
-    "zh": ("选择一个知识簇以了解其作用", "知识簇", "相关知识簇", ["选择一个概念", "相关概念"]),
+    "ru": ("Выберите кластер, чтобы изучить его роль", "Кластер", "Связанные кластеры", ["концепт", "поняти"]),
+    "en": ("Select a cluster to explore its role", "Cluster", "Related clusters", ["concept"]),
+    "zh": ("选择一个知识簇以了解其作用", "知识簇", "相关知识簇", ["概念"]),
 }
 
 
@@ -78,7 +79,15 @@ def check(browser, lang, shots=False):
     head, card, related, banned = TEXT[lang]
     ctx, page, section, errors = open_page(browser, lang)
     expect(page.locator("#concept-graph")).to_have_text(head)
-    expect(section.get_by_text(card, exact=True)).to_be_visible()
+    expect(section.get_by_text(card, exact=True).first).to_be_visible()
+    if lang == "ru":
+        expect(section.get_by_text("Кластеров", exact=True)).to_be_visible()
+        expect(section.get_by_text("где кластер встречается", exact=False)).to_be_visible()
+        expect(section.get_by_text("хотя бы с одним кластером из словаря", exact=False)).to_be_visible()
+        expect(section.get_by_role("img", name="Граф кластеров ядра знаний")).to_be_attached()
+    elif lang == "en":
+        expect(section.get_by_text("Clusters", exact=True)).to_be_visible()
+        expect(section.get_by_role("img", name="Knowledge core cluster graph")).to_be_attached()
     assert not any(b.lower() in section.inner_text().lower() for b in banned), section.inner_text()
     if shots:
         page.evaluate("document.getElementById('concept-graph').scrollIntoView({ block: 'start' })")
