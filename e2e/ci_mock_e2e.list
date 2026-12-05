@@ -20,12 +20,14 @@ site_studio_fields.py
 site_studio_props_material.py
 site_studio_compare.py
 site_knowledge_layout.py
+site_knowledge_refresh.py
 site_chat_actions_390.py
 # админка (T145): сборка admin/dist и preview :4240 — в ci_mock_e2e.sh
 admin/e2e/updates_screens.py
 admin/e2e/updates_notify_screens.py
 admin/e2e/runners_screens.py
 site_user_files.py
+site_user_files_scroll.py
 site_user_files_race.py
 site_user_files_to_lab.py
 site_user_files_reread.py
@@ -44,3 +46,4 @@ site_bureau_team.py
 site_lab_mobile_header.py
 site_notifications_read_all_disabled.py
 site_notifications_page_filters.py
+site_spec_close.py

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessSlot } from '../../../../../access/lazy';
-import { Check, Pencil } from 'lucide-react';
+import { Check, Pencil, X } from 'lucide-react';
 import type { CapabilityField, ProductCapability } from '../../../../../types/apiTypes/CapabilityTypes';
 import type { DialogDraft, DialogGeneration } from '../../../../../types/apiTypes/DialogTypes';
 import { t } from '../../../../../i18n/i18n';
@@ -26,6 +26,8 @@ interface Props {
   error?: string | null;
   onLaunch: (draft: DialogDraft) => void;
   onClarify: (text: string) => boolean;
+  /** T169: закрыть панель крестиком в правом верхнем углу. */
+  onClose: () => void;
 }
 
 const GROUP_TITLES: Record<GroupId, string> = {
@@ -57,6 +59,12 @@ function hint(field: CapabilityField) {
   }
   return null;
 }
+
+// Как у «Нового объекта» и 3D-просмотра: тёмный кружок 28 px (фон по content-box), зона касания 40 px
+const CloseButton = ({ onClose }: { onClose: () => void }) =>
+  <button type="button" onClick={onClose} aria-label={t('Закрыть')} className="absolute right-1.5 top-1.5 h-10 w-10 rounded-full bg-ink-2 bg-clip-content p-1.5 text-surface transition-colors hover:bg-ink">
+    <X aria-hidden className="m-auto h-4 w-4" />
+  </button>;
 
 function Editor({ row, disabled, onSave, onCancel }: { row: SpecRow; disabled: boolean; onSave: (raw: string) => void; onCancel: () => void }) {
   const { field } = row;
@@ -137,7 +145,7 @@ function Row({ row, product, editing, busy, onEdit, onSave, onCancel }: { row: S
   </li>;
 }
 
-export default function SpecPanel({ product, engine, draft, generation, started, launchedRevision, latestVersion, busy, activeTask, launching, notice, error, onLaunch, onClarify }: Props) {
+export default function SpecPanel({ product, engine, draft, generation, started, launchedRevision, latestVersion, busy, activeTask, launching, notice, error, onLaunch, onClarify, onClose }: Props) {
   const [editing, setEditing] = useState<string | null>(null);
   const yes = t('Да'), no = t('Нет');
   const view = useMemo(() => product && draft
@@ -146,6 +154,7 @@ export default function SpecPanel({ product, engine, draft, generation, started,
 
   if (!started || !product || !draft || !view) {
     return <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
+      <CloseButton onClose={onClose} />
       <p className="text-sm font-medium text-ink">{t('Спецификация')}</p>
       <p className="mt-2 max-w-72 text-sm leading-relaxed text-ink-2">{t('Спецификация появится после выбора изделия и первого сообщения')}</p>
     </div>;
@@ -158,7 +167,8 @@ export default function SpecPanel({ product, engine, draft, generation, started,
     : !draft.ready_to_generate ? t('Заполните недостающие параметры в диалоге или в списке') : null;
 
   return <div className="flex min-h-0 flex-1 flex-col">
-    <header className="shrink-0 border-b border-line px-4 pb-3 pt-3">
+    <header className="shrink-0 border-b border-line px-4 pb-3 pr-12 pt-3">
+      <CloseButton onClose={onClose} />
       <p className="text-xs font-medium uppercase tracking-wide text-muted">{t('Спецификация')}</p>
       <h2 className="mt-1 break-words text-[17px] font-medium leading-snug text-ink">{product.label}</h2>
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
