@@ -22,6 +22,9 @@ def ago(**kw):
     return iso(NOW - timedelta(**kw))
 
 
+# T165: сайты, разрешённые для загрузки по ссылке (как KNOWLEDGE_URL_ALLOWLIST по умолчанию, укрупнённо).
+URL_SITES = ("ntrs.nasa.gov", "archive.org", "arxiv.org", "osti.gov", "dtic.mil", "gost.ru")
+
 ROOT = {"id": "u-root", "email": "igor@zapusk.io"}
 TRAINER = {"id": "u-2101", "email": "trainer@zapusk.io"}
 ENGINEER = {"id": "u-1003", "email": "core@zapusk.io"}
@@ -453,6 +456,42 @@ def handle(path, method, q, body, me, ok, err, raw_body=None):
             j["_scan_at"] = 2  # DJVU идёт в обработку; скан становится needs_ocr после разбора
         if "copy" in fname.lower():
             j["_novelty"] = 0.07
+        return ok({"source": _sout(s), "job": _jout(j)}, 202)
+
+    # T165: источник по ссылке. «dup» в ссылке → 409 duplicate_url; чужой сайт → 422 url_not_allowed;
+    # иначе источник без файла и задание running/upload «Скачивается по ссылке» (пауза — pause_at="upload").
+    if p == "/sources/from-url" and method == "POST":
+        if not (owner or trainer):
+            return err(403, "forbidden", "Недостаточно прав")
+        STATE["uploads"].append({"__url": body.get("url"), **body})
+        url = (body.get("url") or "").strip()
+        host = re.sub(r"^https://([^/:?#]+).*$", r"\1", url).lower() if url.startswith("https://") else ""
+        if not body.get("rights_basis"):
+            return err(422, "rights_required", "Укажите основание прав")
+        if not host:
+            return ok({"detail": {"code": "url_scheme", "field": "url", "message": "Разрешены только ссылки https://"}}, 422)
+        if not any(host == d or host.endswith("." + d) for d in URL_SITES):
+            return ok({"detail": {"code": "url_not_allowed", "field": "url",
+                                  "message": f"Сайт {host} не в списке разрешённых. Можно: {', '.join(URL_SITES)}"}}, 422)
+        if "dup" in url.lower():
+            return ok({"detail": {"code": "duplicate_url", "source_id": "ks-0001",
+                                  "message": "Эта ссылка уже загружена: «Теплообмен в каналах охлаждения ЖРД с аддитивной структурой стенки»"}}, 409)
+        STATE["seq"] += 1
+        s = _src(STATE["seq"], body.get("title") or url.rsplit("/", 1)[-1], body.get("authors"), body.get("year"),
+                 body.get("domain") or "auto", "queued", 0, None, by=who, vis=body.get("visibility") or "internal",
+                 rights=body.get("rights_basis"), days=0, file_name=None, file_size=None,
+                 registry_id=body.get("registry_id"), tags=body.get("tags") or [], probe_queries=body.get("probe_queries") or [],
+                 rights_note=body.get("rights_note"), license_url=body.get("license_url"))
+        s.update({"created_at": iso(NOW), "source_url": url, "file_ext": None, "sha256": None, "status_message": "Скачивается по ссылке"})
+        STATE["sources"].insert(0, s)
+        STATE["audit"].append(("knowledge.upload_url", s["id"], url))
+        j = _new_job(s, "ingest", who)
+        done, total = 39_321_600, 88_290_918
+        j.update({"status": "running", "started_at": iso(NOW), "heartbeat_at": iso(NOW), "progress": 2.2,
+                  "stage_progress": {"upload": {"done": done, "total": total}},
+                  "message": f"Скачивается по ссылке: {done / 1048576:.1f} из {total / 1048576:.1f} МБ".replace(".", ","),
+                  "log": [{"at": iso(NOW), "level": "info", "text": "Задание поставлено в очередь"},
+                          {"at": iso(NOW), "level": "info", "text": f"Скачивание по ссылке: {url}"}]})
         return ok({"source": _sout(s), "job": _jout(j)}, 202)
 
     m = re.fullmatch(r"/sources/([^/]+)(/disable|/enable|/reindex)?", p)
