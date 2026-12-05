@@ -6,6 +6,7 @@ import type { CadPresentation } from './cadPresentation';
 import { t } from '../../../../../i18n/i18n';
 import ModelThumbnail from '../../../../../viewer/ModelThumbnail';
 import ViolationText from './ViolationText';
+import { useHumanSpec } from '../../../../../modelplace/specLabels';
 
 const operationLabels: Record<string, string> = { set_cooling_channels_circular: 'Круглые каналы охлаждения', fillet: 'Скругление', chamfer: 'Фаска' };
 
@@ -49,6 +50,8 @@ export default function CadResultCard({ presentation, products, detailsOpen = fa
   const hasPreview = Boolean(onView && cad.files?.stl && previewId);
   const previewTitle = product ? `CAD v${cad.version} · ${product.label}` : `CAD v${cad.version}`;
   const principal = ['thrust_N', 'Pc_MPa', 'fuel', 'oxidizer', 'expansion_ratio'];
+  // Без /capabilities подпись и единица — из глоссария параметров, а не ключ (T151-13)
+  const human = useHumanSpec();
   return <section className="w-full min-w-0 overflow-hidden rounded-2xl bg-panel p-4 text-sm text-ink ring-1 ring-line/70" aria-label={t('CAD v{version} результат', { version: cad.version })}>
     <div className="-mx-4 -mt-4 mb-1 flex flex-wrap items-center justify-between gap-2 bg-panel-2 px-4 py-3"><h3 className="flex items-center gap-2 text-[15px] font-medium text-ink"><FileBox className="h-[18px] w-[18px]" strokeWidth={1.7} />CAD v{cad.version}{product ? ` · ${product.label}` : ''}</h3><span className="flex items-center gap-2">{onView && !hasPreview && <button type="button" onClick={onView} className="flex items-center gap-1 rounded-full bg-card px-2.5 py-0.5 text-xs font-medium text-ink ring-1 ring-line transition-colors hover:bg-panel-3"><Rotate3d className="h-3.5 w-3.5" strokeWidth={1.8} />{t('Просмотр 3D')}</button>}<span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${deviated ? 'bg-warning-soft text-warning ring-1 ring-warning/30' : 'bg-accent-soft text-accent-text ring-1 ring-accent/30'}`}>{deviated ? t('Есть отклонения') : t('Модель создана')}</span></span></div>
     {hasPreview && previewId && <button type="button" onClick={onView} aria-label={t('Просмотр 3D модели «{title}»', { title: previewTitle })} className="group relative mt-3 flex h-[88px] w-full items-center sm:w-1/2 justify-center overflow-hidden rounded-xl bg-[radial-gradient(circle_at_50%_40%,var(--color-card),var(--color-panel-3))] ring-1 ring-line/60 sm:h-[104px]">
@@ -60,7 +63,9 @@ export default function CadResultCard({ presentation, products, detailsOpen = fa
     <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">{principal.map((key) => {
       const value = engineValue(cad.params, key) ?? engineValue(report?.applied_params, key);
       const field = fields.find((item) => item.key === key);
-      return value == null ? null : <div key={key}><dt className="text-xs text-muted">{field?.label ?? key}</dt><dd className="mt-0.5 font-medium">{scalar(value)}{field?.unit ? ` ${field.unit}` : ''}</dd></div>;
+      const label = field?.label ?? human({ key, label: key, value: '' }).label;
+      const unit = field ? field.unit : human({ key, label: key, value: '' }).unit;
+      return value == null ? null : <div key={key}><dt className="text-xs text-muted">{label}</dt><dd className="mt-0.5 font-medium">{scalar(value)}{unit ? ` ${unit}` : ''}</dd></div>;
     })}</dl>
     {mismatches.length > 0 && <p className="mt-3 text-warning">{t('Отклонений параметров: {count}', { count: mismatches.length })}</p>}
     {warnings.length > 0 && <div className="mt-3 rounded-lg border border-warning/30 p-2 text-xs text-warning"><h4 className="font-medium">{t('Предупреждения ({count})', { count: warnings.length })}</h4>{warnings.slice(0, 2).map((text, index) => <p key={index} className="mt-1"><ViolationText text={text} /></p>)}</div>}
