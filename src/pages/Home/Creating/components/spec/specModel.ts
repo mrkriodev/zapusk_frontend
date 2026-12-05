@@ -70,7 +70,7 @@ export function groupFields(product: ProductCapability, engine?: ProductCapabili
   // «ЖРД в сборе»: все поля — параметры двигателя, поэтому делим по обязательности и единицам.
   const engineKeys = new Set(FALLBACK_ENGINE_KEYS);
   const isEngine = (field: CapabilityField) => field.required || engineKeys.has(field.key);
-  const isDimension = (field: CapabilityField) => !isEngine(field) && DIMENSION_UNITS.has(field.unit ?? '');
+  const isDimension = (field: CapabilityField) => !isEngine(field) && DIMENSION_UNITS.has(field.unit_raw ?? field.unit ?? '');
   return {
     engine: fields.filter(isEngine),
     dimensions: fields.filter(isDimension),
@@ -130,7 +130,9 @@ export function buildSpecView({ product, engine, draft, generation, launchedRevi
     const display = shown && present(shown.value)
       ? typeof shown.value === 'boolean' ? (shown.value ? yes : no) : String(shown.value)
       : formatValue(value, yes, no);
-    const status: ValueStatus = !present(value) ? 'unset' : confirmed.has(field.key) && !missing.has(field.key) ? 'confirmed' : 'proposed';
+    // O/F по умолчанию для пары (zapusk #111): в params его нет, но сервер его предлагает и берёт в расчёт — «предложено», а не «не задано»
+    const byDefault = !present(value) && shown?.origin === 'default' && present(shown.value);
+    const status: ValueStatus = byDefault ? 'proposed' : !present(value) ? 'unset' : confirmed.has(field.key) && !missing.has(field.key) ? 'confirmed' : 'proposed';
     return { field, value, display, status, attention: status === 'unset' && (requiredSet.has(field.key) || missing.has(field.key)) };
   };
   const filled = requiredKeys.filter((key) => {
@@ -165,7 +167,9 @@ export function buildSpecView({ product, engine, draft, generation, launchedRevi
 /** Текст уточнения для диалога: «<label>: <value> <unit>». Значения — на языке бэкенда. */
 export function clarificationText(field: CapabilityField, raw: string) {
   const value = field.type === 'boolean' ? (raw === 'true' ? 'да' : 'нет') : raw.trim().replace(',', '.');
-  return `${field.label}: ${value}${field.unit ? ` ${field.unit}` : ''}`;
+  // Строка для /chat — на языке бэкенда: исходные подпись и единица, а не перевод для показа (T151-15)
+  const unit = field.unit_raw ?? field.unit;
+  return `${field.label_raw ?? field.label}: ${value}${unit ? ` ${unit}` : ''}`;
 }
 
 /** Проверка ввода числа по minimum/maximum; возвращает null, если значение допустимо. */

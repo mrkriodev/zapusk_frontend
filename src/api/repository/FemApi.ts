@@ -40,9 +40,10 @@ export const femApi = baseApi.injectEndpoints({
         }
       },
     }),
-    startFem: builder.mutation<FemJobAccepted, { conversationId: string; version: number }>({
-      query: ({ conversationId, version }) => ({
-        url: `/conversations/${conversationId}/cad/${version}/fem`, method: 'POST', body: {},
+    startFem: builder.mutation<FemJobAccepted, { conversationId: string; version: number; materialProfileId?: string }>({
+      query: ({ conversationId, version, materialProfileId }) => ({
+        url: `/conversations/${conversationId}/cad/${version}/fem`, method: 'POST',
+        body: materialProfileId ? { material_profile_id: materialProfileId } : {},
       }),
       async onQueryStarted({ conversationId }, { dispatch, queryFulfilled }) {
         try {
