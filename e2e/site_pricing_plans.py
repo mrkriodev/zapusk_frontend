@@ -45,15 +45,13 @@ class CatalogMock(ps.PlanMock):
 
 
 class ApprovedMock(ps.PlanMock):
-    """Для скриншотов: сервер отдаёт FREE и PRO с утверждёнными 05.12 лимитами (PRO — 150 генераций)."""
+    """Для скриншотов: ответ «тарифы v2» с утверждёнными 05.12 ценами и лимитами (APPROVED_V2 ниже)."""
 
     def handle(self, route):
         path = re.sub(r"^/api", "", ps.urlparse(route.request.url).path)
         if path == "/account/plans":
             self.calls.append((route.request.method, path))
-            plans = [dict(FULL_CATALOG[0], limits={"generations": 1, "llm_tokens": 200_000}), FULL_CATALOG[2]]
-            return self.ok(route, {"plans": plans, "current": "free", "paid_plan": "pro",
-                                   "billing_enabled": self.billing, "provider": "mock" if self.billing else None})
+            return self.ok(route, {**APPROVED_V2, "billing_enabled": self.billing, "provider": "mock" if self.billing else None})
         return super().handle(route)
 
 
@@ -92,6 +90,105 @@ def check_legacy(browser, base, billing):
     expect(page.locator("[data-testid^=plan-card-][aria-current=true]")).to_have_count(1)
     if billing:
         expect(card(page, "pro").get_by_test_id("plan-pay")).to_be_visible()
+    assert not errors, errors
+
+
+def v2_plan(pid, title, price, gens, tokens, **kw):
+    paid = price > 0
+    return {"id": pid, "title": title, "price_rub": price, "currency": "RUB",
+            "period": "30d_from_payment" if paid else "calendar_month", "period_days": 30 if paid else None, "paid": paid,
+            "limits": {"generations": gens, "llm_tokens": tokens}, "download": paid, "warn_pct": 80 if paid else None,
+            "stop_pct": 100, "user_plan": pid, "periods": 1, "total_days": 30 if paid else None, "autorenew": False,
+            "seats": None, "limits_per_seat": False, "priority_queue": False, "shared_files": False,
+            "price_range_rub": None, "download_price_rub": None, **kw}
+
+
+# Контракт «тарифы v2» (backend PR #131). Значения нарочно отличаются от конфига там, где это видно:
+# «Бюро» 6 мест, пакет 12 генераций за 300 ₽, 4 приветственные, скачивание 109 ₽.
+V2_PLANS = {
+    "plans": [
+        v2_plan("free", "FREE", 0, 1, 200_000, download_price_rub=109),
+        v2_plan("start", "Старт", 690, 30, 1_000_000, price_range_rub=[590, 690]),
+        v2_plan("pro", "PRO", 1990, 150, 5_000_000),
+        v2_plan("pro_year", "PRO год", 19_900, 150, 5_000_000, user_plan="pro", periods=12, total_days=360),
+        v2_plan("bureau", "Бюро", 29_900, 150, 5_000_000, seats=6, limits_per_seat=True, priority_queue=True, shared_files=True),
+    ],
+    "addons": [{"id": "generation_pack", "title": "Пакет", "generations": 12, "price_rub": 300, "currency": "RUB",
+                "expires": False, "for_plans": ["start", "pro", "bureau"]}],
+    "welcome_generations": 4,
+    "download_purchase": {"product": "model_download", "plan": "free", "price_rub": 109, "currency": "RUB",
+                          "per": "model_version", "formats": ["stl", "step"], "repeat_free": True},
+    "current": "free", "paid_plan": "pro",
+}
+
+
+APPROVED_V2 = {
+    **V2_PLANS,
+    "plans": [
+        v2_plan("free", "FREE", 0, 1, 200_000, download_price_rub=99),
+        *V2_PLANS["plans"][1:4],
+        v2_plan("bureau", "Бюро", 29_900, 150, 5_000_000, seats=5, limits_per_seat=True, priority_queue=True, shared_files=True),
+    ],
+    "addons": [{**V2_PLANS["addons"][0], "generations": 10, "price_rub": 290}],
+    "welcome_generations": 3,
+    "download_purchase": {**V2_PLANS["download_purchase"], "price_rub": 99},
+}
+
+
+class V2Mock(ps.PlanMock):
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        self.bodies = []
+
+    def usage(self):
+        return {**super().usage(), "bonus": {"welcome_generations": 2, "extra_generations": 12}}
+
+    def handle(self, route):
+        req = route.request
+        path = re.sub(r"^/api", "", ps.urlparse(req.url).path)
+        if path == "/account/plans":
+            self.calls.append((req.method, path))
+            return self.ok(route, {**V2_PLANS, "billing_enabled": self.billing, "provider": "mock" if self.billing else None})
+        if path == "/billing/payments" and req.method == "POST":
+            self.bodies.append(req.post_data_json)
+        return super().handle(route)
+
+
+def check_v2(browser, base, billing):
+    mock = V2Mock(billing=billing)
+    page, errors = ps.new_page(browser, mock, base)
+    ps.open_plan(page, base)
+    for pid in ("free", "start", "pro", "bureau"):
+        expect(card(page, pid)).to_have_attribute("data-source", "api")
+    expect(card(page, "free")).to_contain_text("4 приветственные генерации при регистрации")
+    expect(card(page, "free")).to_contain_text(f"Скачивание STL/STEP — 109{NB}₽ за версию")
+    expect(card(page, "start")).to_contain_text(f"Пакет 12 генераций — 300{NB}₽, без срока действия")
+    expect(card(page, "pro")).to_contain_text(f"Пакет 12 генераций — 300{NB}₽, без срока действия")
+    expect(card(page, "bureau")).to_contain_text("6 мест в команде")
+    expect(card(page, "bureau")).to_contain_text("150 генераций на место за 30 дней")
+    expect(card(page, "bureau")).to_contain_text("5 млн токенов ИИ-инженера на место за 30 дней")
+    expect(page.get_by_test_id("plan-compare")).to_contain_text("годовой — 360 дней")
+    expect(page.get_by_test_id("plan-bonus")).to_contain_text("приветственных генераций 2, из пакетов 12")
+    no_secrets(page)
+    pro = card(page, "pro")
+    pro.get_by_role("radio", name="Год").click()
+    expect(pro).to_have_attribute("data-source", "api")
+    expect(pro.get_by_test_id("plan-price")).to_have_text(f"19{NB}900{NB}₽")
+    expect(pro).to_contain_text("Год по цене 10 месяцев")
+    expect(pro).to_contain_text("Без автопродления")
+    expect(pro).not_to_contain_text("Пакет")
+    if billing:
+        # v2: оплачивается любой платный тариф, тело {product: "plan", plan}
+        expect(pro.get_by_test_id("plan-pay")).to_be_visible()
+        pro.get_by_role("radio", name="30 дней").click()
+        for pid in ("start", "pro", "bureau"):
+            expect(card(page, pid).get_by_test_id("plan-pay")).to_be_visible()
+        card(page, "start").get_by_test_id("plan-pay").get_by_role("button").first.click()
+        page.wait_for_timeout(500)
+        assert mock.bodies and mock.bodies[0] == {"product": "plan", "plan": "start"}, mock.bodies
+    else:
+        for pid in ("start", "pro", "bureau"):
+            expect(card(page, pid).get_by_test_id("plan-pay-soon")).to_be_visible()
     assert not errors, errors
 
 
@@ -177,6 +274,9 @@ def main():
         # 2б. users.plan вне каталога (min/max): текущая карточка по paid, PRO не предлагаем оплатить повторно
         check_legacy(browser, ps.BASE, billing=False)
 
+        # 2в. Контракт «тарифы v2»: всё с сервера
+        check_v2(browser, ps.BASE, billing=False)
+
         # 3. Тёмная 1440 и телефон 390 (светлая и тёмная)
         page, errors = ps.new_page(browser, ApprovedMock(), ps.BASE, dark=True)
         ps.open_plan(page, ps.BASE)
@@ -233,6 +333,7 @@ def main():
                 print("skip billing build:", str(e).splitlines()[0])
             else:
                 check_legacy(browser, ps.BASE_ON, billing=True)
+                check_v2(browser, ps.BASE_ON, billing=True)
                 expect(card(page, "pro").get_by_test_id("plan-pay")).to_be_visible()
                 expect(page.get_by_test_id("plan-pay")).to_have_count(1)
                 expect(card(page, "start").get_by_test_id("plan-pay-soon")).to_be_visible()

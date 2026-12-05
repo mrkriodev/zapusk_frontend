@@ -1,9 +1,9 @@
 import type { AccountPlans, PlanInfo } from "../types/apiTypes/BillingTypes";
 
 /**
- * Тарифы ZAPUSK (утверждено Игорем 05.12.2026). Единственное место с ценами и лимитами на фронте:
- * пока бэкенд не отдаёт полный каталог (контракт пришлёт infra_backend_dev), страница берёт значения отсюда,
- * а всё, что уже есть в GET /account/plans (цена, срок, лимиты, скачивание для того же id), — с сервера.
+ * Тарифы ZAPUSK (утверждено Игорем 05.12.2026). Единственное место с ценами и лимитами на фронте — запасной
+ * вариант на случай старого ответа GET /account/plans. Всё, что отдаёт сервер (контракт «тарифы v2», backend PR #131):
+ * цены, сроки, лимиты, места, пакет, приветственные генерации, цена скачивания — берётся с сервера.
  * Ставку комиссии Фабрики здесь не храним и нигде не показываем.
  */
 export type PlanId = "free" | "start" | "pro" | "pro_year" | "bureau";
@@ -44,9 +44,9 @@ export const PRICING: CatalogPlan[] = [
   { id: "start", title: "Старт", price_rub: 690, period_days: 30, generations: 30, llm_tokens: 1_000_000, download_included: true },
   { id: "pro", title: "PRO", price_rub: 1990, period_days: 30, generations: 150, llm_tokens: 5_000_000, download_included: true,
     pack: { generations: 10, price_rub: 290 } },
-  { id: "pro_year", title: "PRO год", price_rub: 19_900, period_days: 365, generations: 150, llm_tokens: 5_000_000, download_included: true,
+  { id: "pro_year", title: "PRO год", price_rub: 19_900, period_days: 360, generations: 150, llm_tokens: 5_000_000, download_included: true,
     year_months_price: 10, auto_renew: false, variant_of: "pro" },
-  { id: "bureau", title: "Бюро", price_rub: 29_900, period_days: 30, generations: 150, llm_tokens: null, download_included: true,
+  { id: "bureau", title: "Бюро", price_rub: 29_900, period_days: 30, generations: 150, llm_tokens: 5_000_000, download_included: true,
     seats: 5, team_files: true, priority_queue: true },
 ];
 
@@ -59,23 +59,48 @@ export type PricingPlan = CatalogPlan & {
   api?: PlanInfo;
 };
 
-/** Каталог для страницы: конфиг + то, что уже отдаёт сервер для того же id (сервер главнее). */
+/** Ответ в формате «тарифы v2»: оплачивается любой платный тариф из каталога сервера, а не только paid_plan */
+const isV2 = (api: AccountPlans | undefined) => Boolean(api && (api.addons !== undefined || api.welcome_generations !== undefined));
+
+/** Каталог для страницы: конфиг + то, что отдаёт сервер для того же id (сервер главнее). */
 export function mergePricing(api: AccountPlans | undefined, catalog: CatalogPlan[] = PRICING): PricingPlan[] {
   const byId = new Map((api?.plans ?? []).map((p) => [p.id, p]));
+  const v2 = isV2(api);
+  const pack = api?.addons?.find((a) => a.id === "generation_pack");
   return catalog.map((plan) => {
     const server = byId.get(plan.id);
-    if (!server) return { ...plan, from_api: false, payable: false };
-    return {
-      ...plan,
-      price_rub: server.price_rub,
-      period_days: server.paid ? server.period_days ?? plan.period_days : null,
-      generations: server.limits?.generations ?? plan.generations,
-      llm_tokens: server.limits?.llm_tokens ?? plan.llm_tokens,
-      download_included: server.download ?? plan.download_included,
-      from_api: true,
-      payable: Boolean(server.paid && api?.paid_plan === server.id),
-      api: server,
-    };
+    let out: PricingPlan = { ...plan, from_api: false, payable: false };
+    if (server) {
+      const base = server.user_plan ? byId.get(server.user_plan) : undefined;
+      out = {
+        ...out,
+        price_rub: server.price_rub,
+        period_days: server.paid ? server.total_days ?? server.period_days ?? plan.period_days : null,
+        generations: server.limits?.generations ?? plan.generations,
+        llm_tokens: server.limits?.llm_tokens ?? plan.llm_tokens,
+        download_included: server.download ?? plan.download_included,
+        from_api: true,
+        payable: Boolean(server.paid && (v2 || api?.paid_plan === server.id)),
+        api: server,
+      };
+      if (server.seats !== undefined) out.seats = server.seats ?? undefined;
+      if (server.priority_queue !== undefined) out.priority_queue = server.priority_queue;
+      if (server.shared_files !== undefined) out.team_files = server.shared_files;
+      if (server.autorenew !== undefined && plan.auto_renew !== undefined) out.auto_renew = server.autorenew;
+      if (server.download_price_rub != null) out.download_price_rub = server.download_price_rub;
+      // «Год по цене N месяцев» — из цен сервера
+      if (plan.year_months_price && base?.price_rub) out.year_months_price = Math.round(server.price_rub / base.price_rub);
+    }
+    if (v2 && plan.id === "free") {
+      if (api?.welcome_generations !== undefined) out.welcome_generations = api.welcome_generations || undefined;
+      if (api?.download_purchase !== undefined) out.download_price_rub = api.download_purchase?.price_rub ?? undefined;
+    }
+    // Пакет генераций: у v2 — для тарифов из for_plans (кроме годового, у карточки PRO он и так виден)
+    if (v2) {
+      const fits = pack && !plan.variant_of && (pack.for_plans ?? []).includes(plan.id);
+      out.pack = fits ? { generations: pack.generations, price_rub: pack.price_rub } : undefined;
+    }
+    return out;
   });
 }
 

@@ -33,7 +33,7 @@ function rows(plan: PricingPlan): string[] {
   } else {
     if (plan.year_months_price) out.push(plural(plan.year_months_price, YEAR_MONTHS));
     if (plan.generations) out.push(plural(plan.generations, plan.seats ? PER_SEAT : PER_PERIOD));
-    if (plan.llm_tokens) out.push(t("{n} токенов ИИ-инженера за 30 дней", { n: compact(plan.llm_tokens) }));
+    if (plan.llm_tokens) out.push(t(plan.seats ? "{n} токенов ИИ-инженера на место за 30 дней" : "{n} токенов ИИ-инженера за 30 дней", { n: compact(plan.llm_tokens) }));
   }
   if (plan.download_included) out.push(t("Скачивание STL/STEP включено"));
   else if (plan.download_price_rub) out.push(t("Скачивание STL/STEP — {price} за версию, повторно бесплатно", { price: rub(plan.download_price_rub) }));
@@ -47,7 +47,7 @@ function rows(plan: PricingPlan): string[] {
 
 function periodText(plan: PricingPlan): string | null {
   if (!plan.price_rub || !plan.period_days) return null;
-  return plan.period_days >= 365 ? t("за год") : t("за {n} дней", { n: plan.period_days });
+  return plan.period_days >= 360 ? t("за год") : t("за {n} дней", { n: plan.period_days });
 }
 
 const btn = "inline-flex w-full items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-sm font-medium transition-colors";
@@ -111,6 +111,7 @@ export default function PricingSection({ plans, currentId, action }: {
   const by = (id: string) => plans.find((p) => p.id === id);
   const pro = year ? by("pro_year") ?? by("pro") : by("pro");
   const list = [by("free"), by("start"), pro, by("bureau")].filter((p): p is PricingPlan => Boolean(p));
+  const yearDays = plans.find((p) => p.id === "pro_year")?.period_days ?? 360;
   const cardAction = (plan: PricingPlan, current: boolean) => (current || !plan.price_rub ? undefined : plan.payable ? action(plan) : <PaySoon />);
 
   return (
@@ -125,7 +126,7 @@ export default function PricingSection({ plans, currentId, action }: {
           );
         })}
       </div>
-      <p className="mt-3 text-xs text-muted">{t("Цены в рублях. Платные тарифы действуют 30 дней с даты оплаты, годовой — 365 дней; лимиты обновляются в начале каждого периода.")}</p>
+      <p className="mt-3 text-xs text-muted">{t("Цены в рублях. Платные тарифы действуют 30 дней с даты оплаты, годовой — {days} дней; лимиты обновляются каждые 30 дней.", { days: fmt(yearDays) })}</p>
     </section>
   );
 }

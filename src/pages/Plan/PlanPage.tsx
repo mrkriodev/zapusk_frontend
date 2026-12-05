@@ -101,7 +101,7 @@ function DailyTokens({ days }: { days: UsageDay[] }) {
 
 const btn = "inline-flex w-full items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-sm font-medium transition-colors";
 
-function PayAction({ plan, serverEnabled, provider, onPaid }: { plan: PlanInfo; serverEnabled: boolean; provider: string | null; onPaid: () => void }) {
+function PayAction({ plan, serverEnabled, provider, onPaid, v2 }: { plan: PlanInfo; serverEnabled: boolean; provider: string | null; onPaid: () => void; v2?: boolean }) {
   const { token } = useAuth();
   const [create, created] = useCreatePaymentMutation();
   const [complete, completed] = useCompleteMockPaymentMutation();
@@ -130,7 +130,7 @@ function PayAction({ plan, serverEnabled, provider, onPaid }: { plan: PlanInfo; 
   }
   const pay = async () => {
     setFailed(false);
-    try { setPayment(await create({ plan: plan.id }).unwrap()); } catch { setFailed(true); }
+    try { setPayment(await create(v2 ? { product: "plan", plan: plan.id } : { plan: plan.id }).unwrap()); } catch { setFailed(true); }
   };
   const finish = async () => {
     if (!payment) return;
@@ -257,6 +257,11 @@ export default function PlanPage() {
                   used={u.usage.llm_tokens} limit={u.limits.llm_tokens} percent={u.percent.llm_tokens} />
               </div>
               <LimitNotice u={u} />
+              {u.bonus && (u.bonus.welcome_generations > 0 || u.bonus.extra_generations > 0) && (
+                <p data-testid="plan-bonus" className="mt-2 text-xs text-muted">
+                  {t("Сверх лимита тарифа: приветственных генераций {w}, из пакетов {e}", { w: fmt(u.bonus.welcome_generations), e: fmt(u.bonus.extra_generations) })}
+                </p>
+              )}
               <p className="mt-2 text-xs text-muted">
                 {t("Запрос {i} · ответ {o} · вызовов модели {c}", { i: compact(u.usage.llm_tokens_in), o: compact(u.usage.llm_tokens_out), c: fmt(u.usage.llm_calls) })}
               </p>
@@ -267,7 +272,7 @@ export default function PlanPage() {
           {p && (
             <PricingSection plans={pricing} currentId={currentId}
               action={(plan) => plan.api ? (
-                <PayAction plan={plan.api} serverEnabled={p.billing_enabled} provider={p.provider}
+                <PayAction key={plan.id} plan={plan.api} serverEnabled={p.billing_enabled} provider={p.provider} v2={p.addons !== undefined}
                   onPaid={() => { usage.refetch(); plans.refetch(); }} />
               ) : <PaySoon />} />
           )}
