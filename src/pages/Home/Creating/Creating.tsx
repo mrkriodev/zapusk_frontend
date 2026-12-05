@@ -634,7 +634,9 @@ export default function Creating() {
   const activeChatTitle = chats.find((chat) => chat.id === activeChat)?.title;
   const centered = "px-[max(1rem,calc((100%_-_760px)/2))]";
   const showLocalReader = Boolean(LocalDocumentReader && window.location.hostname === "test.zapusk.io");
-  const modelActions = activeChat && currentCad ? <ModelActions /> : undefined;
+  // T161: на телефоне (< lg) кнопок Фабрика, Моделплейс и Студия в шапке нет — место отдано названию проекта;
+  // Фабрика и Моделплейс на телефоне открываются из бокового меню, Студия пока неактивна
+  const modelActions = activeChat && currentCad ? <div className="hidden shrink-0 lg:block"><ModelActions /></div> : undefined;
 
   const chatsSection = (
     <ul className="space-y-0.5">
@@ -659,7 +661,7 @@ export default function Creating() {
       actions={showLocalReader ? (
         <>
           {LocalDocumentReader && <Suspense fallback={null}><LocalDocumentReader /></Suspense>}
-          {modelActions && <div className="hidden lg:block">{modelActions}</div>}
+          {modelActions}
         </>
       ) : modelActions}
       onNewChat={() => setIsModalCreate(true)}
@@ -667,7 +669,6 @@ export default function Creating() {
       mobileOpen={isSidebarOpen}
       onMobileOpenChange={setIsSidebarOpen}
     >
-      {showLocalReader && modelActions && <div className={`shrink-0 pb-2 lg:hidden ${centered}`}>{modelActions}</div>}
       {showEmptyChatsState ? (
         <div className="flex flex-1 flex-col items-center justify-center px-6 pb-24 text-center">
           <h1 className="text-3xl font-medium tracking-tight text-ink sm:text-[44px] sm:leading-[1.15]">{t("Дизайн аэрокосмических деталей")}</h1>
