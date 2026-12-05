@@ -490,7 +490,7 @@ export default function Stats() {
 
           <CoreGrowth stats={view} unavailable={offline && !view} prerender={prerender} />
 
-          {/* Граф концептов ядра: GET /knowledge/graph, срез обновляется ночью */}
+          {/* Граф кластеров ядра: GET /knowledge/graph, срез обновляется ночью */}
           <ConceptGraph />
         </div>
       </main>

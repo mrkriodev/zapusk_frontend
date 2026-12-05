@@ -81,7 +81,7 @@ export default function ConceptGraph() {
   return (
     <section className="mt-12" aria-labelledby="concept-graph">
       <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1">
-        <h2 id="concept-graph" className="text-lg font-medium tracking-tight text-ink sm:text-xl">{t('Выберите концепт, чтобы изучить его роль')}</h2>
+        <h2 id="concept-graph" className="text-lg font-medium tracking-tight text-ink sm:text-xl">{t('Выберите кластер, чтобы изучить его роль')}</h2>
         {snapshot && (
           <span className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent-text">
             {t('Срез ядра {date}', { date: snapshot })}
@@ -141,7 +141,7 @@ export default function ConceptGraph() {
                   </div>
                 </div>
                 <div className="mt-4 border-t border-line pt-3">
-                  <p className="text-sm text-muted">{t('Связанные концепты')} <span className="text-subtle">· {t('общих фрагментов')}</span></p>
+                  <p className="text-sm text-muted">{t('Связанные кластеры')} <span className="text-subtle">· {t('общих фрагментов')}</span></p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {related.slice(0, 8).map((r) => (
                       <button
@@ -160,7 +160,7 @@ export default function ConceptGraph() {
               </>
             ) : (
               <>
-                <p className="text-2xl font-semibold tracking-tight text-subtle">{t('Концепт')}</p>
+                <p className="text-2xl font-semibold tracking-tight text-subtle">{t('Кластер')}</p>
                 <p className="mt-1 text-sm text-muted">{t('Нажмите на узел графа: покажем, где понятие встречается в ядре и с чем связано.')}</p>
                 <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-3 text-xs">
                   <div><dt className="text-muted">{t('Понятий')}</dt><dd className="text-base font-medium tabular-nums text-ink">{state === 'ok' ? DATA.nodes.length : '—'}</dd></div>
