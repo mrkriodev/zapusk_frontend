@@ -135,6 +135,12 @@ def busy_retry_after(p):
     mock = SlowMock(["busy6"])
     browser, page, errors = page_for(p, mock, "light", 1440)
     send(page, TEXT)
+    # пауза перед автоповтором: в ленте «Генерируем ответ...», ошибки нет
+    page.wait_for_timeout(3000)
+    assert len(mock.times) == 1, "во время паузы retry_after_s повтора нет"
+    expect(page.get_by_text("Генерируем ответ...")).to_be_visible()
+    expect(page.get_by_text("Не удалось получить ответ", exact=False)).to_have_count(0)
+    page.screenshot(path=str(OUT / "T151-7-llm_busy_wait_1440_light.png"), full_page=False)
     expect(page.get_by_text("Как я понял: тяга 500 000 Н", exact=False).last).to_be_visible(timeout=20000)
     sent = [c for c in mock.chats if c.get("text") == TEXT]
     assert len(sent) == 2, f"один автоповтор: {len(sent)}"
@@ -153,7 +159,7 @@ def still_running_retry(p):
     sent = [c for c in mock.chats if c.get("text") == TEXT]
     assert len(sent) == 1, f"хода нет в истории — повтор запустил бы второй вызов LLM: запросов {len(sent)}"
     expect(page.get_by_text("Ответ ещё готовится", exact=False).last).to_be_visible()
-    page.screenshot(path=str(OUT / "chat_504_retry_wait_1440_light.png"), full_page=False)
+    page.screenshot(path=str(OUT / "T151-7-504_retry_wait_1440_light.png"), full_page=False)
     # сервер досчитал и сохранил ход: в истории появились сообщения
     n = len(mock.messages)
     mock.messages += [{"id": f"m-{n + 1}", "conversation_id": mock.messages[0]["conversation_id"], "role": "user", "content": TEXT,
@@ -165,7 +171,7 @@ def still_running_retry(p):
     expect(page.get_by_text("Ответ ещё готовится", exact=False)).to_have_count(0, timeout=15000)
     ids = [c.get("request_id") for c in mock.chats if c.get("text") == TEXT]
     assert len(ids) == 2 and ids[0] == ids[1], f"ход сохранён — повтор с тем же request_id: {ids}"
-    page.screenshot(path=str(OUT / "chat_504_retry_saved_1440_light.png"), full_page=False)
+    page.screenshot(path=str(OUT / "T151-7-504_retry_saved_1440_light.png"), full_page=False)
     assert not errors, errors
     browser.close()
 
