@@ -138,6 +138,17 @@ export default function Creating() {
 
   const [input, setInput] = useState(handoff?.prefill ?? ""); // стейт для строки ввода
   const [mobileView, setMobileView] = useState<"dialog" | "spec">("dialog"); // переключатель «Диалог / Спецификация» до lg
+  // T169: «Спецификацию» можно закрыть крестиком. Панель только прячется (CSS), поэтому правка в ней не теряется.
+  const [specOpen, setSpecOpen] = useState(true);
+  const specTabRef = useRef<HTMLButtonElement>(null);
+  const specReopenRef = useRef<HTMLButtonElement>(null);
+  // Фокус — туда, откуда панель открывается снова: кнопка в шапке (компьютер) или вкладка (телефон)
+  const closeSpec = useCallback(() => {
+    setSpecOpen(false);
+    setMobileView("dialog");
+    requestAnimationFrame(() => (specReopenRef.current?.offsetParent ? specReopenRef : specTabRef).current?.focus());
+  }, []);
+  const openSpec = () => { setSpecOpen(true); setMobileView("spec"); };
   useEffect(() => {
     if (handoff) navigate(location.pathname, { replace: true, state: null });
   }, [handoff, navigate, location.pathname]);
@@ -637,6 +648,10 @@ export default function Creating() {
   // T161: на телефоне (< lg) кнопок Фабрика, Моделплейс и Студия в шапке нет — место отдано названию проекта;
   // Фабрика и Моделплейс на телефоне открываются из бокового меню, Студия пока неактивна
   const modelActions = activeChat && currentCad ? <div className="hidden shrink-0 lg:block"><ModelActions conversationId={activeChat} version={currentCad.version} /></div> : undefined;
+  // T169: вернуть закрытую «Спецификацию» на компьютере; на телефоне — вкладка «Спецификация»
+  const headerActions = !specOpen && !showEmptyChatsState ? <>{modelActions}
+    <button ref={specReopenRef} type="button" onClick={openSpec} className="hidden rounded-full bg-panel-2 px-3 py-1.5 text-sm font-medium text-ink ring-1 ring-line hover:bg-panel-3 lg:block">{t("Спецификация")}</button>
+  </> : modelActions;
 
   const chatsSection = (
     <ul className="space-y-0.5">
@@ -661,9 +676,9 @@ export default function Creating() {
       actions={showLocalReader ? (
         <>
           {LocalDocumentReader && <Suspense fallback={null}><LocalDocumentReader /></Suspense>}
-          {modelActions}
+          {headerActions}
         </>
-      ) : modelActions}
+      ) : headerActions}
       onNewChat={() => setIsModalCreate(true)}
       chatsSection={chatsSection}
       mobileOpen={isSidebarOpen}
@@ -684,7 +699,7 @@ export default function Creating() {
           <div className="shrink-0 px-4 pb-2 lg:hidden">
             <div role="tablist" aria-label={t("Режим Лаборатории")} className="grid grid-cols-2 gap-1 rounded-full bg-panel-2 p-1 ring-1 ring-line">
               {([["dialog", t("Диалог")], ["spec", t("Спецификация")]] as const).map(([id, label]) => (
-                <button key={id} type="button" role="tab" aria-selected={mobileView === id} onClick={() => setMobileView(id)}
+                <button key={id} ref={id === "spec" ? specTabRef : undefined} type="button" role="tab" aria-selected={mobileView === id} onClick={() => { setMobileView(id); setSpecOpen(true); }}
                   className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${mobileView === id ? "bg-card text-ink shadow-sm ring-1 ring-line" : "text-ink-2 hover:text-ink"}`}>
                   {label}
                 </button>
@@ -785,7 +800,9 @@ export default function Creating() {
             />
           </div>
           </div>
-          <aside aria-label={t("Спецификация")} className={`min-h-0 w-full shrink-0 flex-col lg:mb-4 lg:mr-4 lg:w-[340px] lg:rounded-2xl lg:bg-panel lg:ring-1 lg:ring-line/70 xl:w-[380px] ${mobileView === "spec" ? "flex" : "hidden lg:flex"}`}>
+          <aside aria-label={t("Спецификация")}
+            onKeyDown={(event) => event.key === "Escape" && closeSpec()}
+            className={`relative min-h-0 w-full shrink-0 flex-col lg:mb-4 lg:mr-4 lg:w-[340px] lg:rounded-2xl lg:bg-panel lg:ring-1 lg:ring-line/70 xl:w-[380px] ${mobileView === "spec" ? "flex" : "hidden"} ${specOpen ? "lg:flex" : "lg:hidden"}`}>
             <SpecPanel
               key={activeChat ?? "none"}
               product={selection.product}
@@ -802,6 +819,7 @@ export default function Creating() {
               error={dialog.promptError}
               onLaunch={handleSpecLaunch}
               onClarify={handleSpecClarify}
+              onClose={closeSpec}
             />
           </aside>
           </div>
