@@ -222,7 +222,7 @@ export default function KnowledgeGraph({
   return (
     <div ref={ref} className="absolute inset-0" onClick={() => onSelect(null)}>
       {pos.length > 0 && (
-        <svg width={w} height={h} className="block select-none" role="img" aria-label={t('Граф понятий ядра знаний')}>
+        <svg width={w} height={h} className="block select-none" role="img" aria-label={t('Граф кластеров ядра знаний')}>
           <g>
             {data.edges.map((e) => {
               const a = pos[byId.get(e.source)!];

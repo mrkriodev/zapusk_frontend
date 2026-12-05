@@ -30,6 +30,8 @@ export type KSource = {
   rights_note?: string | null;
   license_url?: string | null;
   registry_id?: string | null;
+  /** T165: ссылка, по которой сервер скачал файл; у загруженных файлом — null. */
+  source_url?: string | null;
   visibility: "public" | "internal";
   status: KSourceStatus;
   chunks_total: number;
@@ -92,6 +94,8 @@ export type KJob = {
     mrr?: number | null;
     sources?: number | null;
     points?: number | null;
+    /** Скан PDF/DJVU без текстового слоя: файл сохранён, ждёт распознавания (шаг 2). */
+    needs_ocr?: boolean | null;
   } | null;
   created_by?: Person;
   created_at?: string | null;
@@ -242,9 +246,12 @@ export const STAGES: { id: Exclude<KStage, "done">; label: string; from: number;
 /** Шкала стадий имеет смысл только для заданий, которые обрабатывают файл. */
 export const hasPipeline = (j: Pick<KJob, "kind"> | null | undefined) => !j || j.kind === "ingest" || j.kind === "reindex";
 
-/** Форматы шага 1 полностью обрабатываются; DJVU и изображения сохраняются со статусом «Нужно распознавание». */
-export const FULL_EXT = ["pdf", "docx", "xlsx", "txt", "md", "csv"];
-export const OCR_EXT = ["djvu", "png", "jpg", "jpeg", "tif", "tiff"];
+/**
+ * Форматы шага 1 полностью обрабатываются (DJVU — с текстовым слоем, T164); изображения сохраняются
+ * со статусом «Нужно распознавание». Сканы PDF и DJVU без текстового слоя получают его после разбора.
+ */
+export const FULL_EXT = ["pdf", "djvu", "docx", "xlsx", "txt", "md", "csv"];
+export const OCR_EXT = ["png", "jpg", "jpeg", "tif", "tiff"];
 export const MAX_MB = 200;
 
 export const pct = (v: number | null | undefined, digits = 0) =>
@@ -366,5 +373,97 @@ const UPLOAD_ERRORS: Record<number, string> = {
   413: `Файл больше ${MAX_MB} МБ`,
   415: "Формат файла не поддерживается",
   422: "Проверьте поля формы",
+  507: "На сервере мало места",
+};
+
+// ── T165: источник по ссылке ─────────────────────────────────────────────────
+
+/** Сайты, разрешённые на сервере по умолчанию (KNOWLEDGE_URL_ALLOWLIST) — только для подсказки. */
+export const URL_SITES = ["ntrs.nasa.gov", "archive.org", "arxiv.org", "osti.gov", "dtic.mil", "gost.ru"];
+
+export type FromUrlBody = {
+  url: string;
+  rights_basis: string;
+  title?: string;
+  authors?: string;
+  year?: number;
+  language?: string;
+  domain?: string;
+  rights_note?: string;
+  license_url?: string;
+  registry_id?: string;
+  visibility?: string;
+  tags?: string[];
+  probe_queries?: string[];
+};
+
+/** Ссылка вида https://…: сервер сам скачает файл и поставит его в обработку. */
+export function checkSourceUrl(raw: string): string | null {
+  const v = raw.trim();
+  if (!v) return "Вставьте ссылку на файл";
+  let u: URL;
+  try {
+    u = new URL(v);
+  } catch {
+    return "Это не похоже на ссылку";
+  }
+  if (u.protocol !== "https:") return "Нужна ссылка https://";
+  if (u.username || u.password) return "Ссылка с логином и паролем не подойдёт";
+  return null;
+}
+
+/** Имя файла из ссылки — для названия источника по умолчанию. */
+export function urlTitle(raw: string): string {
+  try {
+    const last = decodeURIComponent(new URL(raw.trim()).pathname.split("/").filter(Boolean).pop() ?? "");
+    const dot = last.lastIndexOf(".");
+    const known = dot > 0 && [...FULL_EXT, ...OCR_EXT].includes(last.slice(dot + 1).toLowerCase());
+    return (known ? last.slice(0, dot) : last).replace(/[_]+/g, " ").trim();
+  } catch {
+    return "";
+  }
+}
+
+/** POST /admin/knowledge/sources/from-url. Ошибка — ApiError с detail (source_id, field). */
+export async function uploadSourceFromUrl(body: FromUrlBody): Promise<UploadResult> {
+  const token = session.getToken();
+  let r: Response;
+  try {
+    r = await fetch(`${API_BASE}/admin/knowledge/sources/from-url`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, "network", "Нет связи с сервером. Ссылка не отправлена.");
+  }
+  let data: unknown = null;
+  try {
+    const text = await r.text();
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    /* не JSON */
+  }
+  if (r.ok) return data as UploadResult;
+  const detail = (data as { detail?: unknown } | null)?.detail;
+  let code = `http_${r.status}`;
+  let message = URL_ERRORS[r.status] ?? `Ошибка сервера (${r.status})`;
+  let extra: Record<string, unknown> = {};
+  if (detail && typeof detail === "object") {
+    const d = detail as Record<string, unknown>;
+    if (typeof d.code === "string") code = d.code;
+    if (typeof d.message === "string" && d.message) message = d.message;
+    extra = d;
+  } else if (typeof detail === "string" && detail) message = detail;
+  if (r.status === 401 && token && session.getToken() === token) session.clear("Сессия истекла. Войдите снова.");
+  throw Object.assign(new ApiError(r.status, code, message), { detail: extra });
+}
+
+const URL_ERRORS: Record<number, string> = {
+  409: "Эта ссылка уже загружена",
+  415: "Формат файла не поддерживается",
+  422: "Проверьте ссылку и поля формы",
+  429: "Сейчас идут другие скачивания — повторите через несколько минут",
+  502: "Сайт недоступен",
   507: "На сервере мало места",
 };
