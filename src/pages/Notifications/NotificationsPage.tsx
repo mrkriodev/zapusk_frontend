@@ -171,7 +171,7 @@ function Feed() {
           {statusBtn("unread", t("Непрочитанные"))}
           {statusBtn("read", t("Прочитанные"))}
         </div>
-        <button type="button" data-testid="notif-page-read-all" onClick={readAll} disabled={markingAll || (localRead ? !items.some((n) => !n.read_at) : unreadHere === 0)} className={`${ghost} ml-auto text-accent-text`}>
+        <button type="button" data-testid="notif-page-read-all" onClick={readAll} disabled={markingAll || (localRead ? !items.some((n) => !n.read_at) : unreadHere === 0)} className={`${ghost} ml-auto text-accent-text disabled:text-subtle disabled:opacity-100`}>
           <CheckCheck className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />{localRead ? t("Прочитать показанные") : t("Прочитать все")}
         </button>
       </div>
