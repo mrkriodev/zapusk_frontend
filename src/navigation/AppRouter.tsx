@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-route
 import NotFound from '../pages/NotFound/NotFound';
 import Creating from '../pages/Home/Creating/Creating';
 import PageMeta from '../seo/PageMeta';
+import MetrikaRouteTracker from '../analytics/MetrikaRouteTracker';
 import RouteFallback from './RouteFallback';
 
 // S17: редко открываемые разделы грузятся по требованию, отдельными чанками.
@@ -45,6 +46,7 @@ export default function AppRouter(){
         <>
             <BrowserRouter>
                 <PageMeta />
+                <MetrikaRouteTracker />
                 <Suspense fallback={<RouteFallback />}>
                 <Routes>
                     <Route path="/" element={<Creating />} />
