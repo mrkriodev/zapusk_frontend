@@ -587,7 +587,7 @@ export default function Creating() {
   const activeChatTitle = chats.find((chat) => chat.id === activeChat)?.title;
   const centered = "px-[max(1rem,calc((100%_-_760px)/2))]";
   const showLocalReader = Boolean(LocalDocumentReader && window.location.hostname === "test.zapusk.io");
-  const modelActions = activeChat && currentCad ? <ModelActions /> : undefined;
+  const modelActions = activeChat && currentCad ? <ModelActions conversationId={activeChat} version={currentCad.version} /> : undefined;
 
   const chatsSection = (
     <ul className="space-y-0.5">

@@ -238,7 +238,7 @@ export function GateNote({ gate }: { gate: Gate }) {
 const pill = "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent";
 
 /** Шапка чата на FREE: «Изготовить деталь» и «Опубликовать» — ссылки на тариф, если функция закрыта */
-function ModelActionsLocked({ access }: { access: Access }) {
+function ModelActionsLocked({ access, factoryHref }: { access: Access; factoryHref: string }) {
   const locked = `${pill} bg-panel-2 text-ink hover:bg-panel-3`;
   return (
     <div className="flex shrink-0 items-center gap-1.5">
@@ -247,7 +247,7 @@ function ModelActionsLocked({ access }: { access: Access }) {
           <Factory aria-hidden className="h-4 w-4" strokeWidth={1.7} /><span className="hidden md:inline">{t("Изготовить деталь")}</span>
         </PlanLink>
       ) : (
-        <Link to="/factory" title={t("Изготовить деталь")} className={`${pill} bg-accent-strong text-white hover:bg-accent-strong-hover`}>
+        <Link to={factoryHref} title={t("Изготовить деталь")} className={`${pill} bg-accent-strong text-white hover:bg-accent-strong-hover`}>
           <Factory className="h-4 w-4" strokeWidth={1.7} /><span className="hidden md:inline">{t("Изготовить деталь")}</span>
         </Link>
       )}
@@ -278,7 +278,8 @@ const PLAN_NAME: Record<PlanFeature, string> = {
 };
 
 type SlotProps = { children?: ReactNode } & (
-  | { ui: "host" | "actions" }
+  | { ui: "host" }
+  | { ui: "actions"; factoryHref: string }
   | { ui: "bar"; usage?: Usage }
   | { ui: "launch"; wide?: boolean }
   | { ui: "note"; gate: Gate }
@@ -291,7 +292,7 @@ export default function AccessSlot(props: SlotProps) {
   switch (props.ui) {
     case "host": return <AccessHost />;
     case "bar": return <LabAccessBar usage={props.usage} />;
-    case "actions": return access.blocked("factory") || access.blocked("publish") ? <ModelActionsLocked access={access} /> : props.children;
+    case "actions": return access.blocked("factory") || access.blocked("publish") ? <ModelActionsLocked access={access} factoryHref={props.factoryHref} /> : props.children;
     case "launch": return access.lock ? <LockedLaunch kind={access.lock} wide={props.wide} /> : props.children;
     case "note": return <GateNote gate={props.gate} />;
     default: return access.blocked(props.feature) ? <PlanLink feature={props.feature} name={PLAN_NAME[props.feature]} /> : props.children;
