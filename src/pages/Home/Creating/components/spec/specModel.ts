@@ -130,7 +130,9 @@ export function buildSpecView({ product, engine, draft, generation, launchedRevi
     const display = shown && present(shown.value)
       ? typeof shown.value === 'boolean' ? (shown.value ? yes : no) : String(shown.value)
       : formatValue(value, yes, no);
-    const status: ValueStatus = !present(value) ? 'unset' : confirmed.has(field.key) && !missing.has(field.key) ? 'confirmed' : 'proposed';
+    // O/F по умолчанию для пары (zapusk #111): в params его нет, но сервер его предлагает и берёт в расчёт — «предложено», а не «не задано»
+    const byDefault = !present(value) && shown?.origin === 'default' && present(shown.value);
+    const status: ValueStatus = byDefault ? 'proposed' : !present(value) ? 'unset' : confirmed.has(field.key) && !missing.has(field.key) ? 'confirmed' : 'proposed';
     return { field, value, display, status, attention: status === 'unset' && (requiredSet.has(field.key) || missing.has(field.key)) };
   };
   const filled = requiredKeys.filter((key) => {
