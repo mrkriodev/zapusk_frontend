@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { skipToken } from '@reduxjs/toolkit/query/react';
 import { AlertTriangle, Plus, RotateCw, Waypoints } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getLang, getLocale, t } from '../../../i18n/i18n';
@@ -33,11 +34,12 @@ const DOMAIN_LABEL: Record<string, string> = {
 const fmt = (v: number) => v.toLocaleString(getLocale());
 
 /* Заглушка поля графа: загрузка, пустой срез, ошибка */
-function GraphState({ kind, onRetry }: { kind: 'loading' | 'empty' | 'error'; onRetry?: () => void }) {
+function GraphState({ kind, onRetry }: { kind: 'loading' | 'empty' | 'error' | 'prerender'; onRetry?: () => void }) {
   const text = {
     loading: t('Загружаем граф кластеров…'),
     empty: t('Граф ещё не построен: первый срез появится после ночного пересчёта ядра знаний.'),
     error: t('Сервер графа сейчас недоступен. Граф появится, когда он ответит.'),
+    prerender: t('Граф кластеров строится по ночному срезу ядра знаний и загружается при открытии страницы.'),
   }[kind];
   const Icon = kind === 'error' ? AlertTriangle : Waypoints;
   return (
@@ -59,10 +61,12 @@ function GraphState({ kind, onRetry }: { kind: 'loading' | 'empty' | 'error'; on
 const EMPTY: GraphData = { meta: null, nodes: [], edges: [] };
 
 export default function ConceptGraph() {
-  const { data: api, isLoading, isError, refetch } = useGetKnowledgeGraphQuery();
+  // Как у статистики (T170): при пререндере граф не запрашиваем — срез, числа и имена узлов в HTML не зашиваем
+  const [prerender] = useState(() => typeof window !== 'undefined' && !!window.__PRERENDER__);
+  const { data: api, isLoading, isError, refetch } = useGetKnowledgeGraphQuery(prerender ? skipToken : undefined);
   const lang = getLang();
   const DATA: GraphData = api ?? EMPTY;
-  const state: 'loading' | 'empty' | 'error' | 'ok' = isLoading ? 'loading' : isError && !api ? 'error' : DATA.nodes.length ? 'ok' : 'empty';
+  const state: 'loading' | 'empty' | 'error' | 'ok' | 'prerender' = prerender ? 'prerender' : isLoading ? 'loading' : isError && !api ? 'error' : DATA.nodes.length ? 'ok' : 'empty';
   const [selected, setSelected] = useState<string | null>(null);
   const node = selected ? DATA.nodes.find((n) => n.id === selected) ?? null : null;
   const related = !selected
