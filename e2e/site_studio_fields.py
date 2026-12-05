@@ -60,7 +60,7 @@ def open_fields(page, label="Поля результатов"):
     panel = dialog.locator("[data-studio-panel='fields']")
     expect(panel.get_by_test_id("fields-panel")).to_be_visible(timeout=15000)
     # T151-12: без результатов расчёта — пустое состояние, тестовые данные только по кнопке, модель не раскрашена
-    expect(panel.get_by_test_id("fields-source")).to_contain_text("Результатов расчёта для этой версии пока нет")
+    expect(panel.get_by_test_id("fields-source")).to_contain_text("Поля результатов не загружены")
     expect(dialog.get_by_test_id("field-legend")).to_have_count(0)
     page.wait_for_timeout(300)
     assert abs(saturation(page) - plain) < 0.05, "без данных модель не раскрашивается"
@@ -203,7 +203,7 @@ def main():
             dialog = page.get_by_role("dialog")
             expect(dialog.locator("canvas")).to_be_visible(timeout=20000)
             dialog.get_by_role("tab", name=label).click()
-            expect(dialog.get_by_test_id("fields-source")).to_contain_text({"en": "No calculation results for this version yet", "zh": "此版本尚无计算结果"}[lang], timeout=15000)
+            expect(dialog.get_by_test_id("fields-source")).to_contain_text({"en": "Result fields are not loaded", "zh": "结果场未加载"}[lang], timeout=15000)
             dialog.get_by_test_id("fields-show-test").click()
             expect(dialog.get_by_test_id("field-legend")).to_contain_text(unit, timeout=15000)
             page.wait_for_timeout(400)

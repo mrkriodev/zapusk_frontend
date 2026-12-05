@@ -62,9 +62,9 @@ export default function FieldsPanel(props: StudioToolProps) {
   return (
     <div className="flex flex-col gap-3 text-sm text-ink" data-testid="fields-panel" data-fields-empty>
       <p data-testid="fields-source" className="rounded-xl bg-panel px-3 py-2 text-[13px] text-ink-2">
-        <b className="font-medium text-ink">{t("Результатов расчёта для этой версии пока нет")}</b>
+        <b className="font-medium text-ink">{t("Поля результатов не загружены")}</b>
         <br />
-        {t("Поля температуры, напряжений и перемещений появятся после расчёта. Можно загрузить свой файл полей.")}
+        {t("Поля температуры, напряжений и перемещений появятся здесь, когда будут получены из расчёта. Можно загрузить свой файл полей.")}
       </p>
       <div className="flex flex-wrap gap-2">
         <input ref={fileRef} type="file" accept=".json,application/json" className="sr-only" data-testid="fields-file" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ""; }} />
