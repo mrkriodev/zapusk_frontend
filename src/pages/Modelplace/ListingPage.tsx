@@ -9,6 +9,7 @@ import { PURCHASE_STATUS, apiUrl, authorLabel, categoryLabel, distributionPoints
 import { authStore, useAuth } from "../../auth/authStore";
 import { getLang, getLocale, t } from "../../i18n/i18n";
 import type { CatalogCard } from "../../types/apiTypes/ModelplaceTypes";
+import { useHumanSpec } from "../../modelplace/specLabels";
 
 const InlineStlViewer = lazy(() => import("../../viewer/InlineStlViewer"));
 
@@ -23,7 +24,8 @@ function Section({ title, children, id }: { title: string; children: React.React
 }
 
 function Specs({ card }: { card: CatalogCard }) {
-  const groups = specGroups(card).filter((g) => g.items?.length);
+  const human = useHumanSpec();
+  const groups = specGroups(card).filter((g) => g.items?.length).map((g) => ({ ...g, items: g.items.map(human) }));
   if (!groups.length) return <p className="text-sm text-muted">{t("Автор не указал характеристики.")}</p>;
   return (
     <div className="space-y-4">
