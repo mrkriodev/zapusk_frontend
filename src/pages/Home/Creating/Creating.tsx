@@ -36,7 +36,7 @@ import { JOB_POLL_TIMEOUT_MS } from "../../../constants/constants";
 import { InputSendLine } from "./components/chat/InputSendLine";
 import { baseApi } from "../../../api/baseApi";
 import type { AppDispatch } from "../../../store/store";
-import { localizeSummary, useLocalizedCapabilities } from "../../../glossary/capabilityLabels";
+import { localizeSummary, paramLabel, paramUnit, useLocalizedCapabilities } from "../../../glossary/capabilityLabels";
 import { useParamGlossary } from "../../../glossary/paramGlossary";
 import { useProductSelection } from "./hooks/useProductSelection";
 import CatalogWelcome, { CatalogHints } from "./components/catalog/CatalogWelcome";
@@ -439,10 +439,15 @@ export default function Creating() {
       items: missing.map((key) => {
         const field = fields.find((item) => item.key === key);
         const named = summary.find((item) => item.key === key);
-        return { key, label: field?.label ?? named?.label ?? key, unit: field?.unit ?? named?.unit, options: pairFilter(key, field?.options) };
+        const label = field?.label ?? named?.label ?? key;
+        const unit = field?.unit ?? named?.unit;
+        // Показ — по глоссарию /params/glossary?lang= (без записи в словаре подпись осталась бы русской), отправка — исходная label
+        return { key, label, unit, title: paramLabel(glossary, key, label, selection.product?.id), unitTitle: paramUnit(unit), options: pairFilter(key, field?.options) };
       }),
     };
-  }, [specDraft, rawSpecDraft, selection.product, capabilities.raw?.products, capabilities.data?.propellant_pairs]);
+    // lang: подписи title пересчитываются при смене языка
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [specDraft, rawSpecDraft, selection.product, capabilities.raw?.products, capabilities.data?.propellant_pairs, glossary, lang]);
   // Варианты чипов «Нужно уточнить» (T128): выбор уходит в /chat строкой «<поле>: <значение>»,
   // которую бэкенд разбирает без языковой модели; «Другое значение» ставит префикс в строку диалога.
   const clarifyWithActions: ClarifyParams | undefined = clarify && {
