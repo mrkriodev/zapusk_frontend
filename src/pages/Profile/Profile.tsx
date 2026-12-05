@@ -240,6 +240,7 @@ export default function Profile() {
                   isDownloading={downloadingId === item.id}
                   onOpen={handleOpen}
                   onDownload={access.canDownload ? (target) => void handleDownload(target) : undefined}
+                  onPurchasedDownload={(target, format) => void handleDownload(target, format as StudioFormat)}
                   onDelete={(target) => { setDeleteError(null); setToDelete(target); }}
                   listing={listings[item.id] ?? null}
                   listingBusy={busyListing === listings[item.id]?.id}

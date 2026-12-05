@@ -73,7 +73,7 @@ def check_free(page, mock, shot_name=None):
     c = card(page)
     expect(c).to_be_visible(timeout=15000)
     expect(c.get_by_test_id("plan-download-note")).to_contain_text("На тарифе FREE — только просмотр.")
-    expect(c.get_by_role("link", name="Скачивание — на MIN, PRO и MAX")).to_have_attribute("href", "/account/plan")
+    expect(c.get_by_role("link", name="Скачивание — на тарифах Старт, PRO и Бюро")).to_have_attribute("href", "/account/plan")
     expect(page.get_by_role("button", name="Скачать STL")).to_have_count(0)
     if shot_name:
         page.wait_for_timeout(1200)
