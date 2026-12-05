@@ -18,6 +18,7 @@ function metaFor(pathname: string): Meta {
   if (path.startsWith("/factory/")) return { title: "Фабрика", description: "Кабинет фабриканта: заявка на подключение производства к платформе.", noindex: true };
   if (path === "/knowledge") return { title: "Ядро знаний", description: "Ядро инженерных знаний платформы: источники, коллекции и рост базы." };
   if (path === "/legal") return { title: "Документы", description: "Юридические документы платформы: соглашение, лицензионные условия, политики и согласие." };
+  if (path === "/open-source") return { title: "Открытое ПО", description: "Компоненты с открытым исходным кодом и их лицензии." };
   const legal = LEGAL_DOCS.find((d) => path === `/legal/${d.slug}`);
   if (legal) return { title: legal.title, description: legal.description };
   if (isAccountPath(path)) return { title: "Личный кабинет", description: HOME_DESCRIPTION, noindex: true };
