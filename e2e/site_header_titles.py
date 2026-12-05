@@ -41,10 +41,10 @@ ROUTES = [
     ("factory-join", "/factory/join", "Стать фабрикантом", False),
     ("factory-vendor", "/factory/vendor", "Кабинет фабриканта", False),
     ("factory-invite", "/factory/vendor/invite", "Приглашение", False),
-    ("studio", "/studio", None, None),
+    ("studio", "/studio", "Мои объекты", True),  # T151-10: отдельной Студии нет — редирект в «Мои объекты»
     ("profile", "/profile", "Мои объекты", True),
     ("activity", "/account/activity", "История активности", True),
-    ("orders", "/account/orders", "", False),
+    ("orders", "/account/orders", "Фабрика", True),  # T151-10: API заказов нет — редирект в Фабрику
     ("purchases", "/account/purchases", "Запросы на покупку", True),
     ("ideas", "/account/ideas", "Мои идеи", True),
     ("personal-core", "/account/knowledge", "Личное ядро знаний", True),

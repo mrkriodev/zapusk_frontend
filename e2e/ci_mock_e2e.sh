@@ -23,6 +23,11 @@ if [ -n "$PREVIEW_UF" ]; then
 fi
 
 SCRIPTS=${SCRIPTS:-"$(cat e2e/ci_mock_e2e.list | grep -v '^#' | grep .)"}
+# SHARD=i/n — только строки списка с номером (по кругу) i из n: параллельные джобы e2e в CI
+if [ -n "${SHARD:-}" ]; then
+  SCRIPTS=$(echo "$SCRIPTS" | awk -v i="${SHARD%/*}" -v n="${SHARD#*/}" '(NR - 1) % n == i - 1')
+  echo "шард $SHARD: $(echo "$SCRIPTS" | wc -l) скриптов"
+fi
 fail=0
 
 start_admin() {

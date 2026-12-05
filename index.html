@@ -26,13 +26,40 @@
     <meta property="og:image:alt" content="Запуск — дизайн аэрокосмических деталей" />
     <meta name="twitter:card" content="summary_large_image" />
     <script>
-      // Тема до загрузки приложения — без белой вспышки в тёмной теме
-      try { if (localStorage.getItem("zapusk.theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch (e) {}
+      // Поисковые и превью-боты и автоматизированные браузеры: язык ru и светлая тема (src/utils/isBot.ts — та же проверка)
+      window.__zapuskBot = (function () {
+        try {
+          if (navigator.webdriver) return true;
+          return /googlebot|google-inspectiontool|googleother|adsbot-google|mediapartners-google|storebot-google|yandex(bot|renderresourcesbot|images|mobilebot|metrika|direct|accessibilitybot|\.com\/bots)|bingbot|bingpreview|msnbot|applebot|duckduckbot|duckassistbot|baiduspider|sogou|360spider|petalbot|yeti\/|seznambot|mail\.ru_bot|facebookexternalhit|facebookcatalog|meta-externalagent|telegrambot|twitterbot|linkedinbot|slackbot|discordbot|whatsapp|skypeuripreview|vkshare|pinterestbot|redditbot|embedly|quora link preview|ahrefsbot|semrushbot|mj12bot|dotbot|gptbot|chatgpt-user|oai-searchbot|perplexitybot|claudebot|bytespider|amazonbot|ccbot|crawler|spider|(^|[^u])bot\b|bot\//i.test(navigator.userAgent || "");
+        } catch (e) { return false; }
+      })();
+    </script>
+    <script>
+      // Тема до загрузки приложения — без вспышки. Явный выбор ("light"/"dark") главнее, иначе — как в системе (src/theme/theme.ts)
+      (function () {
+        var t = null;
+        try { t = localStorage.getItem("zapusk.theme"); } catch (e) {}
+        if (t !== "light" && t !== "dark") { try { t = !window.__zapuskBot && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; } catch (e) { t = "light"; } }
+        document.documentElement.dataset.theme = t;
+        if (t === "dark") { var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", "#121212"); }
+      })();
     </script>
     <title>Запуск</title>
     <script>
-      // Язык и название платформы до загрузки приложения: «Запуск» по-русски, Zapusk на других языках
-      try { var l = localStorage.getItem("zapusk.lang"); if (l === "en" || l === "zh") { document.documentElement.lang = l; document.title = "Zapusk"; } } catch (e) {}
+      // Язык и название платформы до загрузки приложения: «Запуск» по-русски, Zapusk на других языках.
+      // Явный выбор главнее, иначе первый поддерживаемый из navigator.languages (detectBrowserLang в src/i18n/i18n.ts)
+      (function () {
+        var ok = { ru: 1, en: 1, zh: 1 }, l = null;
+        try { l = localStorage.getItem("zapusk.lang"); } catch (e) {}
+        if (!ok[l]) {
+          l = "ru";
+          // боты — всегда ru; люди — по браузеру
+          var list = window.__zapuskBot ? [] : (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language];
+          for (var i = 0; i < list.length; i++) { var b = String(list[i] || "").toLowerCase().split(/[-_]/)[0]; if (ok[b]) { l = b; break; } }
+        }
+        document.documentElement.lang = l;
+        if (l !== "ru") document.title = "Zapusk";
+      })();
     </script>
   </head>
   <body>
