@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { ServerOff } from "lucide-react";
+import { Clock } from "lucide-react";
 import Layout from "../../components/Layout";
 import { t } from "../../i18n/i18n";
 
@@ -14,7 +14,7 @@ export type ComingSoonProps = {
   features: { title: string; text: string }[];
   /** Блок над уведомлением (например, выбранный для заказа объект) */
   intro?: ReactNode;
-  /** Текст уведомления вместо стандартного «API пока нет» */
+  /** Текст уведомления вместо стандартного «Раздел скоро откроется» */
   notice?: { title: string; text: string };
 };
 
@@ -35,11 +35,11 @@ export default function ComingSoon({ title, icon: Icon, heading, subtitle, featu
           {intro}
 
           <div role="status" className="mx-auto flex max-w-2xl items-start gap-3 rounded-2xl bg-accent-soft p-4 text-sm text-ink ring-1 ring-accent/20">
-            <ServerOff className="mt-0.5 h-5 w-5 shrink-0 text-accent" strokeWidth={1.7} />
+            <Clock className="mt-0.5 h-5 w-5 shrink-0 text-accent" strokeWidth={1.7} />
             <div>
-              <p className="font-medium">{t(notice?.title ?? "Backend API для этого раздела пока нет")}</p>
+              <p className="font-medium">{t(notice?.title ?? "Раздел скоро откроется")}</p>
               <p className="mt-1 text-ink-2">
-                {t(notice?.text ?? "Интерфейс подготовлен по дизайну. Данные и действия появятся, когда сервер начнёт их поддерживать.")}
+                {t(notice?.text ?? "Мы готовим этот раздел. Ниже — что в нём будет.")}
               </p>
             </div>
           </div>
