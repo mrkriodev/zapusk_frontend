@@ -515,6 +515,14 @@ export default function SourceCard() {
                       ),
                     ],
                     ["ID в реестре", s.registry_id || "—"],
+                    ...(s.source_url
+                      ? [[
+                          "Скачан по ссылке",
+                          <a key="u" href={s.source_url} target="_blank" rel="noreferrer" className="break-all text-accent-text hover:underline">
+                            {s.source_url}
+                          </a>,
+                        ] as [string, ReactNode]]
+                      : []),
                     ["Видимость", s.visibility === "public" ? "Публичный — показывается на /statistics" : "Внутренний"],
                   ]}
                 />

@@ -1,10 +1,11 @@
 import { useRef, useState, type DragEvent, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { FileUp, ScanText, Upload as UploadIcon, X } from "lucide-react";
+import { FileUp, Link2, ScanText, Upload as UploadIcon, X } from "lucide-react";
 import { ApiError } from "../../api";
 import { useSession } from "../../session";
 import {
   canUpload,
+  checkSourceUrl,
   DOMAIN,
   DOMAINS,
   fmtBytes,
@@ -15,6 +16,9 @@ import {
   RIGHTS,
   RIGHTS_FORM,
   uploadSource,
+  uploadSourceFromUrl,
+  URL_SITES,
+  urlTitle,
   useJobPoll,
   type KDomain,
   type KRights,
@@ -69,6 +73,7 @@ const FIELD_LABEL: Record<string, string> = {
   tags: "Теги",
   probe_queries: "Контрольные запросы",
   file: "Файл",
+  url: "Ссылка",
 };
 
 function failTitle(f: Fail) {
@@ -89,6 +94,20 @@ function failTitle(f: Fail) {
       return "Файл слишком большой";
     case "low_disk":
       return "На сервере мало места";
+    case "duplicate_url":
+      return "Эта ссылка уже загружена";
+    case "url_not_allowed":
+      return "Сайт не в списке разрешённых";
+    case "url_blocked":
+      return "Ссылка ведёт на внутренний адрес";
+    case "url_scheme":
+    case "url_port":
+    case "invalid_url":
+      return "Проверьте ссылку";
+    case "dns_failed":
+      return "Сайт не найден";
+    case "busy":
+      return "Сервер занят другими скачиваниями";
   }
   if (f.status === 409) return "Такой файл уже есть в ядре";
   if (f.status === 413) return "Файл слишком большой";
@@ -98,8 +117,13 @@ function failTitle(f: Fail) {
   return "Файл не принят";
 }
 
+type Mode = "file" | "url";
+
 export default function Upload() {
   const { me } = useSession();
+  const [mode, setMode] = useState<Mode>("file");
+  const [url, setUrl] = useState("");
+  const [posting, setPosting] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [fileErr, setFileErr] = useState<string | null>(null);
   const [form, setForm] = useState<Form>(EMPTY);
@@ -116,8 +140,10 @@ export default function Upload() {
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
   const probes = form.probes.split("\n").map((s) => s.trim()).filter(Boolean);
-  const errors: Partial<Record<keyof Form | "file", string>> = {};
-  if (!file) errors.file = "Выберите файл";
+  const errors: Partial<Record<keyof Form | "file" | "url", string>> = {};
+  const urlErr = mode === "url" ? checkSourceUrl(url) : null;
+  if (mode === "file" && !file) errors.file = "Выберите файл";
+  if (urlErr) errors.url = urlErr;
   if (!form.title.trim()) errors.title = "Укажите название";
   if (!form.rights_basis) errors.rights_basis = "Укажите основание прав";
   if (form.rights_basis === "open_license" && !form.license_url.trim()) errors.license_url = "Для открытой лицензии нужна ссылка на её текст";
@@ -141,10 +167,49 @@ export default function Upload() {
     pick(e.dataTransfer.files?.[0]);
   }
 
+  function pickUrl(v: string) {
+    setUrl(v);
+    setFail(null);
+    const t = urlTitle(v);
+    if (t && (!form.title.trim() || form.title === urlTitle(url))) set("title", t);
+  }
+
+  async function submitUrl() {
+    const year = form.year ? Number(form.year) : undefined;
+    setFail(null);
+    setPosting(true);
+    try {
+      const r = await uploadSourceFromUrl({
+        url: url.trim(),
+        title: form.title.trim(),
+        authors: form.authors.trim() || undefined,
+        year,
+        language: form.language,
+        domain: form.domain,
+        rights_basis: form.rights_basis,
+        rights_note: form.rights_note.trim() || undefined,
+        license_url: form.license_url.trim() || undefined,
+        registry_id: form.registry_id.trim() || undefined,
+        visibility: form.visibility,
+        tags: form.tags.split(",").map((t) => t.trim()).filter(Boolean),
+        probe_queries: probes,
+      });
+      setCreated({ source: r.source, jobId: r.job?.id ?? null });
+      if (r.job) setJob(r.job);
+    } catch (err) {
+      const ae = err as ApiError & { detail?: Record<string, unknown> };
+      setFail({ status: ae.status, code: (ae.detail?.code as string | undefined) ?? ae.code, message: ae.message, sourceId: (ae.detail?.source_id as string | undefined) ?? null, field: (ae.detail?.field as string | undefined) ?? null });
+    } finally {
+      setPosting(false);
+    }
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     setTouched(true);
-    if (Object.keys(errors).length || !file) return;
+    if (Object.keys(errors).length) return;
+    if (mode === "url") return submitUrl();
+    if (!file) return;
     const fd = new FormData();
     fd.append("file", file);
     fd.append("title", form.title.trim());
@@ -181,6 +246,7 @@ export default function Upload() {
 
   function reset() {
     setFile(null);
+    setUrl("");
     setForm(EMPTY);
     setTouched(false);
     setCreated(null);
@@ -190,7 +256,7 @@ export default function Upload() {
 
   const show = (k: keyof typeof errors) => touched && errors[k] ? <span className="mt-1 block text-xs text-danger">{errors[k]}</span> : null;
   const uploadPct = sending ? (sending.total ? (sending.loaded / sending.total) * 100 : 0) : null;
-  const locked = !!sending || !!created;
+  const locked = !!sending || !!created || posting;
 
   return (
     <>
@@ -265,7 +331,46 @@ export default function Upload() {
 
       {!created && (
         <form onSubmit={submit} noValidate className="grid gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-          <Card title="Файл">
+          <Card title={mode === "file" ? "Файл" : "Ссылка на файл"}>
+            <div role="group" aria-label="Способ загрузки" className="mb-4 flex flex-wrap gap-2">
+              {([["file", "Файл", FileUp], ["url", "По ссылке", Link2]] as const).map(([m, label, Icon]) => (
+                <Button
+                  key={m}
+                  type="button"
+                  size="sm"
+                  variant={mode === m ? "primary" : "secondary"}
+                  aria-pressed={mode === m}
+                  disabled={locked}
+                  onClick={() => {
+                    setMode(m);
+                    setFail(null);
+                    setTouched(false);
+                  }}
+                >
+                  <Icon className="h-4 w-4" /> {label}
+                </Button>
+              ))}
+            </div>
+            {mode === "url" ? (
+              <div>
+                <Field label="Ссылка *" hint="Сервер сам скачает файл — подходит для больших файлов">
+                  <input
+                    className={`${inputCls} ${touched && errors.url ? "border-danger" : ""}`}
+                    type="url"
+                    inputMode="url"
+                    aria-label="Ссылка на файл"
+                    value={url}
+                    onChange={(e) => pickUrl(e.target.value)}
+                    disabled={locked}
+                    placeholder="https://ntrs.nasa.gov/api/citations/…/downloads/….pdf"
+                  />
+                  {show("url")}
+                </Field>
+                <p className="mt-2 text-sm text-ink-2">
+                  Разрешённые сайты: {URL_SITES.join(", ")}. Только https; Google Диск и другие хранилища не подойдут.
+                </p>
+              </div>
+            ) : (<>
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -300,6 +405,7 @@ export default function Upload() {
                 <ScanText className="mt-0.5 h-4 w-4 shrink-0" /> Нужно распознавание текста — будет на шаге 2. Файл сохранится со статусом «Нужно распознавание».
               </p>
             )}
+            </>)}
             <p className="mt-3 text-xs text-muted">
               Полная обработка: PDF, DOCX, XLSX, TXT, MD, CSV. DJVU и изображения (PNG, JPG, TIFF) принимаются, но ждут распознавания. Не больше {MAX_MB} МБ.
             </p>
@@ -382,7 +488,7 @@ export default function Upload() {
             </fieldset>
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <Button type="submit" variant="primary" disabled={locked}>
-                <UploadIcon className="h-4 w-4" /> Загрузить в ядро
+                <UploadIcon className="h-4 w-4" /> {posting ? "Отправляем ссылку…" : "Загрузить в ядро"}
               </Button>
               {touched && Object.keys(errors).length > 0 && <span className="text-sm text-danger">Заполните отмеченные поля</span>}
             </div>
