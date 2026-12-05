@@ -346,7 +346,11 @@ export default function Stats() {
     skipPollingIfUnfocused: true,
   });
   const fresh = !prerender && !!data && !isError && data.status !== 'unavailable';
-  const [cached] = useState(() => (prerender ? null : readCache()));
+  // Последний удачный ответ: при сбое повтора по фокусу или опросу показываем его,
+  // а не снимок localStorage на момент открытия страницы.
+  // Обновляем прямо при рендере (так React советует подстраивать состояние под новые props).
+  const [cached, setCached] = useState(() => (prerender ? null : readCache()));
+  if (fresh && data && cached !== data) setCached(data);
   useEffect(() => {
     if (fresh && data) writeCache(data);
   }, [fresh, data]);

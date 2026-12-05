@@ -120,7 +120,19 @@ with sync_playwright() as p:
     page.wait_for_timeout(300)
     growth(page).screenshot(path=str(OUT / "03_live_after_focus_refresh.png"))
     print("saved", OUT / "03_live_after_focus_refresh.png")
-    # опрос раз в 5 минут — ускоряем часы страницы
+
+    # ── повтор упал (503): остаются свежие числа и список, а не снимок кэша с момента открытия ──
+    fails = []
+    page.route(STATS, lambda route: (fails.append(1), route.fulfill(status=503, body="unavailable")))
+    page.evaluate("window.dispatchEvent(new Event('focus'))")
+    expect(page.get_by_text("последние известные данные", exact=False)).to_be_visible(timeout=10000)
+    assert fails, "повтор по фокусу не ушёл"
+    expect(growth(page).get_by_text(NEW)).to_be_visible()
+    expect(page.get_by_text("СТАРЫЙ ИСТОЧНИК ИЗ КЭША")).to_have_count(0)
+    expect(page.get_by_text("сохранённых данных пока нет", exact=False)).to_have_count(0)
+    page.wait_for_timeout(300)
+    shot(page, "05_refetch_failed_keeps_fresh")
+    page.unroute(STATS)
     assert not errors, errors
     page.context.close()
 
