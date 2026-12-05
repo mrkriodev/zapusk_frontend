@@ -9,6 +9,15 @@ import type { NotificationsArgs, NotificationsResponse } from "../../types/apiTy
 
 // Сервер без unread-count: после первого 404/405 больше не спрашиваем до перезагрузки страницы
 let lightMissing = false;
+let lightKnown = false;
+// DELETE /notifications/{id}: на dev ручки нет; после 404/405 кнопку «Удалить» прячем до перезагрузки
+let deleteMissing = false;
+
+/**
+ * Удаление доступно: сервер этапа 1 (есть unread-count) и DELETE ещё не отвечал 404/405.
+ * Пока счётчик не загружен — false, чтобы кнопка не мигала на старом сервере.
+ */
+export const canDeleteNotifications = () => lightKnown && !lightMissing && !deleteMissing;
 
 export const FEED_PAGE = 20;
 type FeedArgs = { lang: string; unread?: boolean; category?: string | null };
@@ -21,11 +30,13 @@ export const notificationsApi = baseApi.injectEndpoints({
         if (!lightMissing) {
           const light = await baseQuery("/notifications/unread-count");
           if (!light.error) {
+            lightKnown = true;
             const d = light.data as { unread?: number; count?: number } | number | null;
             const n = typeof d === "number" ? d : d?.unread ?? d?.count;
             if (typeof n === "number") return { data: n };
           } else if (light.error.status === 404 || light.error.status === 405) {
             lightMissing = true;
+            lightKnown = true;
           } else {
             return { error: light.error };
           }
@@ -86,7 +97,17 @@ export const notificationsApi = baseApi.injectEndpoints({
     }),
 
     deleteNotification: builder.mutation<void, string>({
-      query: (id) => ({ url: `/notifications/${encodeURIComponent(id)}`, method: "DELETE" }),
+      async queryFn(id, _api, _extra, baseQuery) {
+        const res = await baseQuery({ url: `/notifications/${encodeURIComponent(id)}`, method: "DELETE" });
+        if (res.error) {
+          // 405 или «маршрут не найден» (404 без кода уведомления) — ручки нет; 404 notification_not_found — уже удалено
+          const detail = (res.error.data as { detail?: unknown } | undefined)?.detail;
+          const code = typeof detail === "object" && detail ? (detail as { code?: string }).code : undefined;
+          if (res.error.status === 405 || (res.error.status === 404 && code !== "notification_not_found")) deleteMissing = true;
+          return { error: res.error };
+        }
+        return { data: undefined };
+      },
       invalidatesTags: ["Notifications"],
     }),
   }),

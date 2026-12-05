@@ -6,6 +6,8 @@ import { useOpenNotification } from "../../notifications/useOpenNotification";
 import { authStore, useAuth } from "../../auth/authStore";
 import { getLang, t } from "../../i18n/i18n";
 import {
+  canDeleteNotifications,
+  FEED_PAGE,
   useDeleteNotificationMutation,
   useGetNotificationsFeedInfiniteQuery,
   useGetUnreadCountQuery,
@@ -44,8 +46,11 @@ export default function NotificationsPage() {
 function Feed() {
   const [category, setCategoryRaw] = useState<NotificationCategory | "">("");
   const [status, setStatusRaw] = useState<Status>("all");
+  const [want, setWant] = useState(1);
   const feed = useGetNotificationsFeedInfiniteQuery({ lang: getLang(), unread: status === "unread" || undefined, category: category || null });
   const unread = useGetUnreadCountQuery().data ?? 0;
+  // До бэкенда T157 (нет DELETE) кнопку «Удалить» не показываем; признак — ответ unread-count и прошлые 404/405
+  const canDelete = canDeleteNotifications();
   const [markRead] = useMarkNotificationReadMutation();
   const [remove] = useDeleteNotificationMutation();
   const [markAll, { isLoading: markingAll }] = useMarkAllNotificationsReadMutation();
@@ -72,8 +77,8 @@ function Feed() {
   const picked = items.filter((n) => selected.has(n.id));
 
   // Смена фильтра сбрасывает выбор и подтверждение удаления
-  const setCategory = (v: NotificationCategory | "") => { setCategoryRaw(v); setSelected(new Set()); setConfirmDelete(false); };
-  const setStatus = (v: Status) => { setStatusRaw(v); setSelected(new Set()); setConfirmDelete(false); };
+  const setCategory = (v: NotificationCategory | "") => { setCategoryRaw(v); setSelected(new Set()); setConfirmDelete(false); setWant(1); };
+  const setStatus = (v: Status) => { setStatusRaw(v); setSelected(new Set()); setConfirmDelete(false); setWant(1); };
 
   const toggle = (id: string) => setSelected((s) => {
     const next = new Set(s);
@@ -108,18 +113,28 @@ function Feed() {
     }
   };
 
-  // Подгрузка при прокрутке к концу ленты; кнопка «Показать ещё» — запасной путь
+  // Подгрузка: want — сколько «экранов» по 20 строк нужно показать. Старый сервер не фильтрует категорию
+  // и «прочитанные», поэтому страницы догружаются, пока отфильтрованных строк меньше want × 20.
+  const { hasNextPage, isFetching, isFetchingNextPage, fetchNextPage } = feed;
+  const short = items.length < want * FEED_PAGE;
+  useEffect(() => {
+    if (short && hasNextPage && !isFetching && !feed.isError) void fetchNextPage();
+  }, [short, hasNextPage, isFetching, feed.isError, fetchNextPage]);
+  const loadMore = () => setWant(Math.floor(items.length / FEED_PAGE) + 1);
+  const filling = short && hasNextPage && !feed.isError;
+
   const sentinel = useRef<HTMLDivElement>(null);
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = feed;
+  const loadMoreRef = useRef(loadMore);
+  useEffect(() => { loadMoreRef.current = loadMore; });
   useEffect(() => {
     const el = sentinel.current;
-    if (!el || !hasNextPage || typeof IntersectionObserver === "undefined") return;
+    if (!el || !hasNextPage || filling || typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting) && !isFetchingNextPage) void fetchNextPage();
+      if (entries.some((e) => e.isIntersecting)) loadMoreRef.current();
     }, { rootMargin: "200px" });
     io.observe(el);
     return () => io.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [hasNextPage, filling]);
 
   const statusBtn = (s: Status, label: string) => (
     <button key={s} type="button" data-testid={`notif-status-${s}`} aria-pressed={status === s} onClick={() => setStatus(s)}
@@ -158,7 +173,7 @@ function Feed() {
             <button type="button" data-testid="notif-batch-read" onClick={batchRead} disabled={busy || !picked.some((n) => !n.read_at)} className={ghost}>
               <CheckCheck className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />{t("Прочитать")}
             </button>
-            {confirmDelete ? (
+            {!canDelete ? null : confirmDelete ? (
               <span className="flex items-center gap-1.5" data-testid="notif-delete-confirm">
                 <span className="text-[13px] text-ink">{t("Удалить выбранные?")}</span>
                 <button type="button" data-testid="notif-delete-yes" onClick={batchDelete} className={`${ghost} text-danger`}>{t("Удалить")}</button>
@@ -174,7 +189,7 @@ function Feed() {
 
         {error && <p role="alert" data-testid="notif-page-action-error" className="border-b border-line/70 bg-danger-soft px-4 py-2.5 text-sm text-danger">{error}</p>}
 
-        {feed.isLoading ? (
+        {feed.isLoading || (items.length === 0 && filling) ? (
           <p className="px-4 py-6 text-sm text-muted">{t("Загрузка…")}</p>
         ) : feed.isError && !feed.data ? (
           <div role="alert" data-testid="notif-page-error" className="flex items-start gap-3 px-4 py-6 text-sm text-ink">
@@ -184,7 +199,7 @@ function Feed() {
               <button type="button" onClick={() => feed.refetch()} className="mt-1 font-medium text-accent-text hover:underline">{t("Повторить")}</button>
             </div>
           </div>
-        ) : items.length === 0 && !hasNextPage ? (
+        ) : items.length === 0 ? (
           <div data-testid="notif-page-empty" className="flex flex-col items-center gap-2 px-4 py-12 text-center text-sm text-muted">
             <Bell className="h-8 w-8 text-subtle" strokeWidth={1.4} aria-hidden="true" />
             {category || status !== "all" ? t("По этим условиям уведомлений нет") : t("Новых уведомлений нет")}
@@ -205,8 +220,8 @@ function Feed() {
 
         {hasNextPage && (
           <div ref={sentinel} className="border-t border-line/70 px-4 py-3 text-center">
-            <button type="button" data-testid="notif-more" onClick={() => fetchNextPage()} disabled={isFetchingNextPage} className={ghost}>
-              {isFetchingNextPage ? t("Загрузка…") : t("Показать ещё")}
+            <button type="button" data-testid="notif-more" onClick={loadMore} disabled={isFetchingNextPage || filling} className={ghost}>
+              {isFetchingNextPage || filling ? t("Загрузка…") : t("Показать ещё")}
             </button>
           </div>
         )}

@@ -90,9 +90,10 @@ export function relativeTime(v: string, now = Date.now()): { text: string; exact
 /** Значок: 1–9, затем «9+» */
 export const badgeText = (n: number) => (n > 9 ? "9+" : String(n));
 
-/** «Уведомления: 3 непрочитанных» с русским склонением */
+/** «Уведомления: 3 непрочитанных» со склонением по языку интерфейса */
 export function bellLabel(n: number): string {
   if (n <= 0) return t("Уведомления");
-  const form = new Intl.PluralRules("ru-RU").select(n);
+  // Форма числа по языку интерфейса: в ru 21 — «непрочитанное», в en 21 — множественное
+  const form = new Intl.PluralRules(getLocale()).select(n);
   return t(form === "one" ? "Уведомления: {n} непрочитанное" : "Уведомления: {n} непрочитанных", { n });
 }

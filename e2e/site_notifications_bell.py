@@ -13,7 +13,8 @@
 6. «Прочитать все» на одной вкладке гасит значок на второй (BroadcastChannel); пустое состояние.
 7. Новое уведомление: однократное покачивание и aria-live; с prefers-reduced-motion анимации нет.
 8. Лёгкая ручка есть: счётчик из неё, без запроса ленты.
-9. Страница: подгрузка (offset 20), фильтры категории и статуса, пакетные «Прочитать» и «Удалить» (405 → ошибка, 204 → удалено).
+9. Страница: подгрузка (offset 20), фильтры категории и статуса (без серверного category — догрузка страниц), пакетные «Прочитать» и «Удалить» (405 → ошибка, 204 → удалено).
+   Кнопки «Удалить» нет на старом сервере (без unread-count) и после 405 от DELETE.
 10. Профиль: вместо блока — ссылка на страницу.
 11. en и zh, тёмная тема, телефон 390 (панель снизу на весь экран) — скриншоты.
 """
@@ -103,6 +104,7 @@ class BellMock(SiteMock):
         self.light = light          # есть GET /notifications/unread-count
         self.delete_ok = delete_ok  # есть DELETE /notifications/{id}
         self.fail_list = False      # GET /notifications (кроме счётчика) отвечает 500
+        self.server_filters = True  # сервер этапа 1 понимает category; dev — нет
         self.calls = []
 
     def unread(self):
@@ -127,7 +129,7 @@ class BellMock(SiteMock):
             items = self.notifications
             if q.get("unread") == "1":
                 items = [n for n in items if not n["read_at"]]
-            if q.get("category"):
+            if q.get("category") and self.server_filters:
                 items = [n for n in items if cat_of(n) == q["category"]]
             off, lim = int(q.get("offset", 0)), int(q.get("limit", 50))
             return self.ok(route, {"items": items[off:off + lim], "unread": self.unread()})
@@ -220,6 +222,14 @@ with sync_playwright() as p:
     assert fill not in ("none", ""), fill
     shot(page, "bell_header_light", clip=header_clip(page))
 
+    # Старый сервер (нет unread-count): на странице кнопки «Удалить» нет
+    page.goto(BASE + "/account/notifications")
+    expect(page.get_by_test_id("notif-page-list").get_by_test_id("notif-item")).to_have_count(20, timeout=15000)
+    expect(page.get_by_test_id("notif-batch-read")).to_be_visible()
+    expect(page.get_by_test_id("notif-batch-delete")).to_have_count(0)
+    page.goto(BASE + "/")
+    expect(page.get_by_test_id("notif-badge")).to_have_text("9+", timeout=15000)
+
     # 3. Панель с клавиатуры
     bell(page).focus()
     page.keyboard.press("Enter")
@@ -241,8 +251,8 @@ with sync_playwright() as p:
     page.keyboard.press("Escape")
     expect(panel).to_have_count(0)
     assert page.evaluate("document.activeElement?.dataset.testid") == "notif-bell"
-    # Повторная загрузка страницы: лёгкую ручку снова спрашиваем один раз, дальше — лента
-    assert mock.count("GET", "/notifications/unread-count") == 1, mock.calls
+    # Три загрузки страницы (/, /account/notifications, /) — лёгкую ручку спросили по разу на загрузку, дальше — лента
+    assert mock.count("GET", "/notifications/unread-count") == 3, mock.calls
 
     # 4. Клик по строке: прочитать и перейти
     bell(page).click()
@@ -347,6 +357,14 @@ with sync_playwright() as p:
     assert any(c[2].get("category") == "lab" for c in mock.calls), mock.calls
     for cat in lst.get_by_test_id("notif-item").evaluate_all("els => els.map(e => e.dataset.category)"):
         assert cat == "lab", cat
+    # Сервер без фильтра category: страницы догружаются, пока не наберётся 20 подходящих строк или лента не кончится
+    mock.server_filters = False
+    page.get_by_test_id("notif-category").select_option("other")
+    expect(lst.get_by_test_id("notif-item")).to_have_count(1)
+    expect(lst.get_by_test_id("notif-item")).to_contain_text("Сообщение №12")
+    expect(page.get_by_test_id("notif-page-empty")).to_have_count(0)
+    expect(page.get_by_test_id("notif-more")).to_have_count(0)
+    mock.server_filters = True
     page.get_by_test_id("notif-category").select_option("")
     # Статус
     page.get_by_test_id("notif-status-read").click()
@@ -376,7 +394,12 @@ with sync_playwright() as p:
     page.get_by_test_id("notif-delete-yes").click()
     expect(page.get_by_test_id("notif-page-action-error")).to_have_text("Не удалось удалить уведомления. Попробуйте позже.")
     assert len(mock.notifications) == 25
+    # После 405 кнопка «Удалить» скрыта до перезагрузки
+    expect(page.get_by_test_id("notif-batch-delete")).to_have_count(0)
     mock.delete_ok = True
+    page.reload()
+    expect(lst.get_by_test_id("notif-item").first).to_contain_text("Модель готова", timeout=15000)
+    lst.get_by_test_id("notif-select").nth(0).check()
     page.get_by_test_id("notif-batch-delete").click()
     page.get_by_test_id("notif-delete-yes").click()
     expect(page.get_by_test_id("notif-page-action-error")).to_have_count(0)
