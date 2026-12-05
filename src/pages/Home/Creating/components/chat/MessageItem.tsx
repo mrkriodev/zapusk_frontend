@@ -6,6 +6,7 @@ import { t } from "../../../../../i18n/i18n";
 import ParamLabel from "../../../../../glossary/ParamLabel";
 import SourceBadge from "../../../../../userFiles/SourceBadge";
 import MathText, { MathScope } from "../../../../../math/MathText";
+import { localizeReply } from "../../../../../glossary/capabilityLabels";
 
 /** Параметр из «Нужно уточнить»: `options` — допустимые значения из каталога полей (/capabilities) */
 export type ClarifyItem = { key: string; label: string; unit?: string | null; options?: string[] | null };
@@ -63,7 +64,7 @@ export default function MessageItem({
         {isUser ? (
             <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{message.content}</p>
         ) : (
-            <MathText text={message.content} className="whitespace-pre-wrap text-[15px] leading-relaxed" />
+            <MathText text={localizeReply(message.content)} className="whitespace-pre-wrap text-[15px] leading-relaxed" />
         )}
         {isUser && message.has_model_params && (
             <p className="mt-1.5 text-xs text-muted">{t("Прикреплён FEM-чертёж")}</p>
