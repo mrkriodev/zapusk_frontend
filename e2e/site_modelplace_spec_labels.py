@@ -41,11 +41,21 @@ GLOSSARY_EN = {"version": "t151", "items": {
 }}
 
 
+CAD = {"id": "cad-1", "conversation_id": "c-chamber", "message_id": None, "version": 1, "base_version": None, "physics": None,
+       "params": {"product_id": "engine_assembly", "thrust_N": 5000, "Pc_MPa": 3, "fuel": "kerosene", "oxidizer": "lox"},
+       "generation_report": None, "files": {"stl": "v1.stl", "step": None, "model_params": None}, "created_at": "2026-12-05T08:00:00Z"}
+
+
 class Mock(ModelplaceMock):
     glossary = None
 
     def route_any(self, route):
         path = re.sub(r"^/api", "", urlparse(route.request.url).path)
+        if path == "/conversations/c-chamber/cad":
+            return self.ok(route, {"items": [CAD], "current_version": 1})
+        if path == "/conversations/c-chamber":
+            return self.ok(route, {"id": "c-chamber", "user_id": USER["id"], "title": "ЖРД в сборе", "current_version": 1, "message_count": 0,
+                                   "created_at": CAD["created_at"], "updated_at": CAD["created_at"], "messages": [], "current_cad": CAD})
         if path == "/listings/draft":
             return self.ok(route, DRAFT)
         if path == "/params/glossary":
@@ -108,5 +118,20 @@ with sync_playwright() as p:
     assert "thrust_N" not in text and "Pc_MPa" not in text and "керосин" not in text, text
     assert not errors, errors
     page.context.close()
+
+    # Карточка CAD в чате без /capabilities: подписи глоссария, а не thrust_N
+    mock = Mock()
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    ctx.add_init_script("localStorage.setItem('zapusk.lang','ru');localStorage.setItem('zapusk.authToken','site-token');")
+    page = ctx.new_page()
+    mock.install(page)
+    page.goto(BASE + "/")
+    dl = page.locator("section[aria-label*='CAD v1'] dl").first
+    expect(dl).to_contain_text("Тяга", timeout=20000)
+    text = dl.inner_text()
+    print("chat card:", text.replace("\n", " | "))
+    assert "thrust_N" not in text and "Pc_MPa" not in text and "Давление в камере" in text and "Н" in text, text
+    page.screenshot(path=str(OUT / "t151-13_chat-card-ru.png"))
+    ctx.close()
     browser.close()
 print("OK site_modelplace_spec_labels")
