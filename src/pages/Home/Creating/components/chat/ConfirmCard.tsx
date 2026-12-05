@@ -43,6 +43,8 @@ function originNote(field: ConfirmCardField) {
 
 type RowProps = {
   field: ConfirmCardField;
+  /** Подсказка к значению (T151: исходный текст файла value_raw) */
+  valueTitle?: string;
   product?: string | null;
   /** Своя подпись под значением вместо «вы написали…» (T146: место в файле и уверенность) */
   note?: ReactNode;
@@ -51,7 +53,7 @@ type RowProps = {
 };
 
 /** Строка карточки «Как я понял»; переиспользуется карточкой файла (T146) */
-export function ConfirmRow({ field, product, note: noteOverride, children }: RowProps) {
+export function ConfirmRow({ field, product, note: noteOverride, valueTitle, children }: RowProps) {
   // Значение в СИ показываем, когда оно отличается от внутренней единицы черновика (Pc: МПа → Па)
   const si = field.si_value != null && field.si_unit && field.si_unit !== field.unit
     ? `${number(field.si_value)} ${field.si_unit}` : null;
@@ -66,7 +68,7 @@ export function ConfirmRow({ field, product, note: noteOverride, children }: Row
             ? <ParamLabel label={field.label} glossaryKey={field.glossary_key} product={product} unit={field.unit} warn={false} />
             : field.label}
         </span>
-        <span className={`flex items-center gap-1.5 text-right text-sm font-medium ${valueTone[field.level]}`}>
+        <span title={valueTitle} className={`flex items-center gap-1.5 text-right text-sm font-medium ${valueTone[field.level]}`}>
           {Icon && <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />}
           {unset ? <span className="font-normal text-muted">{t("не задано")}</span> : field.display}
         </span>

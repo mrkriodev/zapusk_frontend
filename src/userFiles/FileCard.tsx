@@ -3,7 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { AlertTriangle, ArrowRight, Box, FlaskConical } from "lucide-react";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import { ConfirmRow } from "../pages/Home/Creating/components/chat/ConfirmCard";
-import { useGetConversationsQuery, useCreateConversationMutation } from "../api/repository/ConversationsApi";
+import { useGetConversationsQuery, useCreateConversationMutation, useDeleteConversationMutation } from "../api/repository/ConversationsApi";
+import { propellantLabel } from "../pages/Home/Creating/components/chat/clarifyOptionsData";
 import {
   useConfirmUserFileValuesMutation, useGetUserFileDocumentQuery, useGetUserFileValuesQuery, useSendFileToLabMutation,
 } from "../api/repository/UserFilesApi";
@@ -12,7 +13,7 @@ import { t } from "../i18n/i18n";
 import type { ConfirmCardField } from "../types/apiTypes/DialogTypes";
 import type { DocRef, EngineeringDocument, UserFile } from "../types/apiTypes/UserFilesTypes";
 import { refText } from "./refText";
-import { CONFIDENCE_CONFIRM, errorText, formatNumber, percent } from "./texts";
+import { CONFIDENCE_CONFIRM, errorText, formatNumber, percent, toLabErrorText } from "./texts";
 
 /** Значение документа в виде строки карточки */
 type Item = {
@@ -21,6 +22,9 @@ type Item = {
   label: string;
   raw: string | null;
   display: string;
+  /** Код перечисления (Kerosene, LOX) и исходный текст файла — для подсказки */
+  code?: string | null;
+  valueRaw?: string | null;
   unit: string | null;
   si: number | null;
   ref: DocRef;
@@ -43,13 +47,19 @@ const GEOM_LABEL: Record<string, string> = {
   overhang_area_mm2: "Площадь нависаний",
 };
 
+/** Перечисления Лаборатории с подписью из её словаря (T151): fuel/oxidizer — Kerosene → «керосин» */
+const ENUM_KEYS = new Set(["fuel", "oxidizer"]);
+const enumDisplay = (key: string | null, value: number | string | boolean) =>
+  key && ENUM_KEYS.has(key) && typeof value === "string" ? propellantLabel(value) : null;
+
 /** Все значения документа с value_id: params, dimensions, основная надпись, geometry.values */
 function collect(doc: EngineeringDocument, label: (key: string | null, raw: string) => string): Item[] {
   const items: Item[] = [];
   const need = (v: { needs_confirm?: boolean; confidence: number }) => v.needs_confirm ?? v.confidence < CONFIDENCE_CONFIRM;
   doc.params.forEach((p, i) => items.push({
     id: p.value_id ?? `params/${i}`, key: p.key, label: label(p.key, p.label_raw), raw: p.label_raw,
-    display: fmt(p.value, p.unit), unit: p.unit, si: p.si_value ?? null, ref: p.ref, confidence: p.confidence, needsConfirm: need(p),
+    display: enumDisplay(p.key, p.value) ?? fmt(p.value, p.unit), unit: p.unit,
+    code: enumDisplay(p.key, p.value) != null ? String(p.value) : null, valueRaw: p.value_raw ?? null, si: p.si_value ?? null, ref: p.ref, confidence: p.confidence, needsConfirm: need(p),
   }));
   doc.dimensions.forEach((d, i) => {
     const tol = d.fit ? ` ${d.fit}` : d.tol_plus != null || d.tol_minus != null
@@ -119,6 +129,7 @@ export default function FileCard({ file, canEdit }: Props) {
   const [confirmValues, confirmState] = useConfirmUserFileValuesMutation();
   const [toLab, toLabState] = useSendFileToLabMutation();
   const [createConversation, createState] = useCreateConversationMutation();
+  const [deleteConversation] = useDeleteConversationMutation();
   const glossary = useParamGlossary();
   // Выбор пользователя поверх исходного: подтверждённые на сервере и уверенно прочитанные отмечены, низкая уверенность — нет
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
@@ -152,12 +163,18 @@ export default function FileCard({ file, canEdit }: Props) {
         ...items.filter((item) => !picked[item.id] && done.has(item.id)).map((item) => ({ value_id: item.id, remove: true })),
       ];
       if (values.length) await confirmValues({ id: file.id, values }).unwrap();
-      const conversationId = target === "new" ? (await createConversation({ title: file.name }).unwrap()).id : target;
-      const result = await toLab({ id: file.id, conversation_id: conversationId }).unwrap();
-      navigate("/", { state: { chatId: result.conversation_id } });
+      // to-lab требует существующий диалог: новый создаём перед переносом и удаляем, если перенос не удался (T151, zapusk #100)
+      const created = target === "new" ? (await createConversation({ title: file.name }).unwrap()).id : null;
+      try {
+        const result = await toLab({ id: file.id, conversation_id: created ?? target }).unwrap();
+        navigate("/", { state: { chatId: result.conversation_id } });
+      } catch (e) {
+        if (created) await deleteConversation(created).unwrap().catch(() => undefined);
+        throw e;
+      }
     } catch (e) {
-      const detail = (e as FetchBaseQueryError & { data?: { detail?: { code?: string; message?: string } } })?.data?.detail;
-      setError(errorText(detail?.code ?? "network", detail?.message));
+      const detail = (e as FetchBaseQueryError & { data?: { detail?: { code?: string; message?: string; skipped?: { reason?: string }[] } } })?.data?.detail;
+      setError(toLabErrorText(detail));
     }
   };
 
@@ -200,13 +217,15 @@ export default function FileCard({ file, canEdit }: Props) {
             const note = (
               <span data-ref>
                 {item.raw && item.raw !== item.label ? `«${item.raw}» · ` : ""}
+                {item.valueRaw && item.valueRaw !== item.display ? `${t("в файле: «{text}»", { text: item.valueRaw })} · ` : ""}
                 {where ? `${where} · ` : ""}
                 <span data-confidence={item.confidence}>{t("уверенность {p}", { p: percent(item.confidence) })}</span>
                 {!item.key && item.id.startsWith("params/") ? ` · ${t("нет поля Лаборатории")}` : ""}
               </span>
             );
             return (
-              <ConfirmRow key={item.id} field={field} note={note}>
+              <ConfirmRow key={item.id} field={field} note={note}
+                valueTitle={[item.valueRaw && t("В файле: «{text}»", { text: item.valueRaw }), item.code && t("Код Лаборатории: {code}", { code: item.code })].filter(Boolean).join("\n") || undefined}>
                 {canEdit && (
                   <label className="mt-1 flex cursor-pointer items-center gap-2 text-xs text-ink-2">
                     <input type="checkbox" data-confirm={item.id} checked={Boolean(picked[item.id])} disabled={busy}
