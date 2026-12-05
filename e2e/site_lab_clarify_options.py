@@ -281,10 +281,15 @@ def run_lang(p, lang, theme="light"):
     page.on("pageerror", lambda e: errors.append(str(e)))
     mock.install(page)
     page.goto(BASE + "/")
-    names = {"en": ("fuel", "Options: fuel", "kerosene", "Other value", "Choose a value: material"),
+    # Подписи чипов — из /params/glossary?lang= (e2e/fixtures/param_glossary.*.json), а не из словаря
+    names = {"en": ("Fuel", "Options: Fuel", "kerosene", "Other value", "Choose a value: Material"),
              "zh": ("燃料", "选项：燃料", "煤油", "其他值", "选择数值：材料")}[lang]
     expect(chip(page, "fuel")).to_contain_text(names[0], timeout=15000)
     expect(chip_button(page, "material")).to_have_attribute("aria-label", names[4])
+    # Все чипы «Нужно уточнить» на языке сайта, в том числе поля без записи в словаре (подпись из глоссария)
+    chips_text = page.get_by_test_id("clarify-block").locator("[data-clarify-chip]").all_inner_texts()
+    assert chips_text and not any(re.search("[А-Яа-яЁё]", c) for c in chips_text), chips_text
+    print(lang, "chips:", chips_text)
     chip_button(page, "fuel").click(position={"x": 12, "y": 12})  # центр короткого чипа — «i» глоссария
     expect(page.get_by_test_id("clarify-options")).to_contain_text(names[1])
     expect(listbox(page).get_by_role("option").nth(1)).to_contain_text(names[2])

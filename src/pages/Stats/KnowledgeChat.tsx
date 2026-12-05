@@ -5,7 +5,7 @@ import { ArrowUp, BookOpen, ChevronDown, CornerDownLeft, FileSearch, Lightbulb, 
 import { RAG_BACKEND_TIMEOUT_S, RAG_SLOW_NOTICE_S, RAG_TIMEOUT_MS, useAskRagMutation } from '../../api/repository/RagApi';
 import type { RagDomain, RagKnowledgeStatus, RagSource } from '../../types/apiTypes/RagTypes';
 import { createUUID } from '../../utils/uuid';
-import { t } from '../../i18n/i18n';
+import { getLang, t } from '../../i18n/i18n';
 import SelectBox from '../../components/SelectBox';
 import SourceBadge from '../../userFiles/SourceBadge';
 import MathText, { MathScope } from '../../math/MathText';
@@ -54,10 +54,25 @@ function loadHistory(): ChatMessage[] {
 }
 
 function errorText(error: unknown): string {
-  const status = (error as { status?: unknown } | undefined)?.status;
+  const raw = error as { status?: unknown; originalStatus?: unknown } | undefined;
+  // Ответ nginx (502/504 HTML) RTK отдаёт как PARSING_ERROR с originalStatus
+  const status = raw?.status === 'PARSING_ERROR' && typeof raw.originalStatus === 'number' ? raw.originalStatus : raw?.status;
   if (status === 'TIMEOUT_ERROR') return t('Ответ не получен за {sec} секунд. Попробуйте ещё раз или уточните вопрос.', { sec: RAG_TIMEOUT_MS / 1000 });
   if (status === 'FETCH_ERROR') return t('Нет связи с сервером. Проверьте подключение и попробуйте ещё раз.');
-  if (typeof status === 'number') return t('Сервер вернул ошибку {status}. Попробуйте ещё раз.', { status });
+  if (typeof status === 'number') {
+    // T151-15: текст по коду ответа (llm_gate) и статусу, а не русский detail с бэкенда
+    const detail = (error as { data?: { detail?: unknown } } | undefined)?.data?.detail;
+    const code = detail && typeof detail === 'object' ? (detail as { code?: unknown }).code : undefined;
+    const retry = detail && typeof detail === 'object' ? Number((detail as { retry_after_s?: unknown }).retry_after_s) : NaN;
+    const sp = getLang() === 'zh' ? '' : ' ';
+    const later = Number.isFinite(retry) && retry > 0 ? t('Повторите через {sec} с.', { sec: Math.round(retry) }) : t('Попробуйте ещё раз позже.');
+    if (code === 'llm_busy') return `${t('Модель сейчас занята другим запросом.')}${sp}${later}`;
+    if (code === 'rag_user_busy') return t('Дождитесь ответа на предыдущий вопрос, затем задайте следующий.');
+    if (code === 'rag_queue_full' || status === 429) return `${t('Очередь запросов к ядру знаний заполнена.')}${sp}${later}`;
+    if (status === 502 || status === 504) return t('Сервер не успел подготовить ответ. Попробуйте ещё раз или уточните вопрос.');
+    if (status === 503) return `${t('Ядро знаний временно недоступно.')}${sp}${later}`;
+    return t('Сервер вернул ошибку {status}. Попробуйте ещё раз.', { status });
+  }
   return t('Не удалось получить ответ. Попробуйте ещё раз.');
 }
 

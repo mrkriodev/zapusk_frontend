@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { Loader2 } from "lucide-react";
 import SelectBox from "../../../components/SelectBox";
 import { useGetCadVersionsQuery } from "../../../api/repository/CadApi";
-import { useGetCapabilitiesQuery } from "../../../api/repository/FemApi";
+import { useLocalizedCapabilities } from "../../../glossary/capabilityLabels";
 import type { CadState } from "../../../types/apiTypes/CadTypes";
 import { getLocale, t } from "../../../i18n/i18n";
 import { parseStl } from "../../stlScene";
@@ -38,7 +38,7 @@ type Loaded = { version: number; stats: MeshStats } | null;
 /** Сравнение двух версий CAD (T125): наложение или рядом, разница габаритов, объёма и параметров. */
 export default function ComparePanel({ viewer, model }: StudioToolProps) {
   const { data, isLoading, isError, refetch } = useGetCadVersionsQuery(model.conversationId);
-  const { data: caps } = useGetCapabilitiesQuery();
+  const { data: caps } = useLocalizedCapabilities();
   const versions = useMemo(() => [...(data?.items ?? [])].sort((a, b) => b.version - a.version), [data]);
   const current = versions.find((v) => v.version === model.version);
   const others = versions.filter((v) => v.version !== model.version);

@@ -20,7 +20,6 @@ function metaFor(pathname: string): Meta {
   if (path === "/legal") return { title: "Документы", description: "Юридические документы платформы: соглашение, лицензионные условия, политики и согласие." };
   const legal = LEGAL_DOCS.find((d) => path === `/legal/${d.slug}`);
   if (legal) return { title: legal.title, description: legal.description };
-  if (path === "/studio") return { title: "Студия", description: HOME_DESCRIPTION, noindex: true };
   if (isAccountPath(path)) return { title: "Личный кабинет", description: HOME_DESCRIPTION, noindex: true };
   return { title: "Страница не найдена", description: HOME_DESCRIPTION, noindex: true };
 }

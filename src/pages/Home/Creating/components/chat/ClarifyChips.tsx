@@ -26,7 +26,8 @@ export default function ClarifyChips({ clarify }: { clarify: ClarifyParams }) {
             <ul className="mt-2 flex flex-wrap gap-1.5">
                 {clarify.items.map((entry) => {
                     const value = picked[entry.key];
-                    const label = <ParamLabel label={t(entry.label)} suffix={entry.unit ? `, ${t(entry.unit)}` : ""} glossaryKey={entry.key} product={clarify.product} unit={entry.unit} nameTap={false} />;
+                    const name = entry.title ?? t(entry.label);
+                    const label = <ParamLabel label={name} suffix={entry.unit ? `, ${entry.unitTitle ?? t(entry.unit)}` : ""} glossaryKey={entry.key} product={clarify.product} unit={entry.unit} nameTap={false} />;
                     const expanded = open === entry.key;
                     return (
                         <li key={entry.key} data-clarify-chip={entry.key} className={`relative rounded-full text-[13px] ring-1 transition-colors ${value ? "bg-accent/10 text-ink ring-accent/50" : expanded ? "bg-card text-ink ring-accent" : "bg-card text-ink ring-line hover:ring-line-strong"}`}>
@@ -37,7 +38,7 @@ export default function ClarifyChips({ clarify }: { clarify: ClarifyParams }) {
                                 disabled={Boolean(value)}
                                 aria-haspopup="listbox"
                                 aria-expanded={expanded}
-                                aria-label={value ? t("{name}: выбрано «{value}»", { name: t(entry.label), value }) : t("Выбрать значение: {name}", { name: t(entry.label) })}
+                                aria-label={value ? t("{name}: выбрано «{value}»", { name, value }) : t("Выбрать значение: {name}", { name })}
                                                                 onClick={() => setOpen(expanded ? null : entry.key)}
                                 className="absolute inset-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-default"
                             />
