@@ -37,7 +37,8 @@ export function InputSendLine({
   const chip = "flex shrink-0 items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-sm transition-colors disabled:cursor-not-allowed";
   return (
     <div className="w-full shrink-0 space-y-2.5">
-      <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 py-1">
+      {/* T151 P3: на 390 px ряд не помещался и прокручивался — «Уточнить» обрезался слева; теперь переносится */}
+      <div data-testid="chat-actions" className="flex flex-wrap gap-1.5 py-1">
         <button
           type="button"
           onClick={onAssistantSubmit}

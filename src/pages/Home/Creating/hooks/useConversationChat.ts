@@ -19,7 +19,8 @@ interface Turn {
   visit: symbol;
   createdAt: string;
 }
-interface FailedTurn { turn: Turn; message: string; retryable: boolean; gate?: Gate | null }
+/** running — ход мог остаться в работе (504, таймаут); before — история до отправки */
+interface FailedTurn { turn: Turn; message: string; retryable: boolean; gate?: Gate | null; running?: { before?: Message[] } }
 interface Prompt {
   conversationId: string;
   draft: DialogDraft;
@@ -121,6 +122,7 @@ export function useConversationChat(conversationId: string | null, onCadJob: (id
       ? turn.confirmation ? { ...current, requestId: turn.request.request_id } : null
       : current);
     setNotices((values) => ({ ...values, [turn.conversationId]: '' }));
+    const before = dispatch((_, getState) => conversationApi.endpoints.getConservationById.select(turn.conversationId)(getState())).data?.messages;
     try {
       const response = await sendChat({ conversationId: turn.conversationId, request: turn.request, retryOnce }).unwrap();
       const currentVisit = visit.current.conversationId === turn.conversationId && visit.current.token === turn.visit;
@@ -161,8 +163,10 @@ export function useConversationChat(conversationId: string | null, onCadJob: (id
       } else {
         // Ограничение пробного режима или тарифа (T132, 402/403/429 — не повторяются): в ленте текст с кнопкой регистрации или тарифа
         const gate = gateFromError(error);
-        const retryable = error && typeof error === 'object' && 'status' in error && canRetryChat(error as FetchBaseQueryError);
-        setFailures((items) => [...items.filter((item) => item.turn.request.request_id !== turn.request.request_id), { turn, message: errorMessage(error), retryable: Boolean(retryable), gate }]);
+        const fetchError = error && typeof error === 'object' && 'status' in error ? error as FetchBaseQueryError : null;
+        const retryable = fetchError && canRetryChat(fetchError);
+        setFailures((items) => [...items.filter((item) => item.turn.request.request_id !== turn.request.request_id), { turn, message: errorMessage(error), retryable: Boolean(retryable), gate,
+          running: fetchError && isChatStillRunning(fetchError) ? { before } : undefined }]);
         if (gate && turn.confirmation) setPrompt(null);
         else if (turn.confirmation && currentVisit && !confirmationSnapshots.current[turn.request.request_id]?.confirm_card) {
           setPrompt((current) => current ?? {
@@ -177,6 +181,12 @@ export function useConversationChat(conversationId: string | null, onCadJob: (id
       setPending(null);
     }
   };
+
+  // Повтор после 504/таймаута — только когда ход сохранён, иначе второй вызов LLM; хода ещё нет в истории —
+  // ничего не отправляем, в ленте остаётся «Ответ ещё готовится…» (ленивый чанк chatTurnSaved)
+  const resend = (failed: FailedTurn) => void import('./chatTurnSaved').then(({ resendRunning }) => resendRunning(failed,
+    () => getConversation(failed.turn.conversationId, false).unwrap(), () => void perform({ ...failed.turn, visit: visit.current.token }, false)));
+
 
   const confirmationSnapshots = useRef<Record<string, DialogDraft>>({});
   const submit = (text: string, productId?: string) => {
@@ -197,7 +207,7 @@ export function useConversationChat(conversationId: string | null, onCadJob: (id
     if (!current || (card ? card.blocking : !current.draft.ready_to_generate) || lock.current) return;
     const previous = failures.find((item) => item.turn.request.request_id === current.requestId);
     if (previous) {
-      if (previous.retryable) void perform(previous.turn, false);
+      if (previous.retryable) resend(previous);
       return;
     }
     const request = Object.freeze({ request_id: createUUID(), text: 'Сгенерируй модель', expected_draft_revision: card?.revision ?? current.draft.revision });
@@ -208,8 +218,7 @@ export function useConversationChat(conversationId: string | null, onCadJob: (id
   const retry = (id: string) => {
     const failed = failures.find((item) => item.turn.request.request_id === id);
     if (failed?.retryable && !lock.current) {
-      // An explicit retry is a new user action, but replays the exact same server turn.
-      void perform({ ...failed.turn, visit: visit.current.token }, false);
+      resend(failed);
     }
   };
   const visiblePrompt = prompt?.conversationId === conversationId ? prompt : null;

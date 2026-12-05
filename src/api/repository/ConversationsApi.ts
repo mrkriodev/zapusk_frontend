@@ -39,14 +39,11 @@ export const canRetryChat = (error: FetchBaseQueryError) =>
  * Не повторяем: 502 из API (InvalidDecision — модель уже ответила, ход не сохранён), 503 DialogueUnavailable,
  * 504 и свой таймаут (ход может ещё считаться), FETCH_ERROR (неизвестно, дошёл ли запрос).
  */
-export const canAutoRetryChat = (error: FetchBaseQueryError) => {
-    if (error.status === "PARSING_ERROR") return error.originalStatus === 502 || error.originalStatus === 503;
-    if (error.status !== 503) return false;
-    const detail = (error.data as { detail?: { code?: unknown } } | undefined)?.detail;
-    return typeof detail === "object" && detail !== null && detail.code === "llm_busy";
-};
+export const canAutoRetryChat = (error: FetchBaseQueryError) => error.status === "PARSING_ERROR"
+    ? error.originalStatus === 502 || error.originalStatus === 503
+    : error.status === 503 && (error.data as { detail?: { code?: unknown } } | undefined)?.detail?.code === "llm_busy";
 
-/** 504 или свой таймаут: ответ мог остаться в работе на сервере */
+/** 504 или свой таймаут: ответ мог остаться в работе на сервере. Повтор до сохранения хода — второй вызов LLM */
 export const isChatStillRunning = (error: FetchBaseQueryError) =>
     error.status === 504 || error.status === "TIMEOUT_ERROR"
     || (error.status === "PARSING_ERROR" && error.originalStatus === 504);
@@ -120,7 +117,9 @@ export const conversationApi = baseApi.injectEndpoints({
                 let result = await fetchWithBQ(args);
                 for (const delay of retryOnce ? CHAT_RETRY_DELAYS_MS : []) {
                     if (!result.error || !canAutoRetryChat(result.error)) break;
-                    await new Promise((resolve) => setTimeout(resolve, delay));
+                    // llm_busy: пауза не короче retry_after_s сервера (LLM_RETRY_AFTER_S, 30 с)
+                    const after = (result.error.data as { detail?: { retry_after_s?: number } } | undefined)?.detail?.retry_after_s;
+                    await new Promise((resolve) => setTimeout(resolve, Math.max(delay, (after ?? 0) * 1000)));
                     result = await fetchWithBQ(args);
                 }
                 if (result.error) return { error: result.error };
