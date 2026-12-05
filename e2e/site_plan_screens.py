@@ -174,153 +174,158 @@ def open_plan(page, base):
     expect(page.get_by_test_id("plan-compare")).to_be_visible()
 
 
-with sync_playwright() as p:
-    browser = p.chromium.launch(args=ARGS)
+def main():
+    with sync_playwright() as p:
+        browser = p.chromium.launch(args=ARGS)
 
-    # 1. Флаг выключен, светлая тема 1440: FREE текущий, лимиты и расход, «Оплата скоро», /billing не вызывается
-    mock = PlanMock()
-    page, errors = new_page(browser, mock, BASE)
-    open_plan(page, BASE)
-    expect(page.get_by_test_id("plan-current")).to_contain_text("Ваш тариф: FREE")
-    expect(page.get_by_test_id("plan-current")).to_contain_text("Лимиты за календарный месяц")
-    expect(page.get_by_test_id("plan-meter-generations")).to_contain_text("1")
-    expect(page.get_by_test_id("plan-meter-generations")).to_contain_text("из 1")
-    expect(page.get_by_test_id("plan-meter-generations")).to_contain_text("использовано 100%")
-    expect(page.get_by_test_id("plan-card-free")).to_contain_text("1 генерация модели за период")
-    expect(page.get_by_test_id("plan-card-free")).to_contain_text("Только просмотр в Студии, без скачивания")
-    expect(page.get_by_test_id("plan-card-pro")).to_contain_text("300 генераций моделей за период")
-    expect(page.get_by_test_id("plan-card-pro")).to_contain_text("Скачивание моделей")
-    expect(page.get_by_test_id("plan-card-free")).to_contain_text("Лимиты на календарный месяц")
-    expect(page.get_by_test_id("plan-card-free")).not_to_contain_text("30 дней")
-    expect(page.get_by_test_id("plan-card-pro")).to_contain_text("за 30 дней с даты оплаты")
-    # enforce=false (T132 выключен): расход информативный, без плашек и красного цвета
-    expect(page.get_by_test_id("plan-not-enforced")).to_contain_text("Ограничения пока не действуют")
-    expect(page.get_by_test_id("plan-limit-stop")).to_have_count(0)
-    expect(page.get_by_test_id("plan-limit-warn")).to_have_count(0)
-    expect(page.get_by_test_id("plan-meter-generations")).to_have_attribute("data-state", "ok")
-    expect(page.get_by_test_id("plan-meter-tokens")).to_contain_text("из 200")
-    expect(page.get_by_test_id("plan-card-free")).to_have_attribute("aria-current", "true")
-    expect(page.get_by_test_id("plan-card-free")).to_contain_text("Бесплатно")
-    expect(page.get_by_test_id("plan-card-pro")).to_contain_text("1990 ₽".replace("1990", "1\u00a0990"))
-    expect(page.get_by_test_id("plan-pay-soon")).to_contain_text("Оплата скоро")
-    expect(page.get_by_test_id("plan-pay-soon").get_by_role("button")).to_be_disabled()
-    assert page.locator("[data-testid=plan-daily] li").count() == 14
-    assert not [c for c in mock.calls if c[1].startswith("/billing")], mock.calls
-    shot(page, "t133_01_light_1440", full=False)
-    shot(page, "t133_01b_light_1440_full")
-    assert not errors, errors
-
-    # 2. Тёмная тема 1440
-    page, errors = new_page(browser, PlanMock(), BASE, dark=True)
-    open_plan(page, BASE)
-    assert page.evaluate("document.documentElement.classList.contains('dark') || document.documentElement.dataset.theme === 'dark'"), "тёмная тема не включилась"
-    shot(page, "t133_02_dark_1440", full=False)
-    assert not errors, errors
-
-    # 3. Мобильная ширина 390, светлая и тёмная
-    for dark, name in ((False, "t133_03_mobile_390"), (True, "t133_04_mobile_390_dark")):
-        page, errors = new_page(browser, PlanMock(), BASE, width=390, height=844, dark=dark)
+        # 1. Флаг выключен, светлая тема 1440: FREE текущий, лимиты и расход, «Оплата скоро», /billing не вызывается
+        mock = PlanMock()
+        page, errors = new_page(browser, mock, BASE)
         open_plan(page, BASE)
-        shot(page, name, full=False)
-        shot(page, name + "_full")
-        assert not errors, errors
-
-    # 4. Сервер включил биллинг, а сборка без флага — всё равно «Оплата скоро»
-    page, errors = new_page(browser, PlanMock(billing=True), BASE)
-    open_plan(page, BASE)
-    expect(page.get_by_test_id("plan-pay-soon")).to_be_visible()
-    expect(page.get_by_test_id("plan-pay")).to_have_count(0)
-    assert not errors, errors
-
-    # 5. Сборка с VITE_BILLING_ENABLED=1, но сервер выключен — «Оплата скоро»
-    page, errors = new_page(browser, PlanMock(billing=False), BASE_ON)
-    open_plan(page, BASE_ON)
-    expect(page.get_by_test_id("plan-pay-soon")).to_be_visible()
-    assert not errors, errors
-
-    # 6. Флаг и сервер включены: оплатить → тестовый режим → завершить → тариф PRO
-    mock = PlanMock(billing=True)
-    page, errors = new_page(browser, mock, BASE_ON)
-    open_plan(page, BASE_ON)
-    pay = page.get_by_test_id("plan-pay")
-    expect(pay.get_by_role("button")).to_contain_text("Оплатить 1\u00a0990 ₽")
-    shot(page, "t133_05_billing_on", full=False)
-    pay.get_by_role("button").click()
-    expect(pay).to_contain_text("Тестовый режим: деньги не списываются.")
-    shot(page, "t133_06_billing_mock_pending", full=False)
-    pay.get_by_role("button", name="Завершить тестовую оплату").click()
-    expect(page.get_by_test_id("plan-current")).to_contain_text("Ваш тариф: PRO", timeout=15000)
-    expect(page.get_by_test_id("plan-current")).to_contain_text("Оплаченный период")
-    expect(page.get_by_test_id("plan-card-pro")).to_have_attribute("aria-current", "true")
-    expect(page.get_by_test_id("plan-meter-generations")).to_contain_text("из 300")
-    assert ("POST", "/billing/payments") in mock.calls and ("POST", "/billing/mock/payments/pay-1/complete") in mock.calls, mock.calls
-    shot(page, "t133_07_billing_paid", full=False)
-    assert not errors, errors
-
-    # 7. Гость при включённом флаге: «Войдите, чтобы оплатить» открывает вход
-    page, errors = new_page(browser, PlanMock(billing=True), BASE_ON, authenticated=False)
-    open_plan(page, BASE_ON)
-    page.get_by_test_id("plan-pay-login").click()
-    expect(page.get_by_role("dialog")).to_be_visible()
-    assert not errors, errors
-
-    # 7b. Лимиты действуют (enforce): FREE 1/1 — «Лимит исчерпан»; PRO 83 % — предупреждение; PRO 100 % — «Лимит исчерпан»
-    page, errors = new_page(browser, PlanMock(enforce=True), BASE)
-    open_plan(page, BASE)
-    expect(page.get_by_test_id("plan-limit-stop")).to_contain_text("Лимит исчерпан")
-    expect(page.get_by_test_id("plan-limit-stop")).to_contain_text("генераций моделей")
-    expect(page.get_by_test_id("plan-meter-generations")).to_have_attribute("data-state", "stop")
-    expect(page.get_by_test_id("plan-not-enforced")).to_have_count(0)
-    shot(page, "t133_11_enforce_free_stop", full=False)
-    assert not errors, errors
-    for dark, width, name in ((False, 1440, "t133_12_enforce_pro_warn"), (True, 390, "t133_13_enforce_pro_warn_390_dark")):
-        page, errors = new_page(browser, PlanMock(enforce=True, paid=True, gens=250), BASE, width=width, height=900 if width > 400 else 844, dark=dark)
-        open_plan(page, BASE)
-        expect(page.get_by_test_id("plan-limit-warn")).to_contain_text("Лимит скоро закончится")
-        expect(page.get_by_test_id("plan-limit-warn")).to_contain_text("83,3%")
-        expect(page.get_by_test_id("plan-meter-generations")).to_have_attribute("data-state", "warn")
+        expect(page.get_by_test_id("plan-current")).to_contain_text("Ваш тариф: FREE")
+        expect(page.get_by_test_id("plan-current")).to_contain_text("Лимиты за календарный месяц")
+        expect(page.get_by_test_id("plan-meter-generations")).to_contain_text("1")
+        expect(page.get_by_test_id("plan-meter-generations")).to_contain_text("из 1")
+        expect(page.get_by_test_id("plan-meter-generations")).to_contain_text("использовано 100%")
+        # Тарифы 05.12: FREE и PRO — значения сервера (лимиты из мока), Старт и Бюро — из src/pricing/catalog.ts (подробно — site_pricing_plans.py)
+        expect(page.get_by_test_id("plan-card-free")).to_contain_text("Затем 1 генерация в месяц")
+        expect(page.get_by_test_id("plan-card-free")).to_contain_text("Скачивание STL/STEP — 99 ₽ за версию, повторно бесплатно")
+        expect(page.get_by_test_id("plan-card-pro")).to_contain_text("300 генераций за 30 дней")
+        expect(page.get_by_test_id("plan-card-pro")).to_contain_text("Скачивание STL/STEP включено")
+        expect(page.get_by_test_id("plan-card-free")).not_to_contain_text("30 дней")
+        expect(page.get_by_test_id("plan-card-pro")).to_contain_text("за 30 дней")
+        # enforce=false (T132 выключен): расход информативный, без плашек и красного цвета
+        expect(page.get_by_test_id("plan-not-enforced")).to_contain_text("Ограничения пока не действуют")
         expect(page.get_by_test_id("plan-limit-stop")).to_have_count(0)
-        shot(page, name, full=False)
+        expect(page.get_by_test_id("plan-limit-warn")).to_have_count(0)
+        expect(page.get_by_test_id("plan-meter-generations")).to_have_attribute("data-state", "ok")
+        expect(page.get_by_test_id("plan-meter-tokens")).to_contain_text("из 200")
+        expect(page.get_by_test_id("plan-card-free")).to_have_attribute("aria-current", "true")
+        expect(page.get_by_test_id("plan-card-free")).to_contain_text("Бесплатно")
+        expect(page.get_by_test_id("plan-card-pro")).to_contain_text("1990 ₽".replace("1990", "1\u00a0990"))
+        expect(page.get_by_test_id("plan-card-pro").get_by_test_id("plan-pay-soon")).to_contain_text("Оплата скоро")
+        expect(page.get_by_test_id("plan-card-pro").get_by_test_id("plan-pay-soon").get_by_role("button")).to_be_disabled()
+        assert page.locator("[data-testid=plan-daily] li").count() == 14
+        assert not [c for c in mock.calls if c[1].startswith("/billing")], mock.calls
+        shot(page, "t133_01_light_1440", full=False)
+        shot(page, "t133_01b_light_1440_full")
         assert not errors, errors
-    page, errors = new_page(browser, PlanMock(enforce=True, paid=True, gens=300), BASE)
-    open_plan(page, BASE)
-    expect(page.get_by_test_id("plan-limit-stop")).to_contain_text("Лимит исчерпан")
-    expect(page.get_by_test_id("plan-limit-warn")).to_have_count(0)
-    shot(page, "t133_14_enforce_pro_stop", full=False)
-    assert not errors, errors
-    # PRO 83 % без enforce — без плашки
-    page, errors = new_page(browser, PlanMock(paid=True, gens=250), BASE)
-    open_plan(page, BASE)
-    expect(page.get_by_test_id("plan-limit-warn")).to_have_count(0)
-    expect(page.get_by_test_id("plan-not-enforced")).to_be_visible()
-    assert not errors, errors
 
-    # 8. Ошибка сервера: сообщение и «Повторить»
-    page, errors = new_page(browser, PlanMock(fail=True), BASE)
-    page.goto(BASE + "/account/plan")
-    expect(page.get_by_test_id("plan-error")).to_be_visible(timeout=15000)
-    shot(page, "t133_08_error", full=False)
-    assert not errors, errors
-
-    # 9. Перевод: английский и китайский (390, тёмная для zh)
-    for lang, title, soon, dark, free_gen, view in (
-            ("en", "Your plan: FREE", "Payment coming soon", False, "1 model generation per period", "View only in the Studio, no downloads"),
-            ("zh", "您的套餐：FREE", "即将开放付款", True, "每周期 1 次模型生成", "仅可在工作室中查看，不可下载")):
-        page, errors = new_page(browser, PlanMock(), BASE, lang=lang, dark=dark)
+        # 2. Тёмная тема 1440
+        page, errors = new_page(browser, PlanMock(), BASE, dark=True)
         open_plan(page, BASE)
-        expect(page.get_by_test_id("plan-current")).to_contain_text(title)
-        expect(page.get_by_test_id("plan-pay-soon")).to_contain_text(soon)
-        expect(page.get_by_test_id("plan-card-free")).to_contain_text(free_gen)
-        expect(page.get_by_test_id("plan-card-free")).to_contain_text(view)
-        page2, errors2 = new_page(browser, PlanMock(enforce=True, paid=True, gens=250), BASE, lang=lang, width=390, height=844, dark=dark)
-        open_plan(page2, BASE)
-        expect(page2.get_by_test_id("plan-limit-warn")).to_be_visible()
-        shot(page2, f"t133_15_{lang}_warn_390")
-        assert not errors2, errors2
-        shot(page, f"t133_09_{lang}_1440", full=False)
-        page.set_viewport_size({"width": 390, "height": 844})
-        shot(page, f"t133_10_{lang}_390")
+        assert page.evaluate("document.documentElement.classList.contains('dark') || document.documentElement.dataset.theme === 'dark'"), "тёмная тема не включилась"
+        shot(page, "t133_02_dark_1440", full=False)
         assert not errors, errors
 
-    browser.close()
-print("ok")
+        # 3. Мобильная ширина 390, светлая и тёмная
+        for dark, name in ((False, "t133_03_mobile_390"), (True, "t133_04_mobile_390_dark")):
+            page, errors = new_page(browser, PlanMock(), BASE, width=390, height=844, dark=dark)
+            open_plan(page, BASE)
+            shot(page, name, full=False)
+            shot(page, name + "_full")
+            assert not errors, errors
+
+        # 4. Сервер включил биллинг, а сборка без флага — всё равно «Оплата скоро»
+        page, errors = new_page(browser, PlanMock(billing=True), BASE)
+        open_plan(page, BASE)
+        expect(page.get_by_test_id("plan-card-pro").get_by_test_id("plan-pay-soon")).to_be_visible()
+        expect(page.get_by_test_id("plan-pay")).to_have_count(0)
+        assert not errors, errors
+
+        # 5. Сборка с VITE_BILLING_ENABLED=1, но сервер выключен — «Оплата скоро»
+        page, errors = new_page(browser, PlanMock(billing=False), BASE_ON)
+        open_plan(page, BASE_ON)
+        expect(page.get_by_test_id("plan-card-pro").get_by_test_id("plan-pay-soon")).to_be_visible()
+        assert not errors, errors
+
+        # 6. Флаг и сервер включены: оплатить → тестовый режим → завершить → тариф PRO
+        mock = PlanMock(billing=True)
+        page, errors = new_page(browser, mock, BASE_ON)
+        open_plan(page, BASE_ON)
+        pay = page.get_by_test_id("plan-pay")
+        expect(pay.get_by_role("button")).to_contain_text("Оплатить 1\u00a0990 ₽")
+        shot(page, "t133_05_billing_on", full=False)
+        pay.get_by_role("button").click()
+        expect(pay).to_contain_text("Тестовый режим: деньги не списываются.")
+        shot(page, "t133_06_billing_mock_pending", full=False)
+        pay.get_by_role("button", name="Завершить тестовую оплату").click()
+        expect(page.get_by_test_id("plan-current")).to_contain_text("Ваш тариф: PRO", timeout=15000)
+        expect(page.get_by_test_id("plan-current")).to_contain_text("Оплаченный период")
+        expect(page.get_by_test_id("plan-card-pro")).to_have_attribute("aria-current", "true")
+        expect(page.get_by_test_id("plan-meter-generations")).to_contain_text("из 300")
+        assert ("POST", "/billing/payments") in mock.calls and ("POST", "/billing/mock/payments/pay-1/complete") in mock.calls, mock.calls
+        shot(page, "t133_07_billing_paid", full=False)
+        assert not errors, errors
+
+        # 7. Гость при включённом флаге: «Войдите, чтобы оплатить» открывает вход
+        page, errors = new_page(browser, PlanMock(billing=True), BASE_ON, authenticated=False)
+        open_plan(page, BASE_ON)
+        page.get_by_test_id("plan-pay-login").click()
+        expect(page.get_by_role("dialog")).to_be_visible()
+        assert not errors, errors
+
+        # 7b. Лимиты действуют (enforce): FREE 1/1 — «Лимит исчерпан»; PRO 83 % — предупреждение; PRO 100 % — «Лимит исчерпан»
+        page, errors = new_page(browser, PlanMock(enforce=True), BASE)
+        open_plan(page, BASE)
+        expect(page.get_by_test_id("plan-limit-stop")).to_contain_text("Лимит исчерпан")
+        expect(page.get_by_test_id("plan-limit-stop")).to_contain_text("генераций моделей")
+        expect(page.get_by_test_id("plan-meter-generations")).to_have_attribute("data-state", "stop")
+        expect(page.get_by_test_id("plan-not-enforced")).to_have_count(0)
+        shot(page, "t133_11_enforce_free_stop", full=False)
+        assert not errors, errors
+        for dark, width, name in ((False, 1440, "t133_12_enforce_pro_warn"), (True, 390, "t133_13_enforce_pro_warn_390_dark")):
+            page, errors = new_page(browser, PlanMock(enforce=True, paid=True, gens=250), BASE, width=width, height=900 if width > 400 else 844, dark=dark)
+            open_plan(page, BASE)
+            expect(page.get_by_test_id("plan-limit-warn")).to_contain_text("Лимит скоро закончится")
+            expect(page.get_by_test_id("plan-limit-warn")).to_contain_text("83,3%")
+            expect(page.get_by_test_id("plan-meter-generations")).to_have_attribute("data-state", "warn")
+            expect(page.get_by_test_id("plan-limit-stop")).to_have_count(0)
+            shot(page, name, full=False)
+            assert not errors, errors
+        page, errors = new_page(browser, PlanMock(enforce=True, paid=True, gens=300), BASE)
+        open_plan(page, BASE)
+        expect(page.get_by_test_id("plan-limit-stop")).to_contain_text("Лимит исчерпан")
+        expect(page.get_by_test_id("plan-limit-warn")).to_have_count(0)
+        shot(page, "t133_14_enforce_pro_stop", full=False)
+        assert not errors, errors
+        # PRO 83 % без enforce — без плашки
+        page, errors = new_page(browser, PlanMock(paid=True, gens=250), BASE)
+        open_plan(page, BASE)
+        expect(page.get_by_test_id("plan-limit-warn")).to_have_count(0)
+        expect(page.get_by_test_id("plan-not-enforced")).to_be_visible()
+        assert not errors, errors
+
+        # 8. Ошибка сервера: сообщение и «Повторить»
+        page, errors = new_page(browser, PlanMock(fail=True), BASE)
+        page.goto(BASE + "/account/plan")
+        expect(page.get_by_test_id("plan-error")).to_be_visible(timeout=15000)
+        shot(page, "t133_08_error", full=False)
+        assert not errors, errors
+
+        # 9. Перевод: английский и китайский (390, тёмная для zh)
+        for lang, title, soon, dark, free_gen, view in (
+                ("en", "Your plan: FREE", "Payment coming soon", False, "Then 1 generation per month", "STL/STEP download: ₽99 per version"),
+                ("zh", "您的套餐：FREE", "即将开放付款", True, "之后每月 1 次生成", "STL/STEP 下载：每个版本")):
+            page, errors = new_page(browser, PlanMock(), BASE, lang=lang, dark=dark)
+            open_plan(page, BASE)
+            expect(page.get_by_test_id("plan-current")).to_contain_text(title)
+            expect(page.get_by_test_id("plan-card-pro").get_by_test_id("plan-pay-soon")).to_contain_text(soon)
+            expect(page.get_by_test_id("plan-card-free")).to_contain_text(free_gen)
+            expect(page.get_by_test_id("plan-card-free")).to_contain_text(view)
+            page2, errors2 = new_page(browser, PlanMock(enforce=True, paid=True, gens=250), BASE, lang=lang, width=390, height=844, dark=dark)
+            open_plan(page2, BASE)
+            expect(page2.get_by_test_id("plan-limit-warn")).to_be_visible()
+            shot(page2, f"t133_15_{lang}_warn_390")
+            assert not errors2, errors2
+            shot(page, f"t133_09_{lang}_1440", full=False)
+            page.set_viewport_size({"width": 390, "height": 844})
+            shot(page, f"t133_10_{lang}_390")
+            assert not errors, errors
+
+        browser.close()
+    print("ok")
+
+
+if __name__ == "__main__":
+    main()
