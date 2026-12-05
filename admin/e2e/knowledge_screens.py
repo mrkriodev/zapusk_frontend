@@ -220,7 +220,8 @@ with sync_playwright() as p:
     fill_form(page, djvu, rights="Собственный материал", probes=False)
     expect(page.get_by_text("Файл сохранится со статусом", exact=False)).to_have_count(0)
     page.get_by_role("button", name="Загрузить в ядро").click()
-    expect(page.get_by_text("Файл сохранён. В DJVU нет текстового слоя (скан)", exact=False)).to_be_visible()
+    expect(page.get_by_text("В DJVU нет текстового слоя (скан)", exact=False).first).to_be_visible()
+    expect(page.get_by_text("в поиске источник пока не участвует", exact=False).first).to_be_visible()
     shot(page, "14_upload_needs_ocr")
 
     # ── задания и качество ───────────────────────────────────────────────────
