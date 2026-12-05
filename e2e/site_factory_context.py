@@ -45,6 +45,14 @@ def run(p, theme, width, publish_locked=False):
     page.goto(BASE + "/")
     version = next(c for c in mock.convs() if c["id"] == CONV)["current_version"]
     href = f"/factory?object={CONV}&version={version}"
+    if width < 1024:
+        # T161: на телефоне кнопок модели в шапке нет (Фабрика — из бокового меню); ссылка с объектом в разметке есть, но скрыта
+        link = page.locator(f'a[href="{href}"]')
+        expect(link).to_have_count(1, timeout=20000)
+        expect(link).to_be_hidden()
+        assert not errors, errors
+        browser.close()
+        return
     button = page.get_by_role("link", name="Изготовить деталь")
     expect(button).to_have_attribute("href", href, timeout=20000)
     if publish_locked:
