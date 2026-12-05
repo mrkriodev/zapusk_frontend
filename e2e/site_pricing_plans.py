@@ -83,6 +83,11 @@ def check_legacy(browser, base, billing):
     expect(card(page, "pro").get_by_test_id("plan-pay")).to_have_count(0)
     expect(card(page, "pro").get_by_test_id("plan-pay-soon")).to_have_count(0)
     expect(page.get_by_test_id("plan-pay")).to_have_count(0)
+    # подписчику PRO на карточке «Год» оплату не предлагаем
+    card(page, "pro").get_by_role("radio", name="Год").click()
+    expect(card(page, "pro")).to_have_attribute("data-plan", "pro_year")
+    expect(card(page, "pro").get_by_test_id("plan-pay")).to_have_count(0)
+    expect(card(page, "pro").get_by_test_id("plan-pay-soon")).to_have_count(0)
     assert not errors, errors
     page, errors = ps.new_page(browser, LegacyPlanMock("min", False, billing=billing), base)
     ps.open_plan(page, base)
@@ -136,9 +141,10 @@ APPROVED_V2 = {
 
 
 class V2Mock(ps.PlanMock):
-    def __init__(self, **kw):
+    def __init__(self, files_ready=None, **kw):
         super().__init__(**kw)
         self.bodies = []
+        self.files_ready = files_ready
 
     def usage(self):
         return {**super().usage(), "bonus": {"welcome_generations": 2, "extra_generations": 12}}
@@ -148,7 +154,10 @@ class V2Mock(ps.PlanMock):
         path = re.sub(r"^/api", "", ps.urlparse(req.url).path)
         if path == "/account/plans":
             self.calls.append((req.method, path))
-            return self.ok(route, {**V2_PLANS, "billing_enabled": self.billing, "provider": "mock" if self.billing else None})
+            plans = V2_PLANS["plans"]
+            if self.files_ready is not None:
+                plans = [dict(x, shared_files_available=self.files_ready) if x["id"] == "bureau" else x for x in plans]
+            return self.ok(route, {**V2_PLANS, "plans": plans, "billing_enabled": self.billing, "provider": "mock" if self.billing else None})
         if path == "/billing/payments" and req.method == "POST":
             self.bodies.append(req.post_data_json)
         return super().handle(route)
@@ -167,6 +176,7 @@ def check_v2(browser, base, billing):
     expect(card(page, "bureau")).to_contain_text("6 мест в команде")
     expect(card(page, "bureau")).to_contain_text("150 генераций на место за 30 дней")
     expect(card(page, "bureau")).to_contain_text("5 млн токенов ИИ-инженера на место за 30 дней")
+    expect(card(page, "bureau")).to_contain_text("Общие «Мои файлы» команды — скоро")  # shared_files_available нет
     expect(page.get_by_test_id("plan-compare")).to_contain_text("годовой — 360 дней")
     expect(page.get_by_test_id("plan-bonus")).to_contain_text("приветственных генераций 2, из пакетов 12")
     no_secrets(page)
@@ -181,8 +191,11 @@ def check_v2(browser, base, billing):
         # v2: оплачивается любой платный тариф, тело {product: "plan", plan}
         expect(pro.get_by_test_id("plan-pay")).to_be_visible()
         pro.get_by_role("radio", name="30 дней").click()
-        for pid in ("start", "pro", "bureau"):
+        for pid in ("start", "pro"):
             expect(card(page, pid).get_by_test_id("plan-pay")).to_be_visible()
+        # «Бюро» пока не оплачиваем (блокер по местам в backend #131)
+        expect(card(page, "bureau").get_by_test_id("plan-pay")).to_have_count(0)
+        expect(card(page, "bureau").get_by_test_id("plan-pay-soon")).to_be_visible()
         card(page, "start").get_by_test_id("plan-pay").get_by_role("button").first.click()
         page.wait_for_timeout(500)
         assert mock.bodies and mock.bodies[0] == {"product": "plan", "plan": "start"}, mock.bodies
@@ -276,6 +289,11 @@ def main():
 
         # 2в. Контракт «тарифы v2»: всё с сервера
         check_v2(browser, ps.BASE, billing=False)
+        page, errors = ps.new_page(browser, V2Mock(files_ready=True), ps.BASE)
+        ps.open_plan(page, ps.BASE)
+        expect(card(page, "bureau")).to_contain_text("Общие «Мои файлы» команды")
+        expect(card(page, "bureau")).not_to_contain_text("команды — скоро")
+        assert not errors, errors
 
         # 3. Тёмная 1440 и телефон 390 (светлая и тёмная)
         page, errors = ps.new_page(browser, ApprovedMock(), ps.BASE, dark=True)
@@ -295,10 +313,10 @@ def main():
         texts = {
             "en": ("Start", "Bureau", "3 welcome generations on sign-up", "Then 1 generation per month", "STL/STEP download: ₽99 per version",
                    "5 team seats", "150 generations per seat per 30 days", "Pack of 10 generations: ₽290, never expires", "Year",
-                   "A year for the price of 10 months", "No auto-renewal"),
+                   "A year for the price of 10 months", "No auto-renewal", "Shared team “My files” (soon)"),
             "zh": ("入门版", "团队版", "注册赠送 3 次生成", "之后每月 1 次生成", f"STL/STEP 下载：每个版本 99{NB}₽",
                    "团队 5 个席位", "每席位每 30 天 150 次生成", f"10 次生成包：290{NB}₽，永久有效", "一年",
-                   "一年只需 10 个月的价格", "不自动续费"),
+                   "一年只需 10 个月的价格", "不自动续费", "团队共享“我的文件”（即将推出）"),
         }
         for lang, dark in (("en", False), ("zh", True)):
             tx = texts[lang]
@@ -313,6 +331,7 @@ def main():
                 expect(card(page, "bureau")).to_contain_text(tx[5])
                 expect(card(page, "bureau")).to_contain_text(tx[6])
                 expect(card(page, "pro")).to_contain_text(tx[7])
+                expect(card(page, "bureau")).to_contain_text(tx[11])
                 text = page.get_by_test_id("plan-compare").inner_text()
                 assert not re.search("[А-Яа-яЁё]", text), text
                 no_secrets(page)

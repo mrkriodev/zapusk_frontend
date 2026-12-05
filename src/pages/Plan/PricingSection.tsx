@@ -38,7 +38,7 @@ function rows(plan: PricingPlan): string[] {
   if (plan.download_included) out.push(t("Скачивание STL/STEP включено"));
   else if (plan.download_price_rub) out.push(t("Скачивание STL/STEP — {price} за версию, повторно бесплатно", { price: rub(plan.download_price_rub) }));
   else out.push(t("Только просмотр в Студии, без скачивания"));
-  if (plan.team_files) out.push(t("Общие «Мои файлы» команды"));
+  if (plan.team_files) out.push(plan.team_files_ready ? t("Общие «Мои файлы» команды") : t("Общие «Мои файлы» команды — скоро"));
   if (plan.priority_queue) out.push(t("Приоритетная очередь генерации"));
   if (plan.pack) out.push(plural(plan.pack.generations, PACK, { price: rub(plan.pack.price_rub) }));
   if (plan.auto_renew === false) out.push(t("Без автопродления"));
@@ -107,12 +107,13 @@ export default function PricingSection({ plans, currentId, action }: {
   /** Кнопка оплаты для тарифа, который сервер умеет оплачивать (payable); остальным — «Оплата скоро» */
   action: (plan: PricingPlan) => ReactNode;
 }) {
-  const [year, setYear] = useState(currentId === "pro_year");
+  const [year, setYear] = useState(false);
   const by = (id: string) => plans.find((p) => p.id === id);
   const pro = year ? by("pro_year") ?? by("pro") : by("pro");
   const list = [by("free"), by("start"), pro, by("bureau")].filter((p): p is PricingPlan => Boolean(p));
   const yearDays = plans.find((p) => p.id === "pro_year")?.period_days ?? 360;
-  const cardAction = (plan: PricingPlan, current: boolean) => (current || !plan.price_rub ? undefined : plan.payable ? action(plan) : <PaySoon />);
+  // У подписчика PRO год users.plan = "pro": на карточке года оплату не предлагаем
+  const cardAction = (plan: PricingPlan, current: boolean) => (current || !plan.price_rub || (plan.variant_of && plan.variant_of === currentId) ? undefined : plan.payable ? action(plan) : <PaySoon />);
 
   return (
     <section data-testid="plan-compare" aria-label={t("Сравнение тарифов")} className="mt-8">

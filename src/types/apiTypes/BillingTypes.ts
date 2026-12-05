@@ -28,6 +28,8 @@ export type PlanInfo = {
   limits_per_seat?: boolean;
   priority_queue?: boolean;
   shared_files?: boolean;
+  /** Общие «Мои файлы» команды уже работают (как в GET /account/team); нет поля или false — «скоро» */
+  shared_files_available?: boolean;
   price_range_rub?: [number, number] | null;
   /** FREE: разовое скачивание версии модели, ₽ */
   download_price_rub?: number | null;

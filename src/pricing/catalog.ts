@@ -33,7 +33,11 @@ export type CatalogPlan = {
   /** «Бюро»: мест в команде; генерации считаются на место */
   seats?: number;
   team_files?: boolean;
+  /** Общие файлы команды уже доступны; иначе в карточке пометка «скоро» */
+  team_files_ready?: boolean;
   priority_queue?: boolean;
+  /** Оплату на фронте пока не открываем, даже если сервер её принимает («Бюро»: блокер по местам в backend #131) */
+  pay_hold?: boolean;
   /** Тариф, который виден как вариант оплаты другого (PRO год — у карточки PRO) */
   variant_of?: PlanId;
 };
@@ -47,7 +51,7 @@ export const PRICING: CatalogPlan[] = [
   { id: "pro_year", title: "PRO год", price_rub: 19_900, period_days: 360, generations: 150, llm_tokens: 5_000_000, download_included: true,
     year_months_price: 10, auto_renew: false, variant_of: "pro" },
   { id: "bureau", title: "Бюро", price_rub: 29_900, period_days: 30, generations: 150, llm_tokens: 5_000_000, download_included: true,
-    seats: 5, team_files: true, priority_queue: true },
+    seats: 5, team_files: true, priority_queue: true, pay_hold: true },
 ];
 
 export type PricingPlan = CatalogPlan & {
@@ -80,12 +84,13 @@ export function mergePricing(api: AccountPlans | undefined, catalog: CatalogPlan
         llm_tokens: server.limits?.llm_tokens ?? plan.llm_tokens,
         download_included: server.download ?? plan.download_included,
         from_api: true,
-        payable: Boolean(server.paid && (v2 || api?.paid_plan === server.id)),
+        payable: Boolean(server.paid && !plan.pay_hold && (v2 || api?.paid_plan === server.id)),
         api: server,
       };
       if (server.seats !== undefined) out.seats = server.seats ?? undefined;
       if (server.priority_queue !== undefined) out.priority_queue = server.priority_queue;
       if (server.shared_files !== undefined) out.team_files = server.shared_files;
+      out.team_files_ready = server.shared_files_available === true;
       if (server.autorenew !== undefined && plan.auto_renew !== undefined) out.auto_renew = server.autorenew;
       if (server.download_price_rub != null) out.download_price_rub = server.download_price_rub;
       // «Год по цене N месяцев» — из цен сервера
