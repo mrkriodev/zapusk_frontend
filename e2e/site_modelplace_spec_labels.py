@@ -3,7 +3,8 @@
     BASE=http://localhost:4793 python3 e2e/site_modelplace_spec_labels.py [OUT_DIR]
 
 Черновик /listings/draft отдаёт params с label == key и единицами N/MPa — как прод на диалоге «ЖРД в сборе».
-Проверки: ru без глоссария (запасные подписи), en с глоссарием (подписи глоссария), заблокированные строки параметров.
+Проверки: ru без глоссария (запасные подписи), en с глоссарием (подписи глоссария), заблокированные строки параметров,
+редактируемые строки (замок снят, замечание к #104): подписи вместо ключей, key сохраняется при отправке.
 """
 import json
 import os
@@ -48,6 +49,7 @@ CAD = {"id": "cad-1", "conversation_id": "c-chamber", "message_id": None, "versi
 
 class Mock(ModelplaceMock):
     glossary = None
+    draft = DRAFT
 
     def route_any(self, route):
         path = re.sub(r"^/api", "", urlparse(route.request.url).path)
@@ -57,7 +59,7 @@ class Mock(ModelplaceMock):
             return self.ok(route, {"id": "c-chamber", "user_id": USER["id"], "title": "ЖРД в сборе", "current_version": 1, "message_count": 0,
                                    "created_at": CAD["created_at"], "updated_at": CAD["created_at"], "messages": [], "current_cad": CAD})
         if path == "/listings/draft":
-            return self.ok(route, DRAFT)
+            return self.ok(route, self.draft)
         if path == "/params/glossary":
             return self.ok(route, self.glossary) if self.glossary else self.err(route, 503, "unavailable")
         return super().route_any(route)
@@ -104,6 +106,35 @@ with sync_playwright() as p:
     units = [u for u in (dlg.get_by_label("Единица", exact=True).nth(i).input_value() for i in range(labels.count()))]
     print("ru rows:", vals, units)
     assert vals == ["Тяга", "Давление в камере", "Топливо"] and units[:2] == ["Н", "МПа"], (vals, units)
+    assert not errors, errors
+    page.context.close()
+
+    # Замок снят (params не в model_fields_locked): редактируемые строки тоже без ключей
+    mock = Mock()
+    mock.draft = {**DRAFT, "model_fields_locked": ["material"]}
+    page, dlg, tile, errors = open_modal(browser, mock, "ru", "t151-13_params-editable-ru")
+    labels = dlg.get_by_label("Параметр", exact=True)
+    units = dlg.get_by_label("Единица", exact=True)
+    vals = [labels.nth(i).input_value() for i in range(labels.count())]
+    unit_vals = [units.nth(i).input_value() for i in range(labels.count())]
+    print("editable rows:", vals, unit_vals)
+    assert vals == ["Тяга", "Давление в камере", "Топливо"] and unit_vals[:2] == ["Н", "МПа"], (vals, unit_vals)
+    assert labels.first.get_attribute("readonly") is None, "строка должна редактироваться"
+    expect(dlg.get_by_role("button", name="Удалить параметр «Тяга»")).to_be_visible()
+    labels.first.scroll_into_view_if_needed()
+    page.wait_for_timeout(300)
+    page.screenshot(path=str(OUT / "t151-13_params-editable-rows-ru.png"))
+    labels.nth(1).fill("Давление в камере, номинал")
+    expect(labels.nth(1)).to_have_value("Давление в камере, номинал")
+    posted = []
+    page.on("request", lambda r: posted.append(r.post_data_json) if r.method == "POST" and urlparse(r.url).path.endswith("/listings") else None)
+    dlg.get_by_role("button", name="Отправить на проверку").click()
+    page.wait_for_timeout(1000)
+    assert posted, "POST /listings не отправлен"
+    params = posted[0]["tech_specs"]["params"]
+    print("posted params:", params)
+    assert [x.get("key") for x in params] == ["thrust_N", "Pc_MPa", "fuel"], params
+    assert params[1]["label"] == "Давление в камере, номинал", params
     assert not errors, errors
     page.context.close()
 
