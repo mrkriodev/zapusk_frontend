@@ -342,6 +342,8 @@ export default function UserFilesPage() {
 
   return (
     <Layout title={t("Мои файлы")}>
+      {/* T171: Layout — h-dvh overflow-hidden, прокрутка у страницы (как у Тарифа, Настроек, Уведомлений) */}
+      <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-10 sm:px-6" data-user-files-scroll>
       <div className="mx-auto max-w-4xl pt-4" data-user-files>
         <p className="max-w-2xl text-sm text-muted">
           {t("Записки, чертежи, таблицы и модели проекта — ваше личное ядро знаний. Лаборатория и поиск берут из них значения со ссылкой на место в файле. В общее ядро ZAPUSK файлы не попадают.")}
@@ -440,6 +442,7 @@ export default function UserFilesPage() {
           </>
         )}
       </div>
+      </main>
       {rereadAsk && <RereadFileModal file={rereadAsk.file} confirmed={rereadAsk.confirmed} onCancel={() => setRereadAsk(null)}
         onConfirm={() => reread(rereadAsk.file, true)} />}
       {deleting && <DeleteFileModal file={deleting} onCancel={() => setDeleting(null)} onDone={() => { if (openId === deleting.id) setOpenId(null); setDeleting(null); }} />}
