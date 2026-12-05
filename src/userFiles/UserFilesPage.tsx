@@ -2,19 +2,20 @@ import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } fro
 import { useDispatch } from "react-redux";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import {
-  AlertTriangle, CheckCircle2, ChevronDown, Clock, FileText, FolderOpen, Loader2, LogIn, Table2, Trash2, Upload, UserPlus, X, Box,
+  AlertTriangle, CheckCircle2, ChevronDown, Clock, FileText, FolderOpen, Loader2, LogIn, RotateCw, Table2, Trash2, Upload, UserPlus, X, Box,
 } from "lucide-react";
 import Layout from "../components/Layout";
 import { authStore, useAuth } from "../auth/authStore";
 import { t } from "../i18n/i18n";
 import {
   invalidateUserFiles, uploadUserFile, UploadError, useCreateProjectMutation, useDeleteUserFileMutation, useGetProjectsQuery,
-  useGetUserFilesQuery,
+  useGetUserFilesQuery, useRereadUserFileMutation,
 } from "../api/repository/UserFilesApi";
 import type { UserFile } from "../types/apiTypes/UserFilesTypes";
 import { ACCEPTED, checkFile, CLOSED_EXTENSIONS, MAX_FILE_BYTES, type CadSystem } from "./formats";
 import ClosedFormatHint from "./ClosedFormatHint";
 import FileCard from "./FileCard";
+import RereadFileModal from "./RereadFileModal";
 import { errorText, formatDate, formatSize, STATUS_LABEL } from "./texts";
 
 type Upload = {
@@ -111,7 +112,13 @@ function DeleteFileModal({ file, onCancel, onDone }: { file: UserFile; onCancel:
   );
 }
 
-function FileRow({ file, canEdit, open, onToggle, onDelete }: { file: UserFile; canEdit: boolean; open: boolean; onToggle: () => void; onDelete: () => void }) {
+type RowProps = {
+  file: UserFile; canEdit: boolean; open: boolean; onToggle: () => void; onDelete: () => void;
+  /** Только владельцу проекта и не во время чтения */
+  onReread?: () => void; rereading?: boolean; rereadError?: string | null;
+};
+
+function FileRow({ file, canEdit, open, onToggle, onDelete, onReread, rereading, rereadError }: RowProps) {
   const readable = file.status === "ready" || file.status === "partial";
   const counts = [
     file.chunks != null ? t("фрагментов: {n}", { n: file.chunks }) : null,
@@ -132,6 +139,7 @@ function FileRow({ file, canEdit, open, onToggle, onDelete }: { file: UserFile; 
             {counts.length > 0 && <span data-counts className="text-muted">{counts.join(" · ")}</span>}
           </div>
           {file.error_code && <p data-file-error className="mt-1 text-xs text-danger">{errorText(file.error_code)}</p>}
+          {rereadError && <p role="alert" data-reread-row-error className="mt-1 text-xs text-danger">{rereadError}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {readable && (
@@ -139,6 +147,12 @@ function FileRow({ file, canEdit, open, onToggle, onDelete }: { file: UserFile; 
               className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[13px] font-medium text-accent-text transition-colors hover:bg-panel-3 focus-visible:outline-2 focus-visible:outline-accent">
               <span className="max-sm:sr-only">{t("Как я понял")}</span>
               <ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} />
+            </button>
+          )}
+          {onReread && (
+            <button type="button" data-reread onClick={onReread} disabled={rereading} title={t("Перечитать")} aria-label={t("Перечитать «{name}»", { name: file.name })}
+              className="rounded-full p-2 text-muted transition-colors hover:bg-panel-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50">
+              <RotateCw aria-hidden="true" className={`h-4 w-4 ${rereading ? "animate-spin" : ""}`} strokeWidth={1.8} />
             </button>
           )}
           {canEdit && (
@@ -188,6 +202,29 @@ export default function UserFilesPage() {
   const [drag, setDrag] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<UserFile | null>(null);
+  // Перечитывание (zapusk #103): 409 confirmed_values → окно подтверждения → повтор с force=true
+  const [rereadFile, rereadState] = useRereadUserFileMutation();
+  const [rereadAsk, setRereadAsk] = useState<{ file: UserFile; confirmed: number } | null>(null);
+  const [rereadErrors, setRereadErrors] = useState<Record<string, string | null>>({});
+  const isOwner = project?.role === "owner";
+  const reread = async (file: UserFile, force = false): Promise<string | null> => {
+    setRereadErrors((prev) => ({ ...prev, [file.id]: null }));
+    try {
+      await rereadFile({ id: file.id, force }).unwrap();
+      if (openId === file.id) setOpenId(null);
+      setRereadAsk(null);
+      return null;
+    } catch (e) {
+      const detail = ((e as FetchBaseQueryError).data as { detail?: { code?: string; message?: string; confirmed?: number } } | undefined)?.detail;
+      if (!force && detail?.code === "confirmed_values") {
+        setRereadAsk({ file, confirmed: detail.confirmed ?? 0 });
+        return null;
+      }
+      const text = errorText(detail?.code ?? "network", detail?.message);
+      if (!force) setRereadErrors((prev) => ({ ...prev, [file.id]: text }));
+      return text;
+    }
+  };
   const inputRef = useRef<HTMLInputElement>(null);
   const aborts = useRef(new Set<() => void>());
   useEffect(() => () => aborts.current.forEach((abort) => abort()), []);
@@ -349,13 +386,17 @@ export default function UserFilesPage() {
               <ul className="mt-2 space-y-2">
                 {items.map((file) => (
                   <FileRow key={file.id} file={file} canEdit={canEdit} open={openId === file.id}
-                    onToggle={() => setOpenId((prev) => (prev === file.id ? null : file.id))} onDelete={() => setDeleting(file)} />
+                    onToggle={() => setOpenId((prev) => (prev === file.id ? null : file.id))} onDelete={() => setDeleting(file)}
+                    onReread={isOwner && file.status !== "queued" && file.status !== "reading" ? () => void reread(file) : undefined}
+                    rereading={rereadState.isLoading && rereadState.originalArgs?.id === file.id} rereadError={rereadErrors[file.id]} />
                 ))}
               </ul>
             )}
           </>
         )}
       </div>
+      {rereadAsk && <RereadFileModal file={rereadAsk.file} confirmed={rereadAsk.confirmed} onCancel={() => setRereadAsk(null)}
+        onConfirm={() => reread(rereadAsk.file, true)} />}
       {deleting && <DeleteFileModal file={deleting} onCancel={() => setDeleting(null)} onDone={() => { if (openId === deleting.id) setOpenId(null); setDeleting(null); }} />}
     </Layout>
   );

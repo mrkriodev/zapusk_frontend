@@ -4,6 +4,7 @@ site_confirm_card_dedup.py
 site_chat_slow.py
 site_pair_check.py
 site_lab_clarify_options.py
+site_spec_of_default.py
 site_activity_screens.py
 site_ideas_screens.py
 site_glossary_screens.py
@@ -23,5 +24,6 @@ admin/e2e/updates_screens.py
 admin/e2e/runners_screens.py
 site_user_files.py
 site_user_files_race.py
+site_user_files_reread.py
 site_hidden_sections.py
 site_modelplace_spec_labels.py
