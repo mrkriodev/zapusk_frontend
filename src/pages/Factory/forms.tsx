@@ -65,8 +65,17 @@ export function CompanyForm({ org, onSaved, submitLabel }: { org?: Org | null; o
     }
   };
 
+  // T151: ИНН, ОГРН, КПП и почта проверяются сразу при уходе с поля, а не только по «Сохранить».
+  // Автоподстановки реквизитов по ИНН нет: у бэкенда нет справочника ЕГРЮЛ.
+  const BLUR_CHECK: (keyof CompanyDraft)[] = ["inn", "ogrn", "kpp", "contact_email"];
+  const blur = (k: keyof CompanyDraft) => () => {
+    if (!BLUR_CHECK.includes(k) || !d[k]) return;
+    const message = validateCompany(d)[k];
+    setErrors((p) => ({ ...p, [k]: message }));
+  };
+
   const inp = (k: keyof CompanyDraft, label: string, extra: Partial<Parameters<typeof TextInput>[0]> = {}) => (
-    <TextInput label={label} value={d[k]} onChange={set(k)} error={errors[k]} disabled={locked || busy} {...extra} />
+    <TextInput label={label} value={d[k]} onChange={set(k)} onBlur={blur(k)} error={errors[k]} disabled={locked || busy} {...extra} />
   );
 
   return (
