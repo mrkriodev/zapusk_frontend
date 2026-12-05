@@ -25,6 +25,7 @@ admin/e2e/updates_screens.py
 admin/e2e/runners_screens.py
 site_user_files.py
 site_user_files_race.py
+site_user_files_to_lab.py
 site_user_files_reread.py
 site_hidden_sections.py
 site_cad_warnings.py
