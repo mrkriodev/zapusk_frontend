@@ -5,7 +5,7 @@ import { t } from "../../../i18n/i18n";
 
 /** Вместо прежнего блока уведомлений — ссылка на Кабинет → «Уведомления» (ТЗ 12.12) */
 export default function NotificationsLink() {
-  const unread = useGetUnreadCountQuery().data ?? 0;
+  const unread = useGetUnreadCountQuery().data?.unread ?? 0;
   return (
     <section aria-labelledby="notifications-title" className="mt-8">
       <Link to="/account/notifications" data-testid="profile-notifications-link"

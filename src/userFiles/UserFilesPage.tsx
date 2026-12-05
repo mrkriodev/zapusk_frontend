@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { useDispatch } from "react-redux";
+import { useLocation, useNavigate } from "react-router-dom";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import {
   AlertTriangle, CheckCircle2, ChevronDown, Clock, FileText, FolderOpen, Loader2, LogIn, RotateCw, Table2, Trash2, Upload, UserPlus, X, Box,
@@ -201,6 +202,42 @@ export default function UserFilesPage() {
   const [hints, setHints] = useState<Hint[]>([]);
   const [drag, setDrag] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  // Ссылка из уведомления: /account/knowledge?project={id}&file={id} — выбрать проект, раскрыть файл
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [deepSearch, setDeepSearch] = useState("");
+  const [focusFile, setFocusFile] = useState<string | null>(null);
+  const [missingFile, setMissingFile] = useState(false);
+  if (location.search !== deepSearch) {
+    setDeepSearch(location.search);
+    const q = new URLSearchParams(location.search);
+    const p = q.get("project");
+    const f = q.get("file");
+    if (p) setProjectId(p);
+    if (f) { setFocusFile(f); setMissingFile(false); }
+  }
+  const [scrollTo, setScrollTo] = useState<string | null>(null);
+  if (focusFile && files.currentData && !files.isFetching) {
+    setFocusFile(null);
+    if (files.currentData.items.some((f) => f.id === focusFile)) { setOpenId(focusFile); setScrollTo(focusFile); }
+    else setMissingFile(true);
+  }
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    if (!q.has("project") && !q.has("file")) return;
+    q.delete("project");
+    q.delete("file");
+    const rest = q.toString();
+    navigate({ pathname: location.pathname, search: rest ? `?${rest}` : "", hash: location.hash }, { replace: true });
+  }, [location.search, location.pathname, location.hash, navigate]);
+  const scrolled = useRef<string | null>(null);
+  useEffect(() => {
+    if (!scrollTo || scrolled.current === `${deepSearch}|${scrollTo}`) return;
+    const row = document.querySelector(`[data-file="${CSS.escape(scrollTo)}"]`);
+    if (!row) return;
+    scrolled.current = `${deepSearch}|${scrollTo}`;
+    row.scrollIntoView({ block: "center" });
+  }, [scrollTo, deepSearch, items]);
   const [deleting, setDeleting] = useState<UserFile | null>(null);
   // Перечитывание (zapusk #103): 409 confirmed_values → окно подтверждения → повтор с force=true
   const [rereadFile, rereadState] = useRereadUserFileMutation();
@@ -371,6 +408,7 @@ export default function UserFilesPage() {
             )}
 
             <h2 className="mt-6 text-[15px] font-medium text-ink">{t("Файлы")}{items.length ? ` · ${items.length}` : ""}</h2>
+            {missingFile && <p role="status" data-testid="files-unavailable" className="mt-2 text-sm text-muted">{t("Объект недоступен")}</p>}
             {notConnected ? (
               <p data-not-connected className="mt-2 text-sm text-muted">{t("Загрузка файлов на сервере пока не включена.")}</p>
             ) : files.isError || projects.isError ? (

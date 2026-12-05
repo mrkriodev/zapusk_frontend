@@ -17,6 +17,9 @@
    Кнопки «Удалить» нет на старом сервере (без unread-count) и после 405 от DELETE.
 10. Профиль: вместо блока — ссылка на страницу.
 11. en и zh, тёмная тема, телефон 390 (панель снизу на весь экран) — скриншоты.
+12. Ссылки контракта T157: /?conversation=&version= открывает диалог, /account/knowledge?project=&file= — файл;
+    удалённый объект — «Объект недоступен» без перехода; строка с link=null не кликабельна.
+    Сервер этапа 1: курсор next_cursor, by_category в счётчике, read-all ?category=, 422 на «other».
 """
 import json
 import os
@@ -50,7 +53,7 @@ SEED = [
     ("idea_reply", None, None, "Ответ по идее №38", "Добавили ещё и сравнение по массе.", None, dict(hours=5)),
     ("factory.quote.received", "factory", None, "Новое предложение по заказу", "Фабрика «Аддитив-Урал» прислала цену и срок.", "/factory/vendor?org=org-1", dict(hours=9)),
     ("comment.mention", "collab", None, "Вас упомянули в комментарии", "Анна: «посмотри толщину стенки в зоне форсунок»", "/", dict(days=1, hours=1)),
-    ("plan.renewed", "plan", "success", "Тариф продлён", "«Профи» действует до 5 января 2027.", "/account/plan", dict(days=1, hours=6)),
+    ("plan.renewed", "billing", "success", "Тариф продлён", "«Профи» действует до 5 января 2027.", "/account/plan", dict(days=1, hours=6)),
     ("security.login_new", "security", "danger", "Новый вход в аккаунт", "Chrome, Москва. Если это не вы — смените пароль.", "/account/settings", dict(days=2)),
     ("platform.update", "platform", None, "Обновление платформы", "В Лаборатории появился расчёт теплового потока.", "https://zapusk.io/changelog", dict(days=3)),
     ("lab.check.failed", "lab", "danger", "Проверка не пройдена", "Толщина стенки 0,6 мм меньше допустимой.", "/", dict(days=4)),
@@ -63,7 +66,7 @@ SEED = [
         ("listing.published", None, "Модель опубликована", "Модель «Калибровочный куб» опубликована.", "/profile#listing-lst-3"),
         ("factory.order.status", "factory", "Статус заказа", "Заказ передан в производство.", "/factory/vendor?org=org-1"),
         ("version.new", "collab", "Новая версия", "Антон сохранил версию 5.", "/"),
-        ("billing.payment", "plan", "Платёж получен", "Оплата 990 ₽ прошла.", "/account/plan"),
+        ("billing.payment", "billing", "Платёж получен", "Оплата 990 ₽ прошла.", "/account/plan"),
         ("api.key_created", "security", "Создан ключ API", "Ключ «CI» создан.", "/account/settings"),
         ("platform.notice", "platform", "Плановые работы", "8 декабря с 02:00 до 03:00 МСК.", None),
         ("lab.generation.failed", "lab", "Генерация не удалась", "Попробуйте уточнить задачу.", "/"),
@@ -90,8 +93,11 @@ def seed():
 
 
 CAT_BY_PREFIX = [("lab.", "lab"), ("files.", "files"), ("listing.", "modelplace"), ("purchase", "modelplace"), ("idea", "ideas"), ("factory.", "factory"),
-                 ("share.", "collab"), ("comment.", "collab"), ("version.", "collab"), ("plan.", "plan"), ("promo.", "plan"), ("billing.", "plan"),
+                 ("share.", "collab"), ("comment.", "collab"), ("version.", "collab"), ("plan.", "billing"), ("promo.", "billing"), ("billing.", "billing"),
                  ("security.", "security"), ("api.key", "security"), ("platform.", "platform")]
+
+
+SERVER_CATS = {"lab", "files", "modelplace", "ideas", "factory", "collab", "billing", "security", "platform"}
 
 
 def cat_of(n):
@@ -106,6 +112,8 @@ class BellMock(SiteMock):
         self.fail_list = False      # GET /notifications (кроме счётчика) отвечает 500
         self.server_filters = True  # сервер этапа 1 понимает category; dev — нет
         self.calls = []
+        self.missing = set()        # id диалогов, которых нет (404 на GET /conversations/{id})
+        self.user_files = {"p-1": ["uf-1"]}  # проект → файлы для ссылок /account/knowledge?project&file
 
     def unread(self):
         return sum(1 for n in self.notifications if not n["read_at"])
@@ -114,6 +122,29 @@ class BellMock(SiteMock):
         req = route.request
         url = urlparse(req.url)
         path = re.sub(r"^/api", "", url.path)
+        m = re.fullmatch(r"/conversations/([^/]+)", path)
+        if m and req.method == "GET":
+            self.calls.append(("GET", path, {}))
+            cid = m.group(1)
+            if cid in self.missing or not any(c["id"] == cid for c in self.convs()):
+                return self.err(route, 404, "conversation_not_found")
+            conv = next(c for c in self.convs() if c["id"] == cid)
+            return self.ok(route, {**conv, "messages": [], "current_cad": None})
+        m = re.fullmatch(r"/conversations/([^/]+)/cad", path)
+        if m and req.method == "GET":
+            return self.ok(route, {"items": [], "current_version": None})
+        if path == "/user-files" and req.method == "GET":
+            pid = parse_qs(url.query).get("project_id", [""])[0]
+            self.calls.append(("GET", path, {"project_id": pid}))
+            if pid not in self.user_files:
+                return self.err(route, 404, "project_not_found")
+            return self.ok(route, {"items": [{"id": f, "project_id": pid, "name": f"{f}.pdf", "ext": ".pdf", "size": 1000, "status": "ready", "kind": "note",
+                                              "values_total": 0, "values_confirm": 0, "values_confirmed": 0, "chunks": 1, "created_at": ago(days=1),
+                                              "read_at": ago(days=1), "error_code": None}
+                                             for f in self.user_files[pid]]})
+        if path == "/projects" and req.method == "GET":
+            return self.ok(route, {"items": [{"id": pid, "title": "Мои файлы", "role": "owner", "files_count": len(fs), "created_at": ago(days=5)}
+                                             for pid, fs in self.user_files.items()]})
         if not path.startswith("/notifications"):
             return super().handle(route)
         q = {k: v[0] for k, v in parse_qs(url.query).items()}
@@ -121,7 +152,13 @@ class BellMock(SiteMock):
         if not req.headers.get("authorization", "").startswith("Bearer "):
             return self.err(route, 401, "auth_required")
         if path == "/notifications/unread-count":
-            return self.ok(route, {"unread": self.unread()}) if self.light else self.err(route, 404, "not_found")
+            if not self.light:
+                return self.err(route, 404, "not_found")
+            by = {}
+            for n in self.notifications:
+                if not n["read_at"]:
+                    by[cat_of(n)] = by.get(cat_of(n), 0) + 1
+            return self.ok(route, {"unread": self.unread(), "by_category": {k: v for k, v in by.items() if k in SERVER_CATS}})
         if path == "/notifications" and req.method == "GET":
             is_count = q.get("limit") == "1"
             if self.fail_list and not is_count:
@@ -130,12 +167,22 @@ class BellMock(SiteMock):
             if q.get("unread") == "1":
                 items = [n for n in items if not n["read_at"]]
             if q.get("category") and self.server_filters:
-                items = [n for n in items if cat_of(n) == q["category"]]
-            off, lim = int(q.get("offset", 0)), int(q.get("limit", 50))
-            return self.ok(route, {"items": items[off:off + lim], "unread": self.unread()})
+                cats = set(q["category"].split(","))
+                if self.light and not cats <= SERVER_CATS:
+                    return self.err(route, 422, "invalid_category")
+                items = [n for n in items if cat_of(n) in cats]
+            off, lim = int(q.get("cursor", q.get("offset", 0))), int(q.get("limit", 50))
+            data = {"items": items[off:off + lim], "unread": self.unread()}
+            if self.light:  # сервер этапа 1: курсор; null — конец ленты
+                data["next_cursor"] = str(off + lim) if off + lim < len(items) else None
+            return self.ok(route, data)
         if path == "/notifications/read-all" and req.method == "POST":
+            cat = q.get("category")
+            if cat and cat not in SERVER_CATS:
+                return self.err(route, 422, "invalid_category")
             for n in self.notifications:
-                n["read_at"] = n["read_at"] or ago()
+                if not cat or cat_of(n) == cat:
+                    n["read_at"] = n["read_at"] or ago()
             return self.ok(route, None)
         m = re.fullmatch(r"/notifications/([^/]+)/read", path)
         if m and req.method == "POST":
@@ -148,6 +195,8 @@ class BellMock(SiteMock):
         if m and req.method == "DELETE":
             if not self.delete_ok:
                 return self.err(route, 405, "method_not_allowed")
+            if not any(x["id"] == m.group(1) for x in self.notifications):
+                return self.err(route, 404, "notification_not_found")
             self.notifications = [x for x in self.notifications if x["id"] != m.group(1)]
             return self.ok(route, None)
         return self.err(route, 404, "not_found")
@@ -347,7 +396,7 @@ with sync_playwright() as p:
     expect(page.get_by_role("link", name="Уведомления").first).to_be_visible()
     page.get_by_test_id("notif-more").scroll_into_view_if_needed()
     expect(lst.get_by_test_id("notif-item")).to_have_count(25)
-    assert any(c[1] == "/notifications" and c[2].get("offset") == "20" for c in mock.calls), mock.calls
+    assert any(c[1] == "/notifications" and c[2].get("cursor") == "20" for c in mock.calls), mock.calls
     expect(page.get_by_test_id("notif-more")).to_have_count(0)
     page.evaluate("document.querySelector('main').scrollTo(0, 0)")
     shot(page, "bell_page_light")
@@ -408,6 +457,23 @@ with sync_playwright() as p:
     # Клик по строке на странице — переход
     lst.get_by_test_id("notif-item").filter(has_text="Тариф продлён").click()
     expect(page).to_have_url(BASE + "/account/plan")
+    # «Прочитать все» при выбранной категории — POST /read-all?category=lab, остальные категории не трогаем
+    page.goto(BASE + "/account/notifications")
+    expect(lst.get_by_test_id("notif-item").first).to_be_visible(timeout=15000)
+    expect(page.get_by_test_id("notif-category").locator("option[value=lab]")).to_have_text(re.compile(r"· \d+$"))
+    before_unread = mock.unread()
+    lab_unread = sum(1 for n in mock.notifications if not n["read_at"] and cat_of(n) == "lab")
+    assert lab_unread > 0, lab_unread
+    page.get_by_test_id("notif-category").select_option("lab")
+    expect(lst.get_by_test_id("notif-item").first).to_have_attribute("data-category", "lab")
+    page.get_by_test_id("notif-page-read-all").click()
+    expect(page.get_by_test_id("notif-page-read-all")).to_be_disabled()
+    assert any(c[0] == "POST" and c[1] == "/notifications/read-all" and c[2].get("category") == "lab" for c in mock.calls), mock.calls
+    assert mock.unread() == before_unread - lab_unread, (mock.unread(), before_unread, lab_unread)
+    # Для «Другое» серверного category нет: в запросах ленты его не шлём (иначе 422)
+    page.get_by_test_id("notif-category").select_option("other")
+    expect(lst.get_by_test_id("notif-item")).to_have_count(1)
+    assert not any(c[2].get("category") == "other" for c in mock.calls), mock.calls
 
     # 10. Профиль: ссылка вместо блока
     page.goto(BASE + "/profile")
@@ -419,6 +485,79 @@ with sync_playwright() as p:
     expect(page).to_have_url(BASE + "/account/notifications")
     assert not errors, errors
     ctx.close()
+
+    # 12. Ссылки контракта T157: диалог и версия, файл, недоступный объект, строка без ссылки
+    mock = BellMock(light=True)
+    mock.notifications = [
+        {"id": "nl-1", "kind": "lab.generation.done", "category": "lab", "severity": "success", "title": "Модель готова", "body": "Сопло Лаваля — версия 1.",
+         "link": "/?conversation=c-nozzle&version=1", "payload": {}, "created_at": ago(minutes=1), "read_at": None},
+        {"id": "nl-2", "kind": "lab.generation.done", "category": "lab", "severity": "success", "title": "Модель удалена", "body": "Диалог удалён.",
+         "link": "/?conversation=c-gone&version=2", "payload": {}, "created_at": ago(minutes=2), "read_at": None},
+        {"id": "nl-3", "kind": "platform.notice", "category": "platform", "severity": "info", "title": "Плановые работы", "body": "8 декабря.",
+         "link": None, "payload": {}, "created_at": ago(minutes=3), "read_at": None},
+        {"id": "nl-4", "kind": "files.processed", "category": "files", "severity": "success", "title": "Файл обработан", "body": "uf-1.pdf",
+         "link": "/account/knowledge?project=p-1&file=uf-1", "payload": {}, "created_at": ago(minutes=4), "read_at": None},
+        {"id": "nl-5", "kind": "files.processed", "category": "files", "severity": "success", "title": "Файл удалён", "body": "uf-9.pdf",
+         "link": "/account/knowledge?project=p-1&file=uf-9", "payload": {}, "created_at": ago(minutes=5), "read_at": None},
+        # lab.calc.done с severity=warning — расчёт не прошёл по прочности (payload.passes=false)
+        {"id": "nl-6", "kind": "lab.calc.done", "category": "lab", "severity": "warning", "title": "Расчёт: запас ниже нормы", "body": "Кронштейн: запас 0,8.",
+         "link": "/?conversation=c-bracket&version=4", "payload": {"passes": False}, "created_at": ago(minutes=6), "read_at": None},
+    ]
+    ctx = new_context(browser)
+    page = new_page(ctx, mock, errors)
+    page.goto(BASE + "/account/notifications")
+    lst = page.get_by_test_id("notif-page-list")
+    expect(lst.get_by_test_id("notif-item")).to_have_count(6, timeout=15000)
+    warn_icon = lst.get_by_test_id("notif-item").filter(has_text="запас ниже нормы").locator("span").first
+    expect(warn_icon).to_have_class(re.compile(r"\btext-warning\b"))
+    # Недоступный диалог: «Объект недоступен», без перехода
+    lst.get_by_test_id("notif-item").filter(has_text="Модель удалена").click()
+    expect(lst.get_by_test_id("notif-unavailable")).to_have_text("Объект недоступен")
+    expect(page).to_have_url(BASE + "/account/notifications")
+    assert ("GET", "/conversations/c-gone", {}) in mock.calls, mock.calls
+    shot(page, "bell_page_unavailable")
+    # Недоступный файл
+    lst.get_by_test_id("notif-item").filter(has_text="Файл удалён").click()
+    expect(lst.get_by_test_id("notif-unavailable")).to_have_count(1)
+    expect(lst.get_by_test_id("notif-item").filter(has_text="Файл удалён").get_by_test_id("notif-unavailable")).to_be_visible()
+    expect(page).to_have_url(BASE + "/account/notifications")
+    # Строка без ссылки — не кликабельна
+    static = lst.get_by_test_id("notif-item").filter(has_text="Плановые работы")
+    expect(static).to_have_attribute("data-static", "yes")
+    assert static.evaluate("e => e.tagName") == "DIV"
+    static.click()
+    page.wait_for_timeout(300)
+    expect(page).to_have_url(BASE + "/account/notifications")
+    assert mock.count("POST", "/notifications/nl-3/read") == 0, mock.calls
+    # Доступный файл — переход в «Мои файлы» с project и file
+    lst.get_by_test_id("notif-item").filter(has_text="Файл обработан").click()
+    expect(page).to_have_url(re.compile(r"/account/knowledge"))
+    assert mock.count("POST", "/notifications/nl-4/read") == 1, mock.calls
+    # Доступный диалог — открывается в Лаборатории, параметры из адреса убраны
+    page.goto(BASE + "/account/notifications")
+    expect(lst.get_by_test_id("notif-item").first).to_be_visible(timeout=15000)
+    lst.get_by_test_id("notif-item").filter(has_text="Модель готова").click()
+    expect(page).to_have_url(BASE + "/", timeout=15000)
+    page.wait_for_timeout(800)
+    conv_gets = [c[1] for c in mock.calls if c[0] == "GET" and c[1].startswith("/conversations/")]
+    assert conv_gets and conv_gets[-1] == "/conversations/c-nozzle", conv_gets
+    assert mock.count("POST", "/notifications/nl-1/read") == 1, mock.calls
+    assert not errors, errors
+    ctx.close()
+
+    # 12б. Сборка с VITE_USER_FILES_ENABLED=1: «Мои файлы» по ссылке выбирают проект и раскрывают файл; удалённый — «Объект недоступен»
+    files_base = os.environ.get("SITE_E2E_URL_FILES", "").rstrip("/")
+    if files_base:
+        ctx = new_context(browser)
+        page = new_page(ctx, mock, errors)
+        page.goto(files_base + "/account/knowledge?project=p-1&file=uf-1")
+        expect(page.locator("[data-file=uf-1]")).to_be_visible(timeout=15000)
+        expect(page).to_have_url(files_base + "/account/knowledge")
+        expect(page.locator("[data-file=uf-1] [data-open-card][aria-expanded=true]")).to_have_count(1)
+        page.goto(files_base + "/account/knowledge?project=p-1&file=uf-9")
+        expect(page.get_by_test_id("files-unavailable")).to_have_text("Объект недоступен", timeout=15000)
+        assert not errors, errors
+        ctx.close()
 
     # 11. Тёмная тема, en, zh, телефон
     mock = BellMock(light=True)

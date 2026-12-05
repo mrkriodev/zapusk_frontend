@@ -21,7 +21,7 @@ function Panel({ id, onClose, unread }: { id: string; onClose: (returnFocus: boo
   const [onlyUnread, setOnlyUnread] = useState(false);
   const list = useGetNotificationsQuery({ lang: getLang(), limit: PANEL_LIMIT, unread: onlyUnread || undefined }, { refetchOnMountOrArgChange: true });
   const [markAll, { isLoading: markingAll }] = useMarkAllNotificationsReadMutation();
-  const open = useOpenNotification(useCallback(() => onClose(false), [onClose]));
+  const { open, unavailable, checking } = useOpenNotification(useCallback(() => onClose(false), [onClose]));
   const items = (list.data?.items ?? []).filter((n) => !onlyUnread || !n.read_at);
   const headRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => { headRef.current?.focus(); }, []);
@@ -91,7 +91,7 @@ function Panel({ id, onClose, unread }: { id: string; onClose: (returnFocus: boo
           </div>
         ) : (
           <ul className="divide-y divide-line/70">
-            {items.map((n) => <li key={n.id}><NotificationRow n={n} onOpen={open} /></li>)}
+            {items.map((n) => <li key={n.id}><NotificationRow n={n} onOpen={(x) => void open(x)} unavailable={unavailable === n.id} busy={checking === n.id} /></li>)}
           </ul>
         )}
       </div>
@@ -108,7 +108,8 @@ function BellButton() {
   useNotificationsSync(true);
   // Опрос раз в 30 с только в активной вкладке; при возврате на вкладку — сразу
   const count = useGetUnreadCountQuery(undefined, { pollingInterval: visible ? POLL_MS : 0, skipPollingIfUnfocused: false });
-  const unread = count.data ?? 0;
+  const total = count.data?.unread;
+  const unread = total ?? 0;
   const { refetch } = count;
   const wasVisible = useRef(visible);
   useEffect(() => {
@@ -121,13 +122,13 @@ function BellButton() {
   const [swing, setSwing] = useState(0);
   const [announce, setAnnounce] = useState("");
   useEffect(() => {
-    if (count.data == null) return;
-    if (prev.current != null && count.data > prev.current) {
+    if (total == null) return;
+    if (prev.current != null && total > prev.current) {
       setSwing((k) => k + 1);
-      setAnnounce(t("Новое уведомление. Непрочитанных: {n}", { n: count.data }));
+      setAnnounce(t("Новое уведомление. Непрочитанных: {n}", { n: total }));
     }
-    prev.current = count.data;
-  }, [count.data]);
+    prev.current = total;
+  }, [total]);
 
   const [open, setOpen] = useState(false);
   const panelId = useId();

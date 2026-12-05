@@ -14,7 +14,7 @@ import {
   useMarkAllNotificationsReadMutation,
   useMarkNotificationReadMutation,
 } from "../../api/repository/NotificationsApi";
-import { CATEGORIES, categoryOf } from "../../notifications/meta";
+import { CATEGORIES, categoryOf, isServerCategory } from "../../notifications/meta";
 import { broadcastNotificationsChanged } from "../../notifications/sync";
 import type { NotificationCategory } from "../../types/apiTypes/NotificationTypes";
 
@@ -47,14 +47,21 @@ function Feed() {
   const [category, setCategoryRaw] = useState<NotificationCategory | "">("");
   const [status, setStatusRaw] = useState<Status>("all");
   const [want, setWant] = useState(1);
-  const feed = useGetNotificationsFeedInfiniteQuery({ lang: getLang(), unread: status === "unread" || undefined, category: category || null });
-  const unread = useGetUnreadCountQuery().data ?? 0;
+  const feed = useGetNotificationsFeedInfiniteQuery({ lang: getLang(), unread: status === "unread" || undefined, category: isServerCategory(category) ? category : null });
+  const counts = useGetUnreadCountQuery().data;
+  const unread = counts?.unread ?? 0;
+  // «Прочитать все» при выбранной категории — только её (POST /read-all?category=)
+  const scoped = isServerCategory(category);
+  const byCat = counts?.by_category ?? null;
+  const unreadHere = scoped && byCat ? byCat[category] ?? 0 : unread;
+  // «Другое» и старый сервер: read-all?category= нельзя — отмечаем загруженные строки по одной
+  const localRead = category !== "" && (!scoped || !byCat);
   // До бэкенда T157 (нет DELETE) кнопку «Удалить» не показываем; признак — ответ unread-count и прошлые 404/405
   const canDelete = canDeleteNotifications();
   const [markRead] = useMarkNotificationReadMutation();
   const [remove] = useDeleteNotificationMutation();
   const [markAll, { isLoading: markingAll }] = useMarkAllNotificationsReadMutation();
-  const open = useOpenNotification();
+  const { open, unavailable, checking } = useOpenNotification();
 
   // Сервер этапа 1 фильтрует сам; старый — нет, поэтому дофильтровываем на клиенте
   const items = useMemo(() => {
@@ -106,7 +113,11 @@ function Feed() {
   const readAll = async () => {
     setError(null);
     try {
-      await markAll().unwrap();
+      if (localRead) {
+        await Promise.all(items.filter((n) => !n.read_at).map((n) => markRead(n.id).unwrap()));
+      } else {
+        await markAll(scoped ? category : undefined).unwrap();
+      }
       broadcastNotificationsChanged("read-all");
     } catch {
       setError(t("Не удалось отметить уведомления прочитанными. Попробуйте ещё раз."));
@@ -149,7 +160,10 @@ function Feed() {
           <select data-testid="notif-category" value={category} onChange={(e) => setCategory(e.target.value as NotificationCategory | "")}
             className="rounded-lg bg-card px-2.5 py-1.5 text-sm text-ink ring-1 ring-line focus:outline-none focus:ring-2 focus:ring-accent">
             <option value="">{t("Все категории")}</option>
-            {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{t(c.label)}</option>)}
+            {CATEGORIES.map((c) => {
+              const n = c.id === "other" ? 0 : counts?.by_category?.[c.id] ?? 0;
+              return <option key={c.id} value={c.id}>{n > 0 ? `${t(c.label)} · ${n}` : t(c.label)}</option>;
+            })}
           </select>
         </label>
         <div role="group" aria-label={t("Статус")} className="flex gap-1">
@@ -157,7 +171,7 @@ function Feed() {
           {statusBtn("unread", t("Непрочитанные"))}
           {statusBtn("read", t("Прочитанные"))}
         </div>
-        <button type="button" data-testid="notif-page-read-all" onClick={readAll} disabled={markingAll || unread === 0} className={`${ghost} ml-auto text-accent-text`}>
+        <button type="button" data-testid="notif-page-read-all" onClick={readAll} disabled={markingAll || (localRead ? !items.some((n) => !n.read_at) : unreadHere === 0)} className={`${ghost} ml-auto text-accent-text`}>
           <CheckCheck className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />{t("Прочитать все")}
         </button>
       </div>
@@ -212,7 +226,7 @@ function Feed() {
                   <span className="sr-only">{t("Выбрать")}</span>
                   <input type="checkbox" data-testid="notif-select" checked={selected.has(n.id)} onChange={() => toggle(n.id)} className="h-4 w-4 accent-[var(--color-accent-strong)]" />
                 </label>
-                <div className="min-w-0 flex-1"><NotificationRow n={n} onOpen={open} full /></div>
+                <div className="min-w-0 flex-1"><NotificationRow n={n} onOpen={(x) => void open(x)} unavailable={unavailable === n.id} busy={checking === n.id} full /></div>
               </li>
             ))}
           </ul>

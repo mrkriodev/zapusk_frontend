@@ -6,7 +6,7 @@ import type {
 
 // T146: «Мои файлы» — личное ядро знаний. Контракт T146-A (api/openapi.yaml, тег user-files), только аккаунт по Bearer.
 // Удаление файла каскадно удаляет документ, подтверждённые значения и фрагменты user_kb.
-const userFilesApi = baseApi.injectEndpoints({
+export const userFilesApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getProjects: builder.query<ProjectList, void>({
       query: () => "/projects",

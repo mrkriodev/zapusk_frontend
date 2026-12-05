@@ -1,6 +1,6 @@
 import { baseApi } from "../baseApi";
 import { getLang, type Lang } from "../../i18n/i18n";
-import type { NotificationsArgs, NotificationsResponse } from "../../types/apiTypes/NotificationTypes";
+import type { NotificationsArgs, NotificationsResponse, UnreadCount } from "../../types/apiTypes/NotificationTypes";
 
 // Уведомления «Колокольчик» (ТЗ 12.12). Только для вошедших.
 // GET /notifications/unread-count — лёгкая ручка для значка; пока её нет на сервере (404/405),
@@ -25,15 +25,14 @@ type FeedPage = { cursor: string | null; offset: number };
 
 export const notificationsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    getUnreadCount: builder.query<number, void>({
+    getUnreadCount: builder.query<UnreadCount, void>({
       async queryFn(_arg, _api, _extra, baseQuery) {
         if (!lightMissing) {
           const light = await baseQuery("/notifications/unread-count");
           if (!light.error) {
             lightKnown = true;
-            const d = light.data as { unread?: number; count?: number } | number | null;
-            const n = typeof d === "number" ? d : d?.unread ?? d?.count;
-            if (typeof n === "number") return { data: n };
+            const d = light.data as Partial<UnreadCount> | null;
+            if (typeof d?.unread === "number") return { data: { unread: d.unread, by_category: d.by_category ?? {} } };
           } else if (light.error.status === 404 || light.error.status === 405) {
             lightMissing = true;
             lightKnown = true;
@@ -44,7 +43,7 @@ export const notificationsApi = baseApi.injectEndpoints({
         const full = await baseQuery({ url: "/notifications", params: { lang: getLang(), unread: 1, limit: 1, offset: 0 } });
         if (full.error) return { error: full.error };
         const res = full.data as NotificationsResponse | null;
-        return { data: res?.unread ?? (res?.items ?? []).filter((n) => !n.read_at).length };
+        return { data: { unread: res?.unread ?? (res?.items ?? []).filter((n) => !n.read_at).length, by_category: null } };
       },
       providesTags: ["Notifications"],
     }),
@@ -91,8 +90,9 @@ export const notificationsApi = baseApi.injectEndpoints({
       invalidatesTags: ["Notifications"],
     }),
 
-    markAllNotificationsRead: builder.mutation<void, void>({
-      query: () => ({ url: "/notifications/read-all", method: "POST" }),
+    /** Все прочитанными; с category — только одной категории (контракт T157) */
+    markAllNotificationsRead: builder.mutation<void, string | void>({
+      query: (category) => ({ url: "/notifications/read-all", method: "POST", params: category ? { category } : undefined }),
       invalidatesTags: ["Notifications"],
     }),
 

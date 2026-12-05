@@ -4,6 +4,7 @@ import type { DictPart } from ".";
 const part: DictPart = {
   en: {
     "Безопасность": "Security",
+    "Объект недоступен": "Object unavailable",
     "Войдите, чтобы видеть уведомления.": "Sign in to see your notifications.",
     "Все уведомления": "All notifications",
     "Выбрано: {n}": "Selected: {n}",
@@ -32,6 +33,7 @@ const part: DictPart = {
   },
   zh: {
     "Безопасность": "安全",
+    "Объект недоступен": "对象不可用",
     "Войдите, чтобы видеть уведомления.": "登录后查看通知。",
     "Все уведомления": "全部通知",
     "Выбрано: {n}": "已选：{n}",

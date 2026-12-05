@@ -9,7 +9,7 @@ export type NotificationKind =
   | "platform.update" | "platform.notice";
 
 export type NotificationCategory =
-  | "lab" | "files" | "modelplace" | "ideas" | "factory" | "collab" | "plan" | "security" | "platform" | "other";
+  | "lab" | "files" | "modelplace" | "ideas" | "factory" | "collab" | "billing" | "security" | "platform" | "other";
 
 export type NotificationSeverity = "info" | "success" | "warning" | "danger";
 
@@ -45,6 +45,10 @@ export type NotificationsResponse = {
   next_cursor?: string | null;
   total?: number;
 };
+
+/** GET /notifications/unread-count (контракт T157): категорий без непрочитанных в by_category нет */
+/** by_category = null — старый сервер без ручки, разбивки нет */
+export type UnreadCount = { unread: number; by_category: Partial<Record<NotificationCategory, number>> | null };
 
 export type NotificationsArgs = {
   lang: string;
