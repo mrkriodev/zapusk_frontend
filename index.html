@@ -26,13 +26,30 @@
     <meta property="og:image:alt" content="Запуск — дизайн аэрокосмических деталей" />
     <meta name="twitter:card" content="summary_large_image" />
     <script>
-      // Тема до загрузки приложения — без белой вспышки в тёмной теме
-      try { if (localStorage.getItem("zapusk.theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch (e) {}
+      // Тема до загрузки приложения — без вспышки. Явный выбор ("light"/"dark") главнее, иначе — как в системе (src/theme/theme.ts)
+      (function () {
+        var t = null;
+        try { t = localStorage.getItem("zapusk.theme"); } catch (e) {}
+        if (t !== "light" && t !== "dark") { try { t = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; } catch (e) { t = "light"; } }
+        document.documentElement.dataset.theme = t;
+        if (t === "dark") { var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", "#121212"); }
+      })();
     </script>
     <title>Запуск</title>
     <script>
-      // Язык и название платформы до загрузки приложения: «Запуск» по-русски, Zapusk на других языках
-      try { var l = localStorage.getItem("zapusk.lang"); if (l === "en" || l === "zh") { document.documentElement.lang = l; document.title = "Zapusk"; } } catch (e) {}
+      // Язык и название платформы до загрузки приложения: «Запуск» по-русски, Zapusk на других языках.
+      // Явный выбор главнее, иначе первый поддерживаемый из navigator.languages (detectBrowserLang в src/i18n/i18n.ts)
+      (function () {
+        var ok = { ru: 1, en: 1, zh: 1 }, l = null;
+        try { l = localStorage.getItem("zapusk.lang"); } catch (e) {}
+        if (!ok[l]) {
+          l = "ru";
+          var list = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language];
+          for (var i = 0; i < list.length; i++) { var b = String(list[i] || "").toLowerCase().split(/[-_]/)[0]; if (ok[b]) { l = b; break; } }
+        }
+        document.documentElement.lang = l;
+        if (l !== "ru") document.title = "Zapusk";
+      })();
     </script>
   </head>
   <body>
