@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { isBot } from "../utils/isBot";
 
 /** Тема на экране */
 export type Theme = "light" | "dark";
@@ -19,7 +20,9 @@ function readStored(): ThemePref {
 }
 
 const media: MediaQueryList | null = typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(DARK_QUERY) : null;
-const systemTheme = (): Theme => (media?.matches ? "dark" : "light");
+// Боты и автоматизированные браузеры: «как в системе» = светлая (индексируется и превьюится светлая версия)
+const bot = isBot();
+const systemTheme = (): Theme => (!bot && media?.matches ? "dark" : "light");
 
 let pref: ThemePref = readStored();
 let current: Theme = pref === "system" ? systemTheme() : pref;

@@ -5,7 +5,9 @@
 - сохранённый язык (zapusk.lang) главнее языка браузера;
 - тема без выбора — по prefers-color-scheme, стоит до первого рендера #root и меняется на лету;
 - «Светлая»/«Тёмная» в настройках сохраняются ('zapusk.theme') и не зависят от системы, «Как в системе» убирает ключ;
-- сохранённая раньше тема ('dark') у существующих пользователей не сбрасывается.
+- сохранённая раньше тема ('dark') у существующих пользователей не сбрасывается;
+- поисковые и превью-боты (UA) и navigator.webdriver: всегда ru и светлая тема, даже при en/zh и тёмной системной.
+Playwright сам ставит navigator.webdriver = true, поэтому «человеческие» сценарии его выключают (human=True).
 
     npm run build && npx vite preview --port 4793 --strictPort &
     BASE=http://localhost:4793 python3 e2e/site_browser_lang_theme.py [OUT_DIR]
@@ -56,11 +58,29 @@ def shot(page, name):
     print("saved", OUT / f"{name}.png")
 
 
-def open_page(browser, path, *, locale="ru-RU", languages=None, scheme="light", storage=None, width=1440, auth=False):
+BOTS = {
+    "googlebot": "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+    "yandexbot": "Mozilla/5.0 (compatible; YandexBot/3.0; +http://yandex.com/bots)",
+    "yandexrender": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 (compatible; YandexRenderResourcesBot/1.0; +http://yandex.com/bots)",
+    "bingbot": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm) Chrome/131.0.0.0 Safari/537.36",
+    "applebot": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/13.1.1 Safari/605.1.15 (Applebot/0.1; +http://www.apple.com/go/applebot)",
+    "duckduckbot": "DuckDuckBot/1.1; (+http://duckduckgo.com/duckduckbot.html)",
+    "baiduspider": "Mozilla/5.0 (compatible; Baiduspider/2.0; +http://www.baidu.com/search/spider.html)",
+    "facebook": "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
+    "telegram": "TelegramBot (like TwitterBot)",
+    "twitter": "Twitterbot/1.0",
+    "linkedin": "LinkedInBot/1.0 (compatible; Mozilla/5.0; Apache-HttpClient +http://www.linkedin.com)",
+}
+HUMAN_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+
+def open_page(browser, path, *, locale="ru-RU", languages=None, scheme="light", storage=None, width=1440, auth=False, ua=HUMAN_UA, human=True):
     mobile = width < 600
     ctx = browser.new_context(viewport={"width": width, "height": 844 if mobile else 960}, locale=locale, color_scheme=scheme,
-                              timezone_id="Europe/Moscow", device_scale_factor=2 if mobile else 1, is_mobile=mobile, has_touch=mobile)
+                              timezone_id="Europe/Moscow", device_scale_factor=2 if mobile else 1, is_mobile=mobile, has_touch=mobile, user_agent=ua)
     init = FIRST_RENDER
+    if human:
+        init += "Object.defineProperty(Navigator.prototype, 'webdriver', { get: function () { return false; } });"
     if languages:
         init += "Object.defineProperty(navigator, 'languages', { get: function () { return %s; } });" % json.dumps(languages)
     # Сохранённое значение кладём один раз: дальше страница сама управляет localStorage
@@ -214,6 +234,34 @@ with sync_playwright() as p:
         b = group.get_by_role("radio").nth(i).locator("span")
         check(b.evaluate("e => e.scrollWidth <= e.clientWidth + 1"), f"обрезана подпись {i} (ru)")
     shot(page, "browser-theme_settings-system-light-ru-390")
+    ctx.close()
+
+    # 8. Боты: всегда ru и светлая тема, хотя браузер en/zh и системная тема тёмная
+    for name, ua in BOTS.items():
+        for locale in ("en-US", "zh-CN"):
+            ctx, page, errors = open_page(browser, "/", locale=locale, scheme="dark", ua=ua)
+            s = state(page)
+            print("bot", name, locale, s["lang"], s["theme"])
+            check(s["lang"] == "ru" and s["first"] == {"theme": "light", "lang": "ru"} and s["theme"] == "light" and s["meta"] == "#ffffff", (name, s))
+            check(s["title"].startswith("Запуск") and s["storedLang"] is None and s["storedTheme"] is None, (name, s))
+            check(not errors, errors)
+            if name == "googlebot" and locale == "en-US":
+                shot(page, "browser-lang_home-googlebot-en-dark-1440")
+            ctx.close()
+
+    # 9. Автоматизированный браузер (navigator.webdriver) с обычным UA — тоже ru и светлая
+    ctx, page, errors = open_page(browser, "/", locale="en-US", scheme="dark", human=False)
+    s = state(page)
+    print("webdriver", s["lang"], s["theme"])
+    check(s["lang"] == "ru" and s["first"] == {"theme": "light", "lang": "ru"}, s)
+    check(page.evaluate("navigator.webdriver") is True, "webdriver")
+    ctx.close()
+
+    # 10. Человек с похожим UA (телефон CUBOT) — по браузеру, не бот
+    ctx, page, errors = open_page(browser, "/", locale="en-US", scheme="dark", width=390,
+                                  ua="Mozilla/5.0 (Linux; Android 10; CUBOT NOTE 20) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
+    s = state(page)
+    check(s["lang"] == "en" and s["theme"] == "dark", s)
     ctx.close()
 
     browser.close()

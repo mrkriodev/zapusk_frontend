@@ -1,3 +1,5 @@
+import { isBot } from "../utils/isBot";
+
 // Словари en/zh (~240 kB) грузятся отдельным чанком только для не-русского интерфейса (T75):
 // русский — исходный язык ключей, ему словарь не нужен.
 type Dict = Record<string, string>;
@@ -39,7 +41,10 @@ export function detectBrowserLang(languages: readonly string[] | undefined = typ
   return "ru";
 }
 
-/** Явный выбор пользователя (сохранён в localStorage) главнее языка браузера; без выбора — язык браузера, в localStorage его не пишем. */
+/**
+ * Явный выбор пользователя (сохранён в localStorage) главнее; без выбора — язык браузера (в localStorage его не пишем),
+ * а поисковые и превью-боты и автоматизированные браузеры всегда получают ru (isBot).
+ */
 function readStored(): Lang {
   try {
     const v = localStorage.getItem(STORAGE_KEY);
@@ -47,7 +52,7 @@ function readStored(): Lang {
   } catch {
     /* localStorage недоступен */
   }
-  return detectBrowserLang();
+  return isBot() ? "ru" : detectBrowserLang();
 }
 
 let current: Lang = readStored();
