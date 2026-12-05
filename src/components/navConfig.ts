@@ -1,4 +1,4 @@
-import { Atom, Box, Brain, Building2, CreditCard, Factory, History, Library, Lightbulb, Settings, ShoppingBag, Store } from "lucide-react";
+import { Atom, Box, Brain, Building2, CreditCard, Factory, History, Library, Lightbulb, Settings, ShoppingBag, Store, Users } from "lucide-react";
 
 /** Пункты главного меню (общие для развёрнутой и свёрнутой панели) */
 export const navItems = [
@@ -23,6 +23,8 @@ export const accountSections = [
   ] },
   { title: "Аккаунт", items: [
     { path: "/account/plan", label: "Тарифный план", icon: CreditCard },
+    // Тарифы v2: команда «Бюро» — за флагом оплаты
+    ...(import.meta.env.VITE_BILLING_ENABLED === "1" ? [{ path: "/account/team", label: "Команда", icon: Users }] : []),
     { path: "/account/settings", label: "Настройки", icon: Settings },
   ] },
 ];

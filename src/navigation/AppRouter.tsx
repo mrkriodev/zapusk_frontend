@@ -17,6 +17,9 @@ const PersonalCorePage = lazy(() => sections().then((m) => ({ default: m.Persona
 const UserFilesPage = lazy(() => import("../userFiles/UserFilesPage"));
 const USER_FILES = import.meta.env.VITE_USER_FILES_ENABLED === "1";
 const PlanPage = lazy(() => import("../pages/Plan/PlanPage"));
+// Тарифы v2: команда «Бюро» — за флагом оплаты VITE_BILLING_ENABLED
+const TeamPage = lazy(() => import("../pages/Team/TeamPage"));
+const BILLING = import.meta.env.VITE_BILLING_ENABLED === "1";
 const Settings = lazy(() => import("../pages/Settings/Settings"));
 const Stats = lazy(() => import("../pages/Stats/Stats"));
 const FactoryJoin = lazy(() => import("../pages/Factory/Join"));
@@ -64,6 +67,7 @@ export default function AppRouter(){
                     <Route path="/account/knowledge" element={USER_FILES ? <UserFilesPage /> : <PersonalCorePage />} />
                     {USER_FILES && <Route path="/account/files" element={<Navigate to="/account/knowledge" replace />} />}
                     <Route path="/account/plan" element={<PlanPage />} />
+                    {BILLING && <Route path="/account/team" element={<TeamPage />} />}
                     <Route path="/account/settings" element={<Settings />} />
                     <Route path="/account/ideas" element={<MyIdeas />} />
                     <Route path="/legal" element={<LegalIndex />} />
