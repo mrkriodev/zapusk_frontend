@@ -46,10 +46,22 @@ export class DimensionsError extends Error {
 const base = (conversationId: string, version: number) =>
   `${API_BASE_URL}/conversations/${encodeURIComponent(conversationId)}/cad/${version}/passport/dimensions`;
 
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
+/** T151-12: без ответа сервера панель не крутит спиннер бесконечно — ошибка «timeout» и «Повторить» */
+export const DIMENSIONS_TIMEOUT_MS = 30_000;
+
+async function request<T>(url: string, init?: RequestInit, timeoutMs = DIMENSIONS_TIMEOUT_MS): Promise<T> {
   const headers: Record<string, string> = { ...(await authHeaders()) };
   if (init?.body) headers["Content-Type"] = "application/json";
-  const res = await fetch(url, { ...init, headers });
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  let res: Response;
+  try {
+    res = await fetch(url, { ...init, headers, signal: ctrl.signal });
+  } catch {
+    throw new DimensionsError(0, ctrl.signal.aborted ? "timeout" : "network");
+  } finally {
+    clearTimeout(timer);
+  }
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { detail?: { code?: string } } | null;
     throw new DimensionsError(res.status, body?.detail?.code ?? null);
@@ -57,8 +69,8 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
-export const fetchDimensions = (conversationId: string, version: number) =>
-  request<DimensionList>(`${base(conversationId, version)}?lang=${getLang()}`);
+export const fetchDimensions = (conversationId: string, version: number, timeoutMs?: number) =>
+  request<DimensionList>(`${base(conversationId, version)}?lang=${getLang()}`, undefined, timeoutMs);
 
 export const patchDimension = (conversationId: string, version: number, id: string, body: DimensionAction) =>
   request<Dimension>(`${base(conversationId, version)}/${encodeURIComponent(id)}?lang=${getLang()}`, {

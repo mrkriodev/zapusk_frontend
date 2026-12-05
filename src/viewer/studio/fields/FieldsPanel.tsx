@@ -25,11 +25,68 @@ const defaultColormap = (f: ResultField): ColormapId =>
 
 type Probe = { x: number; y: number; value: number } | null;
 
-/** Поля результатов поверх модели (T124): цветовая шкала, легенда с единицами, мин/макс, значение под курсором. */
-export default function FieldsPanel({ viewer, model }: StudioToolProps) {
+/** Файл zapusk.fields/1 → набор полей; ошибка — готовый текст для пользователя */
+async function readFieldFile(file: File, triangles: number): Promise<FieldSet> {
+  try {
+    return parseFieldSet(JSON.parse(await file.text()), triangles);
+  } catch (e) {
+    throw new Error(e instanceof FieldFormatError ? t(e.key, e.params) : e instanceof SyntaxError ? t("Файл не является корректным JSON") : t("Не удалось прочитать файл"), { cause: e });
+  }
+}
+
+type Start = { set: FieldSet; fileName: string | null };
+
+/**
+ * Поля результатов поверх модели (T124). T151-12: результатов расчёта у версии может не быть —
+ * тогда пустое состояние: загрузить свой файл полей или явно включить тестовые данные (не расчёт).
+ */
+export default function FieldsPanel(props: StudioToolProps) {
+  const { viewer, model } = props;
+  const [start, setStart] = useState<Start | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  if (start) return <FieldsView {...props} initial={start.set} initialFileName={start.fileName} />;
+  const onFile = async (file: File) => {
+    setError(null);
+    try {
+      setStart({ set: await readFieldFile(file, viewer.info.triangles), fileName: file.name });
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  const showTest = () => {
+    const cad = cadCorners(viewer.mesh, viewer.toCad);
+    setStart({ set: makeTestFieldSet(cad, { conversationId: model.conversationId, version: model.version }), fileName: null });
+  };
+  const btn = "flex h-9 items-center gap-1.5 rounded-full bg-card px-3 text-[13px] font-medium ring-1 ring-line hover:bg-panel-3";
+  return (
+    <div className="flex flex-col gap-3 text-sm text-ink" data-testid="fields-panel" data-fields-empty>
+      <p data-testid="fields-source" className="rounded-xl bg-panel px-3 py-2 text-[13px] text-ink-2">
+        <b className="font-medium text-ink">{t("Результатов расчёта для этой версии пока нет")}</b>
+        <br />
+        {t("Поля температуры, напряжений и перемещений появятся после расчёта. Можно загрузить свой файл полей.")}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <input ref={fileRef} type="file" accept=".json,application/json" className="sr-only" data-testid="fields-file" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ""; }} />
+        <button type="button" onClick={() => fileRef.current?.click()} className={btn}>
+          <FileUp className="h-4 w-4" strokeWidth={1.8} />
+          {t("Загрузить поля (JSON)")}
+        </button>
+        <button type="button" data-testid="fields-show-test" onClick={showTest} className={btn}>
+          <FlaskConical className="h-4 w-4" strokeWidth={1.8} />
+          {t("Показать тестовые данные")}
+        </button>
+      </div>
+      <p className="text-xs text-muted">{t("Формат zapusk.fields/1: значения по углам, треугольникам или узлам расчётной сетки.")} {t("Тестовые данные строятся по координатам модели и не являются результатом расчёта.")}</p>
+      {error && <p role="alert" data-testid="fields-error" className="rounded-xl bg-danger-soft px-3 py-2 text-[13px] text-danger-strong">{error}</p>}
+    </div>
+  );
+}
+
+function FieldsView({ viewer, model, initial, initialFileName }: StudioToolProps & { initial: FieldSet; initialFileName: string | null }) {
   const cad = useMemo(() => cadCorners(viewer.mesh, viewer.toCad), [viewer]);
-  const [set, setSet] = useState<FieldSet>(() => makeTestFieldSet(cad, { conversationId: model.conversationId, version: model.version }));
-  const [fileName, setFileName] = useState<string | null>(null);
+  const [set, setSet] = useState<FieldSet>(initial);
+  const [fileName, setFileName] = useState<string | null>(initialFileName);
   const [error, setError] = useState<string | null>(null);
   const [fieldId, setFieldId] = useState(set.fields[0].id);
   const field = set.fields.find((f) => f.id === fieldId) ?? set.fields[0];
@@ -138,12 +195,12 @@ export default function FieldsPanel({ viewer, model }: StudioToolProps) {
   const onFile = async (file: File) => {
     setError(null);
     try {
-      const parsed = parseFieldSet(JSON.parse(await file.text()), viewer.info.triangles);
+      const parsed = await readFieldFile(file, viewer.info.triangles);
       setSet(parsed);
       setFileName(file.name);
       selectField(parsed.fields[0]);
     } catch (e) {
-      setError(e instanceof FieldFormatError ? t(e.key, e.params) : e instanceof SyntaxError ? t("Файл не является корректным JSON") : t("Не удалось прочитать файл"));
+      setError((e as Error).message);
     }
   };
   const loadTest = () => {
