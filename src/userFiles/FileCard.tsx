@@ -3,7 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { AlertTriangle, ArrowRight, Box, FlaskConical } from "lucide-react";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import { ConfirmRow } from "../pages/Home/Creating/components/chat/ConfirmCard";
-import { useGetConversationsQuery, useCreateConversationMutation } from "../api/repository/ConversationsApi";
+import { useGetConversationsQuery, useCreateConversationMutation, useDeleteConversationMutation } from "../api/repository/ConversationsApi";
+import { propellantLabel } from "../pages/Home/Creating/components/chat/clarifyOptionsData";
 import {
   useConfirmUserFileValuesMutation, useGetUserFileDocumentQuery, useGetUserFileValuesQuery, useSendFileToLabMutation,
 } from "../api/repository/UserFilesApi";
@@ -12,7 +13,7 @@ import { t } from "../i18n/i18n";
 import type { ConfirmCardField } from "../types/apiTypes/DialogTypes";
 import type { DocRef, EngineeringDocument, UserFile } from "../types/apiTypes/UserFilesTypes";
 import { refText } from "./refText";
-import { CONFIDENCE_CONFIRM, errorText, formatNumber, percent } from "./texts";
+import { CONFIDENCE_CONFIRM, errorText, formatNumber, percent, toLabErrorText } from "./texts";
 
 /** Значение документа в виде строки карточки */
 type Item = {
@@ -21,6 +22,9 @@ type Item = {
   label: string;
   raw: string | null;
   display: string;
+  /** Код перечисления (Kerosene, LOX) и исходный текст файла — для подсказки */
+  code?: string | null;
+  valueRaw?: string | null;
   unit: string | null;
   si: number | null;
   ref: DocRef;
@@ -43,13 +47,19 @@ const GEOM_LABEL: Record<string, string> = {
   overhang_area_mm2: "Площадь нависаний",
 };
 
+/** Перечисления Лаборатории с подписью из её словаря (T151): fuel/oxidizer — Kerosene → «керосин» */
+const ENUM_KEYS = new Set(["fuel", "oxidizer"]);
+const enumDisplay = (key: string | null, value: number | string | boolean) =>
+  key && ENUM_KEYS.has(key) && typeof value === "string" ? propellantLabel(value) : null;
+
 /** Все значения документа с value_id: params, dimensions, основная надпись, geometry.values */
 function collect(doc: EngineeringDocument, label: (key: string | null, raw: string) => string): Item[] {
   const items: Item[] = [];
   const need = (v: { needs_confirm?: boolean; confidence: number }) => v.needs_confirm ?? v.confidence < CONFIDENCE_CONFIRM;
   doc.params.forEach((p, i) => items.push({
     id: p.value_id ?? `params/${i}`, key: p.key, label: label(p.key, p.label_raw), raw: p.label_raw,
-    display: fmt(p.value, p.unit), unit: p.unit, si: p.si_value ?? null, ref: p.ref, confidence: p.confidence, needsConfirm: need(p),
+    display: enumDisplay(p.key, p.value) ?? fmt(p.value, p.unit), unit: p.unit,
+    code: enumDisplay(p.key, p.value) != null ? String(p.value) : null, valueRaw: p.value_raw ?? null, si: p.si_value ?? null, ref: p.ref, confidence: p.confidence, needsConfirm: need(p),
   }));
   doc.dimensions.forEach((d, i) => {
     const tol = d.fit ? ` ${d.fit}` : d.tol_plus != null || d.tol_minus != null
@@ -108,22 +118,35 @@ function GeometrySummary({ doc }: { doc: EngineeringDocument }) {
 
 type Props = { file: UserFile; canEdit: boolean };
 
+const NEED_CONFIRM = "Сначала подтвердите хотя бы одно значение";
+
 /** Карточка «Как я понял» для файла (T146): строки общей карточки, у каждой — место в файле и уверенность;
  *  низкую уверенность подтверждают вручную; подтверждённые значения с ключом словаря переносятся в Лабораторию. */
+/** HTTP-статус ошибки RTK Query; для PARSING_ERROR (HTML от nginx на 502/504) — исходный статус ответа. */
+function httpStatus(e: unknown): FetchBaseQueryError["status"] | undefined {
+  const err = e as FetchBaseQueryError | undefined;
+  if (err?.status === "PARSING_ERROR") return err.originalStatus;
+  return err?.status;
+}
+
 export default function FileCard({ file, canEdit }: Props) {
   const navigate = useNavigate();
   const titleId = useId();
+  const hintId = useId();
   const doc = useGetUserFileDocumentQuery(file.id);
   const confirmed = useGetUserFileValuesQuery(file.id);
   const conversations = useGetConversationsQuery({ limit: 20, offset: 0 }, { skip: !canEdit });
   const [confirmValues, confirmState] = useConfirmUserFileValuesMutation();
   const [toLab, toLabState] = useSendFileToLabMutation();
   const [createConversation, createState] = useCreateConversationMutation();
+  const [deleteConversation] = useDeleteConversationMutation();
   const glossary = useParamGlossary();
   // Выбор пользователя поверх исходного: подтверждённые на сервере и уверенно прочитанные отмечены, низкая уверенность — нет
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   const [target, setTarget] = useState<string>("new");
   const [error, setError] = useState<string | null>(null);
+  // Диалог, куда значения могли перенестись (5xx/обрыв после to-lab): ссылка рядом с ошибкой
+  const [unconfirmedChat, setUnconfirmedChat] = useState<string | null>(null);
 
   const label = (key: string | null, raw: string) => (key && glossaryEntry(glossary, key, null, false)?.label) || raw;
   const items = useMemo(() => (doc.data ? collect(doc.data, label) : []), [doc.data, glossary]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -146,18 +169,30 @@ export default function FileCard({ file, canEdit }: Props) {
 
   const onTransfer = async () => {
     setError(null);
+    setUnconfirmedChat(null);
     try {
       const values = [
         ...items.filter((item) => picked[item.id]).map((item) => ({ value_id: item.id })),
         ...items.filter((item) => !picked[item.id] && done.has(item.id)).map((item) => ({ value_id: item.id, remove: true })),
       ];
       if (values.length) await confirmValues({ id: file.id, values }).unwrap();
-      const conversationId = target === "new" ? (await createConversation({ title: file.name }).unwrap()).id : target;
-      const result = await toLab({ id: file.id, conversation_id: conversationId }).unwrap();
-      navigate("/", { state: { chatId: result.conversation_id } });
+      // to-lab требует существующий диалог: новый создаём перед переносом и удаляем, если сервер отказал (4xx, T151, zapusk #100).
+      // При сетевой ошибке или 5xx значения могли уже перенестись — диалог не трогаем.
+      const created = target === "new" ? (await createConversation({ title: file.name }).unwrap()).id : null;
+      try {
+        const result = await toLab({ id: file.id, conversation_id: created ?? target }).unwrap();
+        navigate("/", { state: { chatId: result.conversation_id } });
+      } catch (e) {
+        const status = httpStatus(e);
+        if (created && typeof status === "number" && status >= 400 && status < 500) await deleteConversation(created).unwrap().catch(() => undefined);
+        else if (!(typeof status === "number" && status < 500)) setUnconfirmedChat(created ?? target);
+        throw e;
+      }
     } catch (e) {
-      const detail = (e as FetchBaseQueryError & { data?: { detail?: { code?: string; message?: string } } })?.data?.detail;
-      setError(errorText(detail?.code ?? "network", detail?.message));
+      const detail = (e as FetchBaseQueryError & { data?: { detail?: { code?: string; message?: string; skipped?: { reason?: string }[] } } })?.data?.detail;
+      // 422 nothing_confirmed: на сервере нет подтверждённых значений с полем Лаборатории — подсказка, что сделать
+      setError(typeof detail === "object" && detail?.code === "nothing_confirmed" ? t(NEED_CONFIRM)
+        : toLabErrorText(typeof detail === "object" ? detail : undefined, httpStatus(e)));
     }
   };
 
@@ -200,13 +235,15 @@ export default function FileCard({ file, canEdit }: Props) {
             const note = (
               <span data-ref>
                 {item.raw && item.raw !== item.label ? `«${item.raw}» · ` : ""}
+                {item.valueRaw && item.valueRaw !== item.display ? `${t("в файле: «{text}»", { text: item.valueRaw })} · ` : ""}
                 {where ? `${where} · ` : ""}
                 <span data-confidence={item.confidence}>{t("уверенность {p}", { p: percent(item.confidence) })}</span>
                 {!item.key && item.id.startsWith("params/") ? ` · ${t("нет поля Лаборатории")}` : ""}
               </span>
             );
             return (
-              <ConfirmRow key={item.id} field={field} note={note}>
+              <ConfirmRow key={item.id} field={field} note={note}
+                valueTitle={[item.valueRaw && t("В файле: «{text}»", { text: item.valueRaw }), item.code && t("Код Лаборатории: {code}", { code: item.code })].filter(Boolean).join("\n") || undefined}>
                 {canEdit && (
                   <label className="mt-1 flex cursor-pointer items-center gap-2 text-xs text-ink-2">
                     <input type="checkbox" data-confirm={item.id} checked={Boolean(picked[item.id])} disabled={busy}
@@ -238,6 +275,7 @@ export default function FileCard({ file, canEdit }: Props) {
             </select>
           </label>
           <button type="button" data-to-lab onClick={onTransfer} disabled={busy || transferable.length === 0}
+            aria-describedby={transferable.length === 0 ? hintId : undefined}
             className="inline-flex items-center justify-center gap-1.5 rounded-full bg-accent-strong px-4 py-2 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50">
             <FlaskConical aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />
             {busy ? t("Переносим…") : t("Перенести в Лабораторию ({n})", { n: transferable.length })}
@@ -245,7 +283,22 @@ export default function FileCard({ file, canEdit }: Props) {
           </button>
         </div>
       )}
-      {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
+      {canEdit && items.some((item) => item.key) && transferable.length === 0 && !error && (
+        <p id={hintId} data-to-lab-hint className="mt-2 text-sm text-muted sm:text-right">{t(NEED_CONFIRM)}</p>
+      )}
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-danger">
+          {error}
+          {unconfirmedChat && (
+            <>
+              {" "}
+              <button type="button" className="underline underline-offset-2 hover:text-ink" onClick={() => navigate("/", { state: { chatId: unconfirmedChat } })}>
+                {t("Открыть диалог")}
+              </button>
+            </>
+          )}
+        </p>
+      )}
     </section>
   );
 }

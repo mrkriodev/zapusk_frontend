@@ -1,4 +1,4 @@
-import { getLocale, t } from "../i18n/i18n";
+import { getLang, getLocale, t } from "../i18n/i18n";
 import type { UserFileStatus } from "../types/apiTypes/UserFilesTypes";
 
 /** Ниже этой уверенности значение подтверждается вручную (CONFIDENCE_CONFIRM в api/user_files_doc.py) */
@@ -30,10 +30,36 @@ const ERRORS: Record<string, string> = {
   memory: "Файлу не хватило памяти при чтении",
   unzip_limit: "Архив внутри файла слишком большой",
   macro: "В файле найдены макросы",
+  // to-lab (zapusk #100)
+  transfer_unconfirmed: "Сервер не подтвердил перенос. Откройте диалог — значения могли перенестись",
+  nothing_confirmed: "Нет подтверждённых значений: отметьте значения из файла, затем перенесите",
+  nothing_applied: "Ни одно подтверждённое значение не подошло полям Лаборатории",
   read_in_progress: "Файл уже читается — дождитесь окончания",
   file_missing: "Исходный файл не найден в хранилище — загрузите его заново",
   rate_limited: "Слишком много перечитываний за час. Попробуйте позже",
 };
+
+/** Причины пропуска значения при переносе в Лабораторию (skipped[].reason, _SKIP_TEXT бэкенда) */
+const SKIP_REASONS: Record<string, string> = {
+  no_key: "нет поля Лаборатории",
+  unit_unknown: "единица не распознана",
+  unit_missing: "нет единицы",
+  invalid_value: "значение не подходит полю",
+  pair_not_supported: "пара компонентов не поддерживается",
+  replaced: "заменено другим значением",
+};
+
+/** Ошибка to-lab: текст по коду; для nothing_applied — причины пропуска на языке сайта. */
+/** Текст ошибки to-lab по коду. Без кода: 5xx или обрыв после отправки — исход неизвестен (transfer_unconfirmed). */
+export function toLabErrorText(detail: { code?: string; message?: string; skipped?: { reason?: string }[] } | undefined, status?: unknown): string {
+  const unknownOutcome = typeof status === "number" ? status >= 500 : status === "FETCH_ERROR" || status === "TIMEOUT_ERROR";
+  const code = detail?.code ?? (unknownOutcome ? "transfer_unconfirmed" : "network");
+  const base = errorText(code, detail?.message);
+  if (code !== "nothing_applied") return base;
+  const reasons = [...new Set((detail?.skipped ?? []).map((x) => x.reason).filter((r): r is string => Boolean(r)))];
+  if (!reasons.length) return base;
+  return t("{text}: {reasons}", { text: base, reasons: reasons.map((r) => (SKIP_REASONS[r] ? t(SKIP_REASONS[r]) : r)).join(getLang() === "zh" ? "、" : ", ") });
+}
 
 export function errorText(code: string | null | undefined, message?: string | null): string {
   if (!code) return message || t("Не удалось прочитать файл");
