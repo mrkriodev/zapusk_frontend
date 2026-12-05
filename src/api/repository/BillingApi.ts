@@ -13,7 +13,7 @@ const billingApi = baseApi.injectEndpoints({
       query: () => "/account/plans",
       providesTags: ["Usage"],
     }),
-    createPayment: builder.mutation<Payment, { plan?: string }>({
+    createPayment: builder.mutation<Payment, { plan?: string; product?: "plan" | "generation_pack" | "model_download" }>({
       query: (body) => ({ url: "/billing/payments", method: "POST", body }),
     }),
     /** Только мок-провайдер: завершить тестовый платёж (реальных денег нет) */

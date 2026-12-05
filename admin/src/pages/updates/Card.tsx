@@ -5,10 +5,11 @@ import { ApiError, api } from "../../api";
 import { useApi } from "../../useApi";
 import { useSession } from "../../session";
 import { fmtDateTime } from "../../format";
-import { ACTION, AUDIENCE, ENV, FIELD, KIND, MEDIA_ROLE, STATUS, personLabel, rights, type UpdateDetail, type UpdateRevision } from "../../updates";
+import { ACTION, AUDIENCE, ENV, FIELD, KIND, MEDIA_ROLE, STATUS, canPublish, personLabel, rights, type UpdateDetail, type UpdateRevision } from "../../updates";
 import Crumbs from "../../components/Crumbs";
 import { Button, Card, ConfirmModal, ErrorBox, Spinner } from "../../components/ui";
 import Markdown from "./Markdown";
+import NotifyUsers from "./NotifyUsers";
 import { inlineMediaIds } from "./blocks";
 import { AgentMark, Gallery, InlineMedia, KindBadge, UpdateStatusBadge } from "./common";
 
@@ -121,7 +122,7 @@ export default function UpdateCard() {
               </Link>
             )}
             {can.submit && u.status === "draft" && <Button disabled={busy} onClick={() => void act("submit")}><Send className="h-4 w-4" /> На проверку</Button>}
-            {can.publish && u.status !== "published" && u.status !== "archived" && <Button variant="primary" disabled={busy} onClick={() => void act("publish", {})}><Rocket className="h-4 w-4" /> Опубликовать</Button>}
+            {can.publish && u.status !== "published" && u.status !== "archived" && <Button variant="primary" disabled={busy} onClick={() => void act("publish", u.notify_users ? { notify_users: true } : {})}><Rocket className="h-4 w-4" /> Опубликовать</Button>}
             {can.archive && u.status !== "archived" && <Button variant="ghost" disabled={busy} onClick={() => setConfirm("archive")}><Archive className="h-4 w-4" /> В архив</Button>}
             {can.delete && <Button variant="ghost" disabled={busy} aria-label="Удалить" onClick={() => setConfirm("delete")}><Trash2 className="h-4 w-4" /></Button>}
           </div>
@@ -142,6 +143,7 @@ export default function UpdateCard() {
           )}
         </div>
         <div className="min-w-0 space-y-4">
+          {u.notify_users !== undefined && u.audience === "users" && <NotifyUsers u={u} canManage={canPublish(me)} onChange={reload} />}
           <Card title="Связи">
             {!hasRefs ? (
               <p className="text-sm text-muted">Связей нет</p>
