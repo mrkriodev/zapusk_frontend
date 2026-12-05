@@ -91,6 +91,8 @@ def rec(uid, title, summary, body, kind, areas, audience, status, env, version, 
         "version": version, "released_at": released, "tz_refs": list(tz), "tasks": list(tasks), "links": list(links), "media": list(media_),
         "author": author, "author_agent": agent, "published_by": published_by, "published_at": released if status == "published" else None,
         "created_at": created, "updated_at": created, "revisions": list(revisions),
+        # T157: «Сообщить пользователям»; рассылка platform.update уходит один раз
+        "notify_users": False, "users_notified_at": None,
     }
 
 
@@ -150,7 +152,8 @@ def seed():
 
 
 def initial_state(me):
-    return {"updates": seed(), "me": me, "import": "ok", "seq": 0, "log": []}
+    # notify=False — сервер до T157: в карточке нет notify_users/users_notified_at
+    return {"updates": seed(), "me": me, "import": "ok", "seq": 0, "log": [], "notify": True, "broadcasts": []}
 
 
 def _person(me):
@@ -169,8 +172,21 @@ def out_media(m):
     return {k: v for k, v in m.items() if not k.startswith("_")}
 
 
+state_notify = [True]
+
+
+def broadcast(state, u):
+    """Рассылка platform.update: только audience=users, environment=prod, опубликована, с флагом и ещё не рассылалась"""
+    if u["notify_users"] and u["audience"] == "users" and u["environment"] == "prod" and u["status"] == "published" and not u["users_notified_at"]:
+        u["users_notified_at"] = iso(NOW + timedelta(minutes=state["seq"] + 1))
+        state["broadcasts"].append(u["id"])
+
+
 def out(u, me, detail=False):
     d = {k: v for k, v in u.items() if k not in ("body", "revisions", "media")}
+    if not state_notify[0]:
+        d.pop("notify_users", None)
+        d.pop("users_notified_at", None)
     d["media"] = [out_media(m) for m in sorted(u["media"], key=lambda m: m["sort"])]
     d["preview"] = d["media"][0] if d["media"] else None
     d["can"] = can(u, me)
@@ -232,6 +248,7 @@ def install_updates(page, state):
             except Exception:
                 body = {}
         state["log"].append((method, path, q, body))
+        state_notify[0] = state.get("notify", True)
         ups = state["updates"]
         creator = bool(roles & {"superadmin", "core_engineer", "agent_owner"})
 
@@ -286,7 +303,7 @@ def install_updates(page, state):
                 return ok(route, {"created": 1, "merged": 1, "released": 2, "skipped": 164, "errors": []})
             return ok(route, {"created": 0, "merged": 0, "released": 0, "skipped": 167, "errors": []})
 
-        m = re.fullmatch(r"/admin/updates/([^/]+)(?:/(submit|publish|archive|media)(?:/([^/]+)(/thumb)?)?)?", path)
+        m = re.fullmatch(r"/admin/updates/([^/]+)(?:/(submit|publish|archive|media|notify-users)(?:/([^/]+)(/thumb)?)?)?", path)
         if not m:
             return err(route, 404, "not_found", "Не найдено")
         uid, act, mid, thumb = m.groups()
@@ -332,6 +349,18 @@ def install_updates(page, state):
             u["published_at"] = u["released_at"]
             u["published_by"] = _person(me)
             touch(u, "publish", {"status": [old, "published"]})
+            if body.get("notify_users") and state.get("notify", True):
+                u["notify_users"] = True
+            if state.get("notify", True):
+                broadcast(state, u)
+            return ok(route, out(u, me, True))
+        if act == "notify-users" and method == "PUT" and state.get("notify", True):
+            if "superadmin" not in roles:
+                return err(route, 403, "forbidden", "Только суперадминистратор")
+            if u["audience"] != "users":
+                return err(route, 422, "audience_not_users", "Запись не для пользователей")
+            u["notify_users"] = bool(body.get("notify_users"))
+            broadcast(state, u)
             return ok(route, out(u, me, True))
         if act == "archive":
             if "superadmin" not in roles:

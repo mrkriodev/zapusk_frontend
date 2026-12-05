@@ -56,6 +56,10 @@ export type PlatformUpdate = {
   updated_at: string;
   /** Права от сервера */
   can?: UpdateCan;
+  /** T157: «Сообщить пользователям» (колокольчик). undefined — сервер без этой функции, блок не показываем */
+  notify_users?: boolean;
+  /** Время рассылки platform.update или null; рассылка уходит один раз */
+  users_notified_at?: string | null;
 };
 
 export type RevisionAction = "create" | "edit" | "submit" | "publish" | "archive" | "media_add" | "media_edit" | "media_delete" | "import";
@@ -129,6 +133,10 @@ const has = (me: AdminMe | null | undefined, ...roles: string[]) => !!me?.roles?
 /** Создавать черновики: superadmin, core_engineer, agent_owner */
 export const canCreate = (me: AdminMe | null | undefined) => has(me, "superadmin", "core_engineer", "agent_owner");
 export const canPublish = (me: AdminMe | null | undefined) => has(me, "superadmin");
+
+/** Рассылка уходит сразу при включении флага: запись уже опубликована для пользователей в prod и ещё не рассылалась */
+export const notifiesNow = (u: PlatformUpdate) =>
+  u.audience === "users" && u.environment === "prod" && u.status === "published" && !u.users_notified_at;
 
 const mine = (u: PlatformUpdate, me: AdminMe | null | undefined) => !!me && u.author?.id === me.user_id;
 
