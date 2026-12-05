@@ -5,11 +5,15 @@
 
 Контракт — zapusk #96 (lab_framework_dev): POST /conversations/{id}/cad/{v}/fem без профиля → 409, detail
 {code, message, material, default_profile_id, field, catalog_url, profiles:[{profile_id, condition, …, σ0,2, [σ], is_default}]};
-повтор с {"material_profile_id": …} → 202. До #96 в 409 только profile_id и condition — предвыбор CU-05.
+повтор с {"material_profile_id": …} → 202. До #96 в 409 только profile_id и condition — без предвыбора и бейджа.
 Сценарии:
-  new    — окно выбора: 5 профилей, предвыбран default_profile_id (CU-05), текст сервера, σ0,2 и [σ]; выбор CU-03 →
+  new    — окно выбора: 5 профилей, предвыбран default_profile_id (CU-05) с бейджем «как в тепловом расчёте», текст сервера,
+           E, σ0,2 и [σ]; выбор CU-03 →
            POST с material_profile_id=CU-03 → 202, окно закрыто, карточка FEM «В очереди» (1440/390, светлая/тёмная);
-  old    — 409 старого формата: подписи «CU-0x — состояние», без свойств, предвыбран CU-05, «Отмена» закрывает окно;
+  old    — 409 старого формата: подписи «CU-0x — состояние», без свойств, ничего не предвыбрано, бейджа нет, свой текст
+           (без «material_profile_id» из текста бэкенда); кнопка «Выберите профиль» неактивна; выбор CU-02 → POST с CU-02;
+  nodef  — контракт #96, default_profile_id = null (сплав без теплового профиля): ничего не предвыбрано, бейджа нет,
+           «Отмена» закрывает окно;
   text   — 409 с detail-строкой («Профиль IN-01 не относится…») → этот текст, а не общий «Не удалось…»;
   en, zh — заголовок и пояснение переведены (текст сервера — только в ru).
 Свойства профилей в моке условные (проверка вёрстки), настоящие — в каталоге бэкенда.
@@ -113,7 +117,11 @@ def run_new(p, theme, width):
     expect(box).to_contain_text("Предлагаем CU-05")
     expect(box.get_by_role("radio")).to_have_count(5)
     expect(box.get_by_role("radio", name=re.compile("CU-05 — EOS M 400, 80 мкм, старение на прочность"))).to_be_checked()
-    expect(box.get_by_text(re.compile(r"σ0,2 320 МПа · \[σ\] 213,3 МПа"))).to_be_visible()
+    expect(box.get_by_text(re.compile(r"E 120 ГПа · σ0,2 320 МПа · \[σ\] 213,3 МПа"))).to_be_visible()
+    expect(box.get_by_text(re.compile(r"E 128 ГПа · σ0,2 450 МПа"))).to_be_visible()
+    badge = box.get_by_text("как в тепловом расчёте")
+    expect(badge).to_have_count(1)
+    expect(box.locator("label").filter(has_text="CU-05")).to_contain_text("как в тепловом расчёте")
     expect(box.get_by_role("button", name="Запустить FEM с профилем CU-05")).to_be_enabled()
     box.get_by_role("radio", name=re.compile("CU-03")).scroll_into_view_if_needed()
     no_overflow(page)
@@ -134,9 +142,40 @@ def run_old(p):
     fem.click()
     box = picker(page)
     expect(box).to_be_visible(timeout=10000)
-    expect(box.get_by_role("radio", name=re.compile("CU-05 — EOS M 400"))).to_be_checked()
+    expect(box.get_by_role("radio")).to_have_count(5)
+    for r in box.get_by_role("radio").all():
+        expect(r).not_to_be_checked()
+    expect(box.get_by_text("как в тепловом расчёте")).to_have_count(0)
+    expect(box).not_to_contain_text("material_profile_id")
+    expect(box).to_contain_text("У материала несколько состояний")
     expect(box.get_by_text("σ0,2", exact=False)).to_have_count(0)
+    expect(box.get_by_role("button", name="Выберите профиль")).to_be_disabled()
     shot(page, "T151-2-fem_profile_old_1440_light.png")
+    box.get_by_role("radio", name=re.compile("CU-02")).check()
+    box.get_by_role("button", name="Запустить FEM с профилем CU-02").click()
+    expect(box).to_have_count(0, timeout=10000)
+    assert mock.posts == [{}, {"material_profile_id": "CU-02"}], mock.posts
+    assert not errors, errors
+    browser.close()
+
+
+def run_nodef(p):
+    detail = detail_new()
+    detail["default_profile_id"] = None
+    detail["message"] = "Для расчёта прочности выберите, как изготовлена деталь из CuCrZr и в каком она состоянии. Расчёт не запущен."
+    for row in detail["profiles"]:
+        row["is_default"] = False
+    browser, page, mock, fem, errors, _ = open_lab(p, detail, "dark", 390)
+    fem.click()
+    box = picker(page)
+    expect(box).to_be_visible(timeout=10000)
+    for r in box.get_by_role("radio").all():
+        expect(r).not_to_be_checked()
+    expect(box.get_by_text("как в тепловом расчёте")).to_have_count(0)
+    expect(box).to_contain_text("Расчёт не запущен")
+    expect(box.get_by_role("button", name="Выберите профиль")).to_be_disabled()
+    no_overflow(page)
+    shot(page, "T151-2-fem_profile_nodefault_390_dark.png")
     box.get_by_role("button", name="Отмена").click()
     expect(box).to_have_count(0)
     assert mock.posts == [{}], mock.posts
@@ -178,6 +217,7 @@ if __name__ == "__main__":
             for width in (1440, 390):
                 run_new(p, theme, width)
         run_old(p)
+        run_nodef(p)
         run_text(p)
         run_lang(p, "en", "light")
         run_lang(p, "zh", "dark")

@@ -4,19 +4,22 @@ import type { FemMaterialProfileOption, FemProfileChoice } from '../../../../../
 import { getLang, getLocale, t } from '../../../../../i18n/i18n';
 
 const mpa = (value: number | null | undefined) => value == null ? null : `${value.toLocaleString(getLocale(), { maximumFractionDigits: 1 })} ${t('МПа')}`;
+const gpa = (mpaValue: number) => `${(mpaValue / 1000).toLocaleString(getLocale(), { maximumFractionDigits: 1 })} ${t('ГПа')}`;
 
-/** Тело 409 material_profile_required → варианты; до zapusk #96 — только profile_id и condition, без default и свойств */
+/** Тело 409 material_profile_required → варианты. До zapusk #96 — только profile_id и condition, без default_profile_id,
+ *  свойств и понятного текста: тогда ничего не предвыбираем, бейдж «как в тепловом расчёте» не ставим, текст — свой. */
 function parse(raw: unknown) {
   const detail = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const profiles = (Array.isArray(detail.profiles) ? detail.profiles as FemMaterialProfileOption[] : [])
     .filter((row) => row && typeof row.profile_id === 'string');
   const ids = profiles.map((row) => row.profile_id);
-  // CU-05 — состояние теплового расчёта Лаборатории для CuCrZr (api.materials_catalog.DEFAULT_FOR_ALLOY)
-  const defaultId = [detail.default_profile_id, profiles.find((row) => row.is_default)?.profile_id, 'CU-05']
-    .find((id): id is string => typeof id === 'string' && ids.includes(id)) ?? ids[0] ?? '';
+  // Профиль теплового расчёта Лаборатории — только если его назвал сервер (zapusk #96)
+  const defaultId = [detail.default_profile_id, profiles.find((row) => row.is_default === true)?.profile_id]
+    .find((id): id is string => typeof id === 'string' && ids.includes(id)) ?? null;
+  const current = 'default_profile_id' in detail; // контракт #96: ключ есть всегда, у сплавов без теплового профиля — null
   return {
     profiles, defaultId,
-    message: typeof detail.message === 'string' ? detail.message : null,
+    message: current && typeof detail.message === 'string' ? detail.message : null,
     material: typeof detail.material === 'string' ? detail.material : null,
   };
 }
@@ -24,7 +27,7 @@ function parse(raw: unknown) {
 /** T151-2: у сплава несколько состояний (CU-01…CU-05) — от выбора зависят E и [σ], поэтому FEM ждёт явного выбора */
 export default function FemProfilePicker({ fem, choice: request }: { fem: ConversationFem; choice: FemProfileChoice }) {
   const [choice] = useState(() => ({ ...request, ...parse(request.detail) }));
-  const [selected, setSelected] = useState(choice.defaultId);
+  const [selected, setSelected] = useState(choice.defaultId ?? '');
   const ref = useRef<HTMLLIElement>(null);
   // Окно появляется в ленте после нажатия кнопки внизу — показываем его, особенно на 390 px
   useEffect(() => { ref.current?.scrollIntoView({ block: 'nearest' }); }, []);
@@ -42,6 +45,7 @@ export default function FemProfilePicker({ fem, choice: request }: { fem: Conver
           <div className="mt-3 flex flex-col gap-2">
             {choice.profiles.map((row) => {
               const props = [
+                row.youngs_modulus_mpa != null ? `E ${gpa(row.youngs_modulus_mpa)}` : null,
                 row.strength_0_2_mpa != null ? `σ0,2 ${mpa(row.strength_0_2_mpa)}` : null,
                 row.allowable_stress_mpa != null ? `[σ] ${mpa(row.allowable_stress_mpa)}` : null,
               ].filter(Boolean).join(' · ');
@@ -63,7 +67,7 @@ export default function FemProfilePicker({ fem, choice: request }: { fem: Conver
         </fieldset>
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="submit" disabled={!fem.canStart || !selected} className="rounded-full bg-accent-strong px-4 py-1.5 text-xs font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover disabled:cursor-not-allowed disabled:opacity-40">
-            {fem.starting ? t('Запуск FEM…') : t('Запустить FEM с профилем {id}', { id: selected })}
+            {fem.starting ? t('Запуск FEM…') : selected ? t('Запустить FEM с профилем {id}', { id: selected }) : t('Выберите профиль')}
           </button>
           <button type="button" onClick={fem.closeProfileChoice} className="rounded-full bg-card px-4 py-1.5 text-xs font-medium text-ink ring-1 ring-line transition-colors hover:bg-panel-2">
             {t('Отмена')}
