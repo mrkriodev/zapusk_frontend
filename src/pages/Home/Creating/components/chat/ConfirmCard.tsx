@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { AccessSlot } from "../../../../../access/lazy";
 import { AlertTriangle, Check, OctagonX } from "lucide-react";
 import { useGetSettingsQuery, useUpdateSettingsMutation } from "../../../../../api/repository/SettingsApi";
@@ -32,21 +32,34 @@ function number(value: number) {
 }
 
 function originNote(field: ConfirmCardField) {
+  if (field.origin === "user_file") {
+    return field.source_text ? t("из вашего файла: «{text}»", { text: field.source_text }) : t("из вашего файла");
+  }
   if (field.source_text) return t("вы написали «{text}»", { text: field.source_text });
   if (field.origin === "default") return t("по умолчанию");
   if (field.origin === "previous") return t("из прошлой версии");
   return null;
 }
 
-function Row({ field, product }: { field: ConfirmCardField; product?: string | null }) {
+type RowProps = {
+  field: ConfirmCardField;
+  product?: string | null;
+  /** Своя подпись под значением вместо «вы написали…» (T146: место в файле и уверенность) */
+  note?: ReactNode;
+  /** Доп. содержимое строки (T146: ручное подтверждение) */
+  children?: ReactNode;
+};
+
+/** Строка карточки «Как я понял»; переиспользуется карточкой файла (T146) */
+export function ConfirmRow({ field, product, note: noteOverride, children }: RowProps) {
   // Значение в СИ показываем, когда оно отличается от внутренней единицы черновика (Pc: МПа → Па)
   const si = field.si_value != null && field.si_unit && field.si_unit !== field.unit
     ? `${number(field.si_value)} ${field.si_unit}` : null;
-  const note = originNote(field);
+  const note = noteOverride ?? originNote(field);
   const Icon = field.level === "invalid" ? OctagonX : field.level === "atypical" ? AlertTriangle : null;
   const unset = field.display == null || field.display === "";
   return (
-    <li data-level={field.level} className={`rounded-xl px-3 py-2 ${rowTone[field.level]}`}>
+    <li data-level={field.level} data-field-key={field.key} className={`rounded-xl px-3 py-2 ${rowTone[field.level]}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
         <span className="min-w-0 text-[13px] text-ink-2">
           {field.glossary_key
@@ -59,14 +72,15 @@ function Row({ field, product }: { field: ConfirmCardField; product?: string | n
         </span>
       </div>
       {(note || si) && (
-        <p className="mt-0.5 flex flex-wrap justify-between gap-x-3 text-xs text-muted">
-          <span>{note}</span>
+        <div className="mt-0.5 flex flex-wrap justify-between gap-x-3 text-xs text-muted">
+          <span className="min-w-0">{note}</span>
           {si && <span>{t("в СИ: {value}", { value: si })}</span>}
-        </p>
+        </div>
       )}
       {field.message && field.level !== "ok" && (
         <p className={`mt-1 text-xs font-medium ${field.level === "invalid" ? "text-danger" : "text-warning"}`}>{field.message}</p>
       )}
+      {children}
     </li>
   );
 }
@@ -94,7 +108,7 @@ export default function ConfirmCard({ card, product, busy, launching, onLaunch, 
           <span className="shrink-0 text-xs text-muted">{t("Ревизия {revision}", { revision: card.revision })}</span>
         </div>
         <ul className="mt-3 grid grid-cols-1 gap-1 sm:grid-cols-2 sm:gap-x-2">
-          {card.fields.map((field) => <Row key={field.key} field={field} product={product} />)}
+          {card.fields.map((field) => <ConfirmRow key={field.key} field={field} product={product} />)}
         </ul>
         {card.blocking ? (
           <p role="alert" className="mt-3 flex items-start gap-2 text-sm text-danger">

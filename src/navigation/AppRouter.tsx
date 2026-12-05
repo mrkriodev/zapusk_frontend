@@ -15,6 +15,9 @@ const sections = () => import("../pages/ComingSoon/sections");
 const FactoryPage = lazy(() => sections().then((m) => ({ default: m.FactoryPage })));
 const OrdersPage = lazy(() => sections().then((m) => ({ default: m.OrdersPage })));
 const PersonalCorePage = lazy(() => sections().then((m) => ({ default: m.PersonalCorePage })));
+// T146: «Мои файлы» за флагом VITE_USER_FILES_ENABLED; без флага — прежняя заглушка «Личное ядро знаний»
+const UserFilesPage = lazy(() => import("../userFiles/UserFilesPage"));
+const USER_FILES = import.meta.env.VITE_USER_FILES_ENABLED === "1";
 const PlanPage = lazy(() => import("../pages/Plan/PlanPage"));
 const StudioPage = lazy(() => sections().then((m) => ({ default: m.StudioPage })));
 const Settings = lazy(() => import("../pages/Settings/Settings"));
@@ -60,7 +63,8 @@ export default function AppRouter(){
                     <Route path="/studio" element={<StudioPage />} />
                     <Route path="/account/activity" element={<Activity />} />
                     <Route path="/account/orders" element={<OrdersPage />} />
-                    <Route path="/account/knowledge" element={<PersonalCorePage />} />
+                    <Route path="/account/knowledge" element={USER_FILES ? <UserFilesPage /> : <PersonalCorePage />} />
+                    {USER_FILES && <Route path="/account/files" element={<Navigate to="/account/knowledge" replace />} />}
                     <Route path="/account/plan" element={<PlanPage />} />
                     <Route path="/account/settings" element={<Settings />} />
                     <Route path="/account/ideas" element={<MyIdeas />} />

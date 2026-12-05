@@ -37,6 +37,8 @@ export const LANG_NAME: Record<IdeaLang, string> = { ru: "русский", en: "
 
 export const personId = (p: IdeaPerson | null | undefined) => p?.id ?? p?.user_id ?? null;
 export const actorName = (a: { email?: string | null; name?: string | null } | null | undefined) => (a ? a.name || a.email || "—" : "система");
+/** «· агент support_l1» — событие сделал агент от имени ответственного */
+export const viaAgent = (e: { author_agent?: string | null }) => (e.author_agent ? ` · агент ${e.author_agent}` : "");
 export const personName = (p: IdeaPerson | null | undefined) => (p ? p.name || p.email : "—");
 
 /* ---------- Права (ТЗ 12.7, решение 42) ---------- */

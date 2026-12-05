@@ -4,6 +4,7 @@ import type { DialogChatOut, KnowledgeSource } from "../../../../../types/apiTyp
 import type { Message } from "../../../../../types/apiTypes/MessageTypes";
 import { t } from "../../../../../i18n/i18n";
 import ParamLabel from "../../../../../glossary/ParamLabel";
+import SourceBadge from "../../../../../userFiles/SourceBadge";
 import MathText, { MathScope } from "../../../../../math/MathText";
 
 /** Параметр из «Нужно уточнить»: `options` — допустимые значения из каталога полей (/capabilities) */
@@ -90,8 +91,11 @@ export default function MessageItem({
                 <ol className="mt-3 space-y-3">
                     {knowledge.sources.map((source) => (
                         <li key={`${source.citation_id}-${source.chunk_id}`} className="border-t border-line pt-3 first:border-t-0 first:pt-0">
-                            <p className="font-medium text-ink">[{source.citation_id}] {source.source}</p>
-                            <p className="text-xs text-muted">{source.chapter ? `${source.chapter} · ` : ""}{t("стр. {page}", { page: source.page })}</p>
+                            <p className="font-medium text-ink">[{source.citation_id}] {source.file_name ?? source.source} <SourceBadge source={source} /></p>
+                            {/* У файла пользователя место в файле — в метке источника */}
+                            {(source.chapter || (source.page != null && source.origin !== "user_file")) && (
+                                <p className="text-xs text-muted">{[source.chapter, source.page != null && source.origin !== "user_file" ? t("стр. {page}", { page: source.page }) : null].filter(Boolean).join(" · ")}</p>
+                            )}
                             <MathScope texts={[source.excerpt]}>
                                 <MathText text={source.excerpt} className="mt-1 whitespace-pre-wrap text-[13px] leading-snug text-ink-2" />
                             </MathScope>

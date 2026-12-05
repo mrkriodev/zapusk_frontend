@@ -7,7 +7,7 @@ import { useSession } from "../session";
 import { canAccess } from "../roles";
 import type { IdeaDetail, IdeaEvent, IdeaList, IdeaRef, IdeaTemplate } from "../types";
 import { fmtDateTime } from "../format";
-import { IDEA_SECTION, IDEA_STATUS, IDEA_TYPE, LANG_NAME, actorName, canBeMergeTarget, canHandleIdeas, canMerge, fmtSize, personId, personName, refreshIdeaCounts } from "../ideas";
+import { IDEA_SECTION, IDEA_STATUS, IDEA_TYPE, LANG_NAME, actorName, viaAgent, canBeMergeTarget, canHandleIdeas, canMerge, fmtSize, personId, personName, refreshIdeaCounts } from "../ideas";
 import BackLink from "../components/BackLink";
 import ReasonModal from "../components/ReasonModal";
 import { Badge, Button, Card, ErrorBox, PageHeader, Spinner, inputCls } from "../components/ui";
@@ -145,7 +145,7 @@ function History({ events }: { events: IdeaEvent[] }) {
           <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
             <span className="font-medium text-ink">{eventText(e)}</span>
             <span className="tabular text-xs text-muted">{fmtDateTime(e.created_at)}</span>
-            <span className="text-xs text-muted">{actorName(e.actor)}</span>
+            <span className="text-xs text-muted">{actorName(e.actor)}{viaAgent(e)}</span>
             {e.kind === "status" && e.notified === false && <Badge tone="warning">без уведомления</Badge>}
           </div>
           {e.kind === "classify" && e.details && <p className="mt-1 text-xs text-muted">{classifyText(e.details)}</p>}
@@ -184,7 +184,7 @@ function Notes({ idea, onDone }: { idea: IdeaDetail; onDone: (msg: string) => vo
       {notes.map((n) => (
         <div key={n.id} className="rounded-xl bg-panel px-3 py-2">
           <div className="text-xs text-muted">
-            {actorName(n.actor)} · <span className="tabular">{fmtDateTime(n.created_at)}</span>
+            {actorName(n.actor)}{viaAgent(n)} · <span className="tabular">{fmtDateTime(n.created_at)}</span>
           </div>
           <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-ink">{n.note}</p>
         </div>

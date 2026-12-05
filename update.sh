@@ -15,6 +15,8 @@ trap 'error_handler $LINENO' ERR
 BRANCH="${BRANCH:-main}"
 SITE_NAME="${SITE_NAME:-zapusk.io}"
 VITE_API_URL="${VITE_API_URL:-https://${SITE_NAME}/api}"
+# «Мои файлы» (T146): включены на test и prod; выключить — VITE_USER_FILES_ENABLED=0
+VITE_USER_FILES_ENABLED="${VITE_USER_FILES_ENABLED:-1}"
 if [[ "$SITE_NAME" != "test.zapusk.io" ]]; then
     VITE_ENABLE_KOMPAS_LAB=0
 fi
@@ -24,7 +26,7 @@ DEPLOY_USER="${DEPLOY_USER:-$(id -un)}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$SCRIPT_DIR"
 
-echo "Deploy: branch=${BRANCH} site=${SITE_NAME} api=${VITE_API_URL}"
+echo "Deploy: branch=${BRANCH} site=${SITE_NAME} api=${VITE_API_URL} user_files=${VITE_USER_FILES_ENABLED}"
 
 echo "Обновляем репозиторий (origin/${BRANCH})..."
 git fetch --all
@@ -40,6 +42,7 @@ rm -rf html/*
 echo "Запускаем контейнеры в фоне..."
 export VITE_API_URL
 export VITE_ENABLE_KOMPAS_LAB
+export VITE_USER_FILES_ENABLED
 docker compose up -d --build
 
 echo "Копируем статику из контейнера от пользователя $(id -un)..."

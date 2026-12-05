@@ -11,6 +11,7 @@ node_modules
 public/vendor/pyodide/
 dist
 dist-ssr
+dist-user-files
 *.local
 
 # Editor directories and files

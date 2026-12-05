@@ -50,7 +50,7 @@ async function toError(response: Response): Promise<ApiError> {
   return new ApiError(response.status, code, message);
 }
 
-async function send(path: string, init: RequestInit & { auth?: boolean } = {}): Promise<Response> {
+export async function send(path: string, init: RequestInit & { auth?: boolean } = {}): Promise<Response> {
   const { auth = true, headers, ...rest } = init;
   const h = new Headers(headers);
   const token = auth ? session.getToken() : null;

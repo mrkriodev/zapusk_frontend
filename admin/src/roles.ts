@@ -15,7 +15,7 @@ export const ROLES: { id: Role; label: string }[] = [
 
 export const roleLabel = (r: string) => ROLES.find((x) => x.id === r)?.label ?? r;
 
-export type Section = "dashboard" | "users" | "objects" | "jobs" | "members" | "audit" | "moderation" | "reasons" | "terms" | "ideas" | "idea_templates" | "knowledge" | "modelplace" | "factory" | "infra" | "infra_details" | "agents";
+export type Section = "dashboard" | "users" | "objects" | "jobs" | "members" | "audit" | "moderation" | "reasons" | "terms" | "ideas" | "idea_templates" | "knowledge" | "modelplace" | "factory" | "infra" | "infra_details" | "agents" | "analyst_report" | "updates";
 
 /** Права этапа 1 — по контракту API. */
 const ACCESS: Record<Section, Role[] | "any"> = {
@@ -45,6 +45,10 @@ const ACCESS: Record<Section, Role[] | "any"> = {
   infra_details: ["superadmin", "core_engineer"],
   // Агенты платформы этапа 1 (T134): статус, журнал, разметка, стоп и пауза — superadmin и владелец агентов
   agents: ["superadmin", "agent_owner"],
+  // Отчёт knowledge_analyst «что добавить» (T147): только эта страница, раздел «Агенты» целиком не открывается
+  analyst_report: ["superadmin", "core_engineer", "knowledge_trainer"],
+  // Обновления платформы (T145): читают все роли админки; черновики, правка и публикация — в updates.ts
+  updates: "any",
 };
 
 /** Снять модель с публикации / сменить статус запроса — moderator и superadmin */

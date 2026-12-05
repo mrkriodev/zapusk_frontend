@@ -39,7 +39,7 @@ export const baseApi = createApi({
 
   baseQuery,
 
-  tagTypes: ["Conversations", "Messages", "Jobs", "Cad", "Fem", "Ideas", "Me", "Listings", "Notifications", "Modelplace", "PurchaseRequests", "FactoryOrgs", "FactoryOrg", "FactoryCaps", "Settings", "Usage"],
+  tagTypes: ["Conversations", "Messages", "Jobs", "Cad", "Fem", "Ideas", "Me", "Listings", "Notifications", "Modelplace", "PurchaseRequests", "FactoryOrgs", "FactoryOrg", "FactoryCaps", "Settings", "Usage", "UserFiles"],
 
   endpoints: () => ({}),
 });
