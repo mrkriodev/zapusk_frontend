@@ -23,7 +23,7 @@ export default function LoadingMessage() {
                 </div>
                 {slow && (
                     <p ref={noticeRef} data-testid="chat-slow-notice" role="status" className="pl-[28px] text-xs text-ink-2">
-                        {t("Ответ готовится дольше обычного: после перерыва первый ответ может занять до 3 минут. Не закрывайте страницу.")}
+                        {t("Первый ответ после перерыва — до 3 минут.")}
                     </p>
                 )}
             </div>

@@ -21,14 +21,35 @@ export const DIALOG_BACKEND_WAIT_S = 200;
 export const CHAT_TIMEOUT_MS = (DIALOG_BACKEND_WAIT_S + 20) * 1000;
 /** Через сколько секунд ожидания сказать, что ответ готовится дольше обычного */
 export const CHAT_SLOW_NOTICE_S = 20;
-/** Паузы перед повторами: повтор с тем же request_id бэкенд отдаёт из сохранённого хода (replayed_turn), без второго ответа */
+/** Паузы перед автоповторами */
 const CHAT_RETRY_DELAYS_MS = [2_000, 5_000];
 
 const GATEWAY = [502, 503, 504];
+/** Кнопка «Повторить» в ленте: пользователь сам решает повторить (тот же request_id — готовый ход вернётся из сохранённого) */
 export const canRetryChat = (error: FetchBaseQueryError) =>
     (typeof error.status === "number" && GATEWAY.includes(error.status))
     || error.status === "FETCH_ERROR" || error.status === "TIMEOUT_ERROR"
     || (error.status === "PARSING_ERROR" && GATEWAY.includes(error.originalStatus));
+
+/**
+ * Автоповтор — только когда модель точно не вызывалась, иначе повтор запустит второй вызов LLM:
+ * бэкенд воспроизводит по request_id лишь уже сохранённый ход (replayed_turn), а не идущий.
+ *  - 503 {code: "llm_busy"} — llm_gate не дал слот, до модели запрос не дошёл;
+ *  - HTML 502/503 от nginx — API недоступен (рестарт), запрос не принят.
+ * Не повторяем: 502 из API (InvalidDecision — модель уже ответила, ход не сохранён), 503 DialogueUnavailable,
+ * 504 и свой таймаут (ход может ещё считаться), FETCH_ERROR (неизвестно, дошёл ли запрос).
+ */
+export const canAutoRetryChat = (error: FetchBaseQueryError) => {
+    if (error.status === "PARSING_ERROR") return error.originalStatus === 502 || error.originalStatus === 503;
+    if (error.status !== 503) return false;
+    const detail = (error.data as { detail?: { code?: unknown } } | undefined)?.detail;
+    return typeof detail === "object" && detail !== null && detail.code === "llm_busy";
+};
+
+/** 504 или свой таймаут: ответ мог остаться в работе на сервере */
+export const isChatStillRunning = (error: FetchBaseQueryError) =>
+    error.status === 504 || error.status === "TIMEOUT_ERROR"
+    || (error.status === "PARSING_ERROR" && error.originalStatus === 504);
 
 export const conversationApi = baseApi.injectEndpoints({
     endpoints: (builder) => ({
@@ -98,7 +119,7 @@ export const conversationApi = baseApi.injectEndpoints({
                 };
                 let result = await fetchWithBQ(args);
                 for (const delay of retryOnce ? CHAT_RETRY_DELAYS_MS : []) {
-                    if (!result.error || !canRetryChat(result.error)) break;
+                    if (!result.error || !canAutoRetryChat(result.error)) break;
                     await new Promise((resolve) => setTimeout(resolve, delay));
                     result = await fetchWithBQ(args);
                 }

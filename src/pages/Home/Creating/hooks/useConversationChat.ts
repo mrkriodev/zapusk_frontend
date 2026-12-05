@@ -3,7 +3,7 @@ import { useDispatch } from 'react-redux';
 import { skipToken } from '@reduxjs/toolkit/query';
 import type { FetchBaseQueryError } from '@reduxjs/toolkit/query';
 import {
-  canRetryChat, conversationApi, useChatMutation, useGetConservationByIdQuery, useLazyGetConservationByIdQuery,
+  canRetryChat, isChatStillRunning, conversationApi, useChatMutation, useGetConservationByIdQuery, useLazyGetConservationByIdQuery,
 } from '../../../../api/repository/ConversationsApi';
 import type { DialogChatOut, DialogChatRequest, DialogDraft, KnowledgeSource } from '../../../../types/apiTypes/DialogTypes';
 import type { Message } from '../../../../types/apiTypes/MessageTypes';
@@ -33,6 +33,9 @@ function errorMessage(error: unknown) {
       if (typeof data.detail === 'string') return data.detail;
       if (data.detail && typeof data.detail === 'object' && 'message' in data.detail && typeof data.detail.message === 'string') return data.detail.message;
     }
+  }
+  if (error && typeof error === 'object' && 'status' in error && isChatStillRunning(error as FetchBaseQueryError)) {
+    return t('Ответ ещё готовится. Через минуту нажмите «Повторить».');
   }
   return t('Не удалось получить ответ. Повтор запроса сохранит исходные данные.');
 }

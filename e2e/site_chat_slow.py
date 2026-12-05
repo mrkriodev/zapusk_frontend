@@ -6,9 +6,11 @@
 Было: таймаут /chat на фронте 90 с и один повтор только на 502/503; бэкенд ждёт слот LLM до 200 с
 (LLM_DIALOG_WAIT_S), nginx обрывает на ~90 с → первый ответ гостя падал с ошибкой.
 Сценарии (ru; 1440 и 390, светлая и тёмная):
-  1. Ответ держится > 20 с → под «Генерируем ответ...» пояснение «Ответ готовится дольше обычного…»;
-     затем 504 от шлюза → фронт сам повторяет с тем же request_id → ответ в ленте, ошибки нет.
-  2. Шлюз трижды отвечает 502 → два повтора (всего 3 запроса), после них — ошибка с кнопкой повтора.
+  1. Ответ держится > 20 с → под «Генерируем ответ...» пояснение «Первый ответ после перерыва — до 3 минут»;
+     затем 503 llm_busy (слот модели не дали — модель не вызывалась) → автоповтор с тем же request_id → ответ, ошибки нет.
+  2. Шлюз (HTML) трижды 502 — API недоступен → два автоповтора (всего 3 запроса) → ошибка с кнопкой повтора.
+  3. Без автоповтора — повтор породил бы второй вызов LLM (replayed_turn отдаёт только сохранённый ход):
+     502 JSON из API (InvalidDecision) и 504 (ход ещё может считаться) → ровно 1 запрос, понятный текст.
 """
 import json
 import sys
@@ -24,7 +26,7 @@ from site_mock_api import USER  # noqa: E402
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e/out/chat_slow")
 OUT.mkdir(parents=True, exist_ok=True)
 TEXT = "Тяга 0,5 МН"
-NOTICE = "Ответ готовится дольше обычного"
+NOTICE = "Первый ответ после перерыва"
 
 
 class SlowMock(CardMock):
@@ -43,6 +45,12 @@ class SlowMock(CardMock):
                 if kind == "hold":
                     self.held.append(route)
                     return None
+                if kind == "busy":
+                    return route.fulfill(status=503, content_type="application/json", headers={"Retry-After": "2"},
+                                         body=json.dumps({"detail": {"code": "llm_busy", "message": "Модель занята другим запросом. Повторите сообщение позже.", "retry_after_s": 2}}, ensure_ascii=False))
+                if kind == "invalid":
+                    return route.fulfill(status=502, content_type="application/json",
+                                         body=json.dumps({"detail": "Ссылки без поиска не подтверждены; повторите вопрос."}, ensure_ascii=False))
                 return route.fulfill(status=kind, content_type="text/html", body=f"<html><body>{kind} Bad Gateway</body></html>")
         return super().handle(route)
 
@@ -76,8 +84,9 @@ def slow_then_retry(p, theme, width):
     assert time.time() - t0 > 15, "пояснение — только после ~20 с ожидания"
     expect(notice).to_contain_text(NOTICE)
     page.screenshot(path=str(OUT / f"chat_slow_notice_{width}_{theme}.png"), full_page=False)
-    # шлюз оборвал держащийся запрос — фронт повторяет сам
-    mock.held.pop(0).fulfill(status=504, content_type="text/html", body="<html><body>504 Gateway Time-out</body></html>")
+    # слот модели не дали (до модели запрос не дошёл) — фронт повторяет сам
+    mock.held.pop(0).fulfill(status=503, content_type="application/json",
+                             body=json.dumps({"detail": {"code": "llm_busy", "message": "Модель занята", "retry_after_s": 2}}))
     expect(page.get_by_text("Как я понял: тяга 500 000 Н", exact=False).last).to_be_visible(timeout=15000)
     expect(notice).to_have_count(0)
     expect(page.get_by_text("Не удалось получить ответ", exact=False)).to_have_count(0)
@@ -100,10 +109,26 @@ def gateway_down(p):
     browser.close()
 
 
+def no_auto_retry(p, kind, expected, shot):
+    mock = SlowMock([kind])
+    browser, page, errors = page_for(p, mock, "light", 1440)
+    send(page, TEXT)
+    expect(page.get_by_text(expected, exact=False).last).to_be_visible(timeout=20000)
+    page.wait_for_timeout(8000)  # дольше обеих пауз автоповтора
+    sent = [c for c in mock.chats if c.get("text") == TEXT]
+    assert len(sent) == 1, f"{kind}: автоповтор недопустим, запросов {len(sent)}"
+    expect(page.get_by_role("button", name="Повторить").last).to_be_visible()
+    page.screenshot(path=str(OUT / shot), full_page=False)
+    assert not errors, errors
+    browser.close()
+
+
 if __name__ == "__main__":
     with sync_playwright() as p:
         for theme in ("light", "dark"):
             for width in (1440, 390):
                 slow_then_retry(p, theme, width)
         gateway_down(p)
+        no_auto_retry(p, "invalid", "Ссылки без поиска не подтверждены", "chat_api_502_no_retry_1440_light.png")
+        no_auto_retry(p, 504, "Ответ ещё готовится", "chat_504_no_retry_1440_light.png")
     print("ok", OUT)
