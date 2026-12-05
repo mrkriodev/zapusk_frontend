@@ -280,14 +280,15 @@ function PublishForm({ initialTitle, version, conversationId, initial, draft, fi
         {lk("params") && params.length === 0 && <p className="text-sm text-subtle">{t("У модели нет рабочих параметров.")}</p>}
         <ul className="space-y-2">
           {params.map((p, i) => {
-            // Параметры модели заблокированы: вместо ключей (thrust_N, N) — подписи глоссария (T151-13)
-            const shown = lk("params") ? human({ key: p.key, label: p.label, value: p.value, unit: p.unit }) : p;
+            // Вместо ключей (thrust_N, N) — подписи глоссария (T151-13), и в заблокированных, и в редактируемых строках.
+            // Подпись автора не меняется; правка начинается с показанной подписи и сохраняется как есть, key остаётся.
+            const shown = human({ key: p.key, label: p.label, value: p.value, unit: p.unit });
             return (
             <li key={i} className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.7fr)_auto] gap-2">
               <input aria-label={t("Параметр")} readOnly={lk("params")} value={shown.label} onChange={(e) => setParams((ps) => ps.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} placeholder={t("Параметр")} className={`${small} ${lk("params") ? lockedCls : ""}`} />
               <input aria-label={t("Значение")} readOnly={lk("params")} value={p.value} onChange={(e) => setParams((ps) => ps.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} placeholder={t("Значение")} className={`${small} ${lk("params") ? lockedCls : ""}`} />
               <input aria-label={t("Единица")} readOnly={lk("params")} value={shown.unit ?? ""} onChange={(e) => setParams((ps) => ps.map((x, j) => (j === i ? { ...x, unit: e.target.value } : x)))} placeholder={t("Ед.")} className={`${small} ${lk("params") ? lockedCls : ""}`} />
-              {!lk("params") && <button type="button" onClick={() => setParams((ps) => ps.filter((_, j) => j !== i))} aria-label={t("Удалить параметр «{name}»", { name: p.label || "—" })} className="flex h-9 w-9 items-center justify-center rounded-full text-muted hover:bg-danger-soft hover:text-danger">
+              {!lk("params") && <button type="button" onClick={() => setParams((ps) => ps.filter((_, j) => j !== i))} aria-label={t("Удалить параметр «{name}»", { name: shown.label || "—" })} className="flex h-9 w-9 items-center justify-center rounded-full text-muted hover:bg-danger-soft hover:text-danger">
                 <Trash2 className="h-4 w-4" strokeWidth={1.8} />
               </button>}
             </li>

@@ -14,7 +14,7 @@ const formatDate = (value: string) =>
 
 const secondary = "mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-panel-2 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-panel-3 disabled:opacity-60";
 
-export default function ModelItem({ model, isDownloading, listing, listingBusy, onOpen, onDownload, onDelete, onPublish, onEditListing, onWithdraw, onView, onOrder }: ModelItemProps) {
+export default function ModelItem({ model, isDownloading, listing, listingBusy, onOpen, onDownload, onPurchasedDownload, onDelete, onPublish, onEditListing, onWithdraw, onView, onOrder }: ModelItemProps) {
   // T132: на FREE публикация и заказ на Фабрике — на платном тарифе
   const access = useAccess();
   const title = model.title?.trim() || t("Без названия");
@@ -91,7 +91,9 @@ export default function ModelItem({ model, isDownloading, listing, listingBusy, 
         {isDownloading ? t("Скачивание…") : hasModel ? t("Скачать STL") : t("Модели ещё нет")}
       </button>
       ) : (
-        <PlanDownloadNote />
+        <PlanDownloadNote purchase={hasModel && onPurchasedDownload ? {
+          conversationId: model.id, version: model.current_version as number, onDownload: (f) => onPurchasedDownload(model, f),
+        } : undefined} />
       )}
 
       {hasModel && !active && access.blocked("publish") && (
