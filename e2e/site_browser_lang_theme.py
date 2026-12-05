@@ -55,9 +55,9 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def bot_regexes():
-    """Регэксп ботов: src/utils/isBot.ts (BOT_UA) и inline-скрипт index.html (до загрузки приложения) — копии должны совпадать."""
+    """Регэксп ботов: src/utils/isBot.ts (BOT_UA) и public/boot.js (до загрузки приложения) — копии должны совпадать."""
     ts = re.search(r"export const BOT_UA =\s*/(.+)/i;", (ROOT / "src/utils/isBot.ts").read_text(encoding="utf-8"))
-    html = re.search(r"return /(.+)/i\.test\(navigator\.userAgent", (ROOT / "index.html").read_text(encoding="utf-8"))
+    html = re.search(r"navigator\.webdriver \|\| /(.+)/i\.test\(navigator\.userAgent", (ROOT / "public/boot.js").read_text(encoding="utf-8"))
     assert ts and html, (bool(ts), bool(html))
     return ts.group(1), html.group(1)
 
@@ -128,8 +128,8 @@ def ui_text(page):
 
 
 ts_re, html_re = bot_regexes()
-assert ts_re == html_re, f"BOT_UA в src/utils/isBot.ts и index.html разошлись:\n{ts_re}\n{html_re}"
-print("BOT_UA: копии в isBot.ts и index.html совпадают,", len(ts_re), "символов")
+assert ts_re == html_re, f"BOT_UA в src/utils/isBot.ts и public/boot.js разошлись:\n{ts_re}\n{html_re}"
+print("BOT_UA: копии в isBot.ts и public/boot.js совпадают,", len(ts_re), "символов")
 
 with sync_playwright() as p:
     browser = p.chromium.launch(args=ARGS)
@@ -258,7 +258,8 @@ with sync_playwright() as p:
             s = state(page)
             print("bot", name, locale, s["lang"], s["theme"])
             check(s["lang"] == "ru" and s["first"] == {"theme": "light", "lang": "ru"} and s["theme"] == "light" and s["meta"] == "#ffffff", (name, s))
-            check(s["title"].startswith("Запуск") and s["storedLang"] is None and s["storedTheme"] is None, (name, s))
+            # Русский SEO-заголовок главной из src/seo/pages.json (SEO этап 1): «ZAPUSK — инженерная платформа…»
+            check(s["title"].startswith("ZAPUSK — ") and s["storedLang"] is None and s["storedTheme"] is None, (name, s))
             check(not errors, errors)
             if name == "googlebot" and locale == "en-US":
                 shot(page, "browser-lang_home-googlebot-en-dark-1440")

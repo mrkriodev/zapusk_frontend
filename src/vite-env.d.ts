@@ -8,6 +8,8 @@ interface ImportMetaEnv {
   readonly VITE_BILLING_ENABLED?: string;
   /** «1» — экран «Мои файлы» и метки источника в ответах (T146), по умолчанию выключено */
   readonly VITE_USER_FILES_ENABLED?: string;
+  /** Номер счётчика Яндекс Метрики; пусто — счётчик не подключается */
+  readonly VITE_YM_ID?: string;
 }
 
 interface ImportMeta {
