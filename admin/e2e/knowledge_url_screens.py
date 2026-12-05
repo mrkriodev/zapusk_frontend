@@ -75,6 +75,8 @@ with sync_playwright() as p:
     expect(page.get_by_label("Ссылка на файл")).to_be_visible()
     expect(page.get_by_text("Разрешённые сайты: ntrs.nasa.gov, archive.org", exact=False)).to_be_visible()
     expect(page.get_by_label("Файл источника")).to_have_count(0)
+    # подсказка о форматах общая с режимом «Файл» (T164)
+    expect(page.get_by_text("Полная обработка: PDF, DJVU, DOCX, XLSX, TXT, MD, CSV. Сканы DJVU без текстового слоя", exact=False)).to_be_visible()
     page.get_by_role("button", name="Загрузить в ядро").click()
     expect(page.get_by_text("Вставьте ссылку на файл")).to_be_visible()
     shot(page, "02_after_url_mode_empty")
