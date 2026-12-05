@@ -205,7 +205,7 @@ def scenario_f(p, theme, width, lang="ru"):
     expect(page.locator("li[data-file]").filter(has_text="Чужая записка.docx")).to_be_visible()
     text = warn.inner_text()
     if lang == "ru":
-        assert "принадлежат его владельцу" in text, text
+        assert "принадлежат его владельцу" in text and "видят все участники" in text and "тот, кто его загрузил" in text, text
     else:
         assert not re.search("[а-яё]", text, re.I), text
     page.screenshot(path=str(OUT / f"foreign_warning_{lang}_{width}_{theme}.png"), full_page=True)
