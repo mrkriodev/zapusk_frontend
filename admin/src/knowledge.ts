@@ -92,6 +92,8 @@ export type KJob = {
     mrr?: number | null;
     sources?: number | null;
     points?: number | null;
+    /** Скан PDF/DJVU без текстового слоя: файл сохранён, ждёт распознавания (шаг 2). */
+    needs_ocr?: boolean | null;
   } | null;
   created_by?: Person;
   created_at?: string | null;
@@ -242,9 +244,12 @@ export const STAGES: { id: Exclude<KStage, "done">; label: string; from: number;
 /** Шкала стадий имеет смысл только для заданий, которые обрабатывают файл. */
 export const hasPipeline = (j: Pick<KJob, "kind"> | null | undefined) => !j || j.kind === "ingest" || j.kind === "reindex";
 
-/** Форматы шага 1 полностью обрабатываются; DJVU и изображения сохраняются со статусом «Нужно распознавание». */
-export const FULL_EXT = ["pdf", "docx", "xlsx", "txt", "md", "csv"];
-export const OCR_EXT = ["djvu", "png", "jpg", "jpeg", "tif", "tiff"];
+/**
+ * Форматы шага 1 полностью обрабатываются (DJVU — с текстовым слоем, T164); изображения сохраняются
+ * со статусом «Нужно распознавание». Сканы PDF и DJVU без текстового слоя получают его после разбора.
+ */
+export const FULL_EXT = ["pdf", "djvu", "docx", "xlsx", "txt", "md", "csv"];
+export const OCR_EXT = ["png", "jpg", "jpeg", "tif", "tiff"];
 export const MAX_MB = 200;
 
 export const pct = (v: number | null | undefined, digits = 0) =>

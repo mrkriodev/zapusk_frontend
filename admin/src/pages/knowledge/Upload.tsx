@@ -30,7 +30,7 @@ const extOf = (name: string) => (name.includes(".") ? name.split(".").pop()!.toL
 
 function checkFile(f: File): string | null {
   const ext = extOf(f.name);
-  if (![...FULL_EXT, ...OCR_EXT].includes(ext)) return `Формат .${ext || "?"} не поддерживается. Подходят: PDF, DOCX, XLSX, TXT, MD, CSV, а также DJVU, PNG, JPG, TIFF (с распознаванием на шаге 2).`;
+  if (![...FULL_EXT, ...OCR_EXT].includes(ext)) return `Формат .${ext || "?"} не поддерживается. Подходят: PDF, DJVU, DOCX, XLSX, TXT, MD, CSV, а также PNG, JPG, TIFF (с распознаванием на шаге 2).`;
   if (f.size > MAX_MB * 1024 * 1024) return `Файл ${fmtBytes(f.size)} — больше ${MAX_MB} МБ. Разделите его на части или сожмите.`;
   if (f.size === 0) return "Файл пустой";
   return null;
@@ -217,7 +217,7 @@ export default function Upload() {
             <div className="flex items-start gap-3 rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm">
               <ScanText className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
               <div>
-                <div className="font-medium text-ink">Файл сохранён. Нужно распознавание текста — будет на шаге 2</div>
+                <div className="font-medium text-ink">Файл сохранён. {created.source.status_message || "Нужно распознавание текста — будет на шаге 2"}</div>
                 <div className="mt-0.5 text-ink-2">Источник получил статус «Нужно распознавание» и пока не участвует в поиске.</div>
               </div>
             </div>
@@ -301,7 +301,7 @@ export default function Upload() {
               </p>
             )}
             <p className="mt-3 text-xs text-muted">
-              Полная обработка: PDF, DOCX, XLSX, TXT, MD, CSV. DJVU и изображения (PNG, JPG, TIFF) принимаются, но ждут распознавания. Не больше {MAX_MB} МБ.
+              Полная обработка: PDF, DJVU, DOCX, XLSX, TXT, MD, CSV. Сканы DJVU без текстового слоя и изображения (PNG, JPG, TIFF) принимаются, но ждут распознавания. Не больше {MAX_MB} МБ.
             </p>
           </Card>
 

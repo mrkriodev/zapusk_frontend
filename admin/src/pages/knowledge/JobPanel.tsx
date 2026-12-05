@@ -51,6 +51,13 @@ export function JobResult({ job }: { job: KJob }) {
       </div>
     );
   if (!hasPipeline(job)) return null;
+  if (r.needs_ocr)
+    return (
+      <div className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-ink-2">
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+        <span>{job.message || "Нужно распознавание текста — будет на шаге 2"}. Файл сохранён, в поиске источник пока не участвует.</span>
+      </div>
+    );
   const dh = r.delta_hit_at_k != null ? r.delta_hit_at_k * 100 : null;
   const dm = r.delta_mrr != null ? r.delta_mrr * 100 : null;
   return (

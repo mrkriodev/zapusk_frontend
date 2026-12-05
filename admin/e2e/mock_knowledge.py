@@ -3,7 +3,8 @@
 Состояние в модуле; reset() возвращает исходные данные.
 Задания двигаются по кадрам: каждый GET /jobs/{id} — следующий кадр.
 STATE["pause_at"] = "embed" — задание останавливается на этой стадии (для скриншотов).
-Имя файла управляет сценарием: «dup» → 409, «fail» → ошибка разбора, .djvu/.png → needs_ocr.
+Имя файла управляет сценарием: «dup» → 409, «fail» → ошибка разбора, .png/.jpg/.tiff → needs_ocr;
+.djvu — полная обработка, а «scan» в имени .djvu → задание done с result.needs_ocr после разбора (T164).
 """
 import copy
 import random
@@ -306,6 +307,16 @@ def _advance(j):
         return j
     if STATE["pause_at"] and st == STATE["pause_at"] and (f + 1 >= len(FRAMES) or FRAMES[f + 1][0] != st):
         return j  # стоим на последнем кадре стадии
+    if j.get("_scan_at") is not None and f >= j["_scan_at"]:
+        # Как обработчик: скан DJVU без текстового слоя — задание done с result.needs_ocr (T164).
+        msg = "В DJVU нет текстового слоя (скан) — нужно распознавание текста, будет на шаге 2"
+        j.update({"status": "done", "stage": "done", "progress": 100, "stage_progress": {}, "message": msg,
+                  "finished_at": iso(NOW), "result": {"needs_ocr": True, "chunks_total": 0},
+                  "log": LOG[:2] + [{"at": iso(NOW), "level": "warning", "text": msg}]})
+        s = _src_status(j, "needs_ocr")
+        if s:
+            s["status_message"] = msg
+        return j
     if j.get("_fail_at") is not None and f >= j["_fail_at"]:
         j["status"] = "failed"
         j["error"] = "Не удалось разобрать PDF: файл защищён паролем. Снимите защиту и загрузите файл снова или нажмите «Повторить»."
@@ -425,17 +436,21 @@ def handle(path, method, q, body, me, ok, err, raw_body=None):
         s["created_at"] = iso(NOW)
         STATE["sources"].insert(0, s)
         STATE["audit"].append(("knowledge.upload", s["id"]))
-        if ext in ("djvu", "png", "jpg", "jpeg", "tif", "tiff"):
+        if ext in ("png", "jpg", "jpeg", "tif", "tiff"):
+            msg = "Нужно распознавание текста — будет на шаге 2"
             s["status"] = "needs_ocr"
             STATE["seq"] += 1
             j = _job(STATE["seq"], s, status="done", frame=0, by=who)
-            j.update({"stage": "done", "progress": 100, "stage_progress": {}, "message": "Нужно распознавание текста — будет на шаге 2", "log": LOG[:2]})
-            s["status_message"] = "Нужно распознавание текста — будет на шаге 2"
+            j.update({"stage": "done", "progress": 100, "stage_progress": {}, "message": msg, "log": LOG[:2],
+                      "result": {"needs_ocr": True, "chunks_total": 0}})
+            s["status_message"] = msg
             STATE["jobs"].insert(0, j)
             return ok({"source": _sout(s), "job": _jout(j)}, 202)
         j = _new_job(s, "ingest", who)
         if "fail" in fname.lower():
             j["_fail_at"] = 2
+        if ext == "djvu" and "scan" in fname.lower():
+            j["_scan_at"] = 2  # DJVU идёт в обработку; скан становится needs_ocr после разбора
         if "copy" in fname.lower():
             j["_novelty"] = 0.07
         return ok({"source": _sout(s), "job": _jout(j)}, 202)
