@@ -30,6 +30,7 @@ const ListingPage = lazy(() => import("../pages/Modelplace/ListingPage"));
 const MyPurchases = lazy(() => import("../pages/Modelplace/MyPurchases"));
 const LegalIndex = lazy(() => import("../pages/Legal/LegalIndex"));
 const LegalDoc = lazy(() => import("../pages/Legal/LegalDoc"));
+const OpenSourcePage = lazy(() => import("../pages/OpenSource/OpenSourcePage"));
 
 
 /** /statistics → /knowledge с сохранением query и hash */
@@ -72,6 +73,7 @@ export default function AppRouter(){
                     <Route path="/account/ideas" element={<MyIdeas />} />
                     <Route path="/legal" element={<LegalIndex />} />
                     <Route path="/legal/:doc" element={<LegalDoc />} />
+                    <Route path="/open-source" element={<OpenSourcePage />} />
                     <Route path="*" element={<NotFound />} />
                 </Routes>
                 </Suspense>

@@ -116,10 +116,16 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
             <span className="block truncate text-xs text-muted">{user?.email ?? t("Объекты и аккаунт")}</span>
           </span>
         </NavLink>
-        <NavLink to="/legal" onClick={onNavigate}
-          className={({ isActive }) => `mt-1 block px-2 text-[12px] transition-colors ${isActive ? "font-medium text-ink" : "text-muted hover:text-ink-2"}`}>
-          {t("Документы")}
-        </NavLink>
+        <div className="mt-1 flex flex-wrap gap-x-3 px-2">
+          <NavLink to="/legal" onClick={onNavigate}
+            className={({ isActive }) => `block text-[12px] transition-colors ${isActive ? "font-medium text-ink" : "text-muted hover:text-ink-2"}`}>
+            {t("Документы")}
+          </NavLink>
+          <NavLink to="/open-source" onClick={onNavigate} data-testid="footer-open-source"
+            className={({ isActive }) => `block text-[12px] transition-colors ${isActive ? "font-medium text-ink" : "text-muted hover:text-ink-2"}`}>
+            {t("Открытое ПО")}
+          </NavLink>
+        </div>
       </div>
     </div>
   );

@@ -37,10 +37,10 @@ const matches = (pathname: string, path: string) =>
 
 /**
  * Название пункта, подсвеченного в развёрнутом меню для этого адреса (непереведённое), или null.
- * Берётся самый длинный совпавший путь; «Документы» — ссылка внизу меню.
+ * Берётся самый длинный совпавший путь; «Документы» и «Открытое ПО» — ссылки внизу меню.
  */
 export function activeNavLabel(pathname: string): string | null {
-  const items = isAccountPath(pathname) ? accountSections.flatMap((section) => section.items) : [...navItems, { path: "/legal", label: "Документы" }];
+  const items = isAccountPath(pathname) ? accountSections.flatMap((section) => section.items) : [...navItems, { path: "/legal", label: "Документы" }, { path: "/open-source", label: "Открытое ПО" }];
   const hit = items.filter((item) => matches(pathname, item.path)).sort((a, b) => b.path.length - a.path.length)[0];
   return hit?.label ?? null;
 }
