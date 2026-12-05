@@ -9,6 +9,24 @@ export interface FemRunRequest {
   keep_heavy_artifacts?: boolean;
   note?: string | null;
 }
+/** Профиль материала из 409 material_profile_required (T151-2; до zapusk #96 — только profile_id и condition) */
+export interface FemMaterialProfileOption {
+  profile_id: string;
+  condition: string;
+  label?: string | null;
+  manufacturing_process?: string | null;
+  heat_treatment?: string | null;
+  youngs_modulus_mpa?: number | null;
+  strength_0_2_mpa?: number | null;
+  allowable_stress_mpa?: number | null;
+  is_default?: boolean;
+}
+/** Сервер запросил выбор профиля для запуска FEM версии CAD; detail — тело 409 как есть */
+export interface FemProfileChoice {
+  conversationId: string;
+  version: number;
+  detail: unknown;
+}
 export interface FemJobAccepted {
   job_id: string;
   conversation_id: string;
