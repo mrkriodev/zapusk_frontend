@@ -78,3 +78,17 @@ export function mergePricing(api: AccountPlans | undefined, catalog: CatalogPlan
     };
   });
 }
+
+/**
+ * Текущая карточка. users.plan на сервере бывает вне каталога (PAID_PLANS = min/pro/max):
+ * id из каталога — как есть; иначе платному — paid_plan сервера, остальным — "free".
+ */
+export function resolveCurrentPlanId(
+  plan: string | null | undefined, paid: boolean | undefined, api: AccountPlans | undefined,
+  catalog: CatalogPlan[] = PRICING,
+): string {
+  const id = (plan ?? "").trim().toLowerCase();
+  if (id && catalog.some((c) => c.id === id)) return id;
+  if (paid && api?.paid_plan) return api.paid_plan;
+  return "free";
+}

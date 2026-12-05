@@ -57,6 +57,44 @@ class ApprovedMock(ps.PlanMock):
         return super().handle(route)
 
 
+class LegacyPlanMock(ApprovedMock):
+    """users.plan вне каталога: на бэкенде PAID_PLANS = min/pro/max (api/trial.py)."""
+
+    def __init__(self, plan, paid, **kw):
+        super().__init__(paid=paid, **kw)
+        self.legacy = plan
+
+    def usage(self):
+        return {**super().usage(), "plan": self.legacy, "plan_title": self.legacy.upper(), "paid": self.paid}
+
+    def handle(self, route):
+        path = re.sub(r"^/api", "", ps.urlparse(route.request.url).path)
+        if path == "/account/plans":
+            plans = [dict(FULL_CATALOG[0], limits={"generations": 1, "llm_tokens": 200_000}), FULL_CATALOG[2]]
+            return self.ok(route, {"plans": plans, "current": self.legacy, "paid_plan": "pro",
+                                   "billing_enabled": self.billing, "provider": "mock" if self.billing else None})
+        return super().handle(route)
+
+
+def check_legacy(browser, base, billing):
+    """max/paid → текущая PRO и без кнопки оплаты; min/не оплачен → текущая FREE."""
+    page, errors = ps.new_page(browser, LegacyPlanMock("max", True, billing=billing), base)
+    ps.open_plan(page, base)
+    expect(card(page, "pro")).to_have_attribute("aria-current", "true")
+    expect(page.locator("[data-testid^=plan-card-][aria-current=true]")).to_have_count(1)
+    expect(card(page, "pro").get_by_test_id("plan-pay")).to_have_count(0)
+    expect(card(page, "pro").get_by_test_id("plan-pay-soon")).to_have_count(0)
+    expect(page.get_by_test_id("plan-pay")).to_have_count(0)
+    assert not errors, errors
+    page, errors = ps.new_page(browser, LegacyPlanMock("min", False, billing=billing), base)
+    ps.open_plan(page, base)
+    expect(card(page, "free")).to_have_attribute("aria-current", "true")
+    expect(page.locator("[data-testid^=plan-card-][aria-current=true]")).to_have_count(1)
+    if billing:
+        expect(card(page, "pro").get_by_test_id("plan-pay")).to_be_visible()
+    assert not errors, errors
+
+
 def card(page, pid):
     return page.get_by_test_id(f"plan-card-{pid}")
 
@@ -136,6 +174,9 @@ def main():
         expect(card(page, "bureau")).to_have_attribute("data-source", "config")
         assert not errors, errors
 
+        # 2б. users.plan вне каталога (min/max): текущая карточка по paid, PRO не предлагаем оплатить повторно
+        check_legacy(browser, ps.BASE, billing=False)
+
         # 3. Тёмная 1440 и телефон 390 (светлая и тёмная)
         page, errors = ps.new_page(browser, ApprovedMock(), ps.BASE, dark=True)
         ps.open_plan(page, ps.BASE)
@@ -191,6 +232,7 @@ def main():
             except Exception as e:  # noqa: BLE001 — сборки с флагом нет: шаг пропускаем
                 print("skip billing build:", str(e).splitlines()[0])
             else:
+                check_legacy(browser, ps.BASE_ON, billing=True)
                 expect(card(page, "pro").get_by_test_id("plan-pay")).to_be_visible()
                 expect(page.get_by_test_id("plan-pay")).to_have_count(1)
                 expect(card(page, "start").get_by_test_id("plan-pay-soon")).to_be_visible()

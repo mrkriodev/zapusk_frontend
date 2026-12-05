@@ -8,11 +8,11 @@ import type { PricingPlan } from "../../pricing/catalog";
 
 type Forms = [one: string, few: string, many: string];
 /** Склонение: по-русски три формы, в en — одна или «много», в zh форма одна (перевод «много») */
-function plural(n: number, forms: Forms): string {
+function plural(n: number, forms: Forms, vars: Record<string, string> = {}): string {
   const lang = getLang();
   const rule = new Intl.PluralRules(lang === "ru" ? "ru-RU" : lang).select(n);
   const form = lang === "ru" ? (rule === "one" ? forms[0] : rule === "few" ? forms[1] : forms[2]) : rule === "one" ? forms[0] : forms[2];
-  return t(form, { n: fmt(n) });
+  return t(form, { ...vars, n: fmt(n) });
 }
 
 const WELCOME: Forms = ["{n} приветственная генерация при регистрации", "{n} приветственные генерации при регистрации", "{n} приветственных генераций при регистрации"];
@@ -40,7 +40,7 @@ function rows(plan: PricingPlan): string[] {
   else out.push(t("Только просмотр в Студии, без скачивания"));
   if (plan.team_files) out.push(t("Общие «Мои файлы» команды"));
   if (plan.priority_queue) out.push(t("Приоритетная очередь генерации"));
-  if (plan.pack) out.push(plural(plan.pack.generations, PACK).replace("{price}", rub(plan.pack.price_rub)));
+  if (plan.pack) out.push(plural(plan.pack.generations, PACK, { price: rub(plan.pack.price_rub) }));
   if (plan.auto_renew === false) out.push(t("Без автопродления"));
   return out;
 }

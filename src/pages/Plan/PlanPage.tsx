@@ -8,7 +8,7 @@ import {
   useCompleteMockPaymentMutation, useCreatePaymentMutation, useGetAccountPlansQuery, useGetAccountUsageQuery,
 } from "../../api/repository/BillingApi";
 import type { AccountUsage, LimitState, Payment, PlanInfo, UsageDay } from "../../types/apiTypes/BillingTypes";
-import { mergePricing } from "../../pricing/catalog";
+import { mergePricing, resolveCurrentPlanId } from "../../pricing/catalog";
 import PricingSection, { PaySoon } from "./PricingSection";
 import { compact, fmt, rub } from "../../pricing/format";
 
@@ -219,7 +219,9 @@ export default function PlanPage() {
   const error = usage.isError || plans.isError;
   // Каталог: конфиг src/pricing/catalog.ts + цены и лимиты сервера для тех же id
   const pricing = useMemo(() => mergePricing(p), [p]);
-  const currentId = u?.plan ?? p?.current;
+  const currentId = u
+    ? resolveCurrentPlanId(u.plan, u.paid, p)
+    : resolveCurrentPlanId(p?.current, p?.plans.find((x) => x.id === p?.current)?.paid, p);
 
   return (
     <Layout title={t("Тарифный план")}>
