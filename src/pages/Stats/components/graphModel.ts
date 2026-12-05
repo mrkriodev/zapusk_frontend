@@ -1,4 +1,4 @@
-/* Модель графа понятий ядра: данные GET /knowledge/graph */
+/* Модель графа кластеров ядра: данные GET /knowledge/graph */
 import type { Lang } from '../../../i18n/i18n';
 import type { KnowledgeConceptType, KnowledgeGraph, KnowledgeGraphEdge, KnowledgeGraphNode } from '../../../api/repository/KnowledgeApi';
 
@@ -20,7 +20,7 @@ export const TYPE_LABEL: Record<ConceptType, string> = {
   parameter: 'Параметры',
 };
 
-/** Полное имя понятия на языке интерфейса (китайского нет — английское). */
+/** Полное имя кластера на языке интерфейса (китайского нет — английское). */
 export const nodeName = (n: GraphNode, lang: Lang): string =>
   lang === 'zh' ? n.name_zh || n.name_en : lang === 'en' ? n.name_en : n.name_ru;
 

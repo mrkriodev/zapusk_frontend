@@ -47,7 +47,7 @@ export type KnowledgeStats = {
   status: "ok" | "degraded" | "unavailable";
 };
 
-/** Граф понятий ядра (GET /knowledge/graph): только агрегаты, без текстов и имён файлов. */
+/** Граф кластеров ядра (GET /knowledge/graph): только агрегаты, без текстов и имён файлов. */
 export type KnowledgeConceptType = "law" | "material" | "method" | "parameter";
 
 export type KnowledgeGraphNode = {
@@ -57,12 +57,12 @@ export type KnowledgeGraphNode = {
   name_zh?: string | null;
   type: KnowledgeConceptType;
   domain: string;
-  /** Фрагментов ядра с понятием */
+  /** Фрагментов ядра с кластером */
   fragments: number;
   sources: number;
   /** Коллекция → фрагментов */
   collections: Record<string, number>;
-  /** Понятие ядра ZAPUSK, показанное ниже общего порога узла (от 3 фрагментов) */
+  /** Кластер ядра ZAPUSK, показанное ниже общего порога узла (от 3 фрагментов) */
   rare?: boolean;
   core?: boolean;
 };
