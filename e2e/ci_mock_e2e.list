@@ -31,6 +31,7 @@ site_user_files_to_lab.py
 site_user_files_reread.py
 site_hidden_sections.py
 site_cad_warnings.py
+site_factory_inn.py
 site_user_files_to_lab_hint.py
 site_modelplace_spec_labels.py
 site_open_source.py
