@@ -8,6 +8,7 @@ import { useAuth } from "../../../auth/authStore";
 import ModelThumbnail from "../../../viewer/ModelThumbnail";
 import SelectBox from "../../../components/SelectBox";
 import CatalogTileCard from "../../Modelplace/components/CatalogTileCard";
+import { useHumanSpec } from "../../../modelplace/specLabels";
 import type { ListingFieldKey, ListingFields, ListingLang, ListingLicense } from "../../../types/apiTypes/ListingTypes";
 import type { Distribution, ListingDraft, LockedSpecKey, ModelCategory, SpecItem, TechSpecsInput } from "../../../types/apiTypes/ModelplaceTypes";
 
@@ -118,6 +119,7 @@ function PublishForm({ initialTitle, version, conversationId, initial, draft, fi
   const [volume, setVolume] = useState(str(ts.volume_cm3));
   const [purpose, setPurpose] = useState(ts.purpose ?? "");
   const [recommended, setRecommended] = useState((ts.recommended_tech ?? []).map(techText).join(", "));
+  const human = useHumanSpec();
   const [params, setParams] = useState<SpecRow[]>((ts.params ?? []).map((p: SpecItem) => ({ key: p.key, label: p.label ?? p.key ?? "", value: String(p.value ?? ""), unit: p.unit ?? "" })));
   const [dist, setDist] = useState<Distribution>(base.distribution ?? defaultDistribution(initial?.license ?? "personal"));
   const [distTouched, setDistTouched] = useState(!!base.distribution);
@@ -277,16 +279,20 @@ function PublishForm({ initialTitle, version, conversationId, initial, draft, fi
         <p className="mb-1.5 mt-4 text-xs text-muted"><LockLabel on={lk("params")}>{t("Рабочие параметры")}</LockLabel></p>
         {lk("params") && params.length === 0 && <p className="text-sm text-subtle">{t("У модели нет рабочих параметров.")}</p>}
         <ul className="space-y-2">
-          {params.map((p, i) => (
+          {params.map((p, i) => {
+            // Параметры модели заблокированы: вместо ключей (thrust_N, N) — подписи глоссария (T151-13)
+            const shown = lk("params") ? human({ key: p.key, label: p.label, value: p.value, unit: p.unit }) : p;
+            return (
             <li key={i} className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.7fr)_auto] gap-2">
-              <input aria-label={t("Параметр")} readOnly={lk("params")} value={p.label} onChange={(e) => setParams((ps) => ps.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} placeholder={t("Параметр")} className={`${small} ${lk("params") ? lockedCls : ""}`} />
+              <input aria-label={t("Параметр")} readOnly={lk("params")} value={shown.label} onChange={(e) => setParams((ps) => ps.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} placeholder={t("Параметр")} className={`${small} ${lk("params") ? lockedCls : ""}`} />
               <input aria-label={t("Значение")} readOnly={lk("params")} value={p.value} onChange={(e) => setParams((ps) => ps.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} placeholder={t("Значение")} className={`${small} ${lk("params") ? lockedCls : ""}`} />
-              <input aria-label={t("Единица")} readOnly={lk("params")} value={p.unit} onChange={(e) => setParams((ps) => ps.map((x, j) => (j === i ? { ...x, unit: e.target.value } : x)))} placeholder={t("Ед.")} className={`${small} ${lk("params") ? lockedCls : ""}`} />
+              <input aria-label={t("Единица")} readOnly={lk("params")} value={shown.unit ?? ""} onChange={(e) => setParams((ps) => ps.map((x, j) => (j === i ? { ...x, unit: e.target.value } : x)))} placeholder={t("Ед.")} className={`${small} ${lk("params") ? lockedCls : ""}`} />
               {!lk("params") && <button type="button" onClick={() => setParams((ps) => ps.filter((_, j) => j !== i))} aria-label={t("Удалить параметр «{name}»", { name: p.label || "—" })} className="flex h-9 w-9 items-center justify-center rounded-full text-muted hover:bg-danger-soft hover:text-danger">
                 <Trash2 className="h-4 w-4" strokeWidth={1.8} />
               </button>}
             </li>
-          ))}
+            );
+          })}
         </ul>
         {!lk("params") && <button type="button" onClick={() => setParams((ps) => [...ps, { label: "", value: "", unit: "" }])} className="mt-2 flex items-center gap-1.5 rounded-full px-2 py-1 text-sm font-medium text-accent-text hover:bg-accent-soft">
           <Plus className="h-4 w-4" /> {t("Добавить параметр")}

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Bot, Box, Flame } from "lucide-react";
 import { authorLabel, apiUrl, categoryLabel, fmtPrice, fmtSpec, licenseLabel, licenseTileLabel } from "../../../modelplace/catalog";
 import { t } from "../../../i18n/i18n";
+import { useHumanSpec } from "../../../modelplace/specLabels";
 import type { CatalogTile } from "../../../types/apiTypes/ModelplaceTypes";
 
 export function LreBadge({ className = "" }: { className?: string }) {
@@ -17,6 +18,7 @@ export function LreBadge({ className = "" }: { className?: string }) {
 /** Плитка каталога: превью, название, ключевые характеристики, цена, лицензия, автор. */
 export default function CatalogTileCard({ tile, preview = false, imageOverride, media }: { tile: CatalogTile; preview?: boolean; imageOverride?: string | null; media?: ReactNode }) {
   const img = imageOverride ?? apiUrl(tile.preview_png_url);
+  const human = useHumanSpec();
   const body = (
     <>
       <div className="relative flex h-44 items-center justify-center overflow-hidden rounded-xl bg-[radial-gradient(circle_at_50%_40%,var(--color-card),var(--color-panel-3))]">
@@ -36,7 +38,7 @@ export default function CatalogTileCard({ tile, preview = false, imageOverride, 
         {tile.summary && <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted">{tile.summary}</p>}
         {tile.key_specs?.length > 0 && (
           <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
-            {tile.key_specs.slice(0, 4).map((s) => (
+            {tile.key_specs.slice(0, 4).map(human).map((s) => (
               <div key={`${s.key ?? s.label}`} className="min-w-0">
                 <dt className="break-words text-muted">{s.label}</dt>
                 <dd className="break-words font-medium tabular-nums text-ink">{fmtSpec(s)}</dd>
