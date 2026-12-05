@@ -36,6 +36,14 @@ const userFilesApi = baseApi.injectEndpoints({
       query: (id) => ({ url: `/user-files/${encodeURIComponent(id)}`, method: "DELETE" }),
       invalidatesTags: [{ type: "UserFiles", id: "list" }],
     }),
+    /** Перечитать файл (владелец проекта, zapusk #103). Есть подтверждённые значения — без force 409 confirmed_values
+     *  с их числом (detail.confirmed); с force=true они сбрасываются (confirmed_reset в ответе). */
+    rereadUserFile: builder.mutation<UserFile & { confirmed_reset?: number }, { id: string; force?: boolean }>({
+      query: ({ id, force }) => ({ url: `/user-files/${encodeURIComponent(id)}/reread${force ? "?force=true" : ""}`, method: "POST" }),
+      invalidatesTags: (_r, error, { id }) => (error ? [] : [
+        { type: "UserFiles", id: "list" }, { type: "UserFiles", id: `doc-${id}` }, { type: "UserFiles", id: `values-${id}` },
+      ]),
+    }),
     /** Подтверждённые значения с ключом словаря → confirmed_fields черновика Лаборатории */
     sendFileToLab: builder.mutation<LabTransfer, { id: string; conversation_id: string; expected_draft_revision?: number }>({
       query: ({ id, ...body }) => ({ url: `/user-files/${encodeURIComponent(id)}/to-lab`, method: "POST", body }),
@@ -47,6 +55,7 @@ const userFilesApi = baseApi.injectEndpoints({
 export const {
   useGetProjectsQuery, useCreateProjectMutation, useGetUserFilesQuery, useGetUserFileDocumentQuery,
   useGetUserFileValuesQuery, useConfirmUserFileValuesMutation, useDeleteUserFileMutation, useSendFileToLabMutation,
+  useRereadUserFileMutation,
 } = userFilesApi;
 export const invalidateUserFiles = () => userFilesApi.util.invalidateTags([{ type: "UserFiles", id: "list" }]);
 

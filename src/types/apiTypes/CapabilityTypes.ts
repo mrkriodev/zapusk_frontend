@@ -1,9 +1,13 @@
 export interface CapabilityField {
   key: string;
   label: string;
+  /** Подпись как пришла с бэкенда (по-русски), когда `label` переведена на язык сайта; уходит в /chat (T151-15) */
+  label_raw?: string;
   type: 'number' | 'integer' | 'enum' | 'boolean' | 'string';
   required: boolean;
   unit?: string | null;
+  /** Единица как пришла с бэкенда (мм, шт…), когда `unit` переведена на язык сайта (T151-15) */
+  unit_raw?: string | null;
   options?: string[] | null;
   minimum?: number | null;
   maximum?: number | null;
