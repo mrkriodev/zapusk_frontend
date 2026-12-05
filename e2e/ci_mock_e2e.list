@@ -29,4 +29,5 @@ site_user_files_reread.py
 site_hidden_sections.py
 site_factory_context.py
 site_modelplace_spec_labels.py
+site_browser_lang_theme.py
 site_lab_en_labels.py
