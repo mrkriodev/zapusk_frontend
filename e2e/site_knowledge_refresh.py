@@ -5,6 +5,7 @@
     python3 e2e/site_knowledge_refresh.py [OUT_DIR] [BASE]
 """
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -15,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from site_mock_api import USER, SiteMock  # noqa: E402
 
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "/home/user/workspace/drafts/t170")
-BASE = sys.argv[2] if len(sys.argv) > 2 else "http://localhost:4193"
+BASE = sys.argv[2] if len(sys.argv) > 2 else os.environ.get("BASE", "http://localhost:4193")
 OUT.mkdir(parents=True, exist_ok=True)
 STL = "/tmp/test_chamber.stl"
 # помощники как в site_knowledge_screens.py
