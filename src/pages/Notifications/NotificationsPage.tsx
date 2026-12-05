@@ -21,7 +21,9 @@ import type { NotificationCategory } from "../../types/apiTypes/NotificationType
 type Status = "all" | "unread" | "read";
 
 const primary = "inline-flex items-center gap-2 rounded-full bg-accent-strong px-4 py-2 text-sm font-medium text-white hover:bg-accent-strong-hover";
-const ghost = "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium ring-1 ring-line hover:bg-panel-2 disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent";
+// «Прочитать все» неактивна — серая без прозрачности, как в панели Колокольчика
+const ghostBase = "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium ring-1 ring-line hover:bg-panel-2 disabled:cursor-default disabled:hover:bg-transparent";
+const ghost = `${ghostBase} disabled:opacity-50`;
 
 /** Кабинет → «Уведомления» (ТЗ 12.12): лента с подгрузкой, фильтры, пакетные действия. Хранятся 180 дней. */
 export default function NotificationsPage() {
@@ -171,7 +173,7 @@ function Feed() {
           {statusBtn("unread", t("Непрочитанные"))}
           {statusBtn("read", t("Прочитанные"))}
         </div>
-        <button type="button" data-testid="notif-page-read-all" onClick={readAll} disabled={markingAll || (localRead ? !items.some((n) => !n.read_at) : unreadHere === 0)} className={`${ghost} ml-auto text-accent-text disabled:text-subtle disabled:opacity-100`}>
+        <button type="button" data-testid="notif-page-read-all" onClick={readAll} disabled={markingAll || (localRead ? !items.some((n) => !n.read_at) : unreadHere === 0)} className={`${ghostBase} ml-auto text-accent-text disabled:text-subtle`}>
           <CheckCheck className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />{localRead ? t("Прочитать показанные") : t("Прочитать все")}
         </button>
       </div>
