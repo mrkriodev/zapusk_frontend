@@ -13,9 +13,22 @@ import { baseApi } from "../baseApi";
 import type { DialogChatArgs, DialogChatOut } from "../../types/apiTypes/DialogTypes";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 
+// T151-7: диалог на бэкенде ждёт свободный слот LLM до LLM_DIALOG_WAIT_S = 200 с (api/llm_gate.py),
+// первый ответ после простоя идёт дольше 90 с — прежний таймаут фронта обрывал его («Не удалось получить ответ»).
+/** Ожидание слота LLM на бэкенде для диалога, секунды */
+export const DIALOG_BACKEND_WAIT_S = 200;
+/** Ожидание ответа /chat на фронте: бэкенд + запас (220 с) */
+export const CHAT_TIMEOUT_MS = (DIALOG_BACKEND_WAIT_S + 20) * 1000;
+/** Через сколько секунд ожидания сказать, что ответ готовится дольше обычного */
+export const CHAT_SLOW_NOTICE_S = 20;
+/** Паузы перед повторами: повтор с тем же request_id бэкенд отдаёт из сохранённого хода (replayed_turn), без второго ответа */
+const CHAT_RETRY_DELAYS_MS = [2_000, 5_000];
+
+const GATEWAY = [502, 503, 504];
 export const canRetryChat = (error: FetchBaseQueryError) =>
-    error.status === 502 || error.status === 503 || error.status === "FETCH_ERROR" || error.status === "TIMEOUT_ERROR"
-    || (error.status === "PARSING_ERROR" && (error.originalStatus === 502 || error.originalStatus === 503));
+    (typeof error.status === "number" && GATEWAY.includes(error.status))
+    || error.status === "FETCH_ERROR" || error.status === "TIMEOUT_ERROR"
+    || (error.status === "PARSING_ERROR" && GATEWAY.includes(error.originalStatus));
 
 export const conversationApi = baseApi.injectEndpoints({
     endpoints: (builder) => ({
@@ -81,11 +94,12 @@ export const conversationApi = baseApi.injectEndpoints({
                     url: `/conversations/${conversationId}/chat`,
                     method: "POST",
                     body: request,
-                    timeout: 90_000,
+                    timeout: CHAT_TIMEOUT_MS,
                 };
                 let result = await fetchWithBQ(args);
-                if (result.error && retryOnce && canRetryChat(result.error)) {
-                    await new Promise((resolve) => setTimeout(resolve, 1000));
+                for (const delay of retryOnce ? CHAT_RETRY_DELAYS_MS : []) {
+                    if (!result.error || !canRetryChat(result.error)) break;
+                    await new Promise((resolve) => setTimeout(resolve, delay));
                     result = await fetchWithBQ(args);
                 }
                 if (result.error) return { error: result.error };
