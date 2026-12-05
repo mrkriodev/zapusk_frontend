@@ -20,6 +20,11 @@ export const userFilesApi = baseApi.injectEndpoints({
       query: (projectId) => (projectId ? `/user-files?project_id=${encodeURIComponent(projectId)}` : "/user-files"),
       providesTags: [{ type: "UserFiles", id: "list" }],
     }),
+    /** Один файл — для проверки ссылки из уведомления (дешевле, чем весь список проекта) */
+    getUserFile: builder.query<UserFile, string>({
+      query: (id) => `/user-files/${encodeURIComponent(id)}`,
+      providesTags: (_r, _e, id) => [{ type: "UserFiles", id: `file-${id}` }],
+    }),
     getUserFileDocument: builder.query<EngineeringDocument, string>({
       query: (id) => `/user-files/${encodeURIComponent(id)}/document`,
       providesTags: (_r, _e, id) => [{ type: "UserFiles", id: `doc-${id}` }],

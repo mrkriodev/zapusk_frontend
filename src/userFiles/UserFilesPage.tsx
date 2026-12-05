@@ -207,6 +207,8 @@ export default function UserFilesPage() {
   const navigate = useNavigate();
   const [deepSearch, setDeepSearch] = useState("");
   const [focusFile, setFocusFile] = useState<string | null>(null);
+  // Список из кэша мог устареть: решаем по ответу запроса, начатого после перехода по ссылке
+  const [focusReq, setFocusReq] = useState<string | undefined>(undefined);
   const [missingFile, setMissingFile] = useState(false);
   if (location.search !== deepSearch) {
     setDeepSearch(location.search);
@@ -214,10 +216,10 @@ export default function UserFilesPage() {
     const p = q.get("project");
     const f = q.get("file");
     if (p) setProjectId(p);
-    if (f) { setFocusFile(f); setMissingFile(false); }
+    if (f) { setFocusFile(f); setFocusReq(files.requestId); setMissingFile(false); }
   }
   const [scrollTo, setScrollTo] = useState<string | null>(null);
-  if (focusFile && files.currentData && !files.isFetching) {
+  if (focusFile && files.currentData && !files.isFetching && files.requestId !== focusReq) {
     setFocusFile(null);
     if (files.currentData.items.some((f) => f.id === focusFile)) { setOpenId(focusFile); setScrollTo(focusFile); }
     else setMissingFile(true);
@@ -230,6 +232,11 @@ export default function UserFilesPage() {
     const rest = q.toString();
     navigate({ pathname: location.pathname, search: rest ? `?${rest}` : "", hash: location.hash }, { replace: true });
   }, [location.search, location.pathname, location.hash, navigate]);
+  const refetchFiles = files.refetch;
+  const filesStarted = !files.isUninitialized;
+  useEffect(() => {
+    if (focusFile && filesStarted) void refetchFiles();
+  }, [focusFile, filesStarted, refetchFiles]);
   const scrolled = useRef<string | null>(null);
   useEffect(() => {
     if (!scrollTo || scrolled.current === `${deepSearch}|${scrollTo}`) return;

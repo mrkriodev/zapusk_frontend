@@ -18,7 +18,12 @@ async function available(dispatch: Dispatch, check: TargetCheck): Promise<boolea
     const res = await dispatch(conversationApi.endpoints.getConservationById.initiate(check.id, { subscribe: false }));
     return !(res.error && gone((res.error as { status?: unknown }).status));
   }
-  const res = await dispatch(userFilesApi.endpoints.getUserFiles.initiate(check.project, { subscribe: false }));
+  // GET /user-files/{id}: 404/403/410 — файла нет; 405 — сервер без ручки, тогда ищем в списке проекта
+  const one = await dispatch(userFilesApi.endpoints.getUserFile.initiate(check.file, { subscribe: false, forceRefetch: true }));
+  const status = (one.error as { status?: unknown } | undefined)?.status;
+  if (!one.error) return true;
+  if (status !== 405) return !gone(status);
+  const res = await dispatch(userFilesApi.endpoints.getUserFiles.initiate(check.project, { subscribe: false, forceRefetch: true }));
   if (res.error) return !gone((res.error as { status?: unknown }).status);
   return (res.data?.items ?? []).some((f) => f.id === check.file);
 }

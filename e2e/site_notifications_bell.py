@@ -142,6 +142,14 @@ class BellMock(SiteMock):
                                               "values_total": 0, "values_confirm": 0, "values_confirmed": 0, "chunks": 1, "created_at": ago(days=1),
                                               "read_at": ago(days=1), "error_code": None}
                                              for f in self.user_files[pid]]})
+        m = re.fullmatch(r"/user-files/([^/]+)", path)
+        if m and req.method == "GET":
+            self.calls.append(("GET", path, {}))
+            pid = next((p for p, fs in self.user_files.items() if m.group(1) in fs), None)
+            if not pid:
+                return self.err(route, 404, "file_not_found")
+            return self.ok(route, {"id": m.group(1), "project_id": pid, "name": f"{m.group(1)}.pdf", "ext": ".pdf", "size": 1000, "status": "ready", "kind": "note",
+                                   "values_total": 0, "values_confirm": 0, "values_confirmed": 0, "chunks": 1, "created_at": ago(days=1), "read_at": ago(days=1), "error_code": None})
         if path == "/projects" and req.method == "GET":
             return self.ok(route, {"items": [{"id": pid, "title": "Мои файлы", "role": "owner", "files_count": len(fs), "created_at": ago(days=5)}
                                              for pid, fs in self.user_files.items()]})
@@ -474,6 +482,10 @@ with sync_playwright() as p:
     page.get_by_test_id("notif-category").select_option("other")
     expect(lst.get_by_test_id("notif-item")).to_have_count(1)
     assert not any(c[2].get("category") == "other" for c in mock.calls), mock.calls
+    # Для «Другое» read-all по категории нет — кнопка честно говорит, что отметит только показанные
+    expect(page.get_by_test_id("notif-page-read-all")).to_have_text("Прочитать показанные")
+    page.get_by_test_id("notif-category").select_option("lab")
+    expect(page.get_by_test_id("notif-page-read-all")).to_have_text("Прочитать все")
 
     # 10. Профиль: ссылка вместо блока
     page.goto(BASE + "/profile")
@@ -521,6 +533,8 @@ with sync_playwright() as p:
     expect(lst.get_by_test_id("notif-unavailable")).to_have_count(1)
     expect(lst.get_by_test_id("notif-item").filter(has_text="Файл удалён").get_by_test_id("notif-unavailable")).to_be_visible()
     expect(page).to_have_url(BASE + "/account/notifications")
+    # Файл проверяем по GET /user-files/{id}, а не всем списком проекта
+    assert ("GET", "/user-files/uf-9", {}) in mock.calls and not any(c[1] == "/user-files" for c in mock.calls), mock.calls
     # Строка без ссылки — не кликабельна
     static = lst.get_by_test_id("notif-item").filter(has_text="Плановые работы")
     expect(static).to_have_attribute("data-static", "yes")
@@ -556,6 +570,11 @@ with sync_playwright() as p:
         expect(page.locator("[data-file=uf-1] [data-open-card][aria-expanded=true]")).to_have_count(1)
         page.goto(files_base + "/account/knowledge?project=p-1&file=uf-9")
         expect(page.get_by_test_id("files-unavailable")).to_have_text("Объект недоступен", timeout=15000)
+        # Файл появился после того, как список попал в кэш: страница перезапрашивает список и раскрывает файл без «Объект недоступен»
+        mock.user_files["p-1"].append("uf-2")
+        page.evaluate("history.pushState({}, '', '/account/knowledge?project=p-1&file=uf-2'); dispatchEvent(new PopStateEvent('popstate'))")
+        expect(page.locator("[data-file=uf-2] [data-open-card][aria-expanded=true]")).to_have_count(1, timeout=15000)
+        expect(page.get_by_test_id("files-unavailable")).to_have_count(0)
         assert not errors, errors
         ctx.close()
 
