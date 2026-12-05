@@ -26,6 +26,7 @@ admin/e2e/runners_screens.py
 site_user_files.py
 site_user_files_race.py
 site_user_files_reread.py
+site_hidden_sections.py
 site_user_files_to_lab_hint.py
 site_modelplace_spec_labels.py
 site_lab_en_labels.py
