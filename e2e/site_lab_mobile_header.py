@@ -32,7 +32,7 @@ GAP = """(t) => { let n = t.nextElementSibling; while (n && !n.getClientRects().
 
 
 def header_links(header):
-    return header.locator("a[href='/factory'], a[href='/modelplace'], a[data-plan-locked], [aria-label='%s']" % STUDIO)
+    return header.locator("a[href^='/factory'], a[href='/modelplace'], a[data-plan-locked], [aria-label='%s']" % STUDIO)
 
 
 def run(p, plan, theme, width):

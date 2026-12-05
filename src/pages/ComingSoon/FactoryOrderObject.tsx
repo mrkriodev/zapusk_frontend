@@ -1,7 +1,7 @@
 import { Factory, X } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import ModelThumbnail from "../../viewer/ModelThumbnail";
-import { useGetConversationsQuery } from "../../api/repository/ConversationsApi";
+import { useGetConservationByIdQuery } from "../../api/repository/ConversationsApi";
 import { t } from "../../i18n/i18n";
 
 /** Объект, выбранный для заказа на производство из карточки «Мои объекты» (/factory?object=…&version=…) */
@@ -9,10 +9,10 @@ export default function FactoryOrderObject() {
   const [params, setParams] = useSearchParams();
   const id = params.get("object");
   const version = Number(params.get("version"));
-  const { data } = useGetConversationsQuery({ limit: 100, offset: 0 }, { skip: !id });
+  // Диалог по id (из кеша, если пришли из чата), а не поиск среди первых 100 в списке
+  const { data } = useGetConservationByIdQuery(id ?? "", { skip: !id });
   if (!id || !Number.isFinite(version) || version <= 0) return null;
-  const item = data?.items.find((conversation) => conversation.id === id);
-  const title = item?.title?.trim() || t("Без названия");
+  const title = data?.title?.trim() || t("Без названия");
 
   return (
     <section aria-label={t("Объект для заказа")} className="mx-auto mb-4 flex max-w-2xl items-center gap-4 rounded-2xl bg-panel p-3 ring-1 ring-line/70">

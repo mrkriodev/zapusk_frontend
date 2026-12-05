@@ -636,7 +636,7 @@ export default function Creating() {
   const showLocalReader = Boolean(LocalDocumentReader && window.location.hostname === "test.zapusk.io");
   // T161: на телефоне (< lg) кнопок Фабрика, Моделплейс и Студия в шапке нет — место отдано названию проекта;
   // Фабрика и Моделплейс на телефоне открываются из бокового меню, Студия пока неактивна
-  const modelActions = activeChat && currentCad ? <div className="hidden shrink-0 lg:block"><ModelActions /></div> : undefined;
+  const modelActions = activeChat && currentCad ? <div className="hidden shrink-0 lg:block"><ModelActions conversationId={activeChat} version={currentCad.version} /></div> : undefined;
 
   const chatsSection = (
     <ul className="space-y-0.5">
