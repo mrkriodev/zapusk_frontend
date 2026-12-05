@@ -13,6 +13,8 @@ export interface DraftSummaryItem {
   label: string;
   value: string | number | boolean;
   unit?: string | null;
+  /** zapusk #111: "default" — значение не задано в черновике, сервер подставил значение по умолчанию (O/F для пары) */
+  origin?: string | null;
 }
 /** Уровень строки карточки «Как я понял» (T80): atypical — вне типичного (жёлтый), invalid — вне допустимого (красный, запуск заблокирован). */
 export type ConfirmLevel = 'ok' | 'atypical' | 'invalid';
