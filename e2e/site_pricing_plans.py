@@ -1,0 +1,208 @@
+"""Тарифы 05.12 на /account/plan: FREE, «Старт», PRO (30 дней / год), «Бюро».
+
+Проверки:
+- цены и лимиты: что есть в GET /account/plans — с сервера, остальное — из src/pricing/catalog.ts;
+- полный каталог с сервера (будущий контракт): значения сервера главнее конфига;
+- PRO: переключатель «30 дней / Год», год 19 900 ₽ по цене 10 месяцев, без автопродления; пакет 10 генераций за 290 ₽;
+- «Бюро»: 5 мест, 150 генераций на место, общие «Мои файлы», приоритетная очередь;
+- ставка комиссии Фабрики и учебный доступ нигде не показываются;
+- оплата — только у тарифа, который сервер умеет оплачивать (paid_plan), у остальных «Оплата скоро»;
+- ru/en/zh, светлая/тёмная, 1440 и 390 без обрезанного текста и горизонтальной прокрутки.
+
+    SITE_E2E_URL=http://localhost:4793 python3 e2e/site_pricing_plans.py OUT_DIR
+"""
+import os
+import re
+import sys
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+sys.path.insert(0, str(Path(__file__).parent))
+import site_plan_screens as ps  # noqa: E402
+
+NB = "\u00a0"
+FULL_CATALOG = [
+    {"id": "free", "title": "FREE", "price_rub": 0, "currency": "RUB", "period": "calendar_month", "period_days": None, "paid": False,
+     "limits": {"generations": 1, "llm_tokens": None}, "download": False, "warn_pct": None, "stop_pct": 100},
+    {"id": "start", "title": "Старт", "price_rub": 790, "currency": "RUB", "period": "30d_from_payment", "period_days": 30, "paid": True,
+     "limits": {"generations": 35, "llm_tokens": 1_000_000}, "download": True, "warn_pct": 80, "stop_pct": 100},
+    {"id": "pro", "title": "PRO", "price_rub": 1990, "currency": "RUB", "period": "30d_from_payment", "period_days": 30, "paid": True,
+     "limits": {"generations": 150, "llm_tokens": 5_000_000}, "download": True, "warn_pct": 80, "stop_pct": 100},
+]
+
+
+class CatalogMock(ps.PlanMock):
+    """Сервер уже отдаёт «Старт» с другими ценой и лимитами — страница должна взять их."""
+
+    def handle(self, route):
+        path = re.sub(r"^/api", "", ps.urlparse(route.request.url).path)
+        if path == "/account/plans":
+            self.calls.append((route.request.method, path))
+            return self.ok(route, {"plans": FULL_CATALOG, "current": "free", "paid_plan": "pro",
+                                   "billing_enabled": self.billing, "provider": "mock" if self.billing else None})
+        return super().handle(route)
+
+
+class ApprovedMock(ps.PlanMock):
+    """Для скриншотов: сервер отдаёт FREE и PRO с утверждёнными 05.12 лимитами (PRO — 150 генераций)."""
+
+    def handle(self, route):
+        path = re.sub(r"^/api", "", ps.urlparse(route.request.url).path)
+        if path == "/account/plans":
+            self.calls.append((route.request.method, path))
+            plans = [dict(FULL_CATALOG[0], limits={"generations": 1, "llm_tokens": 200_000}), FULL_CATALOG[2]]
+            return self.ok(route, {"plans": plans, "current": "free", "paid_plan": "pro",
+                                   "billing_enabled": self.billing, "provider": "mock" if self.billing else None})
+        return super().handle(route)
+
+
+def card(page, pid):
+    return page.get_by_test_id(f"plan-card-{pid}")
+
+
+def no_secrets(page):
+    text = page.get_by_test_id("plan-compare").inner_text()
+    assert not re.search(r"комисси|commission|佣金|учебн|student|academic|教育", text, re.I), text
+
+
+def main():
+    with sync_playwright() as p:
+        browser = p.chromium.launch(args=ps.ARGS)
+
+        # 1. ru, светлая 1440: сервер отдаёт FREE и PRO (мок T133: PRO 300 генераций), «Старт» и «Бюро» — из конфига
+        page, errors = ps.new_page(browser, ps.PlanMock(), ps.BASE)
+        ps.open_plan(page, ps.BASE)
+        for pid in ("free", "start", "pro", "bureau"):
+            expect(card(page, pid)).to_be_visible()
+        expect(card(page, "free")).to_have_attribute("data-source", "api")
+        expect(card(page, "start")).to_have_attribute("data-source", "config")
+        expect(card(page, "free")).to_contain_text("Бесплатно")
+        expect(card(page, "free")).to_contain_text("3 приветственные генерации при регистрации")
+        expect(card(page, "free")).to_contain_text("Затем 1 генерация в месяц")
+        expect(card(page, "free")).to_contain_text(f"Скачивание STL/STEP — 99{NB}₽ за версию, повторно бесплатно")
+        expect(card(page, "start").get_by_test_id("plan-price")).to_have_text(f"690{NB}₽")
+        expect(card(page, "start")).to_contain_text("за 30 дней")
+        expect(card(page, "start")).to_contain_text("30 генераций за 30 дней")
+        expect(card(page, "start")).to_contain_text("1 млн токенов ИИ-инженера за 30 дней")
+        expect(card(page, "start")).to_contain_text("Скачивание STL/STEP включено")
+        expect(card(page, "pro").get_by_test_id("plan-price")).to_have_text(f"1{NB}990{NB}₽")
+        expect(card(page, "pro")).to_contain_text("300 генераций за 30 дней")  # значение сервера, не 150 из конфига
+        expect(card(page, "pro")).to_contain_text("5 млн токенов ИИ-инженера за 30 дней")
+        expect(card(page, "pro")).to_contain_text(f"Пакет 10 генераций — 290{NB}₽, без срока действия")
+        expect(card(page, "bureau").get_by_test_id("plan-price")).to_have_text(f"29{NB}900{NB}₽")
+        expect(card(page, "bureau")).to_contain_text("5 мест в команде")
+        expect(card(page, "bureau")).to_contain_text("150 генераций на место за 30 дней")
+        expect(card(page, "bureau")).to_contain_text("Общие «Мои файлы» команды")
+        expect(card(page, "bureau")).to_contain_text("Приоритетная очередь генерации")
+        expect(card(page, "free")).to_have_attribute("aria-current", "true")
+        expect(card(page, "free").get_by_test_id("plan-pay-soon")).to_have_count(0)
+        for pid in ("start", "pro", "bureau"):
+            expect(card(page, pid).get_by_test_id("plan-pay-soon").get_by_role("button")).to_be_disabled()
+        no_secrets(page)
+
+        # PRO год: 19 900 ₽, год по цене 10 месяцев, без автопродления; обратно — 30 дней
+        pro = card(page, "pro")
+        pro.get_by_role("radio", name="Год").click()
+        expect(pro).to_have_attribute("data-plan", "pro_year")
+        expect(pro.get_by_test_id("plan-price")).to_have_text(f"19{NB}900{NB}₽")
+        expect(pro).to_contain_text("за год")
+        expect(pro).to_contain_text("Год по цене 10 месяцев")
+        expect(pro).to_contain_text("Без автопродления")
+        expect(pro).not_to_contain_text("Пакет 10 генераций")
+        pro.get_by_role("radio", name="30 дней").click()
+        expect(pro).to_have_attribute("data-plan", "pro")
+        assert not errors, errors
+
+        # 1б. Скриншоты ru 1440 светлая: каталог по утверждённым тарифам
+        page, errors = ps.new_page(browser, ApprovedMock(), ps.BASE)
+        ps.open_plan(page, ps.BASE)
+        expect(card(page, "pro")).to_contain_text("150 генераций за 30 дней")
+        ps.shot(page, "pricing-ru-1440-light", full=False)
+        ps.shot(page, "pricing-ru-1440-light-full")
+        card(page, "pro").get_by_role("radio", name="Год").click()
+        expect(card(page, "pro")).to_have_attribute("data-plan", "pro_year")
+        page.get_by_test_id("plan-compare").scroll_into_view_if_needed()
+        ps.shot(page, "pricing-ru-1440-light-pro-year", full=False)
+        assert not errors, errors
+
+        # 2. Полный каталог с сервера: «Старт» 790 ₽ / 35 генераций — значения сервера главнее конфига
+        page, errors = ps.new_page(browser, CatalogMock(), ps.BASE)
+        ps.open_plan(page, ps.BASE)
+        expect(card(page, "start")).to_have_attribute("data-source", "api")
+        expect(card(page, "start").get_by_test_id("plan-price")).to_have_text(f"790{NB}₽")
+        expect(card(page, "start")).to_contain_text("35 генераций за 30 дней")
+        expect(card(page, "pro")).to_contain_text("150 генераций за 30 дней")
+        expect(card(page, "bureau")).to_have_attribute("data-source", "config")
+        assert not errors, errors
+
+        # 3. Тёмная 1440 и телефон 390 (светлая и тёмная)
+        page, errors = ps.new_page(browser, ApprovedMock(), ps.BASE, dark=True)
+        ps.open_plan(page, ps.BASE)
+        page.get_by_test_id("plan-compare").scroll_into_view_if_needed()
+        ps.shot(page, "pricing-ru-1440-dark", full=False)
+        assert not errors, errors
+        for dark in (False, True):
+            page, errors = ps.new_page(browser, ApprovedMock(), ps.BASE, width=390, height=844, dark=dark)
+            ps.open_plan(page, ps.BASE)
+            page.get_by_test_id("plan-compare").scroll_into_view_if_needed()
+            ps.shot(page, f"pricing-ru-390-{'dark' if dark else 'light'}", full=False)
+            ps.shot(page, f"pricing-ru-390-{'dark' if dark else 'light'}-full")
+            assert not errors, errors
+
+        # 4. en и zh: 1440 и 390
+        texts = {
+            "en": ("Start", "Bureau", "3 welcome generations on sign-up", "Then 1 generation per month", "STL/STEP download: ₽99 per version",
+                   "5 team seats", "150 generations per seat per 30 days", "Pack of 10 generations: ₽290, never expires", "Year",
+                   "A year for the price of 10 months", "No auto-renewal"),
+            "zh": ("入门版", "团队版", "注册赠送 3 次生成", "之后每月 1 次生成", f"STL/STEP 下载：每个版本 99{NB}₽",
+                   "团队 5 个席位", "每席位每 30 天 150 次生成", f"10 次生成包：290{NB}₽，永久有效", "一年",
+                   "一年只需 10 个月的价格", "不自动续费"),
+        }
+        for lang, dark in (("en", False), ("zh", True)):
+            tx = texts[lang]
+            for width in (1440, 390):
+                page, errors = ps.new_page(browser, ApprovedMock(), ps.BASE, lang=lang, dark=dark, width=width, height=900 if width > 400 else 844)
+                ps.open_plan(page, ps.BASE)
+                expect(card(page, "start")).to_contain_text(tx[0])
+                expect(card(page, "bureau")).to_contain_text(tx[1])
+                expect(card(page, "free")).to_contain_text(tx[2])
+                expect(card(page, "free")).to_contain_text(tx[3])
+                expect(card(page, "free")).to_contain_text(tx[4])
+                expect(card(page, "bureau")).to_contain_text(tx[5])
+                expect(card(page, "bureau")).to_contain_text(tx[6])
+                expect(card(page, "pro")).to_contain_text(tx[7])
+                text = page.get_by_test_id("plan-compare").inner_text()
+                assert not re.search("[А-Яа-яЁё]", text), text
+                no_secrets(page)
+                page.get_by_test_id("plan-compare").scroll_into_view_if_needed()
+                ps.shot(page, f"pricing-{lang}-{width}-{'dark' if dark else 'light'}", full=False)
+                if width == 1440:
+                    card(page, "pro").get_by_role("radio", name=tx[8]).click()
+                    expect(card(page, "pro")).to_contain_text(tx[9])
+                    expect(card(page, "pro")).to_contain_text(tx[10])
+                assert not errors, errors
+
+        # 5. Оплата включена (сборка с VITE_BILLING_ENABLED=1, если поднята): кнопка оплаты только у PRO
+        if os.environ.get("SITE_E2E_URL_BILLING"):  # в CI на :4174 сборка «Мои файлы», не оплата
+            try:
+                page, errors = ps.new_page(browser, ps.PlanMock(billing=True), ps.BASE_ON)
+                ps.open_plan(page, ps.BASE_ON)
+            except Exception as e:  # noqa: BLE001 — сборки с флагом нет: шаг пропускаем
+                print("skip billing build:", str(e).splitlines()[0])
+            else:
+                expect(card(page, "pro").get_by_test_id("plan-pay")).to_be_visible()
+                expect(page.get_by_test_id("plan-pay")).to_have_count(1)
+                expect(card(page, "start").get_by_test_id("plan-pay-soon")).to_be_visible()
+                expect(card(page, "bureau").get_by_test_id("plan-pay-soon")).to_be_visible()
+                card(page, "pro").get_by_role("radio", name="Год").click()
+                expect(card(page, "pro").get_by_test_id("plan-pay")).to_have_count(0)  # год сервер пока не оплачивает
+                expect(card(page, "pro").get_by_test_id("plan-pay-soon")).to_be_visible()
+                assert not errors, errors
+
+        browser.close()
+    print("OK site_pricing_plans")
+
+
+if __name__ == "__main__":
+    main()

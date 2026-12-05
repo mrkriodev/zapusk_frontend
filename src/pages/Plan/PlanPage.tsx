@@ -1,13 +1,16 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import type { LucideIcon } from "lucide-react";
-import { AlertTriangle, Ban, Box, Check, Clock, CreditCard, Cpu, Info, LogIn, Sparkles } from "lucide-react";
+import { AlertTriangle, Ban, Box, Clock, CreditCard, Cpu, Info, LogIn, Sparkles } from "lucide-react";
 import Layout from "../../components/Layout";
 import { authStore, useAuth } from "../../auth/authStore";
-import { getLang, getLocale, t } from "../../i18n/i18n";
+import { getLocale, t } from "../../i18n/i18n";
 import {
   useCompleteMockPaymentMutation, useCreatePaymentMutation, useGetAccountPlansQuery, useGetAccountUsageQuery,
 } from "../../api/repository/BillingApi";
 import type { AccountUsage, LimitState, Payment, PlanInfo, UsageDay } from "../../types/apiTypes/BillingTypes";
+import { mergePricing } from "../../pricing/catalog";
+import PricingSection, { PaySoon } from "./PricingSection";
+import { compact, fmt, rub } from "../../pricing/format";
 
 // T133: тариф, лимиты и использование; сравнение FREE и платного.
 // Оплата — только при VITE_BILLING_ENABLED=1 и включённом BILLING_ENABLED на сервере, иначе «Оплата скоро».
@@ -15,23 +18,7 @@ import type { AccountUsage, LimitState, Payment, PlanInfo, UsageDay } from "../.
 const BILLING_FLAG = import.meta.env.VITE_BILLING_ENABLED === "1";
 const CHART_DAYS = 14;
 
-const fmt = (n: number) => n.toLocaleString(getLocale());
-const compact = (n: number) => new Intl.NumberFormat(getLocale(), { notation: "compact", maximumFractionDigits: 1 }).format(n);
-const rub = (n: number) => t("{n} ₽", { n: fmt(n) });
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString(getLocale(), { day: "numeric", month: "short", timeZone: "UTC" });
-
-// Склонение «генерация»: по-русски три формы, в en/zh — по правилам языка (одна или «много»)
-const GENERATIONS: Record<"one" | "few" | "many", string> = {
-  one: "{n} генерация модели за период",
-  few: "{n} генерации моделей за период",
-  many: "{n} генераций моделей за период",
-};
-function generationsLabel(n: number): string {
-  const lang = getLang();
-  const form = new Intl.PluralRules(lang === "ru" ? "ru-RU" : lang).select(n);
-  const key = lang === "ru" ? (form === "one" ? "one" : form === "few" ? "few" : "many") : (form === "one" ? "one" : "many");
-  return t(GENERATIONS[key], { n: fmt(n) });
-}
 
 /** Последние CHART_DAYS дней, включая сегодня (UTC); дни без вызовов — нули */
 function fillDays(days: UsageDay[], now = new Date()): UsageDay[] {
@@ -109,39 +96,6 @@ function DailyTokens({ days }: { days: UsageDay[] }) {
         <span>{shortDate(filled[filled.length - 1].day)}</span>
       </div>
     </section>
-  );
-}
-
-function PlanCard({ plan, current, action }: { plan: PlanInfo; current: boolean; action?: ReactNode }) {
-  const lim = plan.limits;
-  const monthly = plan.period ? plan.period === "calendar_month" : !plan.period_days;
-  const rows: string[] = [
-    monthly ? t("Лимиты на календарный месяц") : t("Лимиты на {n} дней с даты оплаты", { n: plan.period_days ?? 30 }),
-    lim.generations ? generationsLabel(lim.generations) : t("Генерации без лимита"),
-    lim.llm_tokens ? t("{n} токенов ИИ-инженера за период", { n: compact(lim.llm_tokens) }) : t("Токены без лимита"),
-    (plan.download ?? plan.paid) ? t("Скачивание моделей") : t("Только просмотр в Студии, без скачивания"),
-  ];
-  return (
-    <article data-testid={`plan-card-${plan.id}`} aria-current={current ? "true" : undefined}
-      className={`flex min-w-0 flex-col rounded-2xl p-5 ring-1 ${current ? "bg-accent-soft/40 ring-accent/60" : "bg-panel ring-line/70"}`}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-lg font-semibold tracking-tight text-ink">{plan.title}</h3>
-        {current && <span className="rounded-full bg-accent-strong px-2.5 py-0.5 text-xs font-medium text-white">{t("Текущий")}</span>}
-      </div>
-      <p className="mt-2 flex flex-wrap items-baseline gap-x-1.5">
-        <span className="text-3xl font-semibold tracking-tight text-ink">{plan.price_rub ? rub(plan.price_rub) : t("Бесплатно")}</span>
-        {plan.price_rub && plan.period_days ? <span className="text-sm text-muted">{t("за {n} дней с даты оплаты", { n: plan.period_days })}</span> : null}
-      </p>
-      <ul className="mt-4 flex-1 space-y-2">
-        {rows.map((r) => (
-          <li key={r} className="flex items-start gap-2 text-sm text-ink-2">
-            <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" strokeWidth={2} />
-            <span className="min-w-0 [overflow-wrap:anywhere]">{r}</span>
-          </li>
-        ))}
-      </ul>
-      {action && <div className="mt-5">{action}</div>}
-    </article>
   );
 }
 
@@ -263,14 +217,14 @@ export default function PlanPage() {
   const p = plans.data;
   const loading = usage.isLoading || plans.isLoading;
   const error = usage.isError || plans.isError;
-  const paidPlan = p?.plans.find((x) => x.id === p.paid_plan) ?? p?.plans.find((x) => x.paid);
-  const freePlan = p?.plans.find((x) => !x.paid);
-  const currentId = u ? (u.paid ? paidPlan?.id : freePlan?.id) : undefined;
+  // Каталог: конфиг src/pricing/catalog.ts + цены и лимиты сервера для тех же id
+  const pricing = useMemo(() => mergePricing(p), [p]);
+  const currentId = u?.plan ?? p?.current;
 
   return (
     <Layout title={t("Тарифный план")}>
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-10 sm:px-6">
-        <div className="mx-auto max-w-4xl pt-4">
+        <div className="mx-auto max-w-6xl pt-4">
           <p className="text-[15px] text-muted">{t("Текущий тариф, лимиты и расход генераций и токенов ИИ-инженера.")}</p>
 
           {loading && <p className="mt-8 text-sm text-muted">{t("Загрузка…")}</p>}
@@ -308,19 +262,12 @@ export default function PlanPage() {
             </section>
           )}
 
-          {p && freePlan && paidPlan && (
-            <section data-testid="plan-compare" aria-label={t("Сравнение тарифов")} className="mt-8">
-              <h2 className="text-lg font-semibold tracking-tight text-ink">{t("Сравнение тарифов")}</h2>
-              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <PlanCard plan={freePlan} current={currentId === freePlan.id} />
-                <PlanCard plan={paidPlan} current={currentId === paidPlan.id}
-                  action={currentId === paidPlan.id ? undefined : (
-                    <PayAction plan={paidPlan} serverEnabled={p.billing_enabled} provider={p.provider}
-                      onPaid={() => { usage.refetch(); plans.refetch(); }} />
-                  )} />
-              </div>
-              <p className="mt-3 text-xs text-muted">{t("Цены в рублях. Лимиты обнуляются в начале каждого периода.")}</p>
-            </section>
+          {p && (
+            <PricingSection plans={pricing} currentId={currentId}
+              action={(plan) => plan.api ? (
+                <PayAction plan={plan.api} serverEnabled={p.billing_enabled} provider={p.provider}
+                  onPaid={() => { usage.refetch(); plans.refetch(); }} />
+              ) : <PaySoon />} />
           )}
         </div>
       </main>
