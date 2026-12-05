@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import type { CapabilityField, ProductCapability } from '../../../../../types/apiTypes/CapabilityTypes';
 import type { GenerationMismatch } from '../../../../../types/apiTypes/CadTypes';
 import { FileBox, Rotate3d } from 'lucide-react';
@@ -6,6 +7,10 @@ import type { CadPresentation } from './cadPresentation';
 import { t } from '../../../../../i18n/i18n';
 import ModelThumbnail from '../../../../../viewer/ModelThumbnail';
 import { useHumanSpec } from '../../../../../modelplace/specLabels';
+
+// Разбор замечаний as_note() — ленивый чанк: до загрузки строка показывается как есть (главный чанк — не больше +1 кБ)
+const ViolationText = lazy(() => import('./ViolationText'));
+const Violation = ({ text }: { text: string }) => <Suspense fallback={<span className="whitespace-pre-wrap break-words">{text}</span>}><ViolationText text={text} /></Suspense>;
 
 const operationLabels: Record<string, string> = { set_cooling_channels_circular: 'Круглые каналы охлаждения', fillet: 'Скругление', chamfer: 'Фаска' };
 
@@ -67,7 +72,7 @@ export default function CadResultCard({ presentation, products, detailsOpen = fa
       return value == null ? null : <div key={key}><dt className="text-xs text-muted">{label}</dt><dd className="mt-0.5 font-medium">{scalar(value)}{unit ? ` ${unit}` : ''}</dd></div>;
     })}</dl>
     {mismatches.length > 0 && <p className="mt-3 text-warning">{t('Отклонений параметров: {count}', { count: mismatches.length })}</p>}
-    {warnings.length > 0 && <div className="mt-3 rounded-lg border border-warning/30 p-2 text-xs text-warning"><h4 className="font-medium">{t('Предупреждения ({count})', { count: warnings.length })}</h4>{warnings.slice(0, 2).map((text, index) => <p key={index} className="mt-1 whitespace-pre-wrap break-words">{text}</p>)}</div>}
+    {warnings.length > 0 && <div className="mt-3 rounded-lg border border-warning/30 p-2 text-xs text-warning"><h4 className="font-medium">{t('Предупреждения ({count})', { count: warnings.length })}</h4>{warnings.slice(0, 2).map((text, index) => <p key={index} className="mt-1"><Violation text={text} /></p>)}</div>}
     {!report && <p className="mt-3 text-xs text-muted">{t('Отчёт генерации отсутствует')}</p>}
     <details open={detailsOpen} className="mt-3"><summary className="cursor-pointer font-medium text-accent-text hover:text-accent-text-hover">{t('Подробный отчёт CAD v{version}', { version: cad.version })}</summary>
       <div className="mt-3 space-y-4 text-xs">
@@ -79,11 +84,11 @@ export default function CadResultCard({ presentation, products, detailsOpen = fa
           <div><h4 className="font-semibold">{t('Соответствие параметрам')}</h4>{report.conformance ? <>{report.conformance.status === 'checked' && !deviated && <p className="mt-2">{t('Проверка соответствия выполнена сервером')}</p>}{mismatches.length ? <Changes rows={mismatches} fields={fields} /> : <p className="mt-2">{t('Сервер не перечислил отклонений')}</p>}<details className="mt-2"><summary className="cursor-pointer">{t('Данные проверки')}</summary><DataValue value={report.conformance} /></details></> : <p className="mt-2 text-muted">{t('Данные проверки соответствия отсутствуют')}</p>}</div>
           {(report.adjustments?.length ?? 0) > 0 && <div><h4 className="font-semibold">{t('Корректировки построителя')}</h4><Changes rows={report.adjustments ?? []} fields={fields} /></div>}
           <div><h4 className="font-semibold">{t('Выполненные операции')}</h4>{report.applied_operations?.length ? <ul className="mt-2 space-y-3">{report.applied_operations.map((operation, index) => <li key={index}><p className="font-medium text-ink-2">{operationLabels[String(operation.operation)] ? t(operationLabels[String(operation.operation)]) : String(operation.operation ?? t('Операция {n}', { n: index + 1 }))}</p>{operation.requested_size_mm != null && <p>{t('Запрошенный размер: {size} мм', { size: scalar(operation.requested_size_mm) })}</p>}{operation.actual_size_mm != null && <p>{t('Применённый размер: {size} мм', { size: scalar(operation.actual_size_mm) })}</p>}{operation.channel_count != null && <p>{t('Количество каналов: {count}', { count: scalar(operation.channel_count) })}</p>}<DataValue value={operation} /></li>)}</ul> : <p className="mt-2 text-muted">{t('Операции не указаны')}</p>}</div>
-          {warnings.length > 0 && <div><h4 className="font-semibold">{t('Все предупреждения')}</h4><ul className="mt-2 list-disc space-y-2 pl-4">{warnings.map((warning, index) => <li key={index} className="whitespace-pre-wrap break-words">{warning}</li>)}</ul></div>}
+          {warnings.length > 0 && <div><h4 className="font-semibold">{t('Все предупреждения')}</h4><ul className="mt-2 list-disc space-y-2 pl-4">{warnings.map((warning, index) => <li key={index}><Violation text={warning} /></li>)}</ul></div>}
           {report.advisor_note && <div><h4 className="font-semibold">{t('Примечание построителя')}</h4><p className="mt-2 whitespace-pre-wrap break-words">{report.advisor_note}</p></div>}
           {report.validation && <details><summary className="cursor-pointer">{t('Дополнительная проверка геометрии')}</summary><DataValue value={report.validation} /></details>}
         </>}
-        {notes.length > 0 && <div><h4 className="font-semibold">{t('Примечания задачи')}</h4>{notes.map((note, index) => <p key={index} className="mt-2 whitespace-pre-wrap">{note}</p>)}</div>}
+        {notes.length > 0 && <div><h4 className="font-semibold">{t('Примечания задачи')}</h4>{notes.map((note, index) => <p key={index} className="mt-2"><Violation text={note} /></p>)}</div>}
       </div>
     </details>
   </section>;

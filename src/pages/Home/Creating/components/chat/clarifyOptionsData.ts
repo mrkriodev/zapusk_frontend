@@ -19,6 +19,12 @@ const PROPELLANTS: Record<string, { ru: string; send: string; code?: boolean }> 
   NTO: { ru: "АТ", send: "NTO", code: true },
 };
 
+/** Подпись компонента топлива из словаря Лаборатории: Kerosene → «керосин» (на языке сайта); неизвестный код — как есть. */
+export function propellantLabel(code: string): string {
+  const known = PROPELLANTS[code];
+  return known ? t(known.ru) : code;
+}
+
 // Типичные значения числовых полей (T128): бэкенд их не отдаёт, это константы фронта.
 const PRESETS: Record<string, { value: number; unit?: string }[]> = {
   Pc_MPa: [1, 2, 3, 5, 7].map((value) => ({ value, unit: "МПа" })),
