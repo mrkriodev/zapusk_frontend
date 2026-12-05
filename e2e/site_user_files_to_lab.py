@@ -62,6 +62,9 @@ class Mock(uf.FilesMock):
         if m and req.method == "DELETE":
             self.removed.append(m.group(1))
             return self.ok(route, None)
+        if path == f"/user-files/{uf.F_NOTE}/to-lab" and self.fail == "server":
+            self.to_lab.append(req.post_data)
+            return route.fulfill(status=503, content_type="application/json", body='{"detail":"Service Unavailable"}')
         if path == f"/user-files/{uf.F_NOTE}/to-lab" and self.fail:
             self.to_lab.append(req.post_data)
             extra = {"skipped": [{"value_id": "params/5", "reason": "no_key"}, {"value_id": "params/2", "reason": "pair_not_supported"}]} \
@@ -125,6 +128,14 @@ def scenario(p, lang, theme, width, fail, target, shot_name=None):
     text = alert.inner_text()
     print(lang, fail, target, "→", text, "| created", mock.created, "removed", mock.removed)
     if CHECK:
+        if fail == "server":
+            # 5xx: значения могли уже перенестись — созданный диалог не удаляем
+            page.wait_for_timeout(300)
+            assert len(mock.created) == 1 and not mock.removed, (mock.created, mock.removed)
+            assert "Сервер не подтвердил перенос" in text, text
+            assert not errors, errors
+            browser.close()
+            return mock
         assert TEXTS[lang][fail] in text, (lang, text)
         if lang != "ru":
             assert SERVER_MSG[fail] not in text and not re.search("[А-Яа-я]{4}", text), text
@@ -147,4 +158,5 @@ with sync_playwright() as p:
     scenario(p, "en", "dark", 390, "nothing_confirmed", "new", f"{PREFIX}_6_nothing_confirmed-en-390-dark")
     scenario(p, "zh", "light", 1440, "nothing_applied", CONV, f"{PREFIX}_5_enums-zh-1440-light")
     scenario(p, "ru", "dark", 390, "nothing_confirmed", CONV, f"{PREFIX}_5_enums-ru-390-dark")
+    scenario(p, "ru", "light", 1440, "server", "new")
 print("OK site_user_files_to_lab")

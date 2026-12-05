@@ -163,18 +163,20 @@ export default function FileCard({ file, canEdit }: Props) {
         ...items.filter((item) => !picked[item.id] && done.has(item.id)).map((item) => ({ value_id: item.id, remove: true })),
       ];
       if (values.length) await confirmValues({ id: file.id, values }).unwrap();
-      // to-lab требует существующий диалог: новый создаём перед переносом и удаляем, если перенос не удался (T151, zapusk #100)
+      // to-lab требует существующий диалог: новый создаём перед переносом и удаляем, если сервер отказал (4xx, T151, zapusk #100).
+      // При сетевой ошибке или 5xx значения могли уже перенестись — диалог не трогаем.
       const created = target === "new" ? (await createConversation({ title: file.name }).unwrap()).id : null;
       try {
         const result = await toLab({ id: file.id, conversation_id: created ?? target }).unwrap();
         navigate("/", { state: { chatId: result.conversation_id } });
       } catch (e) {
-        if (created) await deleteConversation(created).unwrap().catch(() => undefined);
+        const status = (e as FetchBaseQueryError)?.status;
+        if (created && typeof status === "number" && status >= 400 && status < 500) await deleteConversation(created).unwrap().catch(() => undefined);
         throw e;
       }
     } catch (e) {
       const detail = (e as FetchBaseQueryError & { data?: { detail?: { code?: string; message?: string; skipped?: { reason?: string }[] } } })?.data?.detail;
-      setError(toLabErrorText(detail));
+      setError(toLabErrorText(typeof detail === "object" ? detail : undefined, (e as FetchBaseQueryError)?.status));
     }
   };
 

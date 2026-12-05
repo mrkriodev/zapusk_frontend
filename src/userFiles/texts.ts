@@ -31,6 +31,7 @@ const ERRORS: Record<string, string> = {
   unzip_limit: "Архив внутри файла слишком большой",
   macro: "В файле найдены макросы",
   // to-lab (zapusk #100)
+  transfer_unconfirmed: "Сервер не подтвердил перенос. Откройте диалог — значения могли перенестись",
   nothing_confirmed: "Нет подтверждённых значений: отметьте значения из файла, затем перенесите",
   nothing_applied: "Ни одно подтверждённое значение не подошло полям Лаборатории",
 };
@@ -46,8 +47,10 @@ const SKIP_REASONS: Record<string, string> = {
 };
 
 /** Ошибка to-lab: текст по коду; для nothing_applied — причины пропуска на языке сайта. */
-export function toLabErrorText(detail: { code?: string; message?: string; skipped?: { reason?: string }[] } | undefined): string {
-  const code = detail?.code ?? "network";
+/** Текст ошибки to-lab по коду. Без кода: 5xx или обрыв после отправки — исход неизвестен (transfer_unconfirmed). */
+export function toLabErrorText(detail: { code?: string; message?: string; skipped?: { reason?: string }[] } | undefined, status?: unknown): string {
+  const unknownOutcome = typeof status === "number" ? status >= 500 : status === "FETCH_ERROR" || status === "TIMEOUT_ERROR";
+  const code = detail?.code ?? (unknownOutcome ? "transfer_unconfirmed" : "network");
   const base = errorText(code, detail?.message);
   if (code !== "nothing_applied") return base;
   const reasons = [...new Set((detail?.skipped ?? []).map((x) => x.reason).filter((r): r is string => Boolean(r)))];
