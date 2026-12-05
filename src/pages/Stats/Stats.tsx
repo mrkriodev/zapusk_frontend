@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { AlertTriangle, BookMarked, CalendarPlus, FolderTree, Plus, ServerOff, Sigma, Waypoints } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { skipToken } from '@reduxjs/toolkit/query/react';
 import Layout from '../../components/Layout';
 import KnowledgeChat from './KnowledgeChat';
 import { getLocale, t } from '../../i18n/i18n';
@@ -43,6 +44,21 @@ function writeCache(v: KnowledgeStats) {
 }
 
 const dataDate = (v: KnowledgeStats) => v.data_updated_at ?? v.updated_at;
+
+declare global {
+  interface Window {
+    /** Ставит scripts/prerender.mjs: страница снимается в статический HTML при сборке */
+    __PRERENDER__?: boolean;
+  }
+}
+
+/* T170: при пререндере живые числа и «Последние источники» в HTML не зашиваем — они устаревают
+   с первой же загрузки. Поисковик получает нейтральный текст, браузер — свежие данные с сервера. */
+const isPrerender = () => typeof window !== 'undefined' && !!window.__PRERENDER__;
+// Сервер кэширует ответ на 5 минут: опрашиваем так же часто, но только видимую вкладку,
+// и сразу при возврате на вкладку или в сеть — открытая вкладка не застревает на старых данных.
+const STATS_REFRESH_S = 300;
+const PRERENDER_NOTE = 'Ядро пополняется каждый день. Актуальные показатели и последние добавленные источники загружаются при открытии страницы.';
 
 type Metric = {
   icon: LucideIcon;
@@ -203,7 +219,7 @@ function PeriodNote({ series, missing, missingLabel }: { series: KnowledgeSeries
   );
 }
 
-function CoreGrowth({ stats, unavailable }: { stats: KnowledgeStats | undefined; unavailable: boolean }) {
+function CoreGrowth({ stats, unavailable, prerender = false }: { stats: KnowledgeStats | undefined; unavailable: boolean; prerender?: boolean }) {
   const series = stats?.quality?.series ?? [];
   const recent = stats?.recent_public_sources ?? [];
   const k = stats?.quality?.top_k ?? 5;
@@ -234,9 +250,27 @@ function CoreGrowth({ stats, unavailable }: { stats: KnowledgeStats | undefined;
         <h2 id="core-growth" className="text-lg font-medium tracking-tight text-ink sm:text-xl">{t('Развитие ядра')}</h2>
         {stats && <p className="text-xs text-muted">{t('Обновлено {date}', { date: fmtDateTime(dataDate(stats)) })}</p>}
       </div>
-      {unavailable || !stats ? (
+      {prerender ? (
         <div className="rounded-2xl bg-panel p-5">
+          <p className="text-sm text-ink-2">{t(PRERENDER_NOTE)}</p>
+        </div>
+      ) : unavailable || !stats ? (
+        <div className="rounded-2xl bg-panel p-5" aria-busy={!unavailable}>
           <NoBackend text={unavailable ? t('Сервер статистики сейчас недоступен. График роста и последние источники появятся, когда он ответит.') : t('Загружаем статистику…')} />
+          {!unavailable && (
+            <div className="mt-4 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_365px]" aria-hidden="true">
+              <div className="h-40 animate-pulse rounded-xl bg-panel-2" />
+              <div className="space-y-3">
+                <p className="text-sm font-medium text-ink">{t('Последние источники')}</p>
+                {[0, 1, 2, 3].map((i) => (
+                  <div key={i} className="space-y-1.5">
+                    <div className="h-3.5 w-11/12 animate-pulse rounded bg-panel-2" />
+                    <div className="h-3 w-1/2 animate-pulse rounded bg-panel-2" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_365px]">
@@ -303,15 +337,23 @@ function CoreGrowth({ stats, unavailable }: { stats: KnowledgeStats | undefined;
 }
 
 export default function Stats() {
-  const { data, isError, isLoading } = useGetKnowledgeStatsQuery();
-  const fresh = !!data && !isError && data.status !== 'unavailable';
-  const [cached] = useState(readCache);
+  const [prerender] = useState(isPrerender);
+  const { data, isError, isLoading } = useGetKnowledgeStatsQuery(prerender ? skipToken : undefined, {
+    refetchOnMountOrArgChange: STATS_REFRESH_S,
+    refetchOnFocus: true,
+    refetchOnReconnect: true,
+    pollingInterval: STATS_REFRESH_S * 1000,
+    skipPollingIfUnfocused: true,
+  });
+  const fresh = !prerender && !!data && !isError && data.status !== 'unavailable';
+  const [cached] = useState(() => (prerender ? null : readCache()));
   useEffect(() => {
     if (fresh && data) writeCache(data);
   }, [fresh, data]);
   // Сервер не ответил или ответил «unavailable» — последние известные значения из кэша браузера
-  const offline = !isLoading && !fresh;
-  const view: KnowledgeStats | undefined = fresh ? data : cached ?? undefined;
+  const offline = !prerender && !isLoading && !fresh;
+  // Пока идёт загрузка — заглушка, а не старые данные из кэша: кэш только для недоступного сервера
+  const view: KnowledgeStats | undefined = fresh ? data : offline ? cached ?? undefined : undefined;
   const rows: CollectionRow[] = view
     ? [...view.collections]
         .sort((a, b) => COLLECTION_ORDER.indexOf(a.key) - COLLECTION_ORDER.indexOf(b.key))
@@ -442,7 +484,7 @@ export default function Stats() {
             )}
           </section>
 
-          <CoreGrowth stats={view} unavailable={offline && !view} />
+          <CoreGrowth stats={view} unavailable={offline && !view} prerender={prerender} />
 
           {/* Граф концептов ядра: GET /knowledge/graph, срез обновляется ночью */}
           <ConceptGraph />
