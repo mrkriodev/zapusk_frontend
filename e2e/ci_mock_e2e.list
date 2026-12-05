@@ -2,6 +2,7 @@
 site_confirm_card.py
 site_confirm_card_dedup.py
 site_fem_profile.py
+site_chat_slow.py
 site_pair_check.py
 site_lab_clarify_options.py
 site_activity_screens.py
@@ -17,8 +18,10 @@ site_studio_fields.py
 site_studio_props_material.py
 site_studio_compare.py
 site_knowledge_layout.py
+site_chat_actions_390.py
 # админка (T145): сборка admin/dist и preview :4240 — в ci_mock_e2e.sh
 admin/e2e/updates_screens.py
 admin/e2e/runners_screens.py
 site_user_files.py
 site_user_files_race.py
+site_modelplace_spec_labels.py
