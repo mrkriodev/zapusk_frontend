@@ -18,10 +18,51 @@ export type PlanInfo = {
   /** Порог предупреждения, % от лимита (null — без предупреждения) и порог остановки */
   warn_pct?: number | null;
   stop_pct?: number;
+  /** Тарифы v2 (backend PR #131): pro_year → user_plan "pro", periods 12, total_days 360 */
+  user_plan?: string;
+  periods?: number;
+  total_days?: number;
+  autorenew?: boolean;
+  /** «Бюро»: мест в команде; limits_per_seat — лимиты указаны на одно место */
+  seats?: number | null;
+  limits_per_seat?: boolean;
+  priority_queue?: boolean;
+  shared_files?: boolean;
+  /** Общие «Мои файлы» команды уже работают (как в GET /account/team); нет поля или false — «скоро» */
+  shared_files_available?: boolean;
+  price_range_rub?: [number, number] | null;
+  /** FREE: разовое скачивание версии модели, ₽ */
+  download_price_rub?: number | null;
+};
+
+export type PlanAddon = {
+  id: string;
+  title?: string;
+  generations: number;
+  price_rub: number;
+  currency?: "RUB";
+  expires?: boolean;
+  for_plans?: string[];
+};
+
+export type DownloadPurchase = {
+  product: "model_download";
+  plan: string;
+  price_rub: number;
+  currency?: "RUB";
+  per?: string;
+  formats?: string[];
+  repeat_free?: boolean;
 };
 
 export type AccountPlans = {
   plans: PlanInfo[];
+  /** v2: пакет генераций и др. */
+  addons?: PlanAddon[];
+  /** v2: приветственные генерации при регистрации */
+  welcome_generations?: number;
+  /** v2: разовая покупка скачивания на FREE */
+  download_purchase?: DownloadPurchase | null;
   current: string;
   paid_plan: string;
   billing_enabled: boolean;
@@ -47,6 +88,8 @@ export type AccountUsage = {
   enforce?: boolean;
   days: UsageDay[];
   billing_enabled: boolean;
+  /** v2: остаток приветственных и пакетных генераций (тратятся после лимита тарифа) */
+  bonus?: { welcome_generations: number; extra_generations: number };
 };
 
 export type PaymentStatus = "pending" | "succeeded" | "canceled" | "failed";
