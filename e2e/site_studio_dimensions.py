@@ -57,6 +57,7 @@ class DimMock(PlanMock):
         self.missing = missing
         self.patches = []
         self.queries = []
+        self.drop_get = 0  # T151-12: столько первых GET обрываются (нет ответа сервера)
 
     def handle(self, route):
         req = route.request
@@ -68,6 +69,9 @@ class DimMock(PlanMock):
         self.queries.append((req.method, path, query))
         if self.missing:
             return self.err(route, 404, "not_found", "Not Found")
+        if req.method == "GET" and self.drop_get:
+            self.drop_get -= 1
+            return route.abort("timedout")
         if req.method == "GET":
             return self.ok(route, {"version": int(m.group(1)), "source": "model_params" if self.dims else None, "items": self.dims})
         body = json.loads(req.post_data or "{}")
@@ -210,6 +214,16 @@ with sync_playwright() as p:
     page, errors = new_page(browser, mock)
     dlg = open_tool(page)
     expect(dlg.get_by_text("Для этой версии размеров техпаспорта нет.")).to_be_visible()
+    page.context.close()
+    # T151-12: сервер не ответил — вместо вечного спиннера понятная ошибка и «Повторить»
+    mock = DimMock(PRO)
+    mock.drop_get = 1
+    page, errors = new_page(browser, mock)
+    dlg = open_tool(page)
+    expect(dlg.get_by_role("status").filter(has_text="Нет связи с сервером — размеры не загрузились.")).to_be_visible(timeout=10000)
+    page.screenshot(path=str(OUT / "dimensions-no-answer-1440.png"))
+    dlg.locator("[data-dimensions-retry]").click()
+    expect(dlg.locator("[data-dimensions-summary]")).to_have_text("Проверено 0 из 5")
     page.context.close()
     mock = DimMock(PRO)
     page, errors = new_page(browser, mock, lang="en")
