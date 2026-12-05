@@ -46,25 +46,48 @@ export class DimensionsError extends Error {
 const base = (conversationId: string, version: number) =>
   `${API_BASE_URL}/conversations/${encodeURIComponent(conversationId)}/cad/${version}/passport/dimensions`;
 
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
+/** T151-12: без ответа сервера панель не крутит спиннер бесконечно — ошибка «timeout» и «Повторить» */
+export const DIMENSIONS_TIMEOUT_MS = 30_000;
+
+/**
+ * timeoutMs > 0 — тайм-аут на весь запрос, включая чтение тела ответа (res.json()).
+ * timeoutMs = 0 — без тайм-аута: для PATCH, чтобы не показывать ошибку по запросу, который мог примениться.
+ */
+async function request<T>(url: string, init?: RequestInit, timeoutMs = DIMENSIONS_TIMEOUT_MS): Promise<T> {
   const headers: Record<string, string> = { ...(await authHeaders()) };
   if (init?.body) headers["Content-Type"] = "application/json";
-  const res = await fetch(url, { ...init, headers });
-  if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as { detail?: { code?: string } } | null;
-    throw new DimensionsError(res.status, body?.detail?.code ?? null);
+  const ctrl = new AbortController();
+  const timer = timeoutMs > 0 ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+  try {
+    let res: Response;
+    try {
+      res = await fetch(url, { ...init, headers, signal: ctrl.signal });
+    } catch {
+      throw new DimensionsError(0, ctrl.signal.aborted ? "timeout" : "network");
+    }
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { detail?: { code?: string } } | null;
+      if (ctrl.signal.aborted) throw new DimensionsError(0, "timeout");
+      throw new DimensionsError(res.status, body?.detail?.code ?? null);
+    }
+    try {
+      return (await res.json()) as T;
+    } catch {
+      throw new DimensionsError(0, ctrl.signal.aborted ? "timeout" : "network");
+    }
+  } finally {
+    if (timer) clearTimeout(timer);
   }
-  return (await res.json()) as T;
 }
 
-export const fetchDimensions = (conversationId: string, version: number) =>
-  request<DimensionList>(`${base(conversationId, version)}?lang=${getLang()}`);
+export const fetchDimensions = (conversationId: string, version: number, timeoutMs?: number) =>
+  request<DimensionList>(`${base(conversationId, version)}?lang=${getLang()}`, undefined, timeoutMs);
 
 export const patchDimension = (conversationId: string, version: number, id: string, body: DimensionAction) =>
   request<Dimension>(`${base(conversationId, version)}/${encodeURIComponent(id)}?lang=${getLang()}`, {
     method: "PATCH",
     body: JSON.stringify(body),
-  });
+  }, 0);
 
 /** Действующее значение: исправленное пользователем или извлечённое */
 export const dimensionValue = (d: Dimension) => (d.status === "corrected" && d.corrected_value != null ? d.corrected_value : d.nominal_mm);
