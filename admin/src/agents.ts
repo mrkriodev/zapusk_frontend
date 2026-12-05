@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react";
 import { ApiError } from "./api";
 import { useApi } from "./useApi";
+import type { RunnerOut } from "./runners";
 
 /** Агенты платформы этапа 1 (T134, ТЗ 10.5): типы и подписи раздела «Агенты». */
 
@@ -66,7 +68,7 @@ type Tone = "neutral" | "success" | "danger" | "warning" | "accent";
 
 export const STATUS: Record<AgentStatus, [string, Tone]> = {
   active: ["Работает", "success"],
-  paused: ["Пауза", "warning"],
+  paused: ["На паузе", "warning"],
   stopped: ["Остановлен", "danger"],
   disabled: ["Выключен", "neutral"],
 };
@@ -127,9 +129,57 @@ export const apiErrorText = (e: unknown) => {
 };
 
 
+/** Список агентов меняется редко: журнал и разметка берут имена из кэша на 60 с (без лишнего GET /admin/agents при смене вкладки). */
+const NAMES_TTL = 60_000;
+let namesCache: { items: Agent[]; at: number } | null = null;
+export const rememberAgents = (items: Agent[]) => {
+  namesCache = { items, at: Date.now() };
+};
+
 export function useAgentNames() {
-  const { data } = useApi<{ items: Agent[] }>("/admin/agents");
-  const items = data?.items ?? [];
+  const [fresh] = useState(() => !!namesCache && Date.now() - namesCache.at < NAMES_TTL);
+  const { data } = useApi<{ items: Agent[] }>(fresh ? null : "/admin/agents");
+  useEffect(() => {
+    if (data) rememberAgents(data.items);
+  }, [data]);
+  const items = data?.items ?? namesCache?.items ?? [];
   return { items, name: (k: string) => items.find((a) => a.key === k)?.name ?? k };
 }
 
+/** Понятное состояние агента одной плашкой + пояснения: статус, режим, флаг и токен исполнителя. */
+export type AgentState = { label: string; tone: Tone; hints: string[]; attention: boolean };
+
+export function agentState(a: Agent, r?: RunnerOut | null): AgentState {
+  const [label, tone] = STATUS[a.status] ?? [a.status, "neutral" as const];
+  const hints: string[] = [];
+  if (a.status === "disabled") hints.push(a.status_reason || "не используется на этапе 1");
+  else if (a.status !== "active") {
+    if (a.status_reason) hints.push(a.status_reason);
+  } else {
+    if (a.mode === "prepare") hints.push(a.errors.exceeded ? "порог ошибок превышен — только подготовка" : "только подготовка: решает человек");
+    if (r && !r.flag.enabled) hints.push("запуски выключены на сервере");
+    else if (r && r.token_configured === false) hints.push("нет токена на сервере — запуски пропускаются");
+  }
+  return { label, tone, hints, attention: hasErrors(a, r) };
+}
+
+/** Ошибки за 24 ч: ошибки запусков исполнителя + отказы по паспорту; превышенный порог — тоже «с ошибками». */
+export const errors24h = (a: Agent, r?: RunnerOut | null) => (r?.errors_24h ?? 0) + a.denied_24h;
+export const hasErrors = (a: Agent, r?: RunnerOut | null) => a.status !== "disabled" && (errors24h(a, r) > 0 || a.errors.exceeded);
+
+/** «5 мин назад», «3 ч назад», иначе дата и время. */
+export function fmtAgo(v: string | null | undefined, now = Date.now()) {
+  if (!v) return "—";
+  const t = Date.parse(v);
+  if (Number.isNaN(t)) return "—";
+  const m = Math.round((now - t) / 60000);
+  if (m < 1 && m > -1) return "только что";
+  if (m < 0) {
+    const f = -m;
+    return f < 60 ? `через ${f} мин` : f < 60 * 24 ? `через ${Math.round(f / 60)} ч` : new Intl.DateTimeFormat("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(t);
+  }
+  if (m < 60) return `${m} мин назад`;
+  if (m < 60 * 24) return `${Math.floor(m / 60)} ч назад`;
+  const d = Math.floor(m / 60 / 24);
+  return d < 7 ? `${d} дн. назад` : new Intl.DateTimeFormat("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" }).format(t);
+}

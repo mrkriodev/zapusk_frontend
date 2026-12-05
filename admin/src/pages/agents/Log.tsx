@@ -4,6 +4,7 @@ import { RefreshCw } from "lucide-react";
 import { buildPath } from "../../api";
 import { useApi } from "../../useApi";
 import { useQueryState } from "../../useQueryState";
+import { useMedia } from "../../useMedia";
 import { CONTROL, KIND, RESULT, errorLabel, useAgentNames, type ActionKind, type ActionsPage, type AgentAction } from "../../agents";
 import { fmtDateTime, fmtNum } from "../../format";
 import SearchInput from "../../components/SearchInput";
@@ -24,7 +25,7 @@ export function ReviewBadge({ a }: { a: AgentAction }) {
 export function ActionCell({ a }: { a: AgentAction }) {
   return (
     <>
-      <div className="whitespace-nowrap font-medium">{CONTROL[a.action] ?? a.action}</div>
+      <div className="font-medium md:whitespace-nowrap">{CONTROL[a.action] ?? a.action}</div>
       {a.kind && <div className="text-xs text-muted">{KIND[a.kind as ActionKind] ?? a.kind}</div>}
       {a.path && <div className="max-w-[260px] break-all font-mono text-[11px] text-muted">{a.method} {a.path}</div>}
     </>
@@ -58,6 +59,7 @@ export default function AgentsLog() {
   });
   const { data, error, loading, reload } = useApi<ActionsPage>(path);
   const { items: agents, name } = useAgentNames();
+  const wide = useMedia("(min-width: 768px)");
   const onAction = useCallback((action: string) => set({ action }), [set]);
 
   return (
@@ -97,8 +99,24 @@ export default function AgentsLog() {
         {data && (
           <div className={loading ? "opacity-60 transition-opacity" : ""}>
             {data.items.length === 0 ? (
-              <Empty>Записей нет</Empty>
+              <Empty>{Object.entries(qs).some(([k, v]) => k !== "offset" && v) ? "Записей по фильтру нет — измените условия" : "Записей нет: агенты ещё не действовали"}</Empty>
             ) : (
+              <>
+              {/* телефон — карточками, без таблицы шириной 1150 px */}
+              {!wide && <ul className="divide-y divide-line" data-testid="log-list">
+                {data.items.map((a) => (
+                  <li key={a.id} className="space-y-1 px-4 py-3 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Link to={`/agents/${a.agent_key}`} className="font-medium text-ink hover:text-accent-text hover:underline">{name(a.agent_key)}</Link>
+                      <span className="tabular text-xs text-muted">{fmtDateTime(a.at)}</span>
+                    </div>
+                    <div className="min-w-0 [overflow-wrap:anywhere]"><ActionCell a={a} /></div>
+                    <div className="flex flex-wrap items-start gap-2"><div className="min-w-0"><ResultCell a={a} /></div>{a.sampled && <ReviewBadge a={a} />}</div>
+                    {(a.actor_email || a.object) && <div className="text-xs text-muted [overflow-wrap:anywhere]">{[a.actor_email, a.object].filter(Boolean).join(" · ")}</div>}
+                  </li>
+                ))}
+              </ul>}
+              {wide && <div data-testid="log-table">
               <Table head={["Время", "Агент · роль", "Действие", "Объект", "Результат", "Выборка", "Кто"]} minWidth={1150}>
                 {data.items.map((a) => (
                   <tr key={a.id} className="hover:bg-panel">
@@ -107,8 +125,7 @@ export default function AgentsLog() {
                       {a.duration_ms !== null && <div className="text-[11px] text-muted">{fmtNum(a.duration_ms)} мс</div>}
                     </td>
                     <td className={`${td} whitespace-nowrap`}>
-                      <Link to={`/agents/${a.agent_key}`} className="hover:text-accent-text hover:underline">{name(a.agent_key)}</Link>
-                      <div className="font-mono text-[11px] text-muted">{a.role}</div>
+                      <Link to={`/agents/${a.agent_key}`} title={a.role} className="hover:text-accent-text hover:underline">{name(a.agent_key)}</Link>
                     </td>
                     <td className={td}><ActionCell a={a} /></td>
                     <td className={`${td} min-w-[150px] max-w-[220px] font-mono text-xs text-ink-2 [overflow-wrap:anywhere]`}>{a.object ?? <span className="text-subtle">—</span>}</td>
@@ -121,6 +138,8 @@ export default function AgentsLog() {
                   </tr>
                 ))}
               </Table>
+              </div>}
+              </>
             )}
             <Pagination total={data.total} limit={LIMIT} offset={offset} onChange={(o) => set({ offset: String(o || "") })} />
           </div>
