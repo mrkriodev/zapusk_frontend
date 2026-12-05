@@ -212,12 +212,16 @@ with sync_playwright() as p:
     page.get_by_role("button", name="Загрузить в ядро").click()
     expect(page.get_by_text("Загрузка новых файлов временно невозможна", exact=False)).to_be_visible()
     page.goto(BASE + "/knowledge/upload")
-    djvu = FILES / "katalog_1978.djvu"
+    # T164: DJVU — в полной обработке (предупреждения до загрузки нет); скан без текстового слоя
+    # получает needs_ocr после разбора.
+    expect(page.get_by_text("Полная обработка: PDF, DJVU, DOCX", exact=False)).to_be_visible()
+    djvu = FILES / "katalog_1978_scan.djvu"
     djvu.write_bytes(b"AT&TFORM" + b"\0" * 4000)
     fill_form(page, djvu, rights="Собственный материал", probes=False)
-    expect(page.get_by_text("Нужно распознавание текста — будет на шаге 2", exact=False)).to_be_visible()
+    expect(page.get_by_text("Файл сохранится со статусом", exact=False)).to_have_count(0)
     page.get_by_role("button", name="Загрузить в ядро").click()
-    expect(page.get_by_text("Файл сохранён. Нужно распознавание текста — будет на шаге 2")).to_be_visible()
+    expect(page.get_by_text("В DJVU нет текстового слоя (скан)", exact=False).first).to_be_visible()
+    expect(page.get_by_text("в поиске источник пока не участвует", exact=False).first).to_be_visible()
     shot(page, "14_upload_needs_ocr")
 
     # ── задания и качество ───────────────────────────────────────────────────

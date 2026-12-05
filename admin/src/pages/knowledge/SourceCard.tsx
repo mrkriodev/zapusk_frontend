@@ -454,7 +454,7 @@ export default function SourceCard() {
       <KnowledgeTabs />
       {s.status === "needs_ocr" && (
         <div className="mb-4 flex items-start gap-2 rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-ink-2">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" /> Нужно распознавание текста — будет на шаге 2. Файл сохранён, в поиске источник пока не участвует.
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" /> {s.status_message || "Нужно распознавание текста — будет на шаге 2"}. Файл сохранён, в поиске источник пока не участвует.
         </div>
       )}
       {s.rights_basis === "legacy_unverified" && (
