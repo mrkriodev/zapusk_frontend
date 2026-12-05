@@ -7,8 +7,10 @@ import { store } from './store/store.ts'
 import I18nProvider from './i18n/I18nProvider.tsx'
 import { installPreloadRecovery } from './utils/preloadRecovery.ts'
 import { getLang, loadDictionaries } from './i18n/i18n.ts'
+import { initMetrika } from './analytics/metrika.ts'
 
 installPreloadRecovery()
+initMetrika()
 
 // Для en/zh сначала подгружаем словари (отдельный чанк), иначе первый кадр был бы на русском
 const ready = getLang() === 'ru' ? Promise.resolve() : loadDictionaries()
