@@ -87,6 +87,8 @@ export interface DocParam extends ServerValue {
   key: string | null;
   label_raw: string;
   value: number | string | boolean;
+  /** Исходный текст файла, если value приведено к значению Лаборатории («O2 жидкий» при value LOX), zapusk #100 */
+  value_raw?: string | null;
   unit: string | null;
   /** В базовых СИ (Н, Па, К, кг, м) */
   si_value?: number | null;

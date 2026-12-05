@@ -1,4 +1,5 @@
 import { useEffect, useId, type CSSProperties } from "react";
+import DownloadPurchase from "../../../../../billing/DownloadPurchase";
 import { Download, FileText, Package, Rotate3d, X } from "lucide-react";
 import type { CadModel, CadModalListProps } from "../../../../../types/UITypes/creatingTypes";
 import { t, getLocale } from "../../../../../i18n/i18n";
@@ -56,6 +57,11 @@ export default function CadModalList({ models, isLoading, isDownloadingId, onDow
                 {canDownload && model.has3mf && <button type="button" onClick={() => onDownload(downloadModel(model, "3mf"))} disabled={isDownloadingId === `${model.id}-3mf`} className={`${btn} bg-accent-strong text-white enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active`}><Download className="h-3 w-3" />3MF</button>}
                 {model.hasModelParams && <button type="button" onClick={() => onDownload(downloadModel(model, "model_params"))} disabled={isDownloadingId === `${model.id}-model_params`} className={`${btn} bg-panel-3 text-ink hover:bg-line-strong`}><Download className="h-3 w-3" />JSON</button>}
               </div>
+              {/* Тарифы v2: на FREE версию можно купить для скачивания (за флагом оплаты) */}
+              {!canDownload && (model.hasStl || model.hasStep) && (
+                <DownloadPurchase compact conversationId={model.conversationId} version={model.version}
+                  onDownload={(f) => onDownload(downloadModel(model, f === "step" ? "step" : "stl"))} />
+              )}
               </div>
             </section>
           ))}

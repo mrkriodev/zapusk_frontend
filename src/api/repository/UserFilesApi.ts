@@ -6,7 +6,7 @@ import type {
 
 // T146: «Мои файлы» — личное ядро знаний. Контракт T146-A (api/openapi.yaml, тег user-files), только аккаунт по Bearer.
 // Удаление файла каскадно удаляет документ, подтверждённые значения и фрагменты user_kb.
-const userFilesApi = baseApi.injectEndpoints({
+export const userFilesApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getProjects: builder.query<ProjectList, void>({
       query: () => "/projects",
@@ -19,6 +19,11 @@ const userFilesApi = baseApi.injectEndpoints({
     getUserFiles: builder.query<UserFileList, string | void>({
       query: (projectId) => (projectId ? `/user-files?project_id=${encodeURIComponent(projectId)}` : "/user-files"),
       providesTags: [{ type: "UserFiles", id: "list" }],
+    }),
+    /** Один файл — для проверки ссылки из уведомления (дешевле, чем весь список проекта) */
+    getUserFile: builder.query<UserFile, string>({
+      query: (id) => `/user-files/${encodeURIComponent(id)}`,
+      providesTags: (_r, _e, id) => [{ type: "UserFiles", id: `file-${id}` }],
     }),
     getUserFileDocument: builder.query<EngineeringDocument, string>({
       query: (id) => `/user-files/${encodeURIComponent(id)}/document`,
@@ -36,6 +41,14 @@ const userFilesApi = baseApi.injectEndpoints({
       query: (id) => ({ url: `/user-files/${encodeURIComponent(id)}`, method: "DELETE" }),
       invalidatesTags: [{ type: "UserFiles", id: "list" }],
     }),
+    /** Перечитать файл (владелец проекта, zapusk #103). Есть подтверждённые значения — без force 409 confirmed_values
+     *  с их числом (detail.confirmed); с force=true они сбрасываются (confirmed_reset в ответе). */
+    rereadUserFile: builder.mutation<UserFile & { confirmed_reset?: number }, { id: string; force?: boolean }>({
+      query: ({ id, force }) => ({ url: `/user-files/${encodeURIComponent(id)}/reread${force ? "?force=true" : ""}`, method: "POST" }),
+      invalidatesTags: (_r, error, { id }) => (error ? [] : [
+        { type: "UserFiles", id: "list" }, { type: "UserFiles", id: `doc-${id}` }, { type: "UserFiles", id: `values-${id}` },
+      ]),
+    }),
     /** Подтверждённые значения с ключом словаря → confirmed_fields черновика Лаборатории */
     sendFileToLab: builder.mutation<LabTransfer, { id: string; conversation_id: string; expected_draft_revision?: number }>({
       query: ({ id, ...body }) => ({ url: `/user-files/${encodeURIComponent(id)}/to-lab`, method: "POST", body }),
@@ -47,6 +60,7 @@ const userFilesApi = baseApi.injectEndpoints({
 export const {
   useGetProjectsQuery, useCreateProjectMutation, useGetUserFilesQuery, useGetUserFileDocumentQuery,
   useGetUserFileValuesQuery, useConfirmUserFileValuesMutation, useDeleteUserFileMutation, useSendFileToLabMutation,
+  useRereadUserFileMutation,
 } = userFilesApi;
 export const invalidateUserFiles = () => userFilesApi.util.invalidateTags([{ type: "UserFiles", id: "list" }]);
 

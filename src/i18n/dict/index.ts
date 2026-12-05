@@ -17,11 +17,15 @@ import studioFields from "./studioFields";
 import access from "./access";
 import plan from "./plan";
 import userFiles from "./userFiles";
+import team from "./team";
+import notifications from "./notifications";
 
 type Dict = Record<string, string>;
 export type DictPart = { en: Dict; zh: Dict };
 
-const parts: DictPart[] = [core, shell, lab, cad, ideas, modelplace, knowledge, factory, legal, activity, studio, studioAccess, studioCompare, studioFields, access, plan, userFiles];
+const parts: DictPart[] = [core, shell, lab, cad, ideas, modelplace, knowledge, factory, legal, activity, studio, studioAccess, studioCompare, studioFields, access, plan, userFiles, notifications];
+// Тарифы v2: команда «Бюро» за флагом оплаты
+if (import.meta.env.VITE_BILLING_ENABLED === "1") parts.push(team);
 if (import.meta.env.VITE_ENABLE_KOMPAS_LAB === "1") parts.push(localDocs);
 
 export const dictionaries: Record<Exclude<Lang, "ru">, Dict> = {

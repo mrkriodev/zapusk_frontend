@@ -1,12 +1,16 @@
 # Мок-e2e, которые CI запускает на каждом PR (e2e/ci_mock_e2e.sh)
 site_confirm_card.py
 site_confirm_card_dedup.py
+site_fem_profile.py
+site_chat_slow.py
 site_pair_check.py
 site_lab_clarify_options.py
+site_spec_of_default.py
 site_activity_screens.py
 site_ideas_screens.py
 site_glossary_screens.py
 site_lang_screens.py
+site_notifications_bell.py
 # site_moderation_screens.py — устарел: get_by_label("Описание") находит два поля (summary и desc), нужна правка сценария
 site_studio.py
 site_studio_3mf.py
@@ -16,8 +20,25 @@ site_studio_fields.py
 site_studio_props_material.py
 site_studio_compare.py
 site_knowledge_layout.py
+site_chat_actions_390.py
 # админка (T145): сборка admin/dist и preview :4240 — в ci_mock_e2e.sh
 admin/e2e/updates_screens.py
+admin/e2e/updates_notify_screens.py
 admin/e2e/runners_screens.py
 site_user_files.py
 site_user_files_race.py
+site_user_files_to_lab.py
+site_user_files_reread.py
+site_hidden_sections.py
+site_cad_warnings.py
+site_factory_context.py
+site_factory_inn.py
+site_user_files_to_lab_hint.py
+site_modelplace_spec_labels.py
+site_open_source.py
+site_browser_lang_theme.py
+site_lab_en_labels.py
+site_pricing_plans.py
+site_download_purchase.py
+site_bureau_team.py
+site_lab_mobile_header.py

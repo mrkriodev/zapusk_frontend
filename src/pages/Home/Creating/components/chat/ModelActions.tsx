@@ -6,11 +6,13 @@ import { t } from "../../../../../i18n/i18n";
 const base = "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent";
 
 /** Кнопки из дизайна в шапке чата с готовой моделью. «Студия» пока неактивна (раздела нет). */
-export default function ModelActions() {
+export default function ModelActions({ conversationId, version }: { conversationId: string; version: number }) {
+  // T151-11: Фабрика получает объект и версию модели — как из «Мои объекты» (/factory?object=…&version=…)
+  const factoryHref = `/factory?object=${encodeURIComponent(conversationId)}&version=${version}`;
   // T132: на FREE Фабрика и публикация ведут на страницу тарифа (ленивый чанк подменяет кнопки)
   return (
-    <AccessSlot ui="actions"><div className="flex shrink-0 items-center gap-1.5">
-      <Link to="/factory" title={t("Изготовить деталь")} className={`${base} bg-accent-strong text-white hover:bg-accent-strong-hover active:bg-accent-strong-active`}>
+    <AccessSlot ui="actions" factoryHref={factoryHref}><div className="flex shrink-0 items-center gap-1.5">
+      <Link to={factoryHref} title={t("Изготовить деталь")} className={`${base} bg-accent-strong text-white hover:bg-accent-strong-hover active:bg-accent-strong-active`}>
         <Factory className="h-4 w-4" strokeWidth={1.7} />
         <span className="hidden md:inline">{t("Изготовить деталь")}</span>
       </Link>

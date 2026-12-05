@@ -1,3 +1,5 @@
+import { isBot } from "../utils/isBot";
+
 // Словари en/zh (~240 kB) грузятся отдельным чанком только для не-русского интерфейса (T75):
 // русский — исходный язык ключей, ему словарь не нужен.
 type Dict = Record<string, string>;
@@ -25,14 +27,32 @@ export const LANGS: { code: Lang; label: string }[] = [
 const STORAGE_KEY = "zapusk.lang";
 const LOCALES: Record<Lang, string> = { ru: "ru-RU", en: "en-US", zh: "zh-CN" };
 
+const isLang = (v: unknown): v is Lang => v === "ru" || v === "en" || v === "zh";
+
+/**
+ * Язык браузера: первый поддерживаемый из navigator.languages (zh-CN/zh-TW → zh, en-US → en), иначе ru.
+ * Та же логика продублирована в public/boot.js (lang и title до первого рендера).
+ */
+export function detectBrowserLang(languages: readonly string[] | undefined = typeof navigator === "undefined" ? undefined : navigator.languages?.length ? navigator.languages : [navigator.language]): Lang {
+  for (const tag of languages ?? []) {
+    const base = String(tag || "").toLowerCase().split(/[-_]/)[0];
+    if (isLang(base)) return base;
+  }
+  return "ru";
+}
+
+/**
+ * Явный выбор пользователя (сохранён в localStorage) главнее; без выбора — язык браузера (в localStorage его не пишем),
+ * а поисковые и превью-боты и автоматизированные браузеры всегда получают ru (isBot).
+ */
 function readStored(): Lang {
   try {
     const v = localStorage.getItem(STORAGE_KEY);
-    if (v === "ru" || v === "en" || v === "zh") return v;
+    if (isLang(v)) return v;
   } catch {
     /* localStorage недоступен */
   }
-  return "ru";
+  return isBot() ? "ru" : detectBrowserLang();
 }
 
 let current: Lang = readStored();

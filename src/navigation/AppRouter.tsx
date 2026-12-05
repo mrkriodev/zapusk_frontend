@@ -11,15 +11,17 @@ import RouteFallback from './RouteFallback';
 const Profile = lazy(() => import("../pages/Profile/Profile"));
 const Activity = lazy(() => import("../pages/Activity/Activity"));
 const MyIdeas = lazy(() => import("../pages/Ideas/MyIdeas"));
+const NotificationsPage = lazy(() => import("../pages/Notifications/NotificationsPage"));
 const sections = () => import("../pages/ComingSoon/sections");
 const FactoryPage = lazy(() => sections().then((m) => ({ default: m.FactoryPage })));
-const OrdersPage = lazy(() => sections().then((m) => ({ default: m.OrdersPage })));
 const PersonalCorePage = lazy(() => sections().then((m) => ({ default: m.PersonalCorePage })));
 // T146: «Мои файлы» за флагом VITE_USER_FILES_ENABLED; без флага — прежняя заглушка «Личное ядро знаний»
 const UserFilesPage = lazy(() => import("../userFiles/UserFilesPage"));
 const USER_FILES = import.meta.env.VITE_USER_FILES_ENABLED === "1";
 const PlanPage = lazy(() => import("../pages/Plan/PlanPage"));
-const StudioPage = lazy(() => sections().then((m) => ({ default: m.StudioPage })));
+// Тарифы v2: команда «Бюро» — за флагом оплаты VITE_BILLING_ENABLED
+const TeamPage = lazy(() => import("../pages/Team/TeamPage"));
+const BILLING = import.meta.env.VITE_BILLING_ENABLED === "1";
 const Settings = lazy(() => import("../pages/Settings/Settings"));
 const Stats = lazy(() => import("../pages/Stats/Stats"));
 const FactoryJoin = lazy(() => import("../pages/Factory/Join"));
@@ -30,6 +32,7 @@ const ListingPage = lazy(() => import("../pages/Modelplace/ListingPage"));
 const MyPurchases = lazy(() => import("../pages/Modelplace/MyPurchases"));
 const LegalIndex = lazy(() => import("../pages/Legal/LegalIndex"));
 const LegalDoc = lazy(() => import("../pages/Legal/LegalDoc"));
+const OpenSourcePage = lazy(() => import("../pages/OpenSource/OpenSourcePage"));
 
 
 /** /statistics → /knowledge с сохранением query и hash */
@@ -60,16 +63,21 @@ export default function AppRouter(){
                     <Route path="/factory/join" element={<FactoryJoin />} />
                     <Route path="/factory/vendor" element={<FactoryVendor />} />
                     <Route path="/factory/vendor/invite" element={<FactoryInvite />} />
-                    <Route path="/studio" element={<StudioPage />} />
+                    {/* T151-10: у отдельной Студии и Заказов нет API — разделы скрыты. Студия открывается у модели (Мои объекты, Лаборатория),
+                        заказы на производство — следующий шаг Фабрики */}
+                    <Route path="/studio" element={<Navigate to="/profile" replace />} />
                     <Route path="/account/activity" element={<Activity />} />
-                    <Route path="/account/orders" element={<OrdersPage />} />
+                    <Route path="/account/orders" element={<Navigate to="/factory" replace />} />
                     <Route path="/account/knowledge" element={USER_FILES ? <UserFilesPage /> : <PersonalCorePage />} />
                     {USER_FILES && <Route path="/account/files" element={<Navigate to="/account/knowledge" replace />} />}
                     <Route path="/account/plan" element={<PlanPage />} />
+                    {BILLING && <Route path="/account/team" element={<TeamPage />} />}
                     <Route path="/account/settings" element={<Settings />} />
                     <Route path="/account/ideas" element={<MyIdeas />} />
+                    <Route path="/account/notifications" element={<NotificationsPage />} />
                     <Route path="/legal" element={<LegalIndex />} />
                     <Route path="/legal/:doc" element={<LegalDoc />} />
+                    <Route path="/open-source" element={<OpenSourcePage />} />
                     <Route path="*" element={<NotFound />} />
                 </Routes>
                 </Suspense>

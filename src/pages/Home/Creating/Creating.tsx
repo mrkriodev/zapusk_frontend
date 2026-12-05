@@ -2,7 +2,7 @@ import { Plus } from "lucide-react";
 import { reachGoal } from "../../../analytics/metrika";
 import Layout from "../../../components/Layout";
 import { useLocation, useNavigate } from "react-router-dom";
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState, useRef, useMemo } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState, useRef, useMemo, useSyncExternalStore } from "react";
 import { useDispatch } from "react-redux";
 import type { CadVersionModel, Chat } from "../../../types/UITypes/creatingTypes";
 import type { Message } from "../../../types/apiTypes/MessageTypes";
@@ -37,7 +37,8 @@ import { JOB_POLL_TIMEOUT_MS } from "../../../constants/constants";
 import { InputSendLine } from "./components/chat/InputSendLine";
 import { baseApi } from "../../../api/baseApi";
 import type { AppDispatch } from "../../../store/store";
-import { useGetCapabilitiesQuery } from "../../../api/repository/FemApi";
+import { localizeSummary, paramLabel, paramUnit, useLocalizedCapabilities } from "../../../glossary/capabilityLabels";
+import { useParamGlossary } from "../../../glossary/paramGlossary";
 import { useProductSelection } from "./hooks/useProductSelection";
 import CatalogWelcome, { CatalogHints } from "./components/catalog/CatalogWelcome";
 import CadResultCard from "./components/cad/CadResultCard";
@@ -47,7 +48,7 @@ import CadJobCard from "./components/cad/CadJobCard";
 import CadReportModal from "./components/cad/CadReportModal";
 import { cadKey, isCadState, mergeCadVersions } from "./components/cad/cadPresentation";
 import type { CadPresentation } from "./components/cad/cadPresentation";
-import { t } from "../../../i18n/i18n";
+import { getLang, subscribeLang, t } from "../../../i18n/i18n";
 import LazyStudioViewer from "../../../studio/LazyStudioViewer";
 import { useStudioAccess } from "../../../studio/access";
 import { AccessSlot } from "../../../access/lazy";
@@ -77,12 +78,34 @@ export default function Creating() {
   const navigate = useNavigate();
   const [handoff] = useState(() => location.state as { chatId?: string; prefill?: string; openCreate?: boolean } | null);
   const [selectedChat, setActiveChat] = useState<string | null>(handoff?.chatId ?? null);
+  // Ссылка из уведомления: /?conversation={id}&version={n} — открыть диалог и прокрутить к версии CAD
+  const [deepSearch, setDeepSearch] = useState("");
+  const [scrollVersion, setScrollVersion] = useState<string | null>(null);
+  if (location.search !== deepSearch) {
+    setDeepSearch(location.search);
+    const q = new URLSearchParams(location.search);
+    const conv = q.get("conversation");
+    if (conv) {
+      setActiveChat(conv);
+      setScrollVersion(q.get("version"));
+    }
+  }
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    if (!q.has("conversation")) return;
+    q.delete("conversation");
+    q.delete("version");
+    const rest = q.toString();
+    navigate({ pathname: location.pathname, search: rest ? `?${rest}` : "" }, { replace: true, state: location.state });
+  }, [location.search, location.pathname, location.state, navigate]);
   const activeChat = selectedChat ?? chats[0]?.id ?? null;
   const { currentData: conversationsIdData, refetch: refetchConversation } = useGetConservationByIdQuery(activeChat ?? skipToken);
   const messages = useMemo(() => conversationsIdData?.messages ?? [], [conversationsIdData?.messages]);
   const { currentData: cadVersionsData } = useGetCadVersionsQuery(activeChat ?? skipToken);
 
-  const capabilities = useGetCapabilitiesQuery();
+  const capabilities = useLocalizedCapabilities();
+  const glossary = useParamGlossary();
+  const lang = useSyncExternalStore(subscribeLang, getLang);
   const selection = useProductSelection(conversationsIdData, capabilities.data?.products);
   const [cadResults, setCadResults] = useState<Record<string, CadPresentation>>({});
   const [reportPresentation, setReportPresentation] = useState<CadPresentation | null>(null);
@@ -378,7 +401,11 @@ export default function Creating() {
     selection.markSubmitted();
     return true;
   };
-  const specDraft = conversationsIdData?.id === activeChat ? conversationsIdData?.dialog_state?.draft : undefined;
+  const rawSpecDraft = conversationsIdData?.id === activeChat ? conversationsIdData?.dialog_state?.draft : undefined;
+  // T151-15: подписи draft.summary приходят по-русски — показываем на языке сайта по ключу
+  const specDraft = useMemo(() => rawSpecDraft && { ...rawSpecDraft, summary: localizeSummary(rawSpecDraft.summary, glossary, rawSpecDraft.product_id) ?? rawSpecDraft.summary },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: подписи через t()/getLang()
+    [rawSpecDraft, glossary, lang]);
   const specGeneration = conversationsIdData?.id === activeChat ? conversationsIdData?.dialog_state?.generation : undefined;
   const specStarted = Boolean(selection.product && specDraft && (messages.length > 0 || currentCad || specDraft.revision > 0));
   // Карточка «Как я понял»: draft.confirm_card из dialog_state (обновляется ответом /chat и телом 409)
@@ -414,8 +441,10 @@ export default function Creating() {
   const clarify = useMemo((): ClarifyParams | undefined => {
     const missing = specDraft && !specDraft.ready_to_generate ? specDraft.missing_inputs ?? [] : [];
     if (!missing.length) return undefined;
-    const fields = [...(selection.product?.fields ?? []), ...(capabilities.data?.products.find((item) => item.id === "engine_assembly")?.fields ?? [])];
-    const summary = specDraft?.summary ?? [];
+    // Подписи чипов уходят в /chat («топливо: керосин») — берём исходные русские из /capabilities и draft
+    const rawProduct = capabilities.raw?.products.find((item) => item.id === selection.product?.id);
+    const fields = [...(rawProduct?.fields ?? []), ...(capabilities.raw?.products.find((item) => item.id === "engine_assembly")?.fields ?? [])];
+    const summary = rawSpecDraft?.summary ?? [];
     // Если одна половина пары уже выбрана, вторую предлагаем только из допустимых пар /capabilities.
     const pairs = capabilities.data?.propellant_pairs ?? [];
     const chosen = (key: string) => { const value = summary.find((item) => item.key === key)?.value; return typeof value === "string" ? value : undefined; };
@@ -432,10 +461,15 @@ export default function Creating() {
       items: missing.map((key) => {
         const field = fields.find((item) => item.key === key);
         const named = summary.find((item) => item.key === key);
-        return { key, label: field?.label ?? named?.label ?? key, unit: field?.unit ?? named?.unit, options: pairFilter(key, field?.options) };
+        const label = field?.label ?? named?.label ?? key;
+        const unit = field?.unit ?? named?.unit;
+        // Показ — по глоссарию /params/glossary?lang= (без записи в словаре подпись осталась бы русской), отправка — исходная label
+        return { key, label, unit, title: paramLabel(glossary, key, label, selection.product?.id), unitTitle: paramUnit(unit), options: pairFilter(key, field?.options) };
       }),
     };
-  }, [specDraft, selection.product, capabilities.data?.products, capabilities.data?.propellant_pairs]);
+    // lang: подписи title пересчитываются при смене языка
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [specDraft, rawSpecDraft, selection.product, capabilities.raw?.products, capabilities.data?.propellant_pairs, glossary, lang]);
   // Варианты чипов «Нужно уточнить» (T128): выбор уходит в /chat строкой «<поле>: <значение>»,
   // которую бэкенд разбирает без языковой модели; «Другое значение» ставит префикс в строку диалога.
   const clarifyWithActions: ClarifyParams | undefined = clarify && {
@@ -514,6 +548,19 @@ export default function Creating() {
     }
   }, [activeChat, timeline, optimisticMessage, isWaitingForMessage, messages.length, currentCad]);
 
+  // Прокрутка к версии CAD из уведомления — один раз, когда карточка появилась
+  const scrolledFor = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!scrollVersion || !activeChat) return;
+    const key = `${deepSearch}|${scrollVersion}`;
+    if (scrolledFor.current === key) return;
+    const card = chatListRef.current?.querySelector(`[data-cad-version="${CSS.escape(scrollVersion)}"]`);
+    if (!card) return;
+    scrolledFor.current = key;
+    followMessages.current = false;
+    card.scrollIntoView({ block: "center" });
+  }, [scrollVersion, activeChat, deepSearch, timeline]);
+
   // 
   const handleDownloadCadFile = async ({
     id,
@@ -589,7 +636,9 @@ export default function Creating() {
   const activeChatTitle = chats.find((chat) => chat.id === activeChat)?.title;
   const centered = "px-[max(1rem,calc((100%_-_760px)/2))]";
   const showLocalReader = Boolean(LocalDocumentReader && window.location.hostname === "test.zapusk.io");
-  const modelActions = activeChat && currentCad ? <ModelActions /> : undefined;
+  // T161: на телефоне (< lg) кнопок Фабрика, Моделплейс и Студия в шапке нет — место отдано названию проекта;
+  // Фабрика и Моделплейс на телефоне открываются из бокового меню, Студия пока неактивна
+  const modelActions = activeChat && currentCad ? <div className="hidden shrink-0 lg:block"><ModelActions conversationId={activeChat} version={currentCad.version} /></div> : undefined;
 
   const chatsSection = (
     <ul className="space-y-0.5">
@@ -614,7 +663,7 @@ export default function Creating() {
       actions={showLocalReader ? (
         <>
           {LocalDocumentReader && <Suspense fallback={null}><LocalDocumentReader /></Suspense>}
-          {modelActions && <div className="hidden lg:block">{modelActions}</div>}
+          {modelActions}
         </>
       ) : modelActions}
       onNewChat={() => setIsModalCreate(true)}
@@ -622,7 +671,6 @@ export default function Creating() {
       mobileOpen={isSidebarOpen}
       onMobileOpenChange={setIsSidebarOpen}
     >
-      {showLocalReader && modelActions && <div className={`shrink-0 pb-2 lg:hidden ${centered}`}>{modelActions}</div>}
       {showEmptyChatsState ? (
         <div className="flex flex-1 flex-col items-center justify-center px-6 pb-24 text-center">
           <h1 className="text-3xl font-medium tracking-tight text-ink sm:text-[44px] sm:leading-[1.15]">{t("Дизайн аэрокосмических деталей")}</h1>
@@ -665,7 +713,7 @@ export default function Creating() {
             </>}
             <MathScope texts={timeline.map((event) => (event.type === 'cad' ? null : event.message.content))}>
             {timeline.map((event) => event.type === 'cad' ? (
-              <li key={event.key} className="mb-4 w-full"><CadResultCard presentation={presentationFor(event.cad)} products={capabilities.data?.products} conversationId={activeChat || undefined} onView={event.cad.files.stl ? () => setViewTarget({ conversationId: event.cad.conversation_id || activeChat || "", version: event.cad.version }) : undefined} /></li>
+              <li key={event.key} data-cad-version={event.cad.version} className="mb-4 w-full"><CadResultCard presentation={presentationFor(event.cad)} products={capabilities.data?.products} conversationId={activeChat || undefined} onView={event.cad.files.stl ? () => setViewTarget({ conversationId: event.cad.conversation_id || activeChat || "", version: event.cad.version }) : undefined} /></li>
             ) : lastAssistantMessage?.id === event.message.id && !lastAssistantMessage.content.trim() ? null : (
               <MessageItem key={event.key} message={lastAssistantMessage?.id === event.message.id ? lastAssistantMessage : event.message} knowledge={dialog.knowledge[event.message.id]} clarify={event.message.id === lastAssistantId ? clarifyWithActions : undefined} onDownloadCadFile={studio.canDownload ? handleDownloadMessageCadFile : undefined} isDownloading={isDownloadingCadFile && downloadingCadItemId === event.message.id} />
             ))}
@@ -734,7 +782,7 @@ export default function Creating() {
               showFem={fem.visible}
               femDisabledReason={fem.reason}
               isStartingFem={fem.starting}
-              onStartFem={fem.start}
+              onStartFem={() => void fem.start()}
               onOpenModelParams={handleOpenModelParams}
             />
           </div>

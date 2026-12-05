@@ -7,6 +7,8 @@ export type ModelItemProps = {
     onOpen: (model: Conversation) => void
     /** Нет — скачивание закрыто тарифом (T118) */
     onDownload?: (model: Conversation) => void
+    /** Тарифы v2: скачать купленную на FREE версию (формат stl | step) */
+    onPurchasedDownload?: (model: Conversation, format: string) => void
     onDelete: (model: Conversation) => void
     /** Заявка в Моделплейс по этому объекту (последняя), если есть */
     listing?: Listing | null

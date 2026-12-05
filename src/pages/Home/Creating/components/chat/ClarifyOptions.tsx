@@ -104,7 +104,7 @@ export default function ClarifyOptions({ item, onPick, onOther, onClose }: Props
     }
   };
 
-  const title = t("Варианты: {name}", { name: t(item.label) });
+  const title = t("Варианты: {name}", { name: item.title ?? t(item.label) });
   return (
     <>
       {/* Узкий экран: нижний лист с затемнением */}

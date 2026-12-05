@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import type { CapabilityField, ProductCapability } from '../../../../../types/apiTypes/CapabilityTypes';
 import type { GenerationMismatch } from '../../../../../types/apiTypes/CadTypes';
 import { FileBox, Rotate3d } from 'lucide-react';
@@ -5,6 +6,11 @@ import { engineValue, leafEntries, materialComparison, scalar } from './cadPrese
 import type { CadPresentation } from './cadPresentation';
 import { t } from '../../../../../i18n/i18n';
 import ModelThumbnail from '../../../../../viewer/ModelThumbnail';
+import { useHumanSpec } from '../../../../../modelplace/specLabels';
+
+// Разбор замечаний as_note() — ленивый чанк: до загрузки строка показывается как есть (главный чанк — не больше +1 кБ)
+const ViolationText = lazy(() => import('./ViolationText'));
+const Violation = ({ text }: { text: string }) => <Suspense fallback={<span className="whitespace-pre-wrap break-words">{text}</span>}><ViolationText text={text} /></Suspense>;
 
 const operationLabels: Record<string, string> = { set_cooling_channels_circular: 'Круглые каналы охлаждения', fillet: 'Скругление', chamfer: 'Фаска' };
 
@@ -48,6 +54,8 @@ export default function CadResultCard({ presentation, products, detailsOpen = fa
   const hasPreview = Boolean(onView && cad.files?.stl && previewId);
   const previewTitle = product ? `CAD v${cad.version} · ${product.label}` : `CAD v${cad.version}`;
   const principal = ['thrust_N', 'Pc_MPa', 'fuel', 'oxidizer', 'expansion_ratio'];
+  // Без /capabilities подпись и единица — из глоссария параметров, а не ключ (T151-13)
+  const human = useHumanSpec();
   return <section className="w-full min-w-0 overflow-hidden rounded-2xl bg-panel p-4 text-sm text-ink ring-1 ring-line/70" aria-label={t('CAD v{version} результат', { version: cad.version })}>
     <div className="-mx-4 -mt-4 mb-1 flex flex-wrap items-center justify-between gap-2 bg-panel-2 px-4 py-3"><h3 className="flex items-center gap-2 text-[15px] font-medium text-ink"><FileBox className="h-[18px] w-[18px]" strokeWidth={1.7} />CAD v{cad.version}{product ? ` · ${product.label}` : ''}</h3><span className="flex items-center gap-2">{onView && !hasPreview && <button type="button" onClick={onView} className="flex items-center gap-1 rounded-full bg-card px-2.5 py-0.5 text-xs font-medium text-ink ring-1 ring-line transition-colors hover:bg-panel-3"><Rotate3d className="h-3.5 w-3.5" strokeWidth={1.8} />{t('Просмотр 3D')}</button>}<span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${deviated ? 'bg-warning-soft text-warning ring-1 ring-warning/30' : 'bg-accent-soft text-accent-text ring-1 ring-accent/30'}`}>{deviated ? t('Есть отклонения') : t('Модель создана')}</span></span></div>
     {hasPreview && previewId && <button type="button" onClick={onView} aria-label={t('Просмотр 3D модели «{title}»', { title: previewTitle })} className="group relative mt-3 flex h-[88px] w-full items-center sm:w-1/2 justify-center overflow-hidden rounded-xl bg-[radial-gradient(circle_at_50%_40%,var(--color-card),var(--color-panel-3))] ring-1 ring-line/60 sm:h-[104px]">
@@ -59,10 +67,12 @@ export default function CadResultCard({ presentation, products, detailsOpen = fa
     <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">{principal.map((key) => {
       const value = engineValue(cad.params, key) ?? engineValue(report?.applied_params, key);
       const field = fields.find((item) => item.key === key);
-      return value == null ? null : <div key={key}><dt className="text-xs text-muted">{field?.label ?? key}</dt><dd className="mt-0.5 font-medium">{scalar(value)}{field?.unit ? ` ${field.unit}` : ''}</dd></div>;
+      const label = field?.label ?? human({ key, label: key, value: '' }).label;
+      const unit = field ? field.unit : human({ key, label: key, value: '' }).unit;
+      return value == null ? null : <div key={key}><dt className="text-xs text-muted">{label}</dt><dd className="mt-0.5 font-medium">{scalar(value)}{unit ? ` ${unit}` : ''}</dd></div>;
     })}</dl>
     {mismatches.length > 0 && <p className="mt-3 text-warning">{t('Отклонений параметров: {count}', { count: mismatches.length })}</p>}
-    {warnings.length > 0 && <div className="mt-3 rounded-lg border border-warning/30 p-2 text-xs text-warning"><h4 className="font-medium">{t('Предупреждения ({count})', { count: warnings.length })}</h4>{warnings.slice(0, 2).map((text, index) => <p key={index} className="mt-1 whitespace-pre-wrap break-words">{text}</p>)}</div>}
+    {warnings.length > 0 && <div className="mt-3 rounded-lg border border-warning/30 p-2 text-xs text-warning"><h4 className="font-medium">{t('Предупреждения ({count})', { count: warnings.length })}</h4>{warnings.slice(0, 2).map((text, index) => <p key={index} className="mt-1"><Violation text={text} /></p>)}</div>}
     {!report && <p className="mt-3 text-xs text-muted">{t('Отчёт генерации отсутствует')}</p>}
     <details open={detailsOpen} className="mt-3"><summary className="cursor-pointer font-medium text-accent-text hover:text-accent-text-hover">{t('Подробный отчёт CAD v{version}', { version: cad.version })}</summary>
       <div className="mt-3 space-y-4 text-xs">
@@ -74,11 +84,11 @@ export default function CadResultCard({ presentation, products, detailsOpen = fa
           <div><h4 className="font-semibold">{t('Соответствие параметрам')}</h4>{report.conformance ? <>{report.conformance.status === 'checked' && !deviated && <p className="mt-2">{t('Проверка соответствия выполнена сервером')}</p>}{mismatches.length ? <Changes rows={mismatches} fields={fields} /> : <p className="mt-2">{t('Сервер не перечислил отклонений')}</p>}<details className="mt-2"><summary className="cursor-pointer">{t('Данные проверки')}</summary><DataValue value={report.conformance} /></details></> : <p className="mt-2 text-muted">{t('Данные проверки соответствия отсутствуют')}</p>}</div>
           {(report.adjustments?.length ?? 0) > 0 && <div><h4 className="font-semibold">{t('Корректировки построителя')}</h4><Changes rows={report.adjustments ?? []} fields={fields} /></div>}
           <div><h4 className="font-semibold">{t('Выполненные операции')}</h4>{report.applied_operations?.length ? <ul className="mt-2 space-y-3">{report.applied_operations.map((operation, index) => <li key={index}><p className="font-medium text-ink-2">{operationLabels[String(operation.operation)] ? t(operationLabels[String(operation.operation)]) : String(operation.operation ?? t('Операция {n}', { n: index + 1 }))}</p>{operation.requested_size_mm != null && <p>{t('Запрошенный размер: {size} мм', { size: scalar(operation.requested_size_mm) })}</p>}{operation.actual_size_mm != null && <p>{t('Применённый размер: {size} мм', { size: scalar(operation.actual_size_mm) })}</p>}{operation.channel_count != null && <p>{t('Количество каналов: {count}', { count: scalar(operation.channel_count) })}</p>}<DataValue value={operation} /></li>)}</ul> : <p className="mt-2 text-muted">{t('Операции не указаны')}</p>}</div>
-          {warnings.length > 0 && <div><h4 className="font-semibold">{t('Все предупреждения')}</h4><ul className="mt-2 list-disc space-y-2 pl-4">{warnings.map((warning, index) => <li key={index} className="whitespace-pre-wrap break-words">{warning}</li>)}</ul></div>}
+          {warnings.length > 0 && <div><h4 className="font-semibold">{t('Все предупреждения')}</h4><ul className="mt-2 list-disc space-y-2 pl-4">{warnings.map((warning, index) => <li key={index}><Violation text={warning} /></li>)}</ul></div>}
           {report.advisor_note && <div><h4 className="font-semibold">{t('Примечание построителя')}</h4><p className="mt-2 whitespace-pre-wrap break-words">{report.advisor_note}</p></div>}
           {report.validation && <details><summary className="cursor-pointer">{t('Дополнительная проверка геометрии')}</summary><DataValue value={report.validation} /></details>}
         </>}
-        {notes.length > 0 && <div><h4 className="font-semibold">{t('Примечания задачи')}</h4>{notes.map((note, index) => <p key={index} className="mt-2 whitespace-pre-wrap">{note}</p>)}</div>}
+        {notes.length > 0 && <div><h4 className="font-semibold">{t('Примечания задачи')}</h4>{notes.map((note, index) => <p key={index} className="mt-2"><Violation text={note} /></p>)}</div>}
       </div>
     </details>
   </section>;

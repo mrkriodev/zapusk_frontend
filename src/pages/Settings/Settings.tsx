@@ -1,7 +1,7 @@
-import { Languages, Moon, ServerOff, Sun } from "lucide-react";
+import { Languages, Monitor, Moon, ServerOff, Sun } from "lucide-react";
 import Layout from "../../components/Layout";
 import { getLang, LANGS, setLang, t } from "../../i18n/i18n";
-import { toggleTheme, useTheme } from "../../theme/theme";
+import { setThemePref, useTheme, useThemePref, type ThemePref } from "../../theme/theme";
 
 const rowButton =
   "flex min-w-40 shrink-0 items-center justify-center gap-2 rounded-full bg-card px-4 py-2.5 text-[15px] font-medium text-ink ring-1 ring-line-strong transition-colors hover:bg-panel-2 focus-visible:outline-2 focus-visible:outline-accent";
@@ -12,7 +12,12 @@ export default function Settings() {
   const currentLang = LANGS[index];
   const nextLang = LANGS[(index + 1) % LANGS.length];
   const theme = useTheme();
-  const dark = theme === "dark";
+  const pref = useThemePref();
+  const themes: { value: ThemePref; label: string; Icon: typeof Sun }[] = [
+    { value: "system", label: t("Как в системе"), Icon: Monitor },
+    { value: "light", label: t("Светлая"), Icon: Sun },
+    { value: "dark", label: t("Тёмная"), Icon: Moon },
+  ];
 
   return (
     // T137: h1 «Настройки» стоит сразу под шапкой — в шапке название не повторяем
@@ -41,18 +46,21 @@ export default function Settings() {
             <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
                 <h2 className="text-lg font-medium tracking-tight text-ink">{t("Тема оформления")}</h2>
-                <p className="mt-1 text-sm text-muted">{t("Нажмите, чтобы переключить светлую и тёмную тему.")}</p>
+                <p className="mt-1 text-sm text-muted">{pref === "system" ? t("Сейчас как в системе: {theme}.", { theme: theme === "dark" ? t("тёмная") : t("светлая") }) : t("Выбрана вручную. «Как в системе» — тема меняется вместе с устройством.")}</p>
               </div>
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-pressed={dark}
-                aria-label={dark ? t("Тема: тёмная. Переключить на светлую") : t("Тема: светлая. Переключить на тёмную")}
-                className={rowButton}
-              >
-                {dark ? <Moon className="h-4 w-4 text-accent" strokeWidth={1.8} /> : <Sun className="h-4 w-4 text-accent" strokeWidth={1.8} />}
-                {dark ? t("Тёмная") : t("Светлая")}
-              </button>
+              <div role="radiogroup" aria-label={t("Тема оформления")} data-theme-pref={pref} data-theme-now={theme}
+                className="grid w-full shrink-0 grid-cols-[1.4fr_1fr_1fr] gap-1 rounded-full sm:w-auto sm:grid-cols-3 bg-card p-1 ring-1 ring-line-strong">
+                {themes.map(({ value, label, Icon }) => {
+                  const on = pref === value;
+                  return (
+                    <button key={value} type="button" role="radio" aria-checked={on} onClick={() => setThemePref(value)}
+                      className={`flex min-w-0 items-center justify-center gap-1.5 rounded-full px-2 py-2 text-sm font-medium sm:px-3 transition-colors focus-visible:outline-2 focus-visible:outline-accent ${on ? "bg-accent-strong text-white" : "text-ink hover:bg-panel-2"}`}>
+                      <Icon aria-hidden className={`hidden h-4 w-4 shrink-0 sm:block ${on ? "text-white" : "text-accent"}`} strokeWidth={1.8} />
+                      <span className="truncate">{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </section>
           <p className="mt-3 px-1 text-xs text-muted">{t("Ответы ИИ-инженера и ядро знаний остаются на языке, который возвращает сервер.")}</p>

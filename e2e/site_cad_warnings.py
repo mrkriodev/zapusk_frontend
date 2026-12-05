@@ -1,0 +1,87 @@
+"""P3 (T151): замечания харнесса в карточке модели — словами, а не «[warn] WALL_OVERHEATED @ chamber: …».
+
+    BASE=http://localhost:4793 python3 e2e/site_cad_warnings.py [OUT_DIR]
+
+Диалог c-chamber, CAD v1 с generation_report.warnings в формате Violation.as_note() бэкенда.
+"""
+import os
+import re
+import sys
+from pathlib import Path
+from urllib.parse import urlparse
+
+from playwright.sync_api import expect, sync_playwright
+
+sys.path.insert(0, str(Path(__file__).parent))
+from site_mock_api import SiteMock, USER, ago  # noqa: E402
+
+BASE = os.environ.get("BASE", "http://localhost:4173")
+OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e/out")
+OUT.mkdir(parents=True, exist_ok=True)
+
+WARNINGS = [
+    "[warn] WALL_OVERHEATED @ chamber: стенка 3346 K выше допустимой 657 K — увеличьте расход охладителя",
+    "[error] OVER_SERVICE_TEMPERATURE @ chamber: 3346 K выше рабочей температуры CuCrZr",
+    "[warn] CHANNEL_DEEPER_THAN_CAP @ dimensions.cooling_channels.depth_mm: глубина 2.10 мм выше потолка 1.80 мм",
+    "[info] SOME_NEW_CODE @ —: новое замечание",
+    "Обычная строка без кода",
+]
+PARAMS = {"product_id": "engine_assembly", "thrust_N": 5000, "Pc_MPa": 3, "fuel": "kerosene", "oxidizer": "lox", "material": "CuCrZr"}
+CAD = {"id": "cad-1", "conversation_id": "c-chamber", "message_id": None, "version": 1, "base_version": None, "params": PARAMS, "physics": None,
+       "generation_report": {"warnings": WARNINGS, "requested_params": PARAMS, "applied_params": PARAMS},
+       "files": {"stl": "v1.stl", "step": None, "model_params": None}, "created_at": ago(hours=3)}
+RAW = re.compile(r"\[(warn|error|info)\]|WALL_OVERHEATED|OVER_SERVICE_TEMPERATURE|@ chamber")
+
+
+class Mock(SiteMock):
+    def handle(self, route):
+        path = re.sub(r"^/api", "", urlparse(route.request.url).path)
+        if path == "/conversations/c-chamber/cad":
+            return self.ok(route, {"items": [CAD], "current_version": 1})
+        if path == "/conversations/c-chamber":
+            return self.ok(route, {"id": "c-chamber", "user_id": USER["id"], "title": "ЖРД в сборе", "current_version": 1, "message_count": 0,
+                                   "created_at": ago(days=1), "updated_at": ago(hours=3), "messages": [], "current_cad": CAD})
+        return super().handle(route)
+
+
+def run(browser, lang, theme, viewport, name):
+    ctx = browser.new_context(viewport=viewport, color_scheme=theme)
+    ctx.add_init_script(f"localStorage.setItem('zapusk.lang','{lang}');localStorage.setItem('zapusk.theme','{theme}');"
+                        "localStorage.setItem('zapusk.authToken','site-token');")
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    Mock(stl_path="/tmp/test_chamber.stl").install(page)
+    page.goto(BASE + "/")
+    card = page.locator("section").filter(has=page.locator("[data-violation]")).first
+    expect(card).to_be_visible(timeout=20000)
+    short = card.locator("div.border-warning\\/30").first
+    text = short.inner_text()
+    print(lang, "short:", text.replace("\n", " | "))
+    assert not RAW.search(text), text
+    if lang == "ru":
+        assert "Предупреждение: Перегрев стенки · Камера — стенка 3346 K" in text, text
+        assert "Ошибка: Температура выше рабочей для материала · Камера" in text, text
+    else:
+        assert "Warning: Wall overheating · Chamber" in text and "Error: Temperature above the material service limit" in text, text
+    card.get_by_text(re.compile("Подробный отчёт|Detailed CAD")).first.click()
+    full = card.locator("li [data-violation]")
+    expect(full).to_have_count(4)
+    all_text = card.inner_text()
+    assert "Каналы охлаждения · depth_mm" in all_text or "Cooling channels · depth_mm" in all_text, all_text
+    assert "SOME_NEW_CODE" in all_text and "Обычная строка без кода" in all_text, all_text
+    card.locator("[data-violation]").first.scroll_into_view_if_needed()
+    page.wait_for_timeout(400)
+    short.scroll_into_view_if_needed()
+    page.screenshot(path=str(OUT / f"{name}.png"))
+    print("saved", OUT / f"{name}.png")
+    assert not errors, errors
+    ctx.close()
+
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader"])
+    run(browser, "ru", "light", {"width": 1440, "height": 900}, "t151-p3_warnings-ru-1440-light")
+    run(browser, "en", "dark", {"width": 390, "height": 844}, "t151-p3_warnings-en-390-dark")
+    browser.close()
+print("OK site_cad_warnings")

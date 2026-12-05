@@ -91,6 +91,14 @@
       "description": "Текст согласия на обработку персональных данных, которое пользователь даёт при регистрации на платформе ZAPUSK.",
       "changefreq": "monthly",
       "priority": "0.3"
+    },
+    {
+      "path": "/open-source",
+      "name": "Открытое ПО",
+      "title": "Открытое ПО | ZAPUSK",
+      "description": "Компоненты с открытым исходным кодом и их лицензии.",
+      "changefreq": "monthly",
+      "priority": "0.3"
     }
   ]
 }

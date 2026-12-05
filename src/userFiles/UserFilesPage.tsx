@@ -1,20 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { useDispatch } from "react-redux";
+import { useLocation, useNavigate } from "react-router-dom";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import {
-  AlertTriangle, CheckCircle2, ChevronDown, Clock, FileText, FolderOpen, Loader2, LogIn, Table2, Trash2, Upload, UserPlus, X, Box,
+  AlertTriangle, CheckCircle2, ChevronDown, Clock, FileText, FolderOpen, Loader2, LogIn, RotateCw, Table2, Trash2, Upload, UserPlus, X, Box,
 } from "lucide-react";
 import Layout from "../components/Layout";
 import { authStore, useAuth } from "../auth/authStore";
 import { t } from "../i18n/i18n";
 import {
   invalidateUserFiles, uploadUserFile, UploadError, useCreateProjectMutation, useDeleteUserFileMutation, useGetProjectsQuery,
-  useGetUserFilesQuery,
+  useGetUserFilesQuery, useRereadUserFileMutation,
 } from "../api/repository/UserFilesApi";
 import type { UserFile } from "../types/apiTypes/UserFilesTypes";
 import { ACCEPTED, checkFile, CLOSED_EXTENSIONS, MAX_FILE_BYTES, type CadSystem } from "./formats";
 import ClosedFormatHint from "./ClosedFormatHint";
 import FileCard from "./FileCard";
+import RereadFileModal from "./RereadFileModal";
 import { errorText, formatDate, formatSize, STATUS_LABEL } from "./texts";
 
 type Upload = {
@@ -111,7 +113,13 @@ function DeleteFileModal({ file, onCancel, onDone }: { file: UserFile; onCancel:
   );
 }
 
-function FileRow({ file, canEdit, open, onToggle, onDelete }: { file: UserFile; canEdit: boolean; open: boolean; onToggle: () => void; onDelete: () => void }) {
+type RowProps = {
+  file: UserFile; canEdit: boolean; open: boolean; onToggle: () => void; onDelete: () => void;
+  /** Только владельцу проекта и не во время чтения */
+  onReread?: () => void; rereading?: boolean; rereadError?: string | null;
+};
+
+function FileRow({ file, canEdit, open, onToggle, onDelete, onReread, rereading, rereadError }: RowProps) {
   const readable = file.status === "ready" || file.status === "partial";
   const counts = [
     file.chunks != null ? t("фрагментов: {n}", { n: file.chunks }) : null,
@@ -132,6 +140,7 @@ function FileRow({ file, canEdit, open, onToggle, onDelete }: { file: UserFile; 
             {counts.length > 0 && <span data-counts className="text-muted">{counts.join(" · ")}</span>}
           </div>
           {file.error_code && <p data-file-error className="mt-1 text-xs text-danger">{errorText(file.error_code)}</p>}
+          {rereadError && <p role="alert" data-reread-row-error className="mt-1 text-xs text-danger">{rereadError}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {readable && (
@@ -139,6 +148,12 @@ function FileRow({ file, canEdit, open, onToggle, onDelete }: { file: UserFile; 
               className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[13px] font-medium text-accent-text transition-colors hover:bg-panel-3 focus-visible:outline-2 focus-visible:outline-accent">
               <span className="max-sm:sr-only">{t("Как я понял")}</span>
               <ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} />
+            </button>
+          )}
+          {onReread && (
+            <button type="button" data-reread onClick={onReread} disabled={rereading} title={t("Перечитать")} aria-label={t("Перечитать «{name}»", { name: file.name })}
+              className="rounded-full p-2 text-muted transition-colors hover:bg-panel-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50">
+              <RotateCw aria-hidden="true" className={`h-4 w-4 ${rereading ? "animate-spin" : ""}`} strokeWidth={1.8} />
             </button>
           )}
           {canEdit && (
@@ -187,7 +202,73 @@ export default function UserFilesPage() {
   const [hints, setHints] = useState<Hint[]>([]);
   const [drag, setDrag] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  // Ссылка из уведомления: /account/knowledge?project={id}&file={id} — выбрать проект, раскрыть файл
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [deepSearch, setDeepSearch] = useState("");
+  const [focusFile, setFocusFile] = useState<string | null>(null);
+  // Список из кэша мог устареть: решаем по ответу запроса, начатого после перехода по ссылке
+  const [focusReq, setFocusReq] = useState<string | undefined>(undefined);
+  const [missingFile, setMissingFile] = useState(false);
+  if (location.search !== deepSearch) {
+    setDeepSearch(location.search);
+    const q = new URLSearchParams(location.search);
+    const p = q.get("project");
+    const f = q.get("file");
+    if (p) setProjectId(p);
+    if (f) { setFocusFile(f); setFocusReq(files.requestId); setMissingFile(false); }
+  }
+  const [scrollTo, setScrollTo] = useState<string | null>(null);
+  if (focusFile && files.currentData && !files.isFetching && files.requestId !== focusReq) {
+    setFocusFile(null);
+    if (files.currentData.items.some((f) => f.id === focusFile)) { setOpenId(focusFile); setScrollTo(focusFile); }
+    else setMissingFile(true);
+  }
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    if (!q.has("project") && !q.has("file")) return;
+    q.delete("project");
+    q.delete("file");
+    const rest = q.toString();
+    navigate({ pathname: location.pathname, search: rest ? `?${rest}` : "", hash: location.hash }, { replace: true });
+  }, [location.search, location.pathname, location.hash, navigate]);
+  const refetchFiles = files.refetch;
+  const filesStarted = !files.isUninitialized;
+  useEffect(() => {
+    if (focusFile && filesStarted) void refetchFiles();
+  }, [focusFile, filesStarted, refetchFiles]);
+  const scrolled = useRef<string | null>(null);
+  useEffect(() => {
+    if (!scrollTo || scrolled.current === `${deepSearch}|${scrollTo}`) return;
+    const row = document.querySelector(`[data-file="${CSS.escape(scrollTo)}"]`);
+    if (!row) return;
+    scrolled.current = `${deepSearch}|${scrollTo}`;
+    row.scrollIntoView({ block: "center" });
+  }, [scrollTo, deepSearch, items]);
   const [deleting, setDeleting] = useState<UserFile | null>(null);
+  // Перечитывание (zapusk #103): 409 confirmed_values → окно подтверждения → повтор с force=true
+  const [rereadFile, rereadState] = useRereadUserFileMutation();
+  const [rereadAsk, setRereadAsk] = useState<{ file: UserFile; confirmed: number } | null>(null);
+  const [rereadErrors, setRereadErrors] = useState<Record<string, string | null>>({});
+  const isOwner = project?.role === "owner";
+  const reread = async (file: UserFile, force = false): Promise<string | null> => {
+    setRereadErrors((prev) => ({ ...prev, [file.id]: null }));
+    try {
+      await rereadFile({ id: file.id, force }).unwrap();
+      if (openId === file.id) setOpenId(null);
+      setRereadAsk(null);
+      return null;
+    } catch (e) {
+      const detail = ((e as FetchBaseQueryError).data as { detail?: { code?: string; message?: string; confirmed?: number } } | undefined)?.detail;
+      if (!force && detail?.code === "confirmed_values") {
+        setRereadAsk({ file, confirmed: detail.confirmed ?? 0 });
+        return null;
+      }
+      const text = errorText(detail?.code ?? "network", detail?.message);
+      if (!force) setRereadErrors((prev) => ({ ...prev, [file.id]: text }));
+      return text;
+    }
+  };
   const inputRef = useRef<HTMLInputElement>(null);
   const aborts = useRef(new Set<() => void>());
   useEffect(() => () => aborts.current.forEach((abort) => abort()), []);
@@ -277,6 +358,12 @@ export default function UserFilesPage() {
                 </select>
               </label>
             )}
+            {project && project.role !== "owner" && canEdit && (
+              <p data-foreign-project role="note" className="mt-3 flex items-start gap-2 rounded-2xl bg-warning-soft px-4 py-3 text-sm text-ink ring-1 ring-warning/40">
+                <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+                <span>{t("Это чужой проект: загруженные сюда файлы принадлежат его владельцу и занимают его место. Их видят все участники проекта, удалить файл может владелец или тот, кто его загрузил. Для личных файлов выберите свой проект.")}</span>
+              </p>
+            )}
             {canEdit ? (
               <div data-dropzone data-drag={drag || undefined} data-disabled={!projectsReady || undefined} aria-busy={!projectsReady || undefined}
                 onDragOver={(event) => { event.preventDefault(); if (projectsReady) setDrag(true); }}
@@ -328,6 +415,7 @@ export default function UserFilesPage() {
             )}
 
             <h2 className="mt-6 text-[15px] font-medium text-ink">{t("Файлы")}{items.length ? ` · ${items.length}` : ""}</h2>
+            {missingFile && <p role="status" data-testid="files-unavailable" className="mt-2 text-sm text-muted">{t("Объект недоступен")}</p>}
             {notConnected ? (
               <p data-not-connected className="mt-2 text-sm text-muted">{t("Загрузка файлов на сервере пока не включена.")}</p>
             ) : files.isError || projects.isError ? (
@@ -343,13 +431,17 @@ export default function UserFilesPage() {
               <ul className="mt-2 space-y-2">
                 {items.map((file) => (
                   <FileRow key={file.id} file={file} canEdit={canEdit} open={openId === file.id}
-                    onToggle={() => setOpenId((prev) => (prev === file.id ? null : file.id))} onDelete={() => setDeleting(file)} />
+                    onToggle={() => setOpenId((prev) => (prev === file.id ? null : file.id))} onDelete={() => setDeleting(file)}
+                    onReread={isOwner && file.status !== "queued" && file.status !== "reading" ? () => void reread(file) : undefined}
+                    rereading={rereadState.isLoading && rereadState.originalArgs?.id === file.id} rereadError={rereadErrors[file.id]} />
                 ))}
               </ul>
             )}
           </>
         )}
       </div>
+      {rereadAsk && <RereadFileModal file={rereadAsk.file} confirmed={rereadAsk.confirmed} onCancel={() => setRereadAsk(null)}
+        onConfirm={() => reread(rereadAsk.file, true)} />}
       {deleting && <DeleteFileModal file={deleting} onCancel={() => setDeleting(null)} onDone={() => { if (openId === deleting.id) setOpenId(null); setDeleting(null); }} />}
     </Layout>
   );
