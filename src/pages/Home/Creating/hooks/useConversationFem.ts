@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
+import { useLocalizedCapabilities } from "../../../../glossary/capabilityLabels";
 import { skipToken } from '@reduxjs/toolkit/query';
 import {
-  isFemPending, useGetCapabilitiesQuery, useGetFemRunsQuery, useGetFemRunQuery,
+  isFemPending, useGetFemRunsQuery, useGetFemRunQuery,
   useStartFemMutation, useCancelFemMutation, downloadFemArtifact,
 } from '../../../../api/repository/FemApi';
 import { useReviseCadMutation } from '../../../../api/repository/CadApi';
@@ -35,7 +36,7 @@ export function useConversationFem(
   onCadJob: (jobId: string, conversationId: string) => void,
   selectedProductId?: string | null,
 ) {
-  const capabilities = useGetCapabilitiesQuery();
+  const capabilities = useLocalizedCapabilities();
   const history = useGetFemRunsQuery(conversationId ?? skipToken, { refetchOnMountOrArgChange: true });
   const runs = [...(history.currentData?.items ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at));
   const pendingRun = runs.find((run) => isFemPending(run.status));
