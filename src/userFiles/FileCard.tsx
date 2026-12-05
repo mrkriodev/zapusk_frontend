@@ -120,6 +120,13 @@ type Props = { file: UserFile; canEdit: boolean };
 
 /** Карточка «Как я понял» для файла (T146): строки общей карточки, у каждой — место в файле и уверенность;
  *  низкую уверенность подтверждают вручную; подтверждённые значения с ключом словаря переносятся в Лабораторию. */
+/** HTTP-статус ошибки RTK Query; для PARSING_ERROR (HTML от nginx на 502/504) — исходный статус ответа. */
+function httpStatus(e: unknown): FetchBaseQueryError["status"] | undefined {
+  const err = e as FetchBaseQueryError | undefined;
+  if (err?.status === "PARSING_ERROR") return err.originalStatus;
+  return err?.status;
+}
+
 export default function FileCard({ file, canEdit }: Props) {
   const navigate = useNavigate();
   const titleId = useId();
@@ -135,6 +142,8 @@ export default function FileCard({ file, canEdit }: Props) {
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   const [target, setTarget] = useState<string>("new");
   const [error, setError] = useState<string | null>(null);
+  // Диалог, куда значения могли перенестись (5xx/обрыв после to-lab): ссылка рядом с ошибкой
+  const [unconfirmedChat, setUnconfirmedChat] = useState<string | null>(null);
 
   const label = (key: string | null, raw: string) => (key && glossaryEntry(glossary, key, null, false)?.label) || raw;
   const items = useMemo(() => (doc.data ? collect(doc.data, label) : []), [doc.data, glossary]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -157,6 +166,7 @@ export default function FileCard({ file, canEdit }: Props) {
 
   const onTransfer = async () => {
     setError(null);
+    setUnconfirmedChat(null);
     try {
       const values = [
         ...items.filter((item) => picked[item.id]).map((item) => ({ value_id: item.id })),
@@ -170,13 +180,14 @@ export default function FileCard({ file, canEdit }: Props) {
         const result = await toLab({ id: file.id, conversation_id: created ?? target }).unwrap();
         navigate("/", { state: { chatId: result.conversation_id } });
       } catch (e) {
-        const status = (e as FetchBaseQueryError)?.status;
+        const status = httpStatus(e);
         if (created && typeof status === "number" && status >= 400 && status < 500) await deleteConversation(created).unwrap().catch(() => undefined);
+        else if (!(typeof status === "number" && status < 500)) setUnconfirmedChat(created ?? target);
         throw e;
       }
     } catch (e) {
       const detail = (e as FetchBaseQueryError & { data?: { detail?: { code?: string; message?: string; skipped?: { reason?: string }[] } } })?.data?.detail;
-      setError(toLabErrorText(typeof detail === "object" ? detail : undefined, (e as FetchBaseQueryError)?.status));
+      setError(toLabErrorText(typeof detail === "object" ? detail : undefined, httpStatus(e)));
     }
   };
 
@@ -266,7 +277,19 @@ export default function FileCard({ file, canEdit }: Props) {
           </button>
         </div>
       )}
-      {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-danger">
+          {error}
+          {unconfirmedChat && (
+            <>
+              {" "}
+              <button type="button" className="underline underline-offset-2 hover:text-ink" onClick={() => navigate("/", { state: { chatId: unconfirmedChat } })}>
+                {t("Открыть диалог")}
+              </button>
+            </>
+          )}
+        </p>
+      )}
     </section>
   );
 }

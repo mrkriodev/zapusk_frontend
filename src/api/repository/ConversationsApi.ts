@@ -13,9 +13,43 @@ import { baseApi } from "../baseApi";
 import type { DialogChatArgs, DialogChatOut } from "../../types/apiTypes/DialogTypes";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 
+// T151-7: диалог на бэкенде ждёт свободный слот LLM до LLM_DIALOG_WAIT_S = 200 с (api/llm_gate.py),
+// первый ответ после простоя идёт дольше 90 с — прежний таймаут фронта обрывал его («Не удалось получить ответ»).
+/** Ожидание слота LLM на бэкенде для диалога, секунды */
+export const DIALOG_BACKEND_WAIT_S = 200;
+/** Ожидание ответа /chat на фронте: бэкенд + запас (220 с) */
+export const CHAT_TIMEOUT_MS = (DIALOG_BACKEND_WAIT_S + 20) * 1000;
+/** Через сколько секунд ожидания сказать, что ответ готовится дольше обычного */
+export const CHAT_SLOW_NOTICE_S = 20;
+/** Паузы перед автоповторами */
+const CHAT_RETRY_DELAYS_MS = [2_000, 5_000];
+
+const GATEWAY = [502, 503, 504];
+/** Кнопка «Повторить» в ленте: пользователь сам решает повторить (тот же request_id — готовый ход вернётся из сохранённого) */
 export const canRetryChat = (error: FetchBaseQueryError) =>
-    error.status === 502 || error.status === 503 || error.status === "FETCH_ERROR" || error.status === "TIMEOUT_ERROR"
-    || (error.status === "PARSING_ERROR" && (error.originalStatus === 502 || error.originalStatus === 503));
+    (typeof error.status === "number" && GATEWAY.includes(error.status))
+    || error.status === "FETCH_ERROR" || error.status === "TIMEOUT_ERROR"
+    || (error.status === "PARSING_ERROR" && GATEWAY.includes(error.originalStatus));
+
+/**
+ * Автоповтор — только когда модель точно не вызывалась, иначе повтор запустит второй вызов LLM:
+ * бэкенд воспроизводит по request_id лишь уже сохранённый ход (replayed_turn), а не идущий.
+ *  - 503 {code: "llm_busy"} — llm_gate не дал слот, до модели запрос не дошёл;
+ *  - HTML 502/503 от nginx — API недоступен (рестарт), запрос не принят.
+ * Не повторяем: 502 из API (InvalidDecision — модель уже ответила, ход не сохранён), 503 DialogueUnavailable,
+ * 504 и свой таймаут (ход может ещё считаться), FETCH_ERROR (неизвестно, дошёл ли запрос).
+ */
+export const canAutoRetryChat = (error: FetchBaseQueryError) => {
+    if (error.status === "PARSING_ERROR") return error.originalStatus === 502 || error.originalStatus === 503;
+    if (error.status !== 503) return false;
+    const detail = (error.data as { detail?: { code?: unknown } } | undefined)?.detail;
+    return typeof detail === "object" && detail !== null && detail.code === "llm_busy";
+};
+
+/** 504 или свой таймаут: ответ мог остаться в работе на сервере */
+export const isChatStillRunning = (error: FetchBaseQueryError) =>
+    error.status === 504 || error.status === "TIMEOUT_ERROR"
+    || (error.status === "PARSING_ERROR" && error.originalStatus === 504);
 
 export const conversationApi = baseApi.injectEndpoints({
     endpoints: (builder) => ({
@@ -81,11 +115,12 @@ export const conversationApi = baseApi.injectEndpoints({
                     url: `/conversations/${conversationId}/chat`,
                     method: "POST",
                     body: request,
-                    timeout: 90_000,
+                    timeout: CHAT_TIMEOUT_MS,
                 };
                 let result = await fetchWithBQ(args);
-                if (result.error && retryOnce && canRetryChat(result.error)) {
-                    await new Promise((resolve) => setTimeout(resolve, 1000));
+                for (const delay of retryOnce ? CHAT_RETRY_DELAYS_MS : []) {
+                    if (!result.error || !canAutoRetryChat(result.error)) break;
+                    await new Promise((resolve) => setTimeout(resolve, delay));
                     result = await fetchWithBQ(args);
                 }
                 if (result.error) return { error: result.error };

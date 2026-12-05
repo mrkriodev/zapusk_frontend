@@ -65,6 +65,10 @@ class Mock(uf.FilesMock):
         if path == f"/user-files/{uf.F_NOTE}/to-lab" and self.fail == "server":
             self.to_lab.append(req.post_data)
             return route.fulfill(status=503, content_type="application/json", body='{"detail":"Service Unavailable"}')
+        if path == f"/user-files/{uf.F_NOTE}/to-lab" and self.fail == "gateway":
+            # nginx 502 отдаёт HTML — RTK Query видит PARSING_ERROR с originalStatus 502
+            self.to_lab.append(req.post_data)
+            return route.fulfill(status=502, content_type="text/html", body="<html><body><h1>502 Bad Gateway</h1></body></html>")
         if path == f"/user-files/{uf.F_NOTE}/to-lab" and self.fail:
             self.to_lab.append(req.post_data)
             extra = {"skipped": [{"value_id": "params/5", "reason": "no_key"}, {"value_id": "params/2", "reason": "pair_not_supported"}]} \
@@ -128,11 +132,15 @@ def scenario(p, lang, theme, width, fail, target, shot_name=None):
     text = alert.inner_text()
     print(lang, fail, target, "→", text, "| created", mock.created, "removed", mock.removed)
     if CHECK:
-        if fail == "server":
-            # 5xx: значения могли уже перенестись — созданный диалог не удаляем
+        if fail in ("server", "gateway"):
+            # 5xx: значения могли уже перенестись — созданный диалог не удаляем, рядом ссылка на него
             page.wait_for_timeout(300)
             assert len(mock.created) == 1 and not mock.removed, (mock.created, mock.removed)
             assert "Сервер не подтвердил перенос" in text, text
+            if shot_name:
+                shot(page, shot_name)
+            alert.get_by_role("button", name="Открыть диалог").click()
+            page.wait_for_url(lambda u: urlparse(u).path == "/", timeout=10000)
             assert not errors, errors
             browser.close()
             return mock
@@ -159,4 +167,5 @@ with sync_playwright() as p:
     scenario(p, "zh", "light", 1440, "nothing_applied", CONV, f"{PREFIX}_5_enums-zh-1440-light")
     scenario(p, "ru", "dark", 390, "nothing_confirmed", CONV, f"{PREFIX}_5_enums-ru-390-dark")
     scenario(p, "ru", "light", 1440, "server", "new")
+    scenario(p, "ru", "light", 1440, "gateway", "new", shot_name=os.environ.get("GATEWAY_SHOT"))
 print("OK site_user_files_to_lab")
