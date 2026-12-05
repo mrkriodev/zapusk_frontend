@@ -4,7 +4,7 @@
 
 1) «Новый диалог» + 422 от to-lab → созданный диалог удаляется (DELETE /conversations/{id}), пустого диалога не остаётся;
    в существующий диалог при 422 ничего не удаляется.
-2) Тексты nothing_confirmed / nothing_applied — по коду на ru/en/zh, причины пропуска — на языке сайта, а не message бэкенда.
+2) Тексты nothing_confirmed (подсказка «Сначала подтвердите хотя бы одно значение») / nothing_applied — по коду на ru/en/zh, причины пропуска — на языке сайта, а не message бэкенда.
 3) Перечисления fuel/oxidizer (Kerosene, LOX) — подписью словаря Лаборатории, исходный текст файла value_raw — в подсказке и под значением.
 PREFIX — префикс скриншотов (t151_5 / t151_6); с CHECK=0 только снимает экраны (для «до» на старой сборке).
 """
@@ -100,13 +100,13 @@ def shot(page, name):
 
 
 TEXTS = {
-    "ru": {"nothing_confirmed": "Нет подтверждённых значений: отметьте значения из файла, затем перенесите",
+    "ru": {"nothing_confirmed": "Сначала подтвердите хотя бы одно значение",
            "nothing_applied": "Ни одно подтверждённое значение не подошло полям Лаборатории: нет поля Лаборатории, пара компонентов не поддерживается",
            "fuel": "керосин", "ox": "жидкий кислород"},
-    "en": {"nothing_confirmed": "No confirmed values: tick values from the file, then send them to the Laboratory",
+    "en": {"nothing_confirmed": "Confirm at least one value first",
            "nothing_applied": "None of the confirmed values fit Laboratory fields: no Laboratory field, propellant pair not supported",
            "fuel": "kerosene", "ox": "liquid oxygen"},
-    "zh": {"nothing_confirmed": "没有已确认的数值：请先勾选文件中的数值，再进行转移",
+    "zh": {"nothing_confirmed": "请先确认至少一个数值",
            "nothing_applied": "已确认的数值均不适用于实验室字段：无对应实验室字段、不支持该推进剂组合",
            "fuel": "煤油", "ox": "液氧"},
 }

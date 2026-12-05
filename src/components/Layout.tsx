@@ -3,6 +3,7 @@ import { useState } from "react";
 import { PanelLeft } from "lucide-react";
 import Sidebar from "./Sidebar";
 import SidebarRail from "./SidebarRail";
+import NotificationBell from "./notifications/NotificationBell";
 import IdeaLamp from "./ideas/IdeaLamp";
 import LangButton from "./LangButton";
 import IdeaPanel from "./ideas/IdeaPanel";
@@ -76,6 +77,7 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
           <div className={`min-w-0 flex-1 truncate text-lg font-medium tracking-tight lg:text-[22px] ${duplicateTitle ? "lg:invisible" : ""}`}
             data-header-title data-duplicate={duplicateTitle ? "yes" : undefined}>{title}</div>
           {actions}
+          <NotificationBell />
           <IdeaLamp />
           <LangButton />
           <AccountButton />

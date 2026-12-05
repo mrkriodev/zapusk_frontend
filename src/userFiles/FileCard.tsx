@@ -118,6 +118,8 @@ function GeometrySummary({ doc }: { doc: EngineeringDocument }) {
 
 type Props = { file: UserFile; canEdit: boolean };
 
+const NEED_CONFIRM = "Сначала подтвердите хотя бы одно значение";
+
 /** Карточка «Как я понял» для файла (T146): строки общей карточки, у каждой — место в файле и уверенность;
  *  низкую уверенность подтверждают вручную; подтверждённые значения с ключом словаря переносятся в Лабораторию. */
 /** HTTP-статус ошибки RTK Query; для PARSING_ERROR (HTML от nginx на 502/504) — исходный статус ответа. */
@@ -130,6 +132,7 @@ function httpStatus(e: unknown): FetchBaseQueryError["status"] | undefined {
 export default function FileCard({ file, canEdit }: Props) {
   const navigate = useNavigate();
   const titleId = useId();
+  const hintId = useId();
   const doc = useGetUserFileDocumentQuery(file.id);
   const confirmed = useGetUserFileValuesQuery(file.id);
   const conversations = useGetConversationsQuery({ limit: 20, offset: 0 }, { skip: !canEdit });
@@ -187,7 +190,9 @@ export default function FileCard({ file, canEdit }: Props) {
       }
     } catch (e) {
       const detail = (e as FetchBaseQueryError & { data?: { detail?: { code?: string; message?: string; skipped?: { reason?: string }[] } } })?.data?.detail;
-      setError(toLabErrorText(typeof detail === "object" ? detail : undefined, httpStatus(e)));
+      // 422 nothing_confirmed: на сервере нет подтверждённых значений с полем Лаборатории — подсказка, что сделать
+      setError(typeof detail === "object" && detail?.code === "nothing_confirmed" ? t(NEED_CONFIRM)
+        : toLabErrorText(typeof detail === "object" ? detail : undefined, httpStatus(e)));
     }
   };
 
@@ -270,12 +275,16 @@ export default function FileCard({ file, canEdit }: Props) {
             </select>
           </label>
           <button type="button" data-to-lab onClick={onTransfer} disabled={busy || transferable.length === 0}
+            aria-describedby={transferable.length === 0 ? hintId : undefined}
             className="inline-flex items-center justify-center gap-1.5 rounded-full bg-accent-strong px-4 py-2 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50">
             <FlaskConical aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />
             {busy ? t("Переносим…") : t("Перенести в Лабораторию ({n})", { n: transferable.length })}
             <ArrowRight aria-hidden="true" className="h-4 w-4" />
           </button>
         </div>
+      )}
+      {canEdit && items.some((item) => item.key) && transferable.length === 0 && !error && (
+        <p id={hintId} data-to-lab-hint className="mt-2 text-sm text-muted sm:text-right">{t(NEED_CONFIRM)}</p>
       )}
       {error && (
         <p role="alert" className="mt-2 text-sm text-danger">

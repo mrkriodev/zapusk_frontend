@@ -1,4 +1,4 @@
-import { Atom, Box, Brain, Building2, CreditCard, Factory, History, Library, Lightbulb, Settings, ShoppingBag, Store } from "lucide-react";
+import { Atom, Bell, Box, Brain, Building2, CreditCard, Factory, History, Library, Lightbulb, Settings, ShoppingBag, Store, Users } from "lucide-react";
 
 /** Пункты главного меню (общие для развёрнутой и свёрнутой панели) */
 export const navItems = [
@@ -23,6 +23,9 @@ export const accountSections = [
   ] },
   { title: "Аккаунт", items: [
     { path: "/account/plan", label: "Тарифный план", icon: CreditCard },
+    // Тарифы v2: команда «Бюро» — за флагом оплаты
+    ...(import.meta.env.VITE_BILLING_ENABLED === "1" ? [{ path: "/account/team", label: "Команда", icon: Users }] : []),
+    { path: "/account/notifications", label: "Уведомления", icon: Bell },
     { path: "/account/settings", label: "Настройки", icon: Settings },
   ] },
 ];
@@ -35,10 +38,10 @@ const matches = (pathname: string, path: string) =>
 
 /**
  * Название пункта, подсвеченного в развёрнутом меню для этого адреса (непереведённое), или null.
- * Берётся самый длинный совпавший путь; «Документы» — ссылка внизу меню.
+ * Берётся самый длинный совпавший путь; «Документы» и «Открытое ПО» — ссылки внизу меню.
  */
 export function activeNavLabel(pathname: string): string | null {
-  const items = isAccountPath(pathname) ? accountSections.flatMap((section) => section.items) : [...navItems, { path: "/legal", label: "Документы" }];
+  const items = isAccountPath(pathname) ? accountSections.flatMap((section) => section.items) : [...navItems, { path: "/legal", label: "Документы" }, { path: "/open-source", label: "Открытое ПО" }];
   const hit = items.filter((item) => matches(pathname, item.path)).sort((a, b) => b.path.length - a.path.length)[0];
   return hit?.label ?? null;
 }

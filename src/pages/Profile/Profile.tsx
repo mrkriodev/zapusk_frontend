@@ -9,7 +9,7 @@ import LazyStudioViewer from "../../studio/LazyStudioViewer";
 import type { StudioFormat } from "../../studio/formats";
 import { useStudioAccess } from "../../studio/access";
 import PublishModelModal, { type PublishFormValues } from "./components/PublishModelModal";
-import NotificationsPanel from "./components/NotificationsPanel";
+import NotificationsLink from "./components/NotificationsLink";
 import { clearPublishIntent, peekPublishIntent, rememberPublishIntent } from "../../modelplace/listingStore";
 import { latestByConversation } from "../../modelplace/listingStatus";
 import {
@@ -195,7 +195,7 @@ export default function Profile() {
         <div className="mx-auto max-w-6xl">
           <ProfileCard total={total} isLoading={isLoading} />
 
-          {token && <NotificationsPanel onOpenListing={(id) => navigate({ hash: `listing-${id}` })} />}
+          {token && <NotificationsLink />}
 
           <h2 className="mb-4 mt-8 text-lg font-medium tracking-tight text-ink sm:text-xl">
             {t("Мои объекты")}
@@ -240,6 +240,7 @@ export default function Profile() {
                   isDownloading={downloadingId === item.id}
                   onOpen={handleOpen}
                   onDownload={access.canDownload ? (target) => void handleDownload(target) : undefined}
+                  onPurchasedDownload={(target, format) => void handleDownload(target, format as StudioFormat)}
                   onDelete={(target) => { setDeleteError(null); setToDelete(target); }}
                   listing={listings[item.id] ?? null}
                   listingBusy={busyListing === listings[item.id]?.id}

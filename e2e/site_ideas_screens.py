@@ -181,10 +181,13 @@ with sync_playwright() as p:
     expect(page.locator("main li").first).to_contain_text("Добавили ещё и сравнение по массе.")
     expect(page.get_by_test_id("idea-status-dot")).to_have_count(0)
 
-    # 6. Уведомления в профиле (ru): idea_status и idea_reply, переход в «Мои идеи»
+    # 6. Кабинет → «Уведомления» (ru): idea_status и idea_reply, переход в «Мои идеи» (T157: блок профиля стал ссылкой)
     mock.reply_idea("idea-38", "Новый ответ для проверки перехода из профиля.")
     page.goto(BASE + "/profile")
-    notes = page.locator("section[aria-labelledby='notifications-title']")
+    expect(page.get_by_test_id("profile-notifications-link")).to_be_visible(timeout=15000)
+    page.get_by_test_id("profile-notifications-link").click()
+    expect(page).to_have_url(BASE + "/account/notifications")
+    notes = page.get_by_test_id("notif-page-list")
     expect(notes.get_by_text("Идея №41: Принята в план")).to_be_visible(timeout=15000)
     profile_reply = notes.get_by_role("button", name=re.compile("Ответ по идее №38.*Новый ответ для проверки"))
     expect(profile_reply).to_be_visible()
@@ -194,6 +197,7 @@ with sync_playwright() as p:
     shot(page, "s06_notifications_ru")
     profile_reply.click()
     expect(page).to_have_url(BASE + "/account/ideas")
+    expect(page.get_by_test_id("notif-page-list")).to_have_count(0)
     i38 = page.locator("main li").filter(has_text="Сравнение двух версий модели")
     expect(i38).to_contain_text("Новый ответ для проверки перехода из профиля.")
     expect(i38).to_contain_text("Новый ответ")
@@ -202,8 +206,8 @@ with sync_playwright() as p:
 
     # 7. Английский интерфейс: уведомление idea_status на en, «Мои идеи» на en, отправка с lang=en
     page, errors = new_page(browser, mock, lang="en", seen=SEEN0)
-    page.goto(BASE + "/profile")
-    notes = page.locator("section[aria-labelledby='notifications-title']")
+    page.goto(BASE + "/account/notifications")
+    notes = page.get_by_test_id("notif-page-list")
     expect(notes.get_by_text("Idea #41: Planned")).to_be_visible(timeout=15000)
     expect(notes).to_contain_text("Estimated stage: этап 2, I квартал 2027")
     expect(notes).to_contain_text("Merged into idea #41.")
@@ -245,9 +249,9 @@ with sync_playwright() as p:
     lamp(page).click()
     expect(page.get_by_role("dialog")).to_be_visible()
     shot(page, "s11_phone_lamp_form", full=False)
-    page.goto(BASE + "/profile")
-    expect(page.locator("section[aria-labelledby='notifications-title']").get_by_text("Идея №41: Принята в план")).to_be_visible(timeout=15000)
-    page.locator("section[aria-labelledby='notifications-title']").scroll_into_view_if_needed()
+    page.goto(BASE + "/account/notifications")
+    expect(page.get_by_test_id("notif-page-list").get_by_text("Идея №41: Принята в план")).to_be_visible(timeout=15000)
+    page.get_by_test_id("notif-page-list").scroll_into_view_if_needed()
     shot(page, "s12_phone_notifications")
     assert not errors, errors
     page.context.close()
