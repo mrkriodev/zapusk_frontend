@@ -9,7 +9,8 @@ import MathText, { MathScope } from "../../../../../math/MathText";
 import { localizeReply } from "../../../../../glossary/capabilityLabels";
 
 /** Параметр из «Нужно уточнить»: `options` — допустимые значения из каталога полей (/capabilities) */
-export type ClarifyItem = { key: string; label: string; unit?: string | null; options?: string[] | null };
+/** label/unit — как с бэкенда (уходят в /chat «<поле>: <значение>»); title/unitTitle — подпись на языке сайта из глоссария */
+export type ClarifyItem = { key: string; label: string; unit?: string | null; title?: string; unitTitle?: string | null; options?: string[] | null };
 /** Параметры, о которых спрашивает уточняющий вопрос ассистента: у каждого — «i» из глоссария (T76) и варианты (T128) */
 export type ClarifyParams = {
   product?: string | null;
@@ -121,7 +122,7 @@ function ClarifyStatic({ clarify }: { clarify: ClarifyParams }) {
             <ul className="mt-2 flex flex-wrap gap-1.5">
                 {clarify.items.map((item) => (
                     <li key={item.key} className="rounded-full bg-card px-3 py-1 text-[13px] text-ink ring-1 ring-line">
-                        <ParamLabel label={t(item.label)} suffix={item.unit ? `, ${t(item.unit)}` : ""} glossaryKey={item.key} product={clarify.product} unit={item.unit} />
+                        <ParamLabel label={item.title ?? t(item.label)} suffix={item.unit ? `, ${item.unitTitle ?? t(item.unit)}` : ""} glossaryKey={item.key} product={clarify.product} unit={item.unit} />
                     </li>
                 ))}
             </ul>
