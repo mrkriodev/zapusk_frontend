@@ -3,8 +3,8 @@ import { Link } from "react-router-dom";
 import { AlertTriangle, Check, Crown, LogIn, UserPlus, Users } from "lucide-react";
 import Layout from "../../components/Layout";
 import { authStore, useAuth } from "../../auth/authStore";
-import { getLocale, t } from "../../i18n/i18n";
-import { useAddTeamMemberMutation, useGetTeamQuery, useRemoveTeamMemberMutation, type Team, type TeamMember } from "../../api/repository/TeamApi";
+import { getLang, getLocale, t } from "../../i18n/i18n";
+import { useAddTeamMemberMutation, useGetTeamQuery, useRemoveTeamMemberMutation, type Team, type TeamMember, type TeamSeatLimits } from "../../api/repository/TeamApi";
 
 // Тарифы v2: команда тарифа «Бюро» — места и приглашения (GET/POST/DELETE /account/team…).
 // Общий доступ к файлам команды здесь не делаем: у бэкенда shared_files_available=false.
@@ -26,8 +26,34 @@ const ADD_ERRORS: Record<string, string> = {
 
 const formatDate = (value: string | null) => (value ? new Date(value).toLocaleDateString(getLocale(), { day: "2-digit", month: "2-digit", year: "numeric" }) : "—");
 
+const fmt = (n: number) => new Intl.NumberFormat(getLocale()).format(n);
+const compact = (n: number) => new Intl.NumberFormat(getLocale(), { notation: "compact", maximumFractionDigits: 1 }).format(n);
+
+// Склонение «генерация», как на странице тарифа: по-русски три формы, в en/zh — одна или «много»
+const GENERATIONS: Record<"one" | "few" | "many", string> = {
+  one: "{n} генерация модели за период",
+  few: "{n} генерации моделей за период",
+  many: "{n} генераций моделей за период",
+};
+function generationsLabel(n: number): string {
+  const lang = getLang();
+  const form = new Intl.PluralRules(lang === "ru" ? "ru-RU" : lang).select(n);
+  const key = lang === "ru" ? (form === "one" ? "one" : form === "few" ? "few" : "many") : form === "one" ? "one" : "many";
+  return t(GENERATIONS[key], { n: fmt(n) });
+}
+
+/** limits_per_seat { generations, llm_tokens } → строки; null у ключа — без лимита, нет ключа — не показываем */
+function seatLimits(limits: TeamSeatLimits | null | undefined): string[] {
+  if (!limits || typeof limits !== "object") return [];
+  const out: string[] = [];
+  if ("generations" in limits) out.push(typeof limits.generations === "number" ? generationsLabel(limits.generations) : t("Генерации без лимита"));
+  if ("llm_tokens" in limits) out.push(typeof limits.llm_tokens === "number" ? t("{n} токенов ИИ-инженера за период", { n: compact(limits.llm_tokens) }) : t("Токены без лимита"));
+  return out;
+}
+
 function Seats({ team }: { team: Team }) {
   const pct = team.seats ? Math.min(100, Math.round((100 * team.seats_used) / team.seats)) : 0;
+  const limits = seatLimits(team.limits_per_seat);
   return (
     <div data-testid="team-seats" className="rounded-2xl bg-panel p-4 ring-1 ring-line/70">
       <p className="text-sm text-muted">{t("Места в команде")}</p>
@@ -38,7 +64,12 @@ function Seats({ team }: { team: Team }) {
         <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
       </div>
       <ul className="mt-4 space-y-1.5 text-sm text-ink-2">
-        {team.limits_per_seat && <li className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-success" strokeWidth={2} />{t("Лимиты генераций и токенов — на каждое место")}</li>}
+        {limits.length > 0 && (
+          <li data-testid="team-limits" className="flex gap-2">
+            <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" strokeWidth={2} />
+            <span>{t("На каждое место: {limits}", { limits: limits.join(getLang() === "zh" ? "，" : ", ") })}</span>
+          </li>
+        )}
         {team.priority_queue && <li className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-success" strokeWidth={2} />{t("Приоритетная очередь генерации")}</li>}
         {team.shared_files && (
           <li data-testid="team-shared-files" className="flex gap-2">

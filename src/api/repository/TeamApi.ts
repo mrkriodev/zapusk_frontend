@@ -5,6 +5,8 @@ import { baseApi } from "../baseApi";
 
 export type TeamMember = { user_id: string; email: string; role: "owner" | "member"; added_at: string | null };
 
+export type TeamSeatLimits = { generations?: number | null; llm_tokens?: number | null };
+
 export type Team = {
   id: string;
   plan: string;
@@ -12,7 +14,8 @@ export type Team = {
   seats_used: number;
   owner_user_id: string;
   is_owner: boolean;
-  limits_per_seat?: boolean;
+  /** Лимиты тарифа на каждое место (plan.limits): null — без лимита. Пустой объект — тариф не найден */
+  limits_per_seat?: TeamSeatLimits | null;
   priority_queue?: boolean;
   shared_files?: boolean;
   /** Общие «Мои файлы» команды уже работают; пока false — придут отдельным PR бэкенда */

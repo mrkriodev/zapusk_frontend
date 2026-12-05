@@ -35,7 +35,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 ME = {**USER, "name": "Демо-профиль", "email": "owner@bureau.test", "plan": "BUREAU"}
 TEAM = {
     "id": "team-1", "plan": "bureau", "seats": 5, "seats_used": 2, "owner_user_id": ME["id"], "is_owner": True,
-    "limits_per_seat": True, "priority_queue": True, "shared_files": True, "shared_files_available": False,
+    "limits_per_seat": {"generations": 150, "llm_tokens": 5000000}, "priority_queue": True, "shared_files": True, "shared_files_available": False,
     "members": [
         {"user_id": ME["id"], "email": ME["email"], "role": "owner", "added_at": "2026-12-01T10:00:00Z"},
         {"user_id": "u-anna", "email": "anna.konstruktor@bureau.test", "role": "member", "added_at": "2026-12-03T09:30:00Z"},
@@ -156,7 +156,8 @@ def main():
         link.first.click()
         expect(page).to_have_url(re.compile(r"/account/team$"))
         expect(page.get_by_test_id("team-seats")).to_contain_text("2 из 5")
-        expect(page.get_by_test_id("team-seats")).to_contain_text("Лимиты генераций и токенов — на каждое место")
+        # limits_per_seat — объект { generations, llm_tokens } (plan.limits), не boolean
+        expect(page.get_by_test_id("team-limits")).to_have_text(re.compile(r"^На каждое место: 150 генераций моделей за период, 5\s?млн токенов ИИ-инженера за период$"))
         expect(page.get_by_test_id("team-seats")).to_contain_text("Приоритетная очередь генерации")
         expect(page.get_by_test_id("team-shared-files")).to_have_text("Общие «Мои файлы» команды — скоро")
         expect(page.get_by_test_id("team-member")).to_have_count(2)
@@ -205,6 +206,18 @@ def main():
         expect(row).to_contain_text("Место владельца освободить нельзя.")
         assert not errors, errors
         page.context.close()
+
+        # 2в. Без лимита (null) и без ключей
+        mock2 = TeamMock(team={**TEAM, "limits_per_seat": {"generations": None, "llm_tokens": None}})
+        page2, errors2 = new_page(browser, BASE_ON, mock2)
+        open_team(page2, BASE_ON)
+        expect(page2.get_by_test_id("team-limits")).to_have_text("На каждое место: Генерации без лимита, Токены без лимита")
+        page2.context.close()
+        page2, errors2 = new_page(browser, BASE_ON, TeamMock(team={**TEAM, "limits_per_seat": {}}))
+        open_team(page2, BASE_ON)
+        expect(page2.get_by_test_id("team-limits")).to_have_count(0)
+        assert not errors2, errors2
+        page2.context.close()
 
         # 3. Все места заняты
         full = copy.deepcopy(TEAM)
@@ -256,6 +269,8 @@ def main():
                 expect(page.get_by_test_id("team-shared-files")).to_have_text(files)
                 expect(page.get_by_test_id("team-invite")).to_contain_text(invite)
                 expect(page.locator("[data-testid=team-member][data-role=owner]")).to_contain_text(owner)
+                prefix = {"en": "Per seat: 150 model generations per period, 5M AI engineer tokens per period", "zh": "每个席位："}[lang]
+                expect(page.get_by_test_id("team-limits")).to_contain_text(prefix)
                 text = page.locator("main").inner_text()
                 assert not re.search("[А-Яа-яЁё]", text), text
             shot(page, f"team-{lang}-{width}-{'dark' if dark else 'light'}")
