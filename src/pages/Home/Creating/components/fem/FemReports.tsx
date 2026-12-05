@@ -1,3 +1,4 @@
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { RefreshCcw } from 'lucide-react';
 import { AccessSlot } from '../../../../../access/lazy';
 import type { ConversationFem } from '../../hooks/useConversationFem';
@@ -5,6 +6,9 @@ import { canReviseFem } from '../../hooks/useConversationFem';
 import { isFemPending } from '../../../../../api/repository/FemApi';
 import type { JsonObject } from '../../../../../types/apiTypes/CadTypes';
 import { getLocale, t } from '../../../../../i18n/i18n';
+
+// T151-2: выбор профиля материала нужен редко — отдельный чанк
+const FemProfilePicker = lazy(() => import('./FemProfilePicker'));
 
 const statusLabels: Record<string, string> = {
   queued: 'В очереди', running: 'Выполняется', ok: 'Расчёт завершён',
@@ -22,10 +26,14 @@ function detailText(item: JsonObject) {
 
 export default function FemReports({ fem, conversationId }: { fem: ConversationFem; conversationId: string | null }) {
   const generalError = conversationId ? fem.errors[conversationId] : null;
+  const errorRef = useRef<HTMLLIElement>(null);
+  // Ошибка запуска появляется в ленте после нажатия кнопки внизу — показываем её
+  useEffect(() => { if (generalError) errorRef.current?.scrollIntoView({ block: 'nearest' }); }, [generalError]);
   return (
     <>
+      {fem.profileChoice && <Suspense fallback={null}><FemProfilePicker key={`${fem.profileChoice.conversationId}:${fem.profileChoice.version}`} fem={fem} choice={fem.profileChoice} /></Suspense>}
       {(generalError || fem.historyError || fem.statusError || fem.capabilitiesError) && (
-        <li className="mb-4 w-full rounded-2xl border border-warning/30 bg-warning-soft p-3 text-sm text-warning" role="status">
+        <li ref={errorRef} className="mb-4 w-full rounded-2xl border border-warning/30 bg-warning-soft p-3 text-sm text-warning" role="status">
           <p>{generalError || (fem.capabilitiesError ? t('Не удалось проверить поддержку FEM.') : fem.historyError ? t('Не удалось загрузить историю FEM.') : t('Не удалось обновить статус FEM. Расчёт может продолжаться.'))}</p>
           <button type="button" onClick={fem.refresh} className={`${buttonClass} mt-2`}>{t('Обновить статус FEM')}</button>
         </li>

@@ -1,4 +1,4 @@
-import { Box, Factory, Library, ShoppingCart } from "lucide-react";
+import { Factory, Library } from "lucide-react";
 import ComingSoon from "./ComingSoon";
 import FactoryOrderObject from "./FactoryOrderObject";
 import VendorEntry from "../Factory/VendorEntry";
@@ -21,34 +21,6 @@ export const FactoryPage = () => (
       { title: "Партнёр и доставка", text: "Производственный партнёр, адрес и способ доставки." },
       { title: "Расчёт заказа", text: "Стоимость изготовления, доставки и инженерной проверки." },
       { title: "Оформление заказа", text: "Отправка заказа партнёру и отслеживание статуса." },
-    ]}
-  />
-);
-
-export const StudioPage = () => (
-  <ComingSoon
-    title="Студия"
-    icon={Box}
-    heading="Доработка модели в студии"
-    subtitle="Редактирование сгенерированной геометрии и подготовка к производству"
-    features={[
-      { title: "3D-просмотр", text: "Вращение, масштаб и сечения модели прямо в браузере." },
-      { title: "Редактирование", text: "Изменение параметров и геометрии без нового запроса в чат." },
-      { title: "Версии", text: "Сравнение ревизий модели и возврат к предыдущим." },
-      { title: "Экспорт", text: "Выгрузка в STL, STEP и IGES." },
-    ]}
-  />
-);
-
-export const OrdersPage = () => (
-  <ComingSoon
-    title="Заказы"
-    icon={ShoppingCart}
-    heading="Заказы"
-    subtitle="Производственные заказы и их статус"
-    features={[
-      { title: "Список заказов", text: "Модель, ревизия, материал, масса и габариты по каждому заказу." },
-      { title: "Статус производства", text: "Подтверждён, в производстве, отправлен, доставлен — с датами." },
     ]}
   />
 );

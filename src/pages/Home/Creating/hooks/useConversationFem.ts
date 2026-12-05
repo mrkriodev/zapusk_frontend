@@ -1,22 +1,31 @@
 import { useRef, useState } from 'react';
+import { useLocalizedCapabilities } from "../../../../glossary/capabilityLabels";
 import { skipToken } from '@reduxjs/toolkit/query';
 import {
-  isFemPending, useGetCapabilitiesQuery, useGetFemRunsQuery, useGetFemRunQuery,
+  isFemPending, useGetFemRunsQuery, useGetFemRunQuery,
   useStartFemMutation, useCancelFemMutation, downloadFemArtifact,
 } from '../../../../api/repository/FemApi';
 import { useReviseCadMutation } from '../../../../api/repository/CadApi';
 import type { CadState } from '../../../../types/apiTypes/CadTypes';
-import type { FemJobAccepted, FemRun } from '../../../../types/apiTypes/FemTypes';
+import type { FemJobAccepted, FemProfileChoice, FemRun } from '../../../../types/apiTypes/FemTypes';
 import { t } from "../../../../i18n/i18n";
 
 function apiError(error: unknown, fallback: string) {
   if (error instanceof Error) return error.message;
   if (error && typeof error === 'object' && 'data' in error) {
     const data = error.data;
-    if (data && typeof data === 'object' && 'detail' in data && typeof data.detail === 'string') return data.detail;
+    if (data && typeof data === 'object' && 'detail' in data) {
+      const detail = data.detail;
+      if (typeof detail === 'string') return detail;
+      if (detail && typeof detail === 'object' && 'message' in detail && typeof detail.message === 'string') return detail.message;
+    }
   }
   return fallback;
 }
+
+/** T151-2: 409 material_profile_required — у сплава несколько состояний, расчёт ждёт выбора профиля (разбор — в ленивом окне) */
+const profileRequired = (error: unknown) => (error as { status?: unknown; data?: { detail?: { code?: unknown } } } | null)?.status === 409
+  && (error as { data?: { detail?: { code?: unknown } } }).data?.detail?.code === 'material_profile_required';
 
 export function canReviseFem(run: FemRun) {
   if (run.status !== 'ok' || !run.model_params_new || !run.next_action) return false;
@@ -35,7 +44,7 @@ export function useConversationFem(
   onCadJob: (jobId: string, conversationId: string) => void,
   selectedProductId?: string | null,
 ) {
-  const capabilities = useGetCapabilitiesQuery();
+  const capabilities = useLocalizedCapabilities();
   const history = useGetFemRunsQuery(conversationId ?? skipToken, { refetchOnMountOrArgChange: true });
   const runs = [...(history.currentData?.items ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at));
   const pendingRun = runs.find((run) => isFemPending(run.status));
@@ -49,6 +58,7 @@ export function useConversationFem(
   const [cancellingIds, setCancellingIds] = useState<string[]>([]);
   const [revisedIds, setRevisedIds] = useState<string[]>([]);
   const [downloading, setDownloading] = useState<string | null>(null);
+  const [choice, setChoice] = useState<FemProfileChoice | null>(null);
   const productId = currentCad ? currentCad.params.product_id ?? 'engine_assembly' : selectedProductId;
   const product = capabilities.data?.products.find((item) => item.id === productId);
   const pending = Boolean(pendingRun);
@@ -66,18 +76,23 @@ export function useConversationFem(
   const setError = (key: string, message: string) => setErrors((previous) => ({ ...previous, [key]: message }));
   const clearError = (key: string) => setError(key, '');
 
-  const start = async () => {
+  const start = async (materialProfileId?: string) => {
     if (!conversationId || !currentCad || reason || requestLock.current) return;
     const id = conversationId;
+    const version = currentCad.version;
     requestLock.current = true;
     clearError(id);
     try {
-      const result = await startFem({ conversationId: id, version: currentCad.version }).unwrap();
+      const result = await startFem({ conversationId: id, version, materialProfileId }).unwrap();
       acceptedJobs.current[id] = result;
+      setChoice(null);
     } catch (error) {
-      setError(id, apiError(error, t('Не удалось подтвердить запуск FEM. Обновите историю, чтобы проверить, был ли расчёт принят.')));
+      if (profileRequired(error)) setChoice({ conversationId: id, version, detail: (error as { data: { detail: unknown } }).data.detail });
+      else setError(id, apiError(error, t('Не удалось подтвердить запуск FEM. Обновите историю, чтобы проверить, был ли расчёт принят.')));
     } finally { requestLock.current = false; }
   };
+  // Выбор показывается только для той версии CAD и диалога, для которых его запросил сервер
+  const profileChoice = choice && choice.conversationId === conversationId && choice.version === currentCad?.version ? choice : null;
 
   const cancel = async (run: FemRun) => {
     if (!isFemPending(run.status) || cancellingIds.includes(run.id)) return;
@@ -130,6 +145,7 @@ export function useConversationFem(
   };
 
   return {
+    profileChoice, closeProfileChoice: () => setChoice(null),
     runs, busy, visible: Boolean(!capabilities.isError && product && product.supports_fem !== false), canStart: !reason, reason, start, cancel, revise, download,
     starting: starting.isLoading, revising: revising.isLoading, errors,
     cancellingIds, revisedIds, downloading, actionsDisabled: cadBusy || busy,
