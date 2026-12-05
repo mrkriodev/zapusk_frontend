@@ -11,6 +11,9 @@
   2. Шлюз (HTML) трижды 502 — API недоступен → два автоповтора (всего 3 запроса) → ошибка с кнопкой повтора.
   3. Без автоповтора — повтор породил бы второй вызов LLM (replayed_turn отдаёт только сохранённый ход):
      502 JSON из API (InvalidDecision) и 504 (ход ещё может считаться) → ровно 1 запрос, понятный текст.
+  4. llm_busy с retry_after_s 6 → автоповтор не раньше чем через 6 с (а не через 2).
+  5. Ручное «Повторить» после 504: пока хода нет в истории — POST не уходит (второй вызов LLM недопустим);
+     ход сохранён — повтор с тем же request_id (сервер воспроизводит сохранённый ход).
 """
 import json
 import sys
@@ -34,6 +37,7 @@ class SlowMock(CardMock):
         super().__init__()
         self.fails = list(fails)  # статусы шлюза для первых запросов /chat; "hold" — держать ответ
         self.held = []
+        self.times = []
 
     def handle(self, route):
         req = route.request
@@ -41,17 +45,21 @@ class SlowMock(CardMock):
             body = json.loads(req.post_data or "{}")
             if body.get("text") == TEXT and self.fails:
                 self.chats.append(body)
+                self.times.append(time.time())
                 kind = self.fails.pop(0)
                 if kind == "hold":
                     self.held.append(route)
                     return None
-                if kind == "busy":
-                    return route.fulfill(status=503, content_type="application/json", headers={"Retry-After": "2"},
-                                         body=json.dumps({"detail": {"code": "llm_busy", "message": "Модель занята другим запросом. Повторите сообщение позже.", "retry_after_s": 2}}, ensure_ascii=False))
+                if kind in ("busy", "busy6"):
+                    after = 6 if kind == "busy6" else 2
+                    return route.fulfill(status=503, content_type="application/json", headers={"Retry-After": str(after)},
+                                         body=json.dumps({"detail": {"code": "llm_busy", "message": "Модель занята другим запросом. Повторите сообщение позже.", "retry_after_s": after}}, ensure_ascii=False))
                 if kind == "invalid":
                     return route.fulfill(status=502, content_type="application/json",
                                          body=json.dumps({"detail": "Ссылки без поиска не подтверждены; повторите вопрос."}, ensure_ascii=False))
                 return route.fulfill(status=kind, content_type="text/html", body=f"<html><body>{kind} Bad Gateway</body></html>")
+        if req.url.split("?")[0].endswith("/chat") and req.method == "POST" and json.loads(req.post_data or "{}").get("text") == TEXT:
+            self.second = time.time()
         return super().handle(route)
 
 
@@ -123,6 +131,45 @@ def no_auto_retry(p, kind, expected, shot):
     browser.close()
 
 
+def busy_retry_after(p):
+    mock = SlowMock(["busy6"])
+    browser, page, errors = page_for(p, mock, "light", 1440)
+    send(page, TEXT)
+    expect(page.get_by_text("Как я понял: тяга 500 000 Н", exact=False).last).to_be_visible(timeout=20000)
+    sent = [c for c in mock.chats if c.get("text") == TEXT]
+    assert len(sent) == 2, f"один автоповтор: {len(sent)}"
+    assert mock.second - mock.times[0] >= 5.5, f"пауза меньше retry_after_s: {mock.second - mock.times[0]:.1f} с"
+    assert not errors, errors
+    browser.close()
+
+
+def still_running_retry(p):
+    mock = SlowMock([504])
+    browser, page, errors = page_for(p, mock, "light", 1440)
+    send(page, TEXT)
+    expect(page.get_by_text("Ответ ещё готовится", exact=False).last).to_be_visible(timeout=20000)
+    page.get_by_role("button", name="Повторить").last.click()
+    page.wait_for_timeout(3000)
+    sent = [c for c in mock.chats if c.get("text") == TEXT]
+    assert len(sent) == 1, f"хода нет в истории — повтор запустил бы второй вызов LLM: запросов {len(sent)}"
+    expect(page.get_by_text("Ответ ещё готовится", exact=False).last).to_be_visible()
+    page.screenshot(path=str(OUT / "chat_504_retry_wait_1440_light.png"), full_page=False)
+    # сервер досчитал и сохранил ход: в истории появились сообщения
+    n = len(mock.messages)
+    mock.messages += [{"id": f"m-{n + 1}", "conversation_id": mock.messages[0]["conversation_id"], "role": "user", "content": TEXT,
+                       "cad_state_id": None, "has_model_params": False, "created_at": mock.messages[-1]["created_at"]},
+                      {"id": f"m-{n + 2}", "conversation_id": mock.messages[0]["conversation_id"], "role": "assistant", "content": "Сохранённый ответ",
+                       "cad_state_id": None, "has_model_params": False, "created_at": mock.messages[-1]["created_at"]}]
+    page.get_by_role("button", name="Повторить").last.click()
+    expect(page.get_by_text("Не удалось получить ответ", exact=False)).to_have_count(0)
+    expect(page.get_by_text("Ответ ещё готовится", exact=False)).to_have_count(0, timeout=15000)
+    ids = [c.get("request_id") for c in mock.chats if c.get("text") == TEXT]
+    assert len(ids) == 2 and ids[0] == ids[1], f"ход сохранён — повтор с тем же request_id: {ids}"
+    page.screenshot(path=str(OUT / "chat_504_retry_saved_1440_light.png"), full_page=False)
+    assert not errors, errors
+    browser.close()
+
+
 if __name__ == "__main__":
     with sync_playwright() as p:
         for theme in ("light", "dark"):
@@ -131,4 +178,6 @@ if __name__ == "__main__":
         gateway_down(p)
         no_auto_retry(p, "invalid", "Ссылки без поиска не подтверждены", "chat_api_502_no_retry_1440_light.png")
         no_auto_retry(p, 504, "Ответ ещё готовится", "chat_504_no_retry_1440_light.png")
+        busy_retry_after(p)
+        still_running_retry(p)
     print("ok", OUT)
