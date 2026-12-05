@@ -36,7 +36,7 @@ function formatTolerance(d: Dimension): string | null {
 }
 
 type Form = { value: string; plus: string; minus: string };
-type Load = { state: "loading" } | { state: "error"; missing: boolean } | { state: "ready"; data: DimensionList };
+type Load = { state: "loading" } | { state: "error"; missing: boolean; code: string | null } | { state: "ready"; data: DimensionList };
 
 const toField = (v: number | null) => (v == null ? "" : String(v).replace(".", getLocale().startsWith("ru") ? "," : "."));
 
@@ -59,7 +59,7 @@ export default function DimensionsPanel({ viewer, model }: StudioToolProps) {
     let alive = true;
     fetchDimensions(model.conversationId, model.version)
       .then((data) => alive && setLoad({ state: "ready", data }))
-      .catch((e: unknown) => alive && setLoad({ state: "error", missing: e instanceof DimensionsError && e.status === 404 }));
+      .catch((e: unknown) => alive && setLoad({ state: "error", missing: e instanceof DimensionsError && e.status === 404, code: e instanceof DimensionsError ? e.code : null }));
     return () => { alive = false; };
   }, [model.conversationId, model.version, attempt]);
 
@@ -125,10 +125,13 @@ export default function DimensionsPanel({ viewer, model }: StudioToolProps) {
     return (
       <div className="space-y-3 text-sm" data-dimensions-panel>
         <p className="text-[13px] text-ink-2" role="status">
-          {load.missing ? t("Для этой версии размеров техпаспорта нет.") : t("Не удалось загрузить размеры.")}
+          {load.missing ? t("Для этой версии размеров техпаспорта нет.")
+            : load.code === "timeout" ? t("Сервер долго не отвечает — размеры не загрузились.")
+              : load.code === "network" ? t("Нет связи с сервером — размеры не загрузились.")
+                : t("Не удалось загрузить размеры.")}
         </p>
         {!load.missing && (
-          <button type="button" onClick={() => { setLoad({ state: "loading" }); setAttempt((n) => n + 1); }}
+          <button type="button" data-dimensions-retry onClick={() => { setLoad({ state: "loading" }); setAttempt((n) => n + 1); }}
             className="text-xs font-medium text-accent-text hover:underline">{t("Повторить")}</button>
         )}
       </div>

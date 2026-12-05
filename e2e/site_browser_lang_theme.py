@@ -51,6 +51,17 @@ new MutationObserver(function (_, obs) {
 """
 
 
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def bot_regexes():
+    """Регэксп ботов: src/utils/isBot.ts (BOT_UA) и inline-скрипт index.html (до загрузки приложения) — копии должны совпадать."""
+    ts = re.search(r"export const BOT_UA =\s*/(.+)/i;", (ROOT / "src/utils/isBot.ts").read_text(encoding="utf-8"))
+    html = re.search(r"return /(.+)/i\.test\(navigator\.userAgent", (ROOT / "index.html").read_text(encoding="utf-8"))
+    assert ts and html, (bool(ts), bool(html))
+    return ts.group(1), html.group(1)
+
+
 def shot(page, name):
     page.mouse.move(5, 5)
     page.wait_for_timeout(500)
@@ -115,6 +126,10 @@ def ui_text(page):
     page.locator("h1").first.wait_for(timeout=15000)
     return page.locator("#root").inner_text()
 
+
+ts_re, html_re = bot_regexes()
+assert ts_re == html_re, f"BOT_UA в src/utils/isBot.ts и index.html разошлись:\n{ts_re}\n{html_re}"
+print("BOT_UA: копии в isBot.ts и index.html совпадают,", len(ts_re), "символов")
 
 with sync_playwright() as p:
     browser = p.chromium.launch(args=ARGS)

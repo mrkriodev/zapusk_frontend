@@ -30,6 +30,9 @@ const ERRORS: Record<string, string> = {
   memory: "Файлу не хватило памяти при чтении",
   unzip_limit: "Архив внутри файла слишком большой",
   macro: "В файле найдены макросы",
+  read_in_progress: "Файл уже читается — дождитесь окончания",
+  file_missing: "Исходный файл не найден в хранилище — загрузите его заново",
+  rate_limited: "Слишком много перечитываний за час. Попробуйте позже",
 };
 
 export function errorText(code: string | null | undefined, message?: string | null): string {
