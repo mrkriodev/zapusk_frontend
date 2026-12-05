@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
-import { Pause, Play, Square } from "lucide-react";
+import { Pause, Play, Search, Square, X } from "lucide-react";
 import { api } from "../../api";
-import { apiErrorText, MODE, RESULT, STATUS, type ActionResult, type Agent, type AgentMode, type AgentStatus } from "../../agents";
+import { apiErrorText, MODE, RESULT, STATUS, type ActionResult, type Agent, type AgentMode, type AgentState, type AgentStatus } from "../../agents";
 import ReasonModal from "../../components/ReasonModal";
-import { Badge, Button } from "../../components/ui";
+import { Badge, Button, inputCls } from "../../components/ui";
 
 export function AgentsTabs() {
   const tabs: [string, string, boolean?][] = [
@@ -133,6 +133,76 @@ export function ControlButtons({ agent, onOp, size = "sm", stack }: { agent: Age
           <Square className="h-3.5 w-3.5" /> Стоп
         </Button>
       )}
+    </div>
+  );
+}
+
+/** Плашка состояния + пояснения одной-двумя строками */
+export function AgentStateBadge({ s, compact }: { s: AgentState; compact?: boolean }) {
+  return (
+    <div className="min-w-0">
+      <Badge tone={s.tone}>{s.label}</Badge>
+      {s.hints.length > 0 && (
+        <div className={`mt-1 break-words text-xs text-muted ${compact ? "line-clamp-2" : ""}`} title={s.hints.join("; ")}>{s.hints.join(" · ")}</div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Переключатель «работает / не работает»: включение — возобновление, выключение — пауза.
+ * Сам ничего не отправляет: открывает тот же диалог с причиной (ControlDialog), что и кнопки.
+ */
+export function AgentSwitch({ agent, onOp, disabled }: { agent: Agent; onOp: (op: Op) => void; disabled?: boolean }) {
+  const on = agent.status === "active";
+  const off = agent.status === "disabled" || disabled;
+  const title = agent.status === "disabled" ? "Выключен на этапе 1 — включение не предусмотрено" : on ? "Поставить на паузу" : "Возобновить";
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={`Работает: ${agent.name}`}
+      title={title}
+      disabled={off}
+      onClick={() => onOp(on ? "pause" : "resume")}
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-50 ${on ? "bg-success" : "bg-line-strong"}`}
+    >
+      <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${on ? "translate-x-[22px]" : "translate-x-0.5"}`} />
+    </button>
+  );
+}
+
+/** Поиск по уже загруженному списку: без задержки и без запросов к серверу */
+export function FilterSearch({ value, onChange, label, placeholder, className = "" }: { value: string; onChange: (v: string) => void; label: string; placeholder: string; className?: string }) {
+  return (
+    <div className={`relative min-w-0 ${className}`}>
+      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
+      <input type="search" aria-label={label} className={`${inputCls} pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden`} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
+      {value && (
+        <button type="button" aria-label="Очистить" onClick={() => onChange("")} className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-muted hover:bg-panel-2">
+          <X className="h-3.5 w-3.5" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Кнопки-фильтры «Все · Работают · …» со счётчиками */
+export function FilterChips<K extends string>({ value, onChange, items, label }: { value: K; onChange: (k: K) => void; items: [K, string, number][]; label: string }) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap gap-1.5">
+      {items.map(([k, l, n]) => (
+        <button
+          key={k}
+          type="button"
+          aria-pressed={value === k}
+          onClick={() => onChange(k)}
+          className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors ${value === k ? "bg-accent-soft text-accent-text ring-1 ring-accent/40" : "bg-card text-ink-2 ring-1 ring-line-strong hover:bg-panel-2"}`}
+        >
+          {l} <span className="tabular text-xs opacity-75">{n}</span>
+        </button>
+      ))}
     </div>
   );
 }
