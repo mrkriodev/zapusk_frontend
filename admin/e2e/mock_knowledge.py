@@ -3,7 +3,8 @@
 Состояние в модуле; reset() возвращает исходные данные.
 Задания двигаются по кадрам: каждый GET /jobs/{id} — следующий кадр.
 STATE["pause_at"] = "embed" — задание останавливается на этой стадии (для скриншотов).
-Имя файла управляет сценарием: «dup» → 409, «fail» → ошибка разбора, .djvu/.png → needs_ocr.
+Имя файла управляет сценарием: «dup» → 409, «fail» → ошибка разбора, .png/.jpg/.tiff → needs_ocr;
+.djvu — полная обработка, а «scan» в имени .djvu → needs_ocr (скан без текстового слоя, T164).
 """
 import copy
 import random
@@ -425,12 +426,16 @@ def handle(path, method, q, body, me, ok, err, raw_body=None):
         s["created_at"] = iso(NOW)
         STATE["sources"].insert(0, s)
         STATE["audit"].append(("knowledge.upload", s["id"]))
-        if ext in ("djvu", "png", "jpg", "jpeg", "tif", "tiff"):
+        djvu_scan = ext == "djvu" and "scan" in fname.lower()
+        if ext in ("png", "jpg", "jpeg", "tif", "tiff") or djvu_scan:
+            msg = ("В DJVU нет текстового слоя (скан) — нужно распознавание текста, будет на шаге 2" if djvu_scan
+                   else "Нужно распознавание текста — будет на шаге 2")
             s["status"] = "needs_ocr"
             STATE["seq"] += 1
             j = _job(STATE["seq"], s, status="done", frame=0, by=who)
-            j.update({"stage": "done", "progress": 100, "stage_progress": {}, "message": "Нужно распознавание текста — будет на шаге 2", "log": LOG[:2]})
-            s["status_message"] = "Нужно распознавание текста — будет на шаге 2"
+            j.update({"stage": "done", "progress": 100, "stage_progress": {}, "message": msg, "log": LOG[:2],
+                      "result": {"needs_ocr": True, "chunks_total": 0}})
+            s["status_message"] = msg
             STATE["jobs"].insert(0, j)
             return ok({"source": _sout(s), "job": _jout(j)}, 202)
         j = _new_job(s, "ingest", who)
