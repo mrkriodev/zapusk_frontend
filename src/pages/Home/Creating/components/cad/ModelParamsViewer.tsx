@@ -80,7 +80,7 @@ export default function ModelParamsViewer({ conversationId, version, productId, 
   const renderTable = (value: unknown, group: string) => <dl className="mt-3 space-y-2 text-sm">{value && typeof value === 'object' ? Object.entries(value).map(([key, item]) => {
     const field = fields.find((field) => field.key === key || field.key === `${group}.${key}`);
     let unit = field?.unit;
-    if ((group === 'component_params' || group === 'explicit_component_params') && typeof item === 'number' && /diameter|height|length|thickness|radius|width|depth|size|pitch/.test(key) && dimensionUnit && (!unit || ['mm', 'мм', 'm', 'м', 'cm', 'см'].includes(unit))) unit = dimensionUnit;
+    if ((group === 'component_params' || group === 'explicit_component_params') && typeof item === 'number' && /diameter|height|length|thickness|radius|width|depth|size|pitch/.test(key) && dimensionUnit && (!unit || ['mm', 'мм', 'm', 'м', 'cm', 'см'].includes(field?.unit_raw ?? unit))) unit = dimensionUnit;
     return <div key={key} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 border-b border-line pb-2"><dt className="break-words text-muted"><ParamLabel label={field?.label ?? (labels[key] ? t(labels[key]) : key)} suffix={unit ? ` (${unit})` : ''} glossaryKey={INPUT_GROUPS.has(group) && !(item && typeof item === 'object') ? field?.key ?? key : ''} product={modelProduct} unit={unit} /></dt><dd className="min-w-0 break-words"><Value value={item} source={group === 'parameter_source'} path={INPUT_GROUPS.has(group) ? key : undefined} product={modelProduct} /></dd></div>;
   }) : <Value value={value} />}</dl>;
   const extra = valid ? Object.fromEntries(Object.entries(data).filter(([key]) => !groups.some(([group]) => group === key))) : {};
