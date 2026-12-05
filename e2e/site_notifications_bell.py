@@ -408,26 +408,13 @@ with sync_playwright() as p:
     expect(page.get_by_test_id("notif-more")).to_have_count(0)
     page.evaluate("document.querySelector('main').scrollTo(0, 0)")
     shot(page, "bell_page_light")
-    # Категория
-    page.get_by_test_id("notif-category").select_option("lab")
-    expect(lst.get_by_test_id("notif-item")).to_have_count(5)
-    assert any(c[2].get("category") == "lab" for c in mock.calls), mock.calls
-    for cat in lst.get_by_test_id("notif-item").evaluate_all("els => els.map(e => e.dataset.category)"):
-        assert cat == "lab", cat
-    # Сервер без фильтра category: страницы догружаются, пока не наберётся 20 подходящих строк или лента не кончится
-    mock.server_filters = False
-    page.get_by_test_id("notif-category").select_option("other")
-    expect(lst.get_by_test_id("notif-item")).to_have_count(1)
-    expect(lst.get_by_test_id("notif-item")).to_contain_text("Сообщение №12")
-    expect(page.get_by_test_id("notif-page-empty")).to_have_count(0)
-    expect(page.get_by_test_id("notif-more")).to_have_count(0)
-    mock.server_filters = True
-    page.get_by_test_id("notif-category").select_option("")
-    # Статус
-    page.get_by_test_id("notif-status-read").click()
-    expect(lst.get_by_test_id("notif-item")).to_have_count(13)
+    # Только «Все» / «Непрочитанные»: без «Прочитанных» и фильтра категорий (решение Игоря 05.12)
+    expect(page.get_by_test_id("notif-status-read")).to_have_count(0)
+    expect(page.get_by_test_id("notif-category")).to_have_count(0)
     page.get_by_test_id("notif-status-unread").click()
     expect(lst.get_by_test_id("notif-item")).to_have_count(12)
+    assert any(c[1] == "/notifications" and c[2].get("unread") for c in mock.calls), mock.calls
+    assert not any(c[1] == "/notifications" and c[2].get("category") for c in mock.calls), mock.calls
     # Пакетно «Прочитать»
     lst.get_by_test_id("notif-select").nth(0).check()
     lst.get_by_test_id("notif-select").nth(1).check()
@@ -465,27 +452,14 @@ with sync_playwright() as p:
     # Клик по строке на странице — переход
     lst.get_by_test_id("notif-item").filter(has_text="Тариф продлён").click()
     expect(page).to_have_url(BASE + "/account/plan")
-    # «Прочитать все» при выбранной категории — POST /read-all?category=lab, остальные категории не трогаем
+    # «Прочитать все» — POST /read-all без category
     page.goto(BASE + "/account/notifications")
     expect(lst.get_by_test_id("notif-item").first).to_be_visible(timeout=15000)
-    expect(page.get_by_test_id("notif-category").locator("option[value=lab]")).to_have_text(re.compile(r"· \d+$"))
-    before_unread = mock.unread()
-    lab_unread = sum(1 for n in mock.notifications if not n["read_at"] and cat_of(n) == "lab")
-    assert lab_unread > 0, lab_unread
-    page.get_by_test_id("notif-category").select_option("lab")
-    expect(lst.get_by_test_id("notif-item").first).to_have_attribute("data-category", "lab")
+    assert mock.unread() > 0
     page.get_by_test_id("notif-page-read-all").click()
     expect(page.get_by_test_id("notif-page-read-all")).to_be_disabled()
-    assert any(c[0] == "POST" and c[1] == "/notifications/read-all" and c[2].get("category") == "lab" for c in mock.calls), mock.calls
-    assert mock.unread() == before_unread - lab_unread, (mock.unread(), before_unread, lab_unread)
-    # Для «Другое» серверного category нет: в запросах ленты его не шлём (иначе 422)
-    page.get_by_test_id("notif-category").select_option("other")
-    expect(lst.get_by_test_id("notif-item")).to_have_count(1)
-    assert not any(c[2].get("category") == "other" for c in mock.calls), mock.calls
-    # Для «Другое» read-all по категории нет — кнопка честно говорит, что отметит только показанные
-    expect(page.get_by_test_id("notif-page-read-all")).to_have_text("Прочитать показанные")
-    page.get_by_test_id("notif-category").select_option("lab")
-    expect(page.get_by_test_id("notif-page-read-all")).to_have_text("Прочитать все")
+    assert any(c[0] == "POST" and c[1] == "/notifications/read-all" and not c[2].get("category") for c in mock.calls), mock.calls
+    assert mock.unread() == 0, mock.unread()
 
     # 10. Профиль: ссылка вместо блока
     page.goto(BASE + "/profile")

@@ -14,27 +14,25 @@ import {
   useMarkAllNotificationsReadMutation,
   useMarkNotificationReadMutation,
 } from "../../api/repository/NotificationsApi";
-import { CATEGORIES, categoryOf, isServerCategory } from "../../notifications/meta";
 import { broadcastNotificationsChanged } from "../../notifications/sync";
-import type { NotificationCategory } from "../../types/apiTypes/NotificationTypes";
 
-type Status = "all" | "unread" | "read";
+type Status = "all" | "unread";
 
 const primary = "inline-flex items-center gap-2 rounded-full bg-accent-strong px-4 py-2 text-sm font-medium text-white hover:bg-accent-strong-hover";
 // «Прочитать все» неактивна — серая без прозрачности, как в панели Колокольчика
 const ghostBase = "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium ring-1 ring-line hover:bg-panel-2 disabled:cursor-default disabled:hover:bg-transparent";
 const ghost = `${ghostBase} disabled:opacity-50`;
 
-/** Кабинет → «Уведомления» (ТЗ 12.12): лента с подгрузкой, фильтры, пакетные действия. Хранятся 180 дней. */
+/** Кабинет → «Уведомления» (ТЗ 12.12): лента с подгрузкой, «Все» / «Непрочитанные», пакетные действия.
+ *  Без фильтра категорий, «Прочитанных» и подзаголовка — по решению Игоря 05.12. */
 export default function NotificationsPage() {
   const { token } = useAuth();
   return (
     <Layout title={t("Уведомления")}>
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-10 sm:px-6">
         <div className="mx-auto max-w-3xl pt-4">
-          <p className="text-[15px] text-muted">{t("События Лаборатории, Моделплейса, Фабрики и аккаунта. Уведомления хранятся 180 дней.")}</p>
           {token ? <Feed /> : (
-            <div data-testid="notif-page-login" className="mt-6 rounded-2xl bg-panel p-5 ring-1 ring-line/70">
+            <div data-testid="notif-page-login" className="mt-2 rounded-2xl bg-panel p-5 ring-1 ring-line/70">
               <p className="text-sm text-ink">{t("Войдите, чтобы видеть уведомления.")}</p>
               <button type="button" onClick={() => authStore.openDialog("login")} className={`${primary} mt-3`}><LogIn className="h-4 w-4" strokeWidth={1.8} />{t("Войти")}</button>
             </div>
@@ -46,18 +44,11 @@ export default function NotificationsPage() {
 }
 
 function Feed() {
-  const [category, setCategoryRaw] = useState<NotificationCategory | "">("");
   const [status, setStatusRaw] = useState<Status>("all");
   const [want, setWant] = useState(1);
-  const feed = useGetNotificationsFeedInfiniteQuery({ lang: getLang(), unread: status === "unread" || undefined, category: isServerCategory(category) ? category : null });
+  const feed = useGetNotificationsFeedInfiniteQuery({ lang: getLang(), unread: status === "unread" || undefined, category: null });
   const counts = useGetUnreadCountQuery().data;
   const unread = counts?.unread ?? 0;
-  // «Прочитать все» при выбранной категории — только её (POST /read-all?category=)
-  const scoped = isServerCategory(category);
-  const byCat = counts?.by_category ?? null;
-  const unreadHere = scoped && byCat ? byCat[category] ?? 0 : unread;
-  // «Другое» и старый сервер: read-all?category= нельзя — отмечаем загруженные строки по одной
-  const localRead = category !== "" && (!scoped || !byCat);
   // До бэкенда T157 (нет DELETE) кнопку «Удалить» не показываем; признак — ответ unread-count и прошлые 404/405
   const canDelete = canDeleteNotifications();
   const [markRead] = useMarkNotificationReadMutation();
@@ -65,18 +56,16 @@ function Feed() {
   const [markAll, { isLoading: markingAll }] = useMarkAllNotificationsReadMutation();
   const { open, unavailable, checking } = useOpenNotification();
 
-  // Сервер этапа 1 фильтрует сам; старый — нет, поэтому дофильтровываем на клиенте
+  // Сервер этапа 1 фильтрует «Непрочитанные» сам; старый — нет, поэтому дофильтровываем на клиенте
   const items = useMemo(() => {
     const seen = new Set<string>();
     return (feed.data?.pages ?? []).flatMap((p) => p.items).filter((n) => {
       if (seen.has(n.id)) return false;
       seen.add(n.id);
-      if (category && categoryOf(n) !== category) return false;
       if (status === "unread" && n.read_at) return false;
-      if (status === "read" && !n.read_at) return false;
       return true;
     });
-  }, [feed.data, category, status]);
+  }, [feed.data, status]);
 
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -86,7 +75,6 @@ function Feed() {
   const picked = items.filter((n) => selected.has(n.id));
 
   // Смена фильтра сбрасывает выбор и подтверждение удаления
-  const setCategory = (v: NotificationCategory | "") => { setCategoryRaw(v); setSelected(new Set()); setConfirmDelete(false); setWant(1); };
   const setStatus = (v: Status) => { setStatusRaw(v); setSelected(new Set()); setConfirmDelete(false); setWant(1); };
 
   const toggle = (id: string) => setSelected((s) => {
@@ -115,19 +103,14 @@ function Feed() {
   const readAll = async () => {
     setError(null);
     try {
-      if (localRead) {
-        await Promise.all(items.filter((n) => !n.read_at).map((n) => markRead(n.id).unwrap()));
-      } else {
-        await markAll(scoped ? category : undefined).unwrap();
-      }
+      await markAll().unwrap();
       broadcastNotificationsChanged("read-all");
     } catch {
       setError(t("Не удалось отметить уведомления прочитанными. Попробуйте ещё раз."));
     }
   };
 
-  // Подгрузка: want — сколько «экранов» по 20 строк нужно показать. Старый сервер не фильтрует категорию
-  // и «прочитанные», поэтому страницы догружаются, пока отфильтрованных строк меньше want × 20.
+  // Подгрузка: want — сколько «экранов» по 20 строк нужно показать. Старый сервер не фильтрует «непрочитанные», поэтому страницы догружаются, пока отфильтрованных строк меньше want × 20.
   const { hasNextPage, isFetching, isFetchingNextPage, fetchNextPage } = feed;
   const short = items.length < want * FEED_PAGE;
   useEffect(() => {
@@ -155,26 +138,14 @@ function Feed() {
   );
 
   return (
-    <div className="mt-5 space-y-4">
+    <div className="mt-2 space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2 text-sm text-ink-2">
-          <span>{t("Категория")}</span>
-          <select data-testid="notif-category" value={category} onChange={(e) => setCategory(e.target.value as NotificationCategory | "")}
-            className="rounded-lg bg-card px-2.5 py-1.5 text-sm text-ink ring-1 ring-line focus:outline-none focus:ring-2 focus:ring-accent">
-            <option value="">{t("Все категории")}</option>
-            {CATEGORIES.map((c) => {
-              const n = c.id === "other" ? 0 : counts?.by_category?.[c.id] ?? 0;
-              return <option key={c.id} value={c.id}>{n > 0 ? `${t(c.label)} · ${n}` : t(c.label)}</option>;
-            })}
-          </select>
-        </label>
         <div role="group" aria-label={t("Статус")} className="flex gap-1">
           {statusBtn("all", t("Все"))}
           {statusBtn("unread", t("Непрочитанные"))}
-          {statusBtn("read", t("Прочитанные"))}
         </div>
-        <button type="button" data-testid="notif-page-read-all" onClick={readAll} disabled={markingAll || (localRead ? !items.some((n) => !n.read_at) : unreadHere === 0)} className={`${ghostBase} ml-auto text-accent-text disabled:text-subtle`}>
-          <CheckCheck className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />{localRead ? t("Прочитать показанные") : t("Прочитать все")}
+        <button type="button" data-testid="notif-page-read-all" onClick={readAll} disabled={markingAll || unread === 0} className={`${ghostBase} ml-auto text-accent-text disabled:text-subtle`}>
+          <CheckCheck className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />{t("Прочитать все")}
         </button>
       </div>
 
@@ -218,7 +189,7 @@ function Feed() {
         ) : items.length === 0 ? (
           <div data-testid="notif-page-empty" className="flex flex-col items-center gap-2 px-4 py-12 text-center text-sm text-muted">
             <Bell className="h-8 w-8 text-subtle" strokeWidth={1.4} aria-hidden="true" />
-            {category || status !== "all" ? t("По этим условиям уведомлений нет") : t("Новых уведомлений нет")}
+            {status !== "all" ? t("По этим условиям уведомлений нет") : t("Новых уведомлений нет")}
           </div>
         ) : (
           <ul data-testid="notif-page-list" className="divide-y divide-line/70">
