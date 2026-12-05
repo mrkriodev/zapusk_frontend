@@ -732,7 +732,7 @@ export default function Creating() {
               showFem={fem.visible}
               femDisabledReason={fem.reason}
               isStartingFem={fem.starting}
-              onStartFem={fem.start}
+              onStartFem={() => void fem.start()}
               onOpenModelParams={handleOpenModelParams}
             />
           </div>

@@ -1,6 +1,7 @@
 # Мок-e2e, которые CI запускает на каждом PR (e2e/ci_mock_e2e.sh)
 site_confirm_card.py
 site_confirm_card_dedup.py
+site_fem_profile.py
 site_pair_check.py
 site_lab_clarify_options.py
 site_activity_screens.py
