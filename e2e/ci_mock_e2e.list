@@ -46,3 +46,4 @@ site_bureau_team.py
 site_lab_mobile_header.py
 site_notifications_read_all_disabled.py
 site_notifications_page_filters.py
+site_spec_close.py
