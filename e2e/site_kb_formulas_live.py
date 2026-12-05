@@ -205,8 +205,8 @@ def run(p, theme, width, tag_note=""):
     page.wait_for_timeout(300)
     page.screenshot(path=str(OUT / f"knowledge_{tag}_bartz.png"))
 
-    # Граф понятий: карточка узла
-    graph = page.locator("svg[aria-label='Граф понятий ядра знаний'] g:has(> circle)")
+    # Граф кластеров: карточка узла
+    graph = page.locator("svg[aria-label='Граф кластеров ядра знаний'] g:has(> circle)")
     try:
         graph.first.wait_for(timeout=30_000)
         node = graph.nth(min(3, graph.count() - 1))
