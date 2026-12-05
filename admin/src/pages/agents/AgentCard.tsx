@@ -160,7 +160,7 @@ export default function AgentCard() {
       <PageHeader
         back={back}
         title={a.name}
-        subtitle={`${a.role} · риск ${a.risk} · ${a.decides}`}
+        subtitle={`Риск ${a.risk} · ${a.decides}`}
         actions={control ? <ControlButtons agent={a} size="md" onOp={setOp} /> : undefined}
       />
       {notice && <div role="status" className="mb-4 rounded-xl bg-success-soft px-4 py-2.5 text-sm text-success">{notice}</div>}
