@@ -62,27 +62,4 @@ export type ListingFields = {
 export type CreateListingArgs = ListingFields & { conversation_id: string; version: number };
 export type UpdateListingArgs = ListingFields & { id: string; version?: number };
 
-export type NotificationKind = "listing.published" | "listing.changes" | "listing.rejected" | "listing.unpublished" | "purchase_request";
-
-export type AppNotification = {
-  id: string;
-  kind: NotificationKind | string;
-  title: string;
-  body: string;
-  link: string | null;
-  payload: {
-    listing_id?: string;
-    decision?: string;
-    revision_n?: number;
-    reason_codes?: string[];
-    /* kind = idea_status | idea_reply */
-    idea_id?: string;
-    number?: number;
-    status?: string;
-    reply_present?: boolean;
-  } | null;
-  created_at: string;
-  read_at: string | null;
-};
-
-export type NotificationsResponse = { items: AppNotification[]; unread: number };
+// Уведомления — types/apiTypes/NotificationTypes.ts

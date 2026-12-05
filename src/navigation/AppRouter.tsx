@@ -10,6 +10,7 @@ import RouteFallback from './RouteFallback';
 const Profile = lazy(() => import("../pages/Profile/Profile"));
 const Activity = lazy(() => import("../pages/Activity/Activity"));
 const MyIdeas = lazy(() => import("../pages/Ideas/MyIdeas"));
+const NotificationsPage = lazy(() => import("../pages/Notifications/NotificationsPage"));
 const sections = () => import("../pages/ComingSoon/sections");
 const FactoryPage = lazy(() => sections().then((m) => ({ default: m.FactoryPage })));
 const PersonalCorePage = lazy(() => sections().then((m) => ({ default: m.PersonalCorePage })));
@@ -70,6 +71,7 @@ export default function AppRouter(){
                     {BILLING && <Route path="/account/team" element={<TeamPage />} />}
                     <Route path="/account/settings" element={<Settings />} />
                     <Route path="/account/ideas" element={<MyIdeas />} />
+                    <Route path="/account/notifications" element={<NotificationsPage />} />
                     <Route path="/legal" element={<LegalIndex />} />
                     <Route path="/legal/:doc" element={<LegalDoc />} />
                     <Route path="*" element={<NotFound />} />

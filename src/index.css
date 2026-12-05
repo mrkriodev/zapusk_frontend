@@ -156,6 +156,27 @@ summary { list-style-position: outside; }
   .lamp-ignite .lamp-bulb, .lamp-ignite .lamp-glow, .lamp-ignite .lamp-rays { animation: none; }
 }
 
+/* «Колокольчик» (ТЗ 12.12): одно покачивание ~0,6 с на новое уведомление; панель на телефоне выезжает снизу */
+@keyframes bellSwing {
+  0% { transform: rotate(0); }
+  20% { transform: rotate(14deg); }
+  40% { transform: rotate(-11deg); }
+  60% { transform: rotate(7deg); }
+  80% { transform: rotate(-4deg); }
+  100% { transform: rotate(0); }
+}
+.bell-swing { transform-origin: 50% 8%; animation: bellSwing 0.6s ease-in-out 1; }
+@keyframes notifSheetUp {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@media (max-width: 639px) {
+  .notif-sheet { animation: notifSheetUp 0.22s ease-out both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bell-swing, .notif-sheet { animation: none; }
+}
+
 /* Юридические документы (/legal/:doc): HTML из DOCX через pandoc */
 .legal-doc {
   color: var(--color-ink);

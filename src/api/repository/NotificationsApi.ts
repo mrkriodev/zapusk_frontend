@@ -1,0 +1,105 @@
+import { baseApi } from "../baseApi";
+import { getLang, type Lang } from "../../i18n/i18n";
+import type { NotificationsArgs, NotificationsResponse } from "../../types/apiTypes/NotificationTypes";
+
+// Уведомления «Колокольчик» (ТЗ 12.12). Только для вошедших.
+// GET /notifications/unread-count — лёгкая ручка для значка; пока её нет на сервере (404/405),
+// счётчик берётся из GET /notifications?unread=1&limit=1 (поле unread).
+// GET /notifications — фильтры unread, category, cursor (или limit/offset); POST …/{id}/read, POST /read-all, DELETE /{id}.
+
+// Сервер без unread-count: после первого 404/405 больше не спрашиваем до перезагрузки страницы
+let lightMissing = false;
+
+export const FEED_PAGE = 20;
+type FeedArgs = { lang: string; unread?: boolean; category?: string | null };
+type FeedPage = { cursor: string | null; offset: number };
+
+export const notificationsApi = baseApi.injectEndpoints({
+  endpoints: (builder) => ({
+    getUnreadCount: builder.query<number, void>({
+      async queryFn(_arg, _api, _extra, baseQuery) {
+        if (!lightMissing) {
+          const light = await baseQuery("/notifications/unread-count");
+          if (!light.error) {
+            const d = light.data as { unread?: number; count?: number } | number | null;
+            const n = typeof d === "number" ? d : d?.unread ?? d?.count;
+            if (typeof n === "number") return { data: n };
+          } else if (light.error.status === 404 || light.error.status === 405) {
+            lightMissing = true;
+          } else {
+            return { error: light.error };
+          }
+        }
+        const full = await baseQuery({ url: "/notifications", params: { lang: getLang(), unread: 1, limit: 1, offset: 0 } });
+        if (full.error) return { error: full.error };
+        const res = full.data as NotificationsResponse | null;
+        return { data: res?.unread ?? (res?.items ?? []).filter((n) => !n.read_at).length };
+      },
+      providesTags: ["Notifications"],
+    }),
+
+    getNotifications: builder.query<NotificationsResponse, NotificationsArgs>({
+      query: ({ lang, limit, unread, category, cursor, offset }) => ({
+        url: "/notifications",
+        params: {
+          lang,
+          limit,
+          ...(unread ? { unread: 1 } : {}),
+          ...(category ? { category } : {}),
+          ...(cursor ? { cursor } : { offset: offset ?? 0 }),
+        },
+      }),
+      providesTags: ["Notifications"],
+    }),
+
+    /** Лента страницы «Уведомления»: страницы по 20, курсор сервера или offset; при сбросе тега перечитываются все страницы */
+    getNotificationsFeed: builder.infiniteQuery<NotificationsResponse, FeedArgs, FeedPage>({
+      infiniteQueryOptions: {
+        initialPageParam: { cursor: null, offset: 0 },
+        getNextPageParam: (last, _all, param) => {
+          if (last.next_cursor) return { cursor: last.next_cursor, offset: 0 };
+          if (last.next_cursor === null || last.items.length < FEED_PAGE) return undefined;
+          return { cursor: null, offset: param.offset + last.items.length };
+        },
+      },
+      query: ({ queryArg, pageParam }) => ({
+        url: "/notifications",
+        params: {
+          lang: queryArg.lang,
+          limit: FEED_PAGE,
+          ...(queryArg.unread ? { unread: 1 } : {}),
+          ...(queryArg.category ? { category: queryArg.category } : {}),
+          ...(pageParam.cursor ? { cursor: pageParam.cursor } : { offset: pageParam.offset }),
+        },
+      }),
+      providesTags: ["Notifications"],
+    }),
+
+    markNotificationRead: builder.mutation<void, string>({
+      query: (id) => ({ url: `/notifications/${encodeURIComponent(id)}/read`, method: "POST" }),
+      invalidatesTags: ["Notifications"],
+    }),
+
+    markAllNotificationsRead: builder.mutation<void, void>({
+      query: () => ({ url: "/notifications/read-all", method: "POST" }),
+      invalidatesTags: ["Notifications"],
+    }),
+
+    deleteNotification: builder.mutation<void, string>({
+      query: (id) => ({ url: `/notifications/${encodeURIComponent(id)}`, method: "DELETE" }),
+      invalidatesTags: ["Notifications"],
+    }),
+  }),
+});
+
+export const {
+  useGetUnreadCountQuery,
+  useGetNotificationsQuery,
+  useLazyGetNotificationsQuery,
+  useGetNotificationsFeedInfiniteQuery,
+  useMarkNotificationReadMutation,
+  useMarkAllNotificationsReadMutation,
+  useDeleteNotificationMutation,
+} = notificationsApi;
+
+export type { Lang };

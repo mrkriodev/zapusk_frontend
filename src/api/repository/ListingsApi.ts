@@ -1,8 +1,8 @@
 import { baseApi } from "../baseApi";
 import type { Lang } from "../../i18n/i18n";
-import type { CreateListingArgs, Listing, NotificationsResponse, UpdateListingArgs } from "../../types/apiTypes/ListingTypes";
+import type { CreateListingArgs, Listing, UpdateListingArgs } from "../../types/apiTypes/ListingTypes";
 
-// Моделплейс: заявки автора (POST/GET/PUT /listings, withdraw) и уведомления (ТЗ 12.10.1).
+// Моделплейс: заявки автора (POST/GET/PUT /listings, withdraw) (ТЗ 12.10.1). Уведомления — NotificationsApi.
 // Все ручки — только для вошедшего пользователя (иначе 401 auth_required).
 // GET-ручки принимают язык интерфейса (?lang=): на нём сервер отдаёт тексты причин и уведомлений.
 // Язык входит в ключ кэша, поэтому при смене языка данные запрашиваются заново.
@@ -28,21 +28,6 @@ export const listingsApi = baseApi.injectEndpoints({
       query: (id) => ({ url: `/listings/${encodeURIComponent(id)}/withdraw`, method: "POST" }),
       invalidatesTags: ["Listings"],
     }),
-
-    getNotifications: builder.query<NotificationsResponse, Lang>({
-      query: (lang) => ({ url: "/notifications", params: { lang, limit: 50, offset: 0 } }),
-      providesTags: ["Notifications"],
-    }),
-
-    markNotificationRead: builder.mutation<void, string>({
-      query: (id) => ({ url: `/notifications/${encodeURIComponent(id)}/read`, method: "POST" }),
-      invalidatesTags: ["Notifications"],
-    }),
-
-    markAllNotificationsRead: builder.mutation<void, void>({
-      query: () => ({ url: "/notifications/read-all", method: "POST" }),
-      invalidatesTags: ["Notifications"],
-    }),
   }),
 });
 
@@ -51,9 +36,6 @@ export const {
   useCreateListingMutation,
   useUpdateListingMutation,
   useWithdrawListingMutation,
-  useGetNotificationsQuery,
-  useMarkNotificationReadMutation,
-  useMarkAllNotificationsReadMutation,
 } = listingsApi;
 
 /** Код ошибки сервера из ответа {detail: {code}} */

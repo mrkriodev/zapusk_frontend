@@ -10,6 +10,7 @@ site_activity_screens.py
 site_ideas_screens.py
 site_glossary_screens.py
 site_lang_screens.py
+site_notifications_bell.py
 # site_moderation_screens.py — устарел: get_by_label("Описание") находит два поля (summary и desc), нужна правка сценария
 site_studio.py
 site_studio_3mf.py
