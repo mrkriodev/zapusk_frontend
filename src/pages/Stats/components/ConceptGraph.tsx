@@ -7,7 +7,7 @@ import KnowledgeGraph from './KnowledgeGraph';
 import { TYPE_COLOR, TYPE_LABEL, nodeAltName, nodeName, shortName, type ConceptType, type GraphData } from './graphModel';
 import MathText from '../../../math/MathText';
 
-/* Граф понятий ядра: GET /knowledge/graph — ночной срез, только агрегаты (без текстов и файлов). */
+/* Граф кластеров ядра: GET /knowledge/graph — ночной срез, только агрегаты (без текстов и файлов). */
 
 const COLLECTION_LABEL: Record<string, string> = {
   general: 'Общая инженерия',
@@ -35,7 +35,7 @@ const fmt = (v: number) => v.toLocaleString(getLocale());
 /* Заглушка поля графа: загрузка, пустой срез, ошибка */
 function GraphState({ kind, onRetry }: { kind: 'loading' | 'empty' | 'error'; onRetry?: () => void }) {
   const text = {
-    loading: t('Загружаем граф понятий…'),
+    loading: t('Загружаем граф кластеров…'),
     empty: t('Граф ещё не построен: первый срез появится после ночного пересчёта ядра знаний.'),
     error: t('Сервер графа сейчас недоступен. Граф появится, когда он ответит.'),
   }[kind];
@@ -81,7 +81,7 @@ export default function ConceptGraph() {
   return (
     <section className="mt-12" aria-labelledby="concept-graph">
       <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1">
-        <h2 id="concept-graph" className="text-lg font-medium tracking-tight text-ink sm:text-xl">{t('Выберите концепт, чтобы изучить его роль')}</h2>
+        <h2 id="concept-graph" className="text-lg font-medium tracking-tight text-ink sm:text-xl">{t('Выберите кластер, чтобы изучить его роль')}</h2>
         {snapshot && (
           <span className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent-text">
             {t('Срез ядра {date}', { date: snapshot })}
@@ -118,7 +118,7 @@ export default function ConceptGraph() {
                 <MathText text={nodeName(node, lang)} className="mt-1 text-2xl font-semibold leading-tight tracking-tight text-ink" />
                 <MathText text={nodeAltName(node, lang)} className="mt-0.5 text-sm text-muted" />
                 {node.rare && (
-                  <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent-text" title={t('Понятие ядра ZAPUSK: показано от {n} фрагментов, ниже общего порога графа.', { n: meta.rare_min_fragments ?? 3 })}>
+                  <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent-text" title={t('Кластер ядра ZAPUSK: показан от {n} фрагментов, ниже общего порога графа.', { n: meta.rare_min_fragments ?? 3 })}>
                     {t('редкое')}
                     <span className="font-normal">· {t('ядро ZAPUSK, от {n} фрагментов', { n: meta.rare_min_fragments ?? 3 })}</span>
                   </p>
@@ -141,7 +141,7 @@ export default function ConceptGraph() {
                   </div>
                 </div>
                 <div className="mt-4 border-t border-line pt-3">
-                  <p className="text-sm text-muted">{t('Связанные концепты')} <span className="text-subtle">· {t('общих фрагментов')}</span></p>
+                  <p className="text-sm text-muted">{t('Связанные кластеры')} <span className="text-subtle">· {t('общих фрагментов')}</span></p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {related.slice(0, 8).map((r) => (
                       <button
@@ -160,15 +160,15 @@ export default function ConceptGraph() {
               </>
             ) : (
               <>
-                <p className="text-2xl font-semibold tracking-tight text-subtle">{t('Концепт')}</p>
-                <p className="mt-1 text-sm text-muted">{t('Нажмите на узел графа: покажем, где понятие встречается в ядре и с чем связано.')}</p>
+                <p className="text-2xl font-semibold tracking-tight text-subtle">{t('Кластер')}</p>
+                <p className="mt-1 text-sm text-muted">{t('Нажмите на узел графа: покажем, где кластер встречается в ядре и с чем связан.')}</p>
                 <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-3 text-xs">
-                  <div><dt className="text-muted">{t('Понятий')}</dt><dd className="text-base font-medium tabular-nums text-ink">{state === 'ok' ? DATA.nodes.length : '—'}</dd></div>
+                  <div><dt className="text-muted">{t('Кластеров')}</dt><dd className="text-base font-medium tabular-nums text-ink">{state === 'ok' ? DATA.nodes.length : '—'}</dd></div>
                   <div><dt className="text-muted">{t('Связей')}</dt><dd className="text-base font-medium tabular-nums text-ink">{state === 'ok' ? DATA.edges.length : '—'}</dd></div>
                   <div><dt className="text-muted">{t('Покрытие')}</dt><dd className="text-base font-medium tabular-nums text-ink">{meta.coverage != null ? `${Math.round(meta.coverage * 100)}%` : '—'}</dd></div>
                 </dl>
                 <p className="mt-3 text-xs text-muted">
-                  {t('Связь — понятия упоминаются в одних и тех же фрагментах ядра чаще, чем случайно. Покрытие — доля фрагментов хотя бы с одним понятием из словаря.')}
+                  {t('Связь — кластеры упоминаются в одних и тех же фрагментах ядра чаще, чем случайно. Покрытие — доля фрагментов хотя бы с одним кластером из словаря.')}
                 </p>
               </>
             )}
