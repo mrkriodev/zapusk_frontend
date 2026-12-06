@@ -1,12 +1,15 @@
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Building2, CreditCard, Factory, Info, Mail, UserPlus, type LucideIcon } from "lucide-react";
 import Layout from "../../components/Layout";
+import { PAGE_HERO_TOP } from "../../components/pageLayout";
 import { authStore, useAuth } from "../../auth/authStore";
 import { t } from "../../i18n/i18n";
-import { mergePricing, vatPct, type PricingPlan } from "../../pricing/catalog";
+import { mergePricing, resolveCurrentPlanId, vatPct, type PricingPlan } from "../../pricing/catalog";
+import { useGetAccountPlansQuery } from "../../api/repository/BillingApi";
+import PayButton from "../../billing/PayButton";
 import { pricingFaq } from "../../pricing/faq";
-import PricingSection from "../Plan/PricingSection";
+import PricingSection, { PaySoon } from "../Plan/PricingSection";
 import JsonLd from "../../seo/JsonLd";
 import seo from "../../seo/pages.json";
 import { COMPANY } from "../../company/company";
@@ -15,6 +18,9 @@ import { seatLdText } from "../../pricing/bureau";
 // /pricing — публичная страница тарифов. Цены и лимиты — только из каталога (src/pricing/catalog.ts),
 // как на /account/plan; здесь их не повторяем. Ставку вознаграждения Фабрики не называем.
 
+// T179: оплата на /pricing — только при VITE_BILLING_ENABLED=1, вошедшему пользователю и billing_enabled от сервера.
+// Иначе (и при пререндере) страница как раньше: каталог без сервера и кнопка «Начать бесплатно» / «Мой тариф».
+const BILLING_FLAG = import.meta.env.VITE_BILLING_ENABLED === "1";
 const PAGE_URL = `${seo.origin}/pricing`;
 const primary = "inline-flex items-center justify-center gap-1.5 rounded-full bg-accent-strong px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-accent-strong-hover active:bg-accent-strong-active";
 const secondary = "inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-sm font-medium text-ink ring-1 ring-line-strong transition-colors hover:bg-panel-3";
@@ -102,7 +108,10 @@ function InfoCard({ icon: Icon, title, text, children, testId }: {
 export default function PricingPage() {
   const { token } = useAuth();
   const signedIn = Boolean(token);
-  const plans = mergePricing(undefined);
+  const server = useGetAccountPlansQuery(undefined, { skip: !BILLING_FLAG || !signedIn }).data;
+  const live = BILLING_FLAG && signedIn && server?.billing_enabled ? server : undefined;
+  const plans = useMemo(() => mergePricing(live), [live]);
+  const currentId = live ? resolveCurrentPlanId(live.current, live.plans.find((x) => x.id === live.current)?.paid, live) : undefined;
   const faq = pricingFaq(plans);
 
   return (
@@ -110,11 +119,8 @@ export default function PricingPage() {
       <JsonLd id="pricing-product" data={productLd(plans)} />
       <JsonLd id="pricing-faq" data={faqLd(faq)} />
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-6">
-        <div data-testid="pricing-page" className="mx-auto max-w-6xl pt-6 sm:pt-10">
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-accent-soft text-accent-text">
-            <CreditCard className="h-[22px] w-[22px]" strokeWidth={1.7} />
-          </span>
-          <h1 className="mt-4 max-w-4xl text-balance text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[36px]">
+        <div data-testid="pricing-page" className={`mx-auto max-w-6xl ${PAGE_HERO_TOP}`}>
+          <h1 className="max-w-4xl text-balance text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[36px]">
             {t("Тарифы ИИ-инженера для чертежей и CAD-моделей")}
           </h1>
           <p className="mt-2 max-w-2xl text-[15px] text-muted sm:text-base">
@@ -130,7 +136,12 @@ export default function PricingPage() {
             <span>{t("Оплата подключается. До её запуска ограничения тарифов не действуют.")}</span>
           </p>
 
-          <PricingSection plans={plans} vat={vatPct(undefined)} title="Тарифы и цены" cta={() => <StartButton signedIn={signedIn} wide />} />
+          {live ? (
+            <PricingSection plans={plans} currentId={currentId} vat={vatPct(live)} title="Тарифы и цены"
+              action={(plan) => plan.api ? <PayButton key={plan.id} plan={plan.id} /> : <PaySoon />} />
+          ) : (
+            <PricingSection plans={plans} vat={vatPct(undefined)} title="Тарифы и цены" cta={() => <StartButton signedIn={signedIn} wide />} />
+          )}
 
           <div className="mt-10 grid gap-3 md:grid-cols-2">
             <InfoCard icon={Building2} testId="pricing-enterprise" title={t("Для предприятий")}

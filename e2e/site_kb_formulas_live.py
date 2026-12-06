@@ -147,7 +147,7 @@ CHECK_JS = r"""
 
 
 def ask_knowledge(page, question):
-    box = page.get_by_label("Вопрос ИИ-инженеру")
+    box = page.get_by_label("Поиск по ядру знаний")
     box.fill(question)
     with page.expect_response(lambda r: "/rag/ask" in r.url, timeout=320_000) as info:
         box.press("Enter")
@@ -178,7 +178,7 @@ def run(p, theme, width, tag_note=""):
     run_report = {"tag": tag, "asks": []}
 
     page.goto(BASE + "/knowledge")
-    page.get_by_label("Вопрос ИИ-инженеру").wait_for(timeout=30_000)
+    page.get_by_label("Поиск по ядру знаний").wait_for(timeout=30_000)
     for question in QUESTIONS:
         started = time.time()
         status = ask_knowledge(page, question)

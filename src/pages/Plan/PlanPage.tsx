@@ -1,20 +1,20 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { LucideIcon } from "lucide-react";
-import { AlertTriangle, Ban, Box, Clock, CreditCard, Cpu, Info, LogIn, Sparkles } from "lucide-react";
+import { AlertTriangle, Ban, Box, Cpu, Info, Sparkles } from "lucide-react";
 import Layout from "../../components/Layout";
-import { authStore, useAuth } from "../../auth/authStore";
+import { useAuth } from "../../auth/authStore";
 import { getLocale, t } from "../../i18n/i18n";
-import {
-  useCompleteMockPaymentMutation, useCreatePaymentMutation, useGetAccountPlansQuery, useGetAccountUsageQuery,
-} from "../../api/repository/BillingApi";
-import type { AccountUsage, LimitState, Payment, PlanInfo, UsageDay } from "../../types/apiTypes/BillingTypes";
+import { useGetAccountPlansQuery, useGetAccountUsageQuery } from "../../api/repository/BillingApi";
+import type { AccountUsage, LimitState, UsageDay } from "../../types/apiTypes/BillingTypes";
 import { mergePricing, resolveCurrentPlanId, vatPct } from "../../pricing/catalog";
 import PricingSection, { PaySoon } from "./PricingSection";
-import { compact, fmt, rub } from "../../pricing/format";
+import PayButton from "../../billing/PayButton";
+import SubscriptionPanel from "./SubscriptionPanel";
+import { compact, fmt } from "../../pricing/format";
 
 // T133: тариф, лимиты и использование; сравнение FREE и платного.
 // Оплата — только при VITE_BILLING_ENABLED=1 и включённом BILLING_ENABLED на сервере, иначе «Оплата скоро».
-// Реального эквайринга нет: на сервере только мок-провайдер.
+// T179: оплата через СБП Газпромбанка — PayButton (окно оформления → /billing/pay/:id), блок «Подписка и оплата».
 const BILLING_FLAG = import.meta.env.VITE_BILLING_ENABLED === "1";
 const CHART_DAYS = 14;
 
@@ -43,9 +43,13 @@ function limitState(u: AccountUsage, key: "generations" | "llm_tokens"): LimitSt
   return th.warn_pct != null && p >= th.warn_pct ? "warn" : "ok";
 }
 
-function Meter({ icon: Icon, label, used, limit, percent, testId, state = "ok", format = fmt }: {
+function Meter({ icon: Icon, label, used, limit, percent, testId, state = "ok", format = fmt, left, note }: {
   icon: LucideIcon; label: string; used: number; limit?: number | null; percent?: number | null; testId: string;
   state?: LimitState; format?: (n: number) => string;
+  /** Остаток от сервера (remaining, п. 7.5 оферты); нет — считаем limit − used */
+  left?: number | null;
+  /** Подпись под шкалой, например «общие для команды» */
+  note?: string;
 }) {
   const pct = Math.min(100, Math.max(0, percent ?? 0));
   // Цвет — только при действующих ограничениях (enforce); иначе расход информативный
@@ -66,7 +70,14 @@ function Meter({ icon: Icon, label, used, limit, percent, testId, state = "ok", 
           <div className={`h-full rounded-full ${tone}`} style={{ width: `${pct}%` }} />
         </div>
       ) : null}
-      {limit ? <p className="mt-1.5 text-xs text-muted">{t("использовано {p}%", { p: (percent ?? 0).toLocaleString(getLocale(), { maximumFractionDigits: 1 }) })}</p> : null}
+      {limit ? (
+        <p className="mt-1.5 flex flex-wrap justify-between gap-x-3 text-xs text-muted">
+          <span>{t("использовано {p}%", { p: (percent ?? 0).toLocaleString(getLocale(), { maximumFractionDigits: 1 }) })}</span>
+          {/* T179: остаток квоты (п. 7.5 оферты) */}
+          <span data-testid={`${testId}-left`}>{t("осталось {n}", { n: format(left ?? Math.max(0, limit - used)) })}</span>
+        </p>
+      ) : null}
+      {note && <p data-testid={`${testId}-note`} className="mt-1 text-xs text-muted">{note}</p>}
     </div>
   );
 }
@@ -96,69 +107,6 @@ function DailyTokens({ days }: { days: UsageDay[] }) {
         <span>{shortDate(filled[filled.length - 1].day)}</span>
       </div>
     </section>
-  );
-}
-
-const btn = "inline-flex w-full items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-sm font-medium transition-colors";
-
-function PayAction({ plan, serverEnabled, provider, onPaid, v2 }: { plan: PlanInfo; serverEnabled: boolean; provider: string | null; onPaid: () => void; v2?: boolean }) {
-  const { token } = useAuth();
-  const [create, created] = useCreatePaymentMutation();
-  const [complete, completed] = useCompleteMockPaymentMutation();
-  const [payment, setPayment] = useState<Payment | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  if (!BILLING_FLAG || !serverEnabled) {
-    return (
-      <div data-testid="plan-pay-soon">
-        <button type="button" disabled className={`${btn} cursor-not-allowed bg-panel-3 text-muted`}>
-          <Clock className="h-4 w-4" strokeWidth={1.8} />{t("Оплата скоро")}
-        </button>
-        <p className="mt-2 text-center text-xs text-muted">{t("Приём оплаты подключим позже.")}</p>
-      </div>
-    );
-  }
-  if (!token) {
-    return (
-      <button type="button" data-testid="plan-pay-login" onClick={() => authStore.openDialog("login")} className={`${btn} bg-accent-strong text-white hover:bg-accent-strong-hover`}>
-        <LogIn className="h-4 w-4" strokeWidth={1.8} />{t("Войдите, чтобы оплатить")}
-      </button>
-    );
-  }
-  if (payment?.status === "succeeded") {
-    return <p data-testid="plan-pay-done" className="rounded-xl bg-success-soft p-3 text-center text-sm text-ink">{t("Оплата прошла. Спасибо!")}</p>;
-  }
-  const pay = async () => {
-    setFailed(false);
-    try { setPayment(await create(v2 ? { product: "plan", plan: plan.id } : { plan: plan.id }).unwrap()); } catch { setFailed(true); }
-  };
-  const finish = async () => {
-    if (!payment) return;
-    setFailed(false);
-    try {
-      const r = await complete({ id: payment.id, status: "succeeded" }).unwrap();
-      setPayment({ ...payment, status: r.status });
-      onPaid();
-    } catch { setFailed(true); }
-  };
-  return (
-    <div data-testid="plan-pay">
-      {!payment ? (
-        <button type="button" onClick={pay} disabled={created.isLoading} className={`${btn} bg-accent-strong text-white enabled:hover:bg-accent-strong-hover disabled:opacity-60`}>
-          <CreditCard className="h-4 w-4" strokeWidth={1.8} />{t("Оплатить {sum}", { sum: rub(plan.price_rub) })}
-        </button>
-      ) : provider === "mock" ? (
-        <>
-          <p className="mb-2 rounded-xl bg-warning-soft p-3 text-xs text-ink">{t("Тестовый режим: деньги не списываются.")}</p>
-          <button type="button" onClick={finish} disabled={completed.isLoading} className={`${btn} bg-accent-strong text-white enabled:hover:bg-accent-strong-hover disabled:opacity-60`}>
-            {t("Завершить тестовую оплату")}
-          </button>
-        </>
-      ) : (
-        <p className="text-center text-sm text-muted">{t("Платёж создан, ожидаем подтверждения.")}</p>
-      )}
-      {failed && <p role="alert" className="mt-2 text-center text-xs text-danger">{t("Не удалось провести оплату. Попробуйте позже.")}</p>}
-    </div>
   );
 }
 
@@ -211,6 +159,7 @@ function PeriodLine({ u }: { u: AccountUsage }) {
 }
 
 export default function PlanPage() {
+  const { token } = useAuth();
   const usage = useGetAccountUsageQuery(30);
   const plans = useGetAccountPlansQuery();
   const u = usage.data;
@@ -251,12 +200,23 @@ export default function PlanPage() {
               <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Meter testId="plan-meter-generations" icon={Box} label={t("Генерации моделей")}
                   state={u.enforce ? limitState(u, "generations") : "ok"}
-                  used={u.usage.generations} limit={u.limits.generations} percent={u.percent.generations} />
+                  used={u.team?.generations_used ?? u.usage.generations} limit={u.team ? u.team.generations_limit : u.limits.generations}
+                  percent={u.percent.generations} left={u.remaining?.generations}
+                  note={u.team ? t("Общие для команды «Бюро»") : undefined} />
+                {/* T179 (#160): у «Бюро» — общий расход токенов команды (team.*), остаток — remaining от сервера */}
                 <Meter testId="plan-meter-tokens" icon={Cpu} label={t("Токены ИИ-инженера")} format={compact}
                   state={u.enforce ? limitState(u, "llm_tokens") : "ok"}
-                  used={u.usage.llm_tokens} limit={u.limits.llm_tokens} percent={u.percent.llm_tokens} />
+                  used={u.team?.llm_tokens_used ?? u.usage.llm_tokens}
+                  limit={u.team && u.team.llm_tokens_limit !== undefined ? u.team.llm_tokens_limit : u.limits.llm_tokens}
+                  percent={u.percent.llm_tokens} left={u.remaining?.llm_tokens}
+                  note={u.team ? t("Общие для команды «Бюро»") : undefined} />
               </div>
               <LimitNotice u={u} />
+              {u.ai_engineer_available === false && (
+                <p role="status" data-testid="plan-ai-unavailable" className="mt-3 rounded-2xl bg-warning-soft p-3 text-sm text-ink ring-1 ring-warning/30">
+                  {t("Токены на этот период закончились: ИИ-инженер недоступен до начала следующего периода, остальные функции тарифа работают (п. 7.1 оферты).")}
+                </p>
+              )}
               {u.bonus && (u.bonus.welcome_generations > 0 || u.bonus.extra_generations > 0) && (
                 <p data-testid="plan-bonus" className="mt-2 text-xs text-muted">
                   {t("Сверх лимита тарифа: приветственных генераций {w}, из пакетов {e}", { w: fmt(u.bonus.welcome_generations), e: fmt(u.bonus.extra_generations) })}
@@ -269,12 +229,11 @@ export default function PlanPage() {
             </section>
           )}
 
+          {p && BILLING_FLAG && p.billing_enabled && token && <SubscriptionPanel plans={p} usage={u} currentId={currentId} />}
+
           {p && (
             <PricingSection plans={pricing} currentId={currentId} vat={vatPct(p)}
-              action={(plan) => plan.api ? (
-                <PayAction key={plan.id} plan={plan.api} serverEnabled={p.billing_enabled} provider={p.provider} v2={p.addons !== undefined}
-                  onPaid={() => { usage.refetch(); plans.refetch(); }} />
-              ) : <PaySoon />} />
+              action={(plan) => plan.api ? <PayButton key={plan.id} plan={plan.id} /> : <PaySoon />} />
           )}
         </div>
       </main>

@@ -177,8 +177,8 @@ def go(page, path):
 def site_submit(page, title, desc):
     lamp(page).click()
     dlg = page.get_by_role("dialog")
-    dlg.locator("#idea-title").fill(title)
-    dlg.locator("#idea-description").fill(desc)
+    # Одно поле «Описание идеи»: первая строка — заголовок идеи
+    dlg.locator("#idea-description").fill(f"{title}\n{desc}")
     dlg.locator("button[type=submit]").click()
     return dlg
 

@@ -4,6 +4,16 @@ import type { IdeaCounters, IdeaTemplate, IdeaLang, IdeaPerson, IdeaSection, Ide
 
 type Tone = "neutral" | "success" | "danger" | "warning" | "accent";
 
+/* ---------- Заголовок из описания ---------- */
+
+/** С объединением полей в «Лампочке» сайт берёт заголовок из первой строки описания (до 120 символов, «…» при обрезке).
+ *  Такой заголовок — начало описания: в карточке его не повторяем. */
+export function titleRepeatsDescription(title: string, description: string): boolean {
+  const norm = (v: string) => v.replace(/\s+/g, " ").trim();
+  const head = norm(title).replace(/…$/, "").trim();
+  return head.length > 0 && norm(description).startsWith(head);
+}
+
 /* ---------- Подписи ---------- */
 
 export const IDEA_STATUS: Record<IdeaStatus, [string, Tone]> = {

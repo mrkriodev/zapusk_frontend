@@ -93,6 +93,22 @@
       "priority": "0.3"
     },
     {
+      "path": "/legal/offer",
+      "name": "Публичная оферта",
+      "title": "Публичная оферта | ZAPUSK",
+      "description": "Публичная оферта ZAPUSK: условия оплаты тарифов и пакетов, автопродление подписки.",
+      "changefreq": "monthly",
+      "priority": "0.3"
+    },
+    {
+      "path": "/legal/refund",
+      "name": "Правила возврата денежных средств",
+      "title": "Правила возврата денежных средств | ZAPUSK",
+      "description": "Правила возврата денежных средств за тарифы и пакеты ZAPUSK.",
+      "changefreq": "monthly",
+      "priority": "0.3"
+    },
+    {
       "path": "/open-source",
       "flag": "OPEN_SOURCE",
       "name": "Открытое ПО",

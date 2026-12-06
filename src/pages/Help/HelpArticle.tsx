@@ -8,18 +8,31 @@ import { findArticle, formatHelpDate, helpArticles, helpPath } from "../../help/
 import HelpIcon from "../../help/HelpIcon";
 import { helpArticleTitle } from "../../help/seo";
 import { useHashScroll } from "../../help/useHashScroll";
+import { useActiveHeading } from "../../help/useActiveHeading";
 import Markdown from "../../help/Markdown";
 import NotFound from "../NotFound/NotFound";
 
-/** Оглавление: заголовки второго уровня статьи */
-function Toc({ items }: { items: { id: string; text: string }[] }) {
+/**
+ * Оглавление: заголовки второго уровня статьи. Текущий раздел — полужирный, цветом акцента, aria-current="location".
+ * Ширину и перенос строки задаёт невидимая полужирная копия текста — при смене выделения строки не прыгают.
+ */
+function Toc({ items, active, onSelect }: { items: { id: string; text: string }[]; active: string | null; onSelect: (id: string) => void }) {
   return (
     <ul className="space-y-1 text-sm">
-      {items.map((item) => (
-        <li key={item.id}>
-          <a href={`#${item.id}`} className="block rounded-lg px-2.5 py-1.5 text-ink-2 transition-colors hover:bg-panel-2 hover:text-ink">{item.text}</a>
-        </li>
-      ))}
+      {items.map((item) => {
+        const current = item.id === active;
+        return (
+          <li key={item.id}>
+            <a href={`#${item.id}`} data-testid="help-toc-item" data-id={item.id} aria-current={current ? "location" : undefined} onClick={() => onSelect(item.id)}
+              className={`block rounded-lg px-2.5 py-1.5 transition-colors hover:bg-panel-2 ${current ? "text-accent-text" : "text-ink-2 hover:text-ink"}`}>
+              <span className="grid">
+                <span aria-hidden="true" className="invisible col-start-1 row-start-1 font-semibold">{item.text}</span>
+                <span className={`col-start-1 row-start-1 ${current ? "font-semibold" : ""}`}>{item.text}</span>
+              </span>
+            </a>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -29,9 +42,10 @@ export default function HelpArticle() {
   const article = findArticle(slug);
   const main = useRef<HTMLElement>(null);
   useHashScroll(main, slug ?? "");
+  const toc = article ? article.blocks.flatMap((b) => (b.type === "heading" && b.level === 2 ? [{ id: b.id, text: b.text }] : [])) : [];
+  const { active, select } = useActiveHeading(main, toc.map((x) => x.id), slug ?? "");
   if (!article) return <NotFound />;
 
-  const toc = article.blocks.flatMap((b) => (b.type === "heading" && b.level === 2 ? [{ id: b.id, text: b.text }] : []));
   const index = helpArticles.indexOf(article);
   const prev = helpArticles[index - 1];
   const next = helpArticles[index + 1];
@@ -73,12 +87,12 @@ export default function HelpArticle() {
             )}
 
             {toc.length > 1 && (
-              <details className="group mt-5 rounded-2xl bg-panel ring-1 ring-line/70 lg:hidden">
+              <details data-testid="help-toc-mobile" className="group mt-5 rounded-2xl bg-panel ring-1 ring-line/70 lg:hidden">
                 <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-medium text-ink [&::-webkit-details-marker]:hidden">
                   {t("Содержание")}
                   <ChevronDown className="h-4 w-4 text-muted transition-transform group-open:rotate-180" />
                 </summary>
-                <div className="px-2 pb-2"><Toc items={toc} /></div>
+                <div className="px-2 pb-2"><Toc items={toc} active={active} onSelect={select} /></div>
               </details>
             )}
 
@@ -110,9 +124,9 @@ export default function HelpArticle() {
 
           {toc.length > 1 && (
             <aside className="hidden lg:block">
-              <nav aria-labelledby="help-toc" className="sticky top-0 pt-12">
+              <nav aria-labelledby="help-toc" data-testid="help-toc" className="sticky top-0 pt-12">
                 <p id="help-toc" className="px-2.5 pb-2 text-[13px] text-muted">{t("На этой странице")}</p>
-                <Toc items={toc} />
+                <Toc items={toc} active={active} onSelect={select} />
               </nav>
             </aside>
           )}
