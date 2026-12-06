@@ -215,7 +215,7 @@ class AttachMock(CardMock):
             n = len(self.messages)
             user = {"id": f"m-{n + 1}", "conversation_id": cid, "role": "user", "content": f"Файл: {name}", "cad_state_id": None, "has_model_params": False,
                     "created_at": iso(now), "attachment": {"file_id": f["id"], "name": name, "size": f["size"], "ext": f["ext"]}}
-            answer = {"id": f"m-{n + 2}", "conversation_id": cid, "role": "assistant", "content": "Читаю файл…", "cad_state_id": None,
+            answer = {"id": f"m-{n + 2}", "conversation_id": cid, "role": "assistant", "content": f"Читаю файл «{name}», это займёт около минуты. Пишите дальше — диалог не ждёт; когда прочитаю, покажу, что понял.", "cad_state_id": None,
                       "has_model_params": False, "created_at": iso(now + timedelta(milliseconds=1))}
             self.messages += [user, answer]
             f["_conv"], f["_message"] = cid, user["id"]
@@ -358,7 +358,7 @@ def run_lab(p, theme, width):
     card = page.locator("[data-understood='f-d01']")
     expect(card).to_be_visible(timeout=10000)
     expect(card.locator("[data-source-origin=user_file]")).to_have_text("ваш файл")
-    expect(page.get_by_text("Читаю файл…", exact=True)).to_have_count(0)  # статус — в самом вложении, без дубля
+    expect(page.get_by_text(re.compile(r"^Читаю файл"))).to_have_count(0)  # ответ сервера (api/chat_files.py) скрыт: статус — в самом вложении
     for value in ("50", "7", "0,08", "2,6"):
         expect(card).to_contain_text(value)
     expect(card.locator("input[data-value='params/0']")).to_be_checked()
