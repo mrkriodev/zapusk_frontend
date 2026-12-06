@@ -12,6 +12,7 @@ import PricingSection, { PaySoon } from "../Plan/PricingSection";
 import JsonLd from "../../seo/JsonLd";
 import seo from "../../seo/pages.json";
 import { COMPANY } from "../../company/company";
+import { seatLdText } from "../../pricing/bureau";
 
 // /pricing — публичная страница тарифов. Цены и лимиты — только из каталога (src/pricing/catalog.ts),
 // как на /account/plan; здесь их не повторяем. Ставку вознаграждения Фабрики не называем.
@@ -54,10 +55,17 @@ function productLd(plans: PricingPlan[]) {
     offers: [
       ...plans.map((p) => offer(t(p.title), p.price_rub, p.business_only ? t("Только для организаций и ИП") : undefined)),
       // Пакет генераций и доп. место «Бюро» — отдельные позиции оферты (п. 7.2 и 9.4)
-      ...(pack ? [offer(t("Пакет {n} генераций", { n: String(pack.generations) }), pack.price_rub, pack.validity_months ? t("Действует {n} месяцев с даты оплаты", { n: String(pack.validity_months) }) : undefined)] : []),
-      ...(seat ? [offer(t("Доп. место «Бюро»"), seat.price_rub, t("+{n} генераций к общей квоте команды на {days} дней", { n: String(seat.generations), days: String(seat.period_days) }))] : []),
+      ...(pack ? [offer(t("Пакет {n} генераций", { n: String(pack.generations) }), pack.price_rub, packLdText(plans, pack.validity_months))] : []),
+      ...(seat ? [offer(t("Доп. место «Бюро»"), seat.price_rub, seatLdText(seat))] : []),
     ],
   };
+}
+
+/** Описание пакета в JSON-LD: срок и тарифы, к которым его можно докупить */
+function packLdText(plans: PricingPlan[], months: number | null) {
+  const owners = plans.filter((p) => p.pack && !p.variant_of).map((p) => t(p.title)).join(", ");
+  const forPlans = t("Для тарифов {plans}", { plans: owners });
+  return months ? `${t("Действует {n} месяцев с даты оплаты", { n: String(months) })}. ${forPlans}` : forPlans;
 }
 
 /** Позиция Offer: цена с НДС (valueAddedTaxIncluded). availability не ставим — оплата ещё не подключена */
@@ -122,6 +130,7 @@ export default function PricingPage() {
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
             <StartButton signedIn={signedIn} testId="pricing-start" />
+            <Link to="/help/plan#stranitsa-tarify" data-testid="pricing-help" className={secondary}>{t("Как работают тарифы")}</Link>
           </div>
 
           <p role="note" data-testid="pricing-notice" className="mt-6 flex items-start gap-2.5 rounded-2xl bg-accent-soft px-4 py-3 text-[15px] text-ink">

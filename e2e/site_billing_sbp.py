@@ -271,8 +271,8 @@ def check_pricing_page(browser):
     expect(card(page, "free").get_by_test_id("plan-pay")).to_have_count(0)
     # team_quota: 750 от сервера — общая квота «Бюро», а не limits.generations (150)
     expect(card(page, "bureau")).to_contain_text("750 генераций")
-    # Тексты карточки «Бюро» (общая квота токенов, токены доп. места) — в front #162; здесь только число с сервера
-    expect(card(page, "bureau")).to_contain_text("25 млн токенов ИИ-инженера за 30 дней")
+    expect(card(page, "bureau")).to_contain_text("25 млн токенов ИИ-инженера за 30 дней — общая квота команды")
+    expect(card(page, "bureau")).to_contain_text("+150 генераций и +5 млн токенов ИИ-инженера к квоте команды")
     ps.shot(page, "t179_pricing_pay_1440")
     dlg = open_checkout(page, "pro")
     expect(dlg.get_by_test_id("checkout-offer")).not_to_be_checked()

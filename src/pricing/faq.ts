@@ -2,6 +2,7 @@ import { t } from "../i18n/i18n";
 import { compact, fmt, plural, rub as rubText, type Forms } from "./format";
 
 import type { PricingPlan } from "./catalog";
+import { seatTokens } from "./bureau";
 
 /** Сумма с неразрывными пробелами: «19 900 ₽» не переносится по строкам */
 const rub = (n: number) => rubText(n).replace(/ /g, "\u00a0");
@@ -58,11 +59,13 @@ export function pricingFaq(plans: PricingPlan[]): FaqItem[] {
 
   const pack = plans.find((p) => p.pack)?.pack;
   if (pack) {
-    const owners = plans.filter((p) => p.pack && !p.variant_of).map((p) => t(p.title)).join(", ");
+    const ownerTitles = plans.filter((p) => p.pack && !p.variant_of).map((p) => t(p.title));
+    const ownerCount = ownerTitles.length;
+    const owners = ownerTitles.join(", ");
     out.push({
       id: "pack",
       q: t("Что такое пакет генераций?"),
-      a: `${t("Пакет — {gens} за {price} сверх лимита тарифа, доступен на тарифе {plans}.", { gens: plural(pack.generations, GEN), price: rub(pack.price_rub), plans: owners })}${pack.validity_months ? ` ${t("Пакет действует {months} с даты оплаты.", { months: plural(pack.validity_months, MONTHS_NOM) })}` : ""}`,
+      a: `${t(ownerCount > 1 ? "Пакет — {gens} за {price} сверх лимита тарифа, доступен на тарифах {plans}." : "Пакет — {gens} за {price} сверх лимита тарифа, доступен на тарифе {plans}.", { gens: plural(pack.generations, GEN), price: rub(pack.price_rub), plans: owners })}${pack.validity_months ? ` ${t("Пакет действует {months} с даты оплаты.", { months: plural(pack.validity_months, MONTHS_NOM) })}` : ""}`,
     });
   }
 
@@ -82,10 +85,18 @@ export function pricingFaq(plans: PricingPlan[]): FaqItem[] {
     if (bureau.priority_queue) extras.push(t("приоритетная очередь генерации"));
     // Общая квота команды (п. 9.4 оферты); без team_quota (старый ответ сервера) — лимиты на место
     const quota = !bureau.generations ? ""
-      : bureau.team_quota ? ` ${t("Генерации — общая квота команды: {gens} за 30 дней на все места.", { gens: plural(bureau.generations, GEN) })}`
+      : bureau.team_quota
+        ? ` ${bureau.llm_tokens
+          ? t("Генерации и токены ИИ-инженера — общая квота команды: {gens} и {tokens} токенов за 30 дней на все места, расход всех мест суммируется.", { gens: plural(bureau.generations, GEN), tokens: compact(bureau.llm_tokens) })
+          : t("Генерации — общая квота команды: {gens} за 30 дней на все места.", { gens: plural(bureau.generations, GEN) })}`
         : ` ${t("Лимиты считаются на место: {gens} за 30 дней.", { gens: plural(bureau.generations, GEN) })}`;
-    const seat = bureau.seat_addon
-      ? ` ${t("Дополнительное место — {price} за {days} дней, оно добавляет {gens} к квоте.", { price: rub(bureau.seat_addon.price_rub), days: String(bureau.seat_addon.period_days), gens: plural(bureau.seat_addon.generations, GEN) })}`
+    const sa = bureau.seat_addon;
+    const saVars = sa ? { price: rub(sa.price_rub), days: String(sa.period_days), gens: plural(sa.generations, GEN) } : undefined;
+    const saTokens = sa ? seatTokens(sa) : null;
+    const seat = sa && saVars
+      ? ` ${saTokens
+        ? t("Дополнительное место — {price} за {days} дней, оно добавляет {gens} и {tokens} токенов ИИ-инженера к квоте команды.", { ...saVars, tokens: compact(saTokens) })
+        : t("Дополнительное место — {price} за {days} дней, оно добавляет {gens} к квоте.", saVars)} ${t("Место, купленное в середине периода, оплачивается пропорционально оставшимся дням: {price} × дни / {days}, дальше продлевается по полной цене.", saVars)}`
       : "";
     const business = bureau.business_only ? ` ${t("Тариф доступен только организациям и ИП.")}` : "";
     out.push({
