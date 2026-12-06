@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { AccessSlot } from "../../../../../access/lazy";
 import type { DialogDraft } from "../../../../../types/apiTypes/DialogTypes";
 import { t } from "../../../../../i18n/i18n";
-import { formatNumber, optionLabel, unitLabel } from "../../../../../utils/units";
+import { formatNumber, optionLabel, serverLabel, unitLabel } from "../../../../../utils/units";
 
 type GenerateModalProps = {
   isSubmitting: boolean;
@@ -76,7 +76,7 @@ export default function GenerateModal({ isSubmitting, error, draft, notice, retr
       <div className="thin-scroll mt-3 max-h-[min(32dvh,14rem)] overflow-y-auto rounded-xl bg-panel p-3 text-[13px]">
         <p className="mb-2 text-xs text-muted">{t("Ревизия {revision}", { revision: draft.revision })}</p>
         <dl className="grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2">
-          {(draft.summary ?? []).map((item) => <div key={item.key} className="flex flex-wrap justify-between gap-x-2"><dt className="text-muted">{item.label}</dt><dd className="break-words font-medium">{typeof item.value === 'boolean' ? item.value ? t('Да') : t('Нет') : typeof item.value === 'number' ? formatNumber(item.value) : typeof item.value === 'string' ? optionLabel(item.key, item.value) : item.value}{unitLabel(item.unit) ? ` ${unitLabel(item.unit)}` : ''}</dd></div>)}
+          {(draft.summary ?? []).map((item) => <div key={item.key} className="flex flex-wrap justify-between gap-x-2"><dt className="text-muted">{item.label}</dt><dd className="break-words font-medium">{serverLabel(item.display) ?? <>{typeof item.value === 'boolean' ? item.value ? t('Да') : t('Нет') : typeof item.value === 'number' ? formatNumber(item.value) : typeof item.value === 'string' ? optionLabel(item.key, item.value) : item.value}{unitLabel(item.unit, item.unit_label) ? `\u00a0${unitLabel(item.unit, item.unit_label)}` : ''}</>}</dd></div>)}
         </dl>
         {draft.missing_inputs.length > 0 && <p className="mt-2 text-warning">{t('Нужно уточнить: {items}', { items: draft.missing_inputs.join(', ') })}</p>}
       </div>

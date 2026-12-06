@@ -53,7 +53,7 @@ function statusLabel(status: SpecStatus) {
 
 function hint(field: CapabilityField) {
   // T189: варианты словами (Ethanol → этанол), числа с десятичной запятой, единица — как в остальной Лаборатории
-  if (field.options?.length) return field.options.map((option) => optionLabel(field.key, option)).join(', ');
+  if (field.options?.length) return field.options.map((option) => optionLabel(field.key, option, field.option_labels)).join(', ');
   if (field.minimum != null || field.maximum != null) {
     const label = unitLabel(field.unit);
     const unit = label ? ` ${label}` : '';
@@ -99,7 +99,7 @@ function Editor({ row, disabled, onSave, onCancel }: { row: SpecRow; disabled: b
           <option value="" disabled>{t('Выберите значение')}</option>
           {field.type === 'boolean'
             ? <><option value="true">{t('Да')}</option><option value="false">{t('Нет')}</option></>
-            : field.options?.map((option) => <option key={option} value={option}>{optionLabel(field.key, option)}</option>)}
+            : field.options?.map((option) => <option key={option} value={option}>{optionLabel(field.key, option, field.option_labels)}</option>)}
         </SelectBox>
       ) : (
         <input id={id} autoFocus value={raw} onChange={(event) => setRaw(event.target.value)}

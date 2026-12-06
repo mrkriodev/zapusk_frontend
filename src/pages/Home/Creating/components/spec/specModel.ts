@@ -131,7 +131,7 @@ export function buildSpecView({ product, engine, draft, generation, launchedRevi
     // T189: числа — на языке сайта (10 000, 0,01), коды топлива — словами (Kerosene → керосин)
     const raw = shown && present(shown.value) ? shown.value : value;
     const display = typeof raw === 'number' ? formatNumber(raw)
-      : typeof raw === 'string' ? optionLabel(field.key, raw)
+      : typeof raw === 'string' ? optionLabel(field.key, raw, field.option_labels)
       : shown && present(shown.value) && typeof shown.value === 'boolean' ? (shown.value ? yes : no)
       : formatValue(value, yes, no);
     // O/F по умолчанию для пары (zapusk #111): в params его нет, но сервер его предлагает и берёт в расчёт — «предложено», а не «не задано»

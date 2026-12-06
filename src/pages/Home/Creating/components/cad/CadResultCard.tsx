@@ -56,8 +56,8 @@ const STATUS_TEXT: Record<CardStatus, () => string> = {
 /** Главная причина отказа и сводка: «Температура огневой стенки Twg: 1 591 К при пределе 1 033 К» */
 function VerdictNote({ verdict }: { verdict: CadVerdict }) {
   const { main, failed, warned } = verdict;
-  const value = typeof main?.value === 'number' ? formatQuantity(main.value, main.unit, 1) : null;
-  const limit = typeof main?.limit === 'number' ? formatQuantity(main.limit, main.unit, 1) : null;
+  const value = typeof main?.value === 'number' ? formatQuantity(main.value, main.unit, 1, main.unit_label) : null;
+  const limit = typeof main?.limit === 'number' ? formatQuantity(main.limit, main.unit, 1, main.unit_label) : null;
   const reason = main?.title ? value && limit ? t('{title}: {value} при пределе {limit}', { title: main.title, value, limit }) : main.title : null;
   return <div role="alert" data-cad-verdict className="mt-3 rounded-lg border border-danger/30 bg-danger-soft p-2.5 text-danger">
     {reason && <p className="font-medium">{reason}</p>}
@@ -113,7 +113,7 @@ export default function CadResultCard({ presentation, products, detailsOpen = fa
       const field = fields.find((item) => item.key === key);
       const label = field?.label ?? human({ key, label: key, value: '' }).label;
       const unit = field ? field.unit : human({ key, label: key, value: '' }).unit;
-      const shown = typeof value === 'number' ? formatQuantity(value, unit) : typeof value === 'string' ? optionLabel(key, value) : scalar(value);
+      const shown = typeof value === 'number' ? formatQuantity(value, unit) : typeof value === 'string' ? optionLabel(key, value, field?.option_labels) : scalar(value);
       return value == null ? null : <div key={key}><dt className="text-xs text-muted">{label}</dt><dd className="mt-0.5 font-medium">{shown}{typeof value !== 'number' && unit ? ` ${unitLabel(unit)}` : ''}</dd></div>;
     })}</dl>
     {mismatches.length > 0 && <p className="mt-3 text-warning">{t('Отклонений параметров: {count}', { count: mismatches.length })}</p>}

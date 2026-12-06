@@ -10,7 +10,10 @@
   3. ревизия, выросшая после сборки, подписана «Дополнена значениями модели v1»;
   4. адрес объекта /?conversation=<id> переживает перезагрузку, меняется при выборе другого объекта,
      одноразовый version из ссылки уведомления убирается;
-  5. гостю в окне «Новый объект» заранее сказано, что создание — после бесплатного входа.
+  5. гостю в окне «Новый объект» заранее сказано, что создание — после бесплатного входа;
+  6. T191 (zapusk #169): /capabilities, /conversations/{id}, /conversations/{id}/cad и /jobs/{id} — с ?lang=; подписи сервера
+     (checks[].title, unit_label, option_labels) показываются и после смены языка перезапрашиваются; без них (старый
+     prod-бэкенд) — словарь фронта (сценарии 1–3 выше идут именно без этих полей).
 Скриншоты: 1440 светлая/тёмная, 390 светлая/тёмная, 1440 en.
 """
 import json
@@ -60,20 +63,54 @@ STATE = {"cad": CAD}
 RAW_EN = re.compile(r"\b(Kerosene|LOX|Ethanol|LH2|Methane)\b")  # марки материалов (Inconel718) — коды, их не переводим
 
 
+# T191: подписи сервера на языке ?lang (zh сервер пока отдаёт по-английски). Заметные «серверные» варианты —
+# чтобы отличить их от словаря фронта.
+SERVER = {
+    "ru": {"title": "Температура огневой стенки Twg", "K": "К", "mm": "мм", "Kerosene": "керосин РГ-1", "LOX": "кислород жидкий"},
+    "en": {"title": "Hot-gas wall temperature Twg", "K": "K", "mm": "mm", "Kerosene": "RP-1 kerosene", "LOX": "liquid oxygen (LOX)"},
+}
+
+
+def with_labels(lang):
+    words = SERVER.get(lang, SERVER["en"])
+    caps = json.loads(json.dumps(CAPS))
+    for product in caps["products"]:
+        for field in product["fields"]:
+            if field.get("unit"):
+                field["unit_label"] = words.get(field["unit"], field["unit"])
+            if field.get("options"):
+                field["option_labels"] = {o: words[o] for o in field["options"] if o in words}
+    cad = json.loads(json.dumps(CAD))
+    for check in cad["generation_report"]["checks"]:
+        check["unit_label"] = words.get(check["unit"], check["unit"])
+        if check["check"] == "lre.twg":
+            check["title"] = words["title"]
+    return caps, cad
+
+
 class Mock(SiteMock):
+    def __init__(self, *a, labels=False, **kw):
+        super().__init__(*a, **kw)
+        self.labels = labels
+        self.t191_langs = []  # (путь, ?lang) для ручек T191
+
     def handle(self, route):
         req = route.request
-        path = re.sub(r"^/api", "", urlparse(req.url).path)
+        url = urlparse(req.url)
+        path = re.sub(r"^/api", "", url.path)
         lang = (re.search(r"lang=(\w+)", req.url) or [None, "ru"])[1]
+        if path == "/capabilities" or re.fullmatch(r"/conversations/[^/]+(/cad)?|/jobs/[^/]+", path):
+            self.t191_langs.append((path, (re.search(r"(?:^|&)lang=(\w+)", url.query) or [None, None])[1]))
+        caps, cad = with_labels(lang) if self.labels else (CAPS, STATE["cad"])
         if path == "/capabilities":
-            return self.ok(route, CAPS)
+            return self.ok(route, caps)
         if path == "/params/glossary":
             return route.fulfill(status=200, content_type="application/json", headers={"ETag": f'"glossary-{lang}"'},
                                  body=json.dumps(GLOSSARY.get(lang, GLOSSARY["ru"]), ensure_ascii=False))
         if path == "/settings":
             return self.ok(route, {"skip_confirm_card": False})
         if path == f"/conversations/{CONV}/cad":
-            return self.ok(route, {"items": [STATE["cad"]], "current_version": 1})
+            return self.ok(route, {"items": [cad], "current_version": 1})
         if re.fullmatch(r"/conversations/[^/]+/fem", path):
             return self.ok(route, {"items": []})
         m = re.fullmatch(r"/conversations/([^/]+)", path)
@@ -82,7 +119,7 @@ class Mock(SiteMock):
             if conv is None:
                 return self.err(route, 404, "conversation_not_found")
             if conv["id"] == CONV:
-                return self.ok(route, {**conv, "current_version": 1, "messages": [], "current_cad": STATE["cad"],
+                return self.ok(route, {**conv, "current_version": 1, "messages": [], "current_cad": cad,
                                        "dialog_state": {"draft": DRAFT, "generation": {"launched_draft_revision": 3}}})
             return self.ok(route, {**conv, "messages": [], "current_cad": None, "dialog_state": None})
         if re.fullmatch(r"/conversations/[^/]+/cad", path):
@@ -90,7 +127,7 @@ class Mock(SiteMock):
         return super().handle(route)
 
 
-def context(p, theme, width, lang="ru", authed=True):
+def context(p, theme, width, lang="ru", authed=True, labels=False):
     mobile = width < 600
     browser = p.chromium.launch(args=ARGS)
     ctx = browser.new_context(viewport={"width": width, "height": 844 if mobile else 960}, locale="ru-RU", timezone_id="Europe/Moscow",
@@ -103,7 +140,9 @@ def context(p, theme, width, lang="ru", authed=True):
     page = ctx.new_page()
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    Mock(stl_path="/tmp/test_chamber.stl").install(page)
+    mock = Mock(stl_path="/tmp/test_chamber.stl", labels=labels)
+    mock.install(page)
+    page.mock = mock
     return browser, page, mobile, errors
 
 
@@ -243,6 +282,36 @@ def run_guest(p, theme, width):
     print("ok guest", tag, flush=True)
 
 
+def run_t191(p):
+    browser, page, mobile, errors = context(p, "light", 1440, labels=True)
+    mock = page.mock
+    page.goto(BASE + "/")
+    verdict = page.locator("[data-cad-verdict]").first
+    expect(verdict).to_contain_text("Температура огневой стенки Twg:", timeout=20000)
+    spec = page.get_by_role("complementary", name="Спецификация")
+    # option_labels сервера важнее словаря фронта («керосин»)
+    expect(spec.locator("li").filter(has_text="топливо").first).to_contain_text("керосин РГ-1", timeout=15000)
+    expect(spec.locator("li").filter(has_text="окислитель").first).to_contain_text("кислород жидкий")
+    for want in ("/capabilities", f"/conversations/{CONV}", f"/conversations/{CONV}/cad"):
+        got = [lang for path, lang in mock.t191_langs if path == want]
+        assert got and all(lang == "ru" for lang in got), (want, mock.t191_langs)
+    shot(page, "t191_labels_1440_light_ru.png")
+    # Смена языка в шапке: те же ручки перезапрашиваются с ?lang=en, название проверки и варианты — с сервера по-английски
+    before = len(mock.t191_langs)
+    page.get_by_role("button", name=re.compile("^Язык интерфейса")).first.click()
+    expect(page.locator("[data-cad-verdict]").first).to_contain_text("Hot-gas wall temperature Twg:", timeout=20000)
+    expect(page.locator("[data-cad-verdict]").first).to_contain_text("with a limit of")
+    spec = page.get_by_role("complementary", name="Specification")
+    expect(spec.locator("li").filter(has_text="Fuel").first).to_contain_text("RP-1 kerosene", timeout=15000)
+    fresh = mock.t191_langs[before:]
+    for want in ("/capabilities", f"/conversations/{CONV}", f"/conversations/{CONV}/cad"):
+        assert (want, "en") in fresh, (want, fresh)
+    shot(page, "t191_labels_1440_light_en.png")
+    assert not errors, errors
+    browser.close()
+    print("ok t191", flush=True)
+
+
 if __name__ == "__main__":
     with sync_playwright() as p:
         run_lab(p, "light", 1440)
@@ -254,4 +323,5 @@ if __name__ == "__main__":
         run_harness_error(p, "dark", 390, "en")
         run_guest(p, "light", 1440)
         run_guest(p, "dark", 390)
+        run_t191(p)
     print("OK site_lab_p2")

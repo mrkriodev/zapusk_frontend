@@ -13,6 +13,10 @@ export interface DraftSummaryItem {
   label: string;
   value: string | number | boolean;
   unit?: string | null;
+  /** T191: единица на языке запроса (?lang); `unit` — код */
+  unit_label?: string | null;
+  /** T191: готовая строка на языке запроса — «5 000 Н», «0,5 мм», «керосин»; `value` — код/число */
+  display?: string | null;
   /** zapusk #111: "default" — значение не задано в черновике, сервер подставил значение по умолчанию (O/F для пары) */
   origin?: string | null;
 }
