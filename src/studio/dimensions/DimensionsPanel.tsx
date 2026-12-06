@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { requireAuth } from "../../auth/guard";
 import { AlertTriangle, Check, Loader2, Pencil, RotateCcw } from "lucide-react";
 import { Link } from "react-router-dom";
 import { getLocale, t } from "../../i18n/i18n";
@@ -80,6 +81,8 @@ export default function DimensionsPanel({ viewer, model }: StudioToolProps) {
   }, [selected]);
 
   const apply = useCallback(async (dim: Dimension, body: DimensionAction) => {
+    // T180: правка модели в Студии — только в аккаунте; панель и введённые значения остаются на месте
+    if (!requireAuth("studio")) return;
     setBusy(dim.id);
     setRowError(null);
     try {

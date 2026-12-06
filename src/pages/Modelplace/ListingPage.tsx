@@ -3,10 +3,11 @@ import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, BadgeCheck, Bot, Box, CheckCircle2, ChevronDown, Clock, Eye, FileText, ShoppingCart, UserRound } from "lucide-react";
 import Layout from "../../components/Layout";
 import { LreBadge } from "./components/CatalogTileCard";
+import { requireAuth } from "../../auth/guard";
 import PurchaseModal from "./components/PurchaseModal";
 import { useGetCatalogCardQuery } from "../../api/repository/ModelplaceApi";
 import { PURCHASE_STATUS, apiUrl, authorLabel, categoryLabel, distributionPoints, fmtDate, fmtPrice, fmtSpec, licenseLabel, specGroups } from "../../modelplace/catalog";
-import { authStore, useAuth } from "../../auth/authStore";
+import { useAuth } from "../../auth/authStore";
 import { getLang, getLocale, t } from "../../i18n/i18n";
 import type { CatalogCard } from "../../types/apiTypes/ModelplaceTypes";
 import { useHumanSpec } from "../../modelplace/specLabels";
@@ -123,10 +124,8 @@ export default function ListingPage() {
 
   const onBuy = () => {
     setNotice(null);
-    if (!token) {
-      authStore.openDialog("login");
-      return;
-    }
+    // T180: заявка на покупку — только в аккаунте; после входа — обратно на карточку
+    if (!requireAuth("purchase")) return;
     setBuying(true);
   };
 

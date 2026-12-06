@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { saveIntent } from "../auth/guard";
 import { useDispatch } from "react-redux";
 import { useLocation, useNavigate } from "react-router-dom";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
@@ -60,10 +61,10 @@ function GuestState() {
       <p className="mt-4 text-lg font-medium text-ink">{t("Войдите, чтобы загружать свои файлы")}</p>
       <p className="mt-1 max-w-md text-sm text-muted">{t("Файлы хранятся в личном ядре знаний аккаунта и доступны только вам и участникам проекта.")}</p>
       <div className="mt-4 flex flex-wrap justify-center gap-2">
-        <button type="button" onClick={() => authStore.openDialog("login")} className="inline-flex items-center gap-1.5 rounded-full bg-accent-strong px-4 py-2 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active">
+        <button type="button" onClick={() => { saveIntent("files"); authStore.openDialog("login", "create"); }} className="inline-flex items-center gap-1.5 rounded-full bg-accent-strong px-4 py-2 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active">
           <LogIn className="h-4 w-4" strokeWidth={1.8} />{t("Войти")}
         </button>
-        <button type="button" onClick={() => authStore.openDialog("register")} className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-ink-2 ring-1 ring-line-strong transition-colors hover:bg-panel-3">
+        <button type="button" onClick={() => { saveIntent("files"); authStore.openDialog("register", "create"); }} className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-ink-2 ring-1 ring-line-strong transition-colors hover:bg-panel-3">
           <UserPlus className="h-4 w-4" strokeWidth={1.8} />{t("Зарегистрироваться")}
         </button>
       </div>

@@ -6,7 +6,7 @@ import SidebarRail from "./SidebarRail";
 import NotificationBell from "./notifications/NotificationBell";
 import IdeaLamp from "./ideas/IdeaLamp";
 import LangButton from "./LangButton";
-import IdeaPanel from "./ideas/IdeaPanel";
+import IdeaPanelHost from "./ideas/IdeaPanelHost";
 import AccountButton from "./auth/AccountButton";
 import AuthDialog from "./auth/AuthDialog";
 import ListingsSync from "./modelplace/ListingsSync";
@@ -84,7 +84,7 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
         </header>
         <div className="flex min-h-0 flex-1 flex-col">{children}</div>
       </div>
-      <IdeaPanel />
+      <IdeaPanelHost />
       <AuthDialog />
       <ListingsSync />
     </div>

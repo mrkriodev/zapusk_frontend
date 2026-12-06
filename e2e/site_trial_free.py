@@ -6,9 +6,7 @@
 Контракт — бэкенд feature/trial-free (infra_backend_dev): GET /trial, X-Device-Token, 403 guest_limit | auth_required |
 plan_required в detail.code; v2 (PR #72): 402 generation_limit_reached | token_limit_reached, usage_warning {percent, …} в ответе /chat.
 Сценарии:
-  guest — счётчик «осталось 1 из 3», CTA «Зарегистрируйтесь, чтобы сгенерировать» вместо запуска, X-Device-Token во всех
-          запросах после /trial, /chat → 403 auth_required — ограничение в ленте без «Повторить», «Новый объект» →
-          POST /conversations 403 guest_limit — экран регистрации, регистрация с X-Device-Token → «История перенесена»;
+  guest — пробный режим гостя убран в T180 (сервер: guest_trial_enabled=false); гость и окно входа — e2e/site_auth_guard.py;
   free  — плашка тарифа, запуск — ссылка на /account/plan, «Изготовить деталь» и «Опубликовать» — ссылки на тариф,
           /chat → 402 generation_limit_reached — плашка остановки с «Тарифный план»; в Профиле публикация и заказ — ссылки на тариф;
   pro   — /chat с usage_warning {percent: 85} → «Израсходовано 85 % лимита», затем 402 token_limit_reached → плашка остановки
@@ -173,78 +171,6 @@ def send(page, text):
     box.press("Enter")
 
 
-def run_guest(p, theme, width):
-    browser, page, mobile, errors = context(p, theme, width, user=None)
-    mock = TrialMock("guest")
-    mock.install(page)
-    page.goto(BASE + "/")
-    tag = f"{width}_{theme}"
-    bar = page.get_by_test_id("trial-bar")
-    expect(bar).to_contain_text("Пробный режим: осталось 2 из 3 диалогов", timeout=15000)
-    expect(bar).to_contain_text("Генерация модели — после регистрации")
-    # Запуск генерации закрыт: CTA регистрации (в «Спецификации» на десктопе)
-    if not mobile:
-        locked = page.get_by_role("complementary", name="Спецификация").get_by_test_id("launch-locked")
-        expect(locked).to_have_text("Зарегистрируйтесь, чтобы сгенерировать")
-        expect(page.get_by_role("button", name="Подтвердить и запустить")).to_have_count(0)
-    no_overflow(page)
-    shot(page, f"trial_{tag}_guest.png")
-    # После GET /trial токен устройства — в localStorage и в заголовке X-Device-Token
-    assert page.evaluate("() => localStorage.getItem('zapusk.deviceToken')") == DEVICE
-    # (/params/glossary — общий справочник без заголовков пользователя, его не считаем)
-    # запросы, ушедшие параллельно с первым GET /trial, токена ещё не знают — проверяем всё, что после
-    mark = len(mock.headers)
-
-    # /chat → 403 auth_required: в ленте — ограничение с регистрацией, без «Повторить» и «Не удалось получить ответ»
-    send(page, "сгенерируй модель")
-    note = page.get_by_test_id("gate-note-auth_required")
-    expect(note).to_be_visible(timeout=10000)
-    expect(note).to_contain_text("Генерация — после регистрации")
-    expect(page.get_by_role("button", name="Повторить")).to_have_count(0)
-    expect(page.get_by_text("Не удалось получить ответ")).to_have_count(0)
-    note.scroll_into_view_if_needed()
-    shot(page, f"trial_{tag}_note.png")
-
-    # Третий диалог создаётся, четвёртый — 403 guest_limit и экран регистрации
-    def new_chat():
-        if mobile:
-            page.get_by_role("button", name="Открыть панель").click()
-        page.get_by_role("button", name="Новый объект").first.click()
-        page.get_by_role("button", name="Создать").click()
-    new_chat()
-    expect(bar).to_contain_text("Пробный режим: осталось 1 из 3 диалогов", timeout=10000)
-    new_chat()
-    expect(bar).to_contain_text("Пробные диалоги закончились", timeout=10000)
-    new_chat()
-    gate = page.get_by_test_id("gate-guest_limit")
-    expect(gate).to_be_visible(timeout=10000)
-    expect(gate).to_contain_text("Пробные диалоги закончились")
-    after = [h for h in mock.headers[mark:] if h[1] != "/params/glossary"]
-    assert any(h[0] == "POST" and h[1] == "/conversations" for h in after) and all(h[2] == DEVICE for h in after), after[:5]
-    expect(gate).to_contain_text("Вы использовали 3 из 3 пробных диалогов")
-    no_overflow(page)
-    shot(page, f"trial_{tag}_gate.png")
-    # Регистрация: X-Device-Token уходит в /auth/register, после входа — «История перенесена»
-    gate.get_by_role("button", name="Зарегистрироваться").click()
-    expect(gate).to_have_count(0)
-    dlg = page.get_by_role("dialog").filter(has_text="Регистрация")
-    expect(dlg).to_be_visible()
-    dlg.locator("#auth-email").fill("guest@example.com")
-    dlg.locator("input[type=password]").first.fill("Secret-pass-123")
-    for box in dlg.locator("input[type=checkbox]:not([disabled])").all():
-        box.check()
-    dlg.locator("button[type=submit]").click()
-    notice = page.get_by_test_id("auth-notice")
-    expect(notice).to_contain_text("История перенесена", timeout=10000)
-    reg = [h for h in mock.headers if h[1] == "/auth/register"]
-    assert reg and reg[0][2] == DEVICE, reg
-    expect(page.get_by_test_id("trial-bar")).to_have_count(0, timeout=10000)
-    shot(page, f"trial_{tag}_notice.png")
-    assert not errors, errors
-    browser.close()
-    print("ok guest", tag)
-
-
 def run_free(p, theme, width):
     browser, page, mobile, errors = context(p, theme, width, user={**USER, "plan": "FREE"})
     mock = TrialMock("free")
@@ -337,26 +263,18 @@ def run_off(p):
 
 
 def run_lang(p, lang, theme):
-    texts = {"en": ("Trial mode: 2 of 3 dialogs left", "Sign up to generate", "Trial dialogs are over", "Plan token limit reached", "85% of your plan limit used"),
-             "zh": ("试用模式：剩余 2/3 次对话", "注册后生成", "试用对话已用完", "套餐令牌额度已用完", "已使用套餐额度的 85%")}[lang]
-    browser, page, _, errors = context(p, theme, 1440, user=None, lang=lang)
-    mock = TrialMock("guest")
-    mock.install(page)
-    page.goto(BASE + "/")
-    expect(page.get_by_test_id("trial-bar")).to_contain_text(texts[0], timeout=15000)
-    expect(page.get_by_test_id("launch-locked").first).to_have_text(texts[1])
-    shot(page, f"trial_1440_{theme}_{lang}.png")
-    page.evaluate("() => localStorage.removeItem('zapusk.deviceToken')")
-    browser.close()
+    texts = {"en": ("Plan token limit reached", "85% of your plan limit used"),
+             "zh": ("套餐令牌额度已用完", "已使用套餐额度的 85%")}[lang]
+    errors = []
     browser, page, _, errors2 = context(p, theme, 1440, user={**USER, "plan": "PRO"}, lang=lang)
     mock = TrialMock("pro")
     mock.install(page)
     page.goto(BASE + "/")
     send(page, "7 mm")
-    expect(page.get_by_test_id("usage-warning")).to_contain_text(texts[4], timeout=10000)
+    expect(page.get_by_test_id("usage-warning")).to_contain_text(texts[1], timeout=10000)
     send(page, "62 mm")
     note = page.get_by_test_id("gate-note-token_limit_reached")
-    expect(note).to_contain_text(texts[3], timeout=10000)
+    expect(note).to_contain_text(texts[0], timeout=10000)
     expect(note).not_to_contain_text("Лимит токенов")  # русский текст сервера на en/zh не показываем
     shot(page, f"limits_1440_{theme}_{lang}.png")
     assert not errors and not errors2, errors + errors2
@@ -369,7 +287,7 @@ if __name__ == "__main__":
     with sync_playwright() as p:
         for theme in ("light", "dark"):
             for width in (1440, 390):
-                for name, fn in (("guest", run_guest), ("free", run_free), ("pro", run_pro)):
+                for name, fn in (("free", run_free), ("pro", run_pro)):
                     if not only or only == name:
                         fn(p, theme, width)
         if not only or only == "off":
