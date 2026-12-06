@@ -125,6 +125,7 @@ export default function Profile() {
     const status = errorStatus(err);
     if (status === 401) return t("Войдите в аккаунт, чтобы разместить модель.");
     if (code === "listing_exists") return t("На этот объект уже подана заявка.");
+    if (code === "step_required") return t("Для этой версии нет STEP: она построена PicoGK из воксельной сетки. Для публикации нужна версия со STEP: выберите вариант CadQuery или создайте новую версию.");
     if (code === "model_not_ready") return t("У этой версии ещё нет модели STL. Дождитесь окончания построения.");
     if (code === "conversation_not_found" || code === "version_not_found") return t("Объект или версия модели не найдены. Обновите страницу.");
     if (code === "invalid_title") return t("Название — от 3 до 120 символов.");

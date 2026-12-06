@@ -94,6 +94,7 @@ class Mock(SiteMock):
             if self.compare["selected_variant_id"]:
                 return self.err(route, 409, "already_selected")
             vid = m.group(1)
+            # как в zapusk #154: у выбранного PicoGK files.preview_mesh остаётся (download берёт сетку из кэша v+1)
             self.compare["selected_variant_id"] = vid
             self.compare["selected_version"] = 2 if vid == "pg-1" else 1
             if vid == "pg-1":
@@ -236,9 +237,15 @@ def scenario_compare(browser, lang, theme, viewport, tag, select=True):
         assert not full and mesh, (full, mesh)
         if tag == "desktop":
             shot(page, card, f"t175-selected-{lang}-1440-{theme}")
-        # после перезагрузки «создана версия v2» — из compare.selected_version
+        # после перезагрузки «создана версия v2» — из compare.selected_version; у выбранного PicoGK на v1 превью на месте
         page.reload()
-        expect(card_of(page).locator("[data-cad-compare]")).to_contain_text("создана версия v2" if ru else "version v2 was created", timeout=20000)
+        box = card_of(page).locator("[data-cad-compare]")
+        expect(box).to_contain_text("создана версия v2" if ru else "version v2 was created", timeout=20000)
+        pg = box.locator("[data-variant='picogk']")
+        pg.scroll_into_view_if_needed()
+        expect(pg.locator("img")).to_be_visible(timeout=30000)
+        assert "Сетка для просмотра недоступна" not in box.inner_text()
+        assert not [p for (_m, p, _b, _a) in mock.log if "/variants/pg-1/download" in p and "format=stl" in p]
     assert not errors, errors
     ctx.close()
     print(lang, tag, "compare OK")
@@ -272,6 +279,54 @@ def scenario_failed(browser, lang, theme, viewport, tag):
     print(lang, tag, "failed OK")
 
 
+class ProfileMock(SiteMock):
+    """«Мои объекты»: текущая версия c-chamber (v3) — из PicoGK, без STEP; POST /listings → 409 step_required (zapusk #154)."""
+    def handle(self, route):
+        req = route.request
+        url = urlparse(req.url)
+        path = re.sub(r"^/api", "", url.path)
+        if path == "/listings" and req.method == "POST":
+            self.log.append((req.method, path, {}, True))
+            return self.err(route, 409, "step_required", "У версии нет STEP")
+        return super().handle(route)
+
+
+def scenario_profile(browser, lang, theme, viewport):
+    ru = lang == "ru"
+    ctx = browser.new_context(viewport=viewport, color_scheme=theme)
+    ctx.add_init_script(f"localStorage.setItem('zapusk.lang','{lang}');localStorage.setItem('zapusk.theme','{theme}');"
+                        "localStorage.setItem('zapusk.authToken','site-token');")
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    mock = ProfileMock(stl_path=str(STL))
+    mock.listings = [l for l in mock.listings if l["conversation_id"] != "c-chamber"]
+    mock.install(page)
+    page.goto(BASE + "/profile")
+    btn = page.get_by_role("button", name=re.compile("Разместить «Камера сгорания ЖРД 2 кН»" if ru else "Камера сгорания ЖРД 2 кН"))
+    expect(btn.first).to_be_visible(timeout=15000)
+    expect(page.locator("img[alt='Камера сгорания ЖРД 2 кН']").first).to_be_visible(timeout=30000)
+    page.wait_for_timeout(1500)
+    full = [p for (_m, p, _b, _a) in mock.log if re.search(r"/cad/\d+/download", p)]
+    mesh = [p for (_m, p, _b, _a) in mock.log if p.endswith("/preview-mesh")]
+    assert not full and "/conversations/c-chamber/cad/3/preview-mesh" in mesh, (full, mesh)
+    btn.first.click()
+    dlg = page.get_by_role("dialog")
+    dlg.get_by_label("Описание" if ru else "Description", exact=True).fill("Камера сгорания с регенеративным охлаждением, кислород-керосин, 2,5 МПа.")
+    dlg.get_by_role("button", name="Отправить на проверку" if ru else "Submit for review").click()
+    msg = "Для этой версии нет STEP" if ru else "This version has no STEP"
+    note = page.get_by_text(re.compile(msg)).first
+    expect(note).to_be_visible(timeout=10000)
+    note.scroll_into_view_if_needed()
+    page.wait_for_timeout(400)
+    page.screenshot(path=str(OUT / f"t175-step-required-{lang}-{viewport['width']}-{theme}.png"))
+    print("saved", OUT / f"t175-step-required-{lang}-{viewport['width']}-{theme}.png")
+    assert [m for (m, p, _b, _a) in mock.log if p == "/listings" and m == "POST"], "POST /listings не ушёл"
+    assert not errors, errors
+    ctx.close()
+    print(lang, "profile OK: миниатюры по preview-mesh, step_required словами")
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader"])
     scenario_off(browser)
@@ -280,5 +335,7 @@ with sync_playwright() as p:
     scenario_compare(browser, "ru", "dark", {"width": 390, "height": 844}, "phone", select=False)
     scenario_failed(browser, "ru", "dark", {"width": 390, "height": 844}, "phone")
     scenario_compare(browser, "en", "dark", {"width": 390, "height": 844}, "phone", select=False)
+    scenario_profile(browser, "ru", "light", {"width": 1440, "height": 900})
+    scenario_profile(browser, "ru", "dark", {"width": 390, "height": 844})
     browser.close()
 print("OK site_cad_dual_compare")

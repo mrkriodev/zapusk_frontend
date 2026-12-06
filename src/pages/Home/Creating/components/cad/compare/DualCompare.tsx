@@ -4,7 +4,9 @@ import type { CadCompare, CadState, CadVariant } from "../../../../../../types/a
 import { getLocale, t } from "../../../../../../i18n/i18n";
 import { useTheme } from "../../../../../../theme/theme";
 import LazyStlViewer from "../../../../../../viewer/LazyStlViewer";
-import { fetchVariantStl, useGetCadVariantsQuery, useSelectCadVariantMutation, variantThumbnail } from "./compareApi";
+import { useDispatch } from "react-redux";
+import { baseApi } from "../../../../../../api/baseApi";
+import { fetchVariantStl, useGetCadVariantsQuery, useSelectCadVariantMutation, variantThumbnail, type MeshFormat } from "./compareApi";
 
 /** Пока PicoGK (или CadQuery) строится, перечитываем варианты раз в 5 с */
 const POLL_MS = 5000;
@@ -30,7 +32,12 @@ const SELECT_ERRORS: Record<string, string> = {
 };
 const failureReason = (variant: CadVariant) => t(REASONS[variant.status === "expired" ? "expired" : variant.error_code ?? ""] ?? "Модель не построилась по внутренней ошибке сервера.");
 /** Что грузить в превью и окно 3D: облегчённую сетку; полный STL — только у CadQuery (у PicoGK он до ~0,5 ГБ) */
-const meshFormat = (v: CadVariant): "preview_mesh" | "stl" | null => (v.files?.preview_mesh ? "preview_mesh" : v.engine === "cadquery" && v.files?.stl !== null ? "stl" : null);
+const meshFormat = (v: CadVariant, compare: CadCompare, version: number): { format: MeshFormat; meshVersion?: number } | null => {
+  if (v.files?.preview_mesh) return { format: "preview_mesh" };
+  // выбранный PicoGK без ссылки у варианта — облегчённая сетка новой версии
+  if (v.id === compare.selected_variant_id && compare.selected_version != null && compare.selected_version !== version) return { format: "version_mesh", meshVersion: compare.selected_version };
+  return v.engine === "cadquery" && v.files?.stl !== null ? { format: "stl" } : null;
+};
 
 const num = (value: number, digits = 1) => value.toLocaleString(getLocale(), { maximumFractionDigits: digits });
 function formatDuration(ms: number | null | undefined): string {
@@ -60,11 +67,11 @@ const bboxDelta = (a: CadVariant["bbox_mm"], b: CadVariant["bbox_mm"], server?: 
   return max < 0.05 ? t("совпадает") : t("до {n} мм", { n: num(max, 1) });
 };
 
-function Thumbnail({ args, title, onOpen }: { args: { conversationId: string; version: number; variantId: string; format: "stl" | "preview_mesh" }; title: string; onOpen: () => void }) {
+function Thumbnail({ args, title, onOpen }: { args: { conversationId: string; version: number; variantId: string; format: MeshFormat; meshVersion?: number }; title: string; onOpen: () => void }) {
   const ref = useRef<HTMLButtonElement>(null);
   const theme = useTheme();
   const [visible, setVisible] = useState(false);
-  const key = `${args.variantId}:${args.format}:${theme}`;
+  const key = `${args.variantId}:${args.format}:${args.meshVersion ?? ""}:${theme}`;
   const [state, setState] = useState<{ key: string; url?: string; failed?: boolean } | null>(null);
   useEffect(() => {
     const node = ref.current;
@@ -73,13 +80,13 @@ function Thumbnail({ args, title, onOpen }: { args: { conversationId: string; ve
     io.observe(node);
     return () => io.disconnect();
   }, [visible]);
-  const { conversationId, version, variantId, format } = args;
+  const { conversationId, version, variantId, format, meshVersion } = args;
   useEffect(() => {
     if (!visible) return;
     let alive = true;
-    variantThumbnail({ conversationId, version, variantId, format }).then((url) => alive && setState({ key, url })).catch(() => alive && setState({ key, failed: true }));
+    variantThumbnail({ conversationId, version, variantId, format, meshVersion }).then((url) => alive && setState({ key, url })).catch(() => alive && setState({ key, failed: true }));
     return () => { alive = false; };
-  }, [visible, conversationId, version, variantId, format, key]);
+  }, [visible, conversationId, version, variantId, format, meshVersion, key]);
   const current = state?.key === key ? state : null;
   return <button ref={ref} type="button" onClick={onOpen} aria-label={t("Просмотр 3D модели «{title}»", { title })} className="group relative flex h-[120px] w-full items-center justify-center overflow-hidden rounded-xl bg-[radial-gradient(circle_at_50%_40%,var(--color-card),var(--color-panel-3))] ring-1 ring-line/60 sm:h-[140px]">
     {current?.url ? <img src={current.url} alt={title} draggable={false} className="h-full w-full object-contain p-2 transition-transform duration-300 group-hover:scale-105" /> : <Box className={`h-14 w-14 text-subtle ${current ? "" : "animate-pulse"}`} strokeWidth={1.2} />}
@@ -109,6 +116,7 @@ export default function DualCompare({ cad, conversationId, title }: { cad: CadSt
   // Достроилось — опрос не нужен (меняем в рендере по данным, без эффекта)
   if (pollMs && (!building || (loadError && (loadError as { status?: number }).status === 404))) setPollMs(0);
   const [select, { isLoading: selecting }] = useSelectCadVariantMutation();
+  const dispatch = useDispatch();
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<number | null>(null);
   const [viewing, setViewing] = useState<CadVariant | null>(null);
@@ -130,6 +138,8 @@ export default function DualCompare({ cad, conversationId, title }: { cad: CadSt
       const body = (e as { data?: { detail?: unknown; code?: unknown } })?.data;
       const detail = body?.detail;
       const code = String(typeof detail === "string" ? detail : (detail as { code?: unknown } | undefined)?.code ?? body?.code ?? "");
+      // данные устарели (вариант истёк или ещё строится) — перечитываем /cad и …/variants
+      dispatch(baseApi.util.invalidateTags([{ type: "Cad", id: conversationId }, { type: "Cad", id: `${conversationId}:${version}:variants` }]));
       if (code !== "already_selected") setError(t(SELECT_ERRORS[code] ?? "Не удалось выбрать вариант. Попробуйте ещё раз."));
     }
   };
@@ -137,7 +147,7 @@ export default function DualCompare({ cad, conversationId, title }: { cad: CadSt
     {(shown.length > 1 || selectedId) && <p className="text-xs text-muted">{newVersion != null ? t("Вариант выбран: создана версия v{version}.", { version: newVersion }) : selectedId ? t("Вариант выбран и стал версией модели.") : shown.length > 1 ? t("Модель построена двумя ядрами. Сравните варианты и выберите один — он станет версией модели.")  : ""}</p>}
     {failed.map((v) => <div key={v.id} role="note" data-variant-failed={v.engine} className="mt-2 flex gap-2 rounded-lg border border-warning/30 bg-warning-soft p-2 text-xs text-warning">
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.8} />
-      <div className="min-w-0"><p><strong>{t("Вариант {engine} не построен.", { engine: engineLabel(v.engine) })}</strong> {v.status === "expired" && selectedId ? t("Выбран другой вариант, файлы этого удалены.") : failureReason(v)}{shown[0] ? ` ${t("Показана модель {engine}.", { engine: engineLabel(shown[0].engine) })}` : ""}</p>
+      <div className="min-w-0"><p><strong>{v.status === "expired" && selectedId ? t("Вариант {engine} не выбран.", { engine: engineLabel(v.engine) }) : v.status === "expired" ? t("Вариант {engine} удалён.", { engine: engineLabel(v.engine) }) : t("Вариант {engine} не построен.", { engine: engineLabel(v.engine) })}</strong> {v.status === "expired" && selectedId ? t("Его файлы удалены.") : failureReason(v)}{shown[0] ? ` ${t("Показана модель {engine}.", { engine: engineLabel(shown[0].engine) })}` : ""}</p>
         {v.status === "failed" && v.error_message && <details className="mt-1"><summary className="cursor-pointer">{t("Подробности")}</summary><p className="mt-1 whitespace-pre-wrap break-words text-ink-2">{v.error_message}</p></details>}</div>
     </div>)}
     <div className={`mt-3 grid gap-3 ${shown.length > 1 ? "sm:grid-cols-2" : ""}`}>
@@ -151,7 +161,7 @@ export default function DualCompare({ cad, conversationId, title }: { cad: CadSt
               : v.status === "building" ? <span className="flex items-center gap-1 rounded-full bg-panel-2 px-2.5 py-0.5 text-xs font-medium text-ink-2 ring-1 ring-line"><Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.8} />{t("Строится")}</span>
               : <span className="rounded-full bg-panel-2 px-2.5 py-0.5 text-xs font-medium text-ink-2 ring-1 ring-line">{t("Готово")}</span>}
           </header>
-          {v.status === "ready" && meshFormat(v) ? <Thumbnail args={{ conversationId, version, variantId: v.id, format: meshFormat(v) as "stl" | "preview_mesh" }} title={vTitle} onOpen={() => setViewing(v)} />
+          {v.status === "ready" && meshFormat(v, compare, version) ? <Thumbnail args={{ conversationId, version, variantId: v.id, ...meshFormat(v, compare, version)! }} title={vTitle} onOpen={() => setViewing(v)} />
             : v.status === "ready" ? <div className="flex h-[120px] w-full items-center justify-center rounded-xl bg-panel-2 text-xs text-muted ring-1 ring-line/60 sm:h-[140px]">{t("Сетка для просмотра недоступна")}</div>
             : <div className="flex h-[120px] w-full flex-col items-center justify-center gap-2 rounded-xl bg-panel-2 text-xs text-muted ring-1 ring-line/60 sm:h-[140px]"><Loader2 className="h-6 w-6 animate-spin" strokeWidth={1.6} />{t("Модель {engine} строится…", { engine: label })}</div>}
           <dl className="mt-3 grid grid-cols-3 gap-x-3 gap-y-2">
@@ -175,6 +185,6 @@ export default function DualCompare({ cad, conversationId, title }: { cad: CadSt
         </tbody></table>
       {compare.diff?.hausdorff_mm != null && <p className="mt-1 text-xs text-ink-2">{t("Наибольшее расхождение поверхностей: {n} мм", { n: num(compare.diff.hausdorff_mm, 2) })}{compare.diff.hausdorff_p95_mm != null ? ` · ${t("у 95 % точек — до {n} мм", { n: num(compare.diff.hausdorff_p95_mm, 2) })}` : ""}</p>}
     </div>}
-    {viewing && <LazyStlViewer conversationId={conversationId} version={version} title={`${title} · ${engineLabel(viewing.engine)}`} formatLabel={t("Вариант {engine} версии v{version}", { engine: engineLabel(viewing.engine), version })} load={() => fetchVariantStl({ conversationId, version, variantId: viewing.id, format: meshFormat(viewing) ?? "preview_mesh" })} downloads={[]} noTools onClose={() => setViewing(null)} />}
+    {viewing && <LazyStlViewer conversationId={conversationId} version={version} title={`${title} · ${engineLabel(viewing.engine)}`} formatLabel={t("Вариант {engine} версии v{version}", { engine: engineLabel(viewing.engine), version })} load={() => fetchVariantStl({ conversationId, version, variantId: viewing.id, ...(meshFormat(viewing, compare, version) ?? { format: "preview_mesh" }) })} downloads={[]} noTools onClose={() => setViewing(null)} />}
   </section>;
 }

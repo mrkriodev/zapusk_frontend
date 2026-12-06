@@ -1,5 +1,6 @@
 import { API_BASE_URL, baseApi } from "../../../../../../api/baseApi";
 import { authHeaders } from "../../../../../../api/authHeaders";
+import { previewMeshPath } from "../../../../../../studio/access";
 import type { CadCompare, CadState } from "../../../../../../types/apiTypes/CadTypes";
 
 type VersionArgs = { conversationId: string; version: number };
@@ -29,11 +30,14 @@ export const { useGetCadVariantsQuery, useSelectCadVariantMutation } = compareAp
 
 const files = new Map<string, Promise<ArrayBuffer>>();
 
-type FileArgs = SelectArgs & { format: "stl" | "preview_mesh" };
+/** version_mesh — облегчённая сетка версии meshVersion (выбранный PicoGK, если у варианта ссылки уже нет) */
+export type MeshFormat = "stl" | "preview_mesh" | "version_mesh";
+type FileArgs = SelectArgs & { format: MeshFormat; meshVersion?: number };
 
 /** Сетка варианта для превью и «Просмотр 3D» (один запрос на файл, держим последние 4). Полный STL PicoGK не качаем. */
 export function fetchVariantStl(args: FileArgs): Promise<ArrayBuffer> {
-  const path = `${base(args)}/${encodeURIComponent(args.variantId)}/download?format=${args.format}`;
+  const path = args.format === "version_mesh" ? previewMeshPath(args.conversationId, args.meshVersion ?? args.version)
+    : `${base(args)}/${encodeURIComponent(args.variantId)}/download?format=${args.format}`;
   const hit = files.get(path);
   if (hit) return hit;
   const request = (async () => {

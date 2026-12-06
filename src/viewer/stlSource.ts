@@ -1,6 +1,6 @@
 import { API_BASE_URL } from "../api/baseApi";
 import { authHeaders } from "../api/authHeaders";
-import { previewMeshPath, studioMeshPath } from "../studio/access";
+import { isMeshOnly, previewMeshPath, studioMeshPath } from "../studio/access";
 
 // Загрузка STL модели объекта для просмотра на платформе.
 // Используется та же ручка, что и для «Скачать STL»: GET /conversations/{id}/cad/{version}/download?format=stl
@@ -10,6 +10,17 @@ const MAX_CACHED = 6;
 const cache = new Map<string, Promise<ArrayBuffer>>();
 
 export const stlKey = (conversationId: string, version: number) => `${conversationId}:${version}`;
+
+/**
+ * T175: сетка для миниатюры там, где /cad не загружен («Мои объекты», публикация, Фабрика): сначала облегчённая сетка,
+ * исходный STL — только если её нет (старый сервер). Полный STL версии из PicoGK (до ~0,5 ГБ) ради картинки не качаем.
+ */
+export async function fetchThumbMesh(conversationId: string, version: number): Promise<ArrayBuffer> {
+  const response = await fetch(API_BASE_URL + previewMeshPath(conversationId, version), { headers: await authHeaders() });
+  if (response.ok) return response.arrayBuffer();
+  if (isMeshOnly(conversationId, version) || response.status === 409) throw new Error(`mesh ${response.status}`);
+  return fetchStl(conversationId, version);
+}
 
 export function fetchStl(conversationId: string, version: number): Promise<ArrayBuffer> {
   const path = studioMeshPath(conversationId, version) ?? `/conversations/${encodeURIComponent(conversationId)}/cad/${version}/download?format=stl`;

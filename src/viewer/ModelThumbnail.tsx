@@ -3,10 +3,11 @@ import { Box } from "lucide-react";
 import { getThumbnail } from "./thumbnailStore";
 import { useTheme } from "../theme/theme";
 
-type Props = { conversationId: string; version: number | null; title: string };
+/** mesh — по облегчённой сетке (там, где версия неизвестна заранее и может быть из PicoGK, T175) */
+type Props = { conversationId: string; version: number | null; title: string; mesh?: boolean };
 
 /** Внешний вид модели на карточке объекта. Пока миниатюры нет — значок куба. */
-export default function ModelThumbnail({ conversationId, version, title }: Props) {
+export default function ModelThumbnail({ conversationId, version, title, mesh = false }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   const [state, setState] = useState<{ key: string; url?: string; failed?: boolean } | null>(null);
@@ -24,13 +25,13 @@ export default function ModelThumbnail({ conversationId, version, title }: Props
   useEffect(() => {
     if (!visible || version == null) return;
     let alive = true;
-    getThumbnail(conversationId, version)
+    getThumbnail(conversationId, version, mesh)
       .then((url) => alive && setState({ key, url }))
       .catch(() => alive && setState({ key, failed: true }));
     return () => {
       alive = false;
     };
-  }, [visible, conversationId, version, key]);
+  }, [visible, conversationId, version, key, mesh]);
 
   const current = state?.key === key ? state : null;
   const loading = version != null && !current;

@@ -246,6 +246,9 @@ class SiteMock:
         if path == "/conversations" and req.method == "GET":
             items = self.convs()
             return self.ok(route, {"items": items, "total": len(items)})
+        # T175: миниатюры «Моих объектов», публикации и Фабрики — по облегчённой сетке
+        if re.fullmatch(r"/conversations/([^/]+)/cad/(\d+)/preview-mesh", path):
+            return route.fulfill(status=200, body=self.stl, headers={"Content-Type": "model/stl"})
         m = re.fullmatch(r"/conversations/([^/]+)/cad/(\d+)/download", path)
         if m:
             if (q.get("format") or [""])[0] == "stl":

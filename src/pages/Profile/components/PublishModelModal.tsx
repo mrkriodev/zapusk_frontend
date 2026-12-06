@@ -377,7 +377,7 @@ function PublishForm({ initialTitle, version, conversationId, initial, draft, fi
         <div className="mx-auto max-w-[300px]">
           <CatalogTileCard
             preview
-            media={conversationId ? <ModelThumbnail conversationId={conversationId} version={version} title={title} /> : undefined}
+            media={conversationId ? <ModelThumbnail conversationId={conversationId} version={version} title={title} mesh /> : undefined}
             tile={{
               id: "preview",
               title: title.trim() || t("Без названия"),

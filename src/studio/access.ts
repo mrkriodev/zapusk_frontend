@@ -29,6 +29,7 @@ export const previewMeshPath = (conversationId: string, version: number) =>
 /** T175: версии из PicoGK — полный STL до ~0,5 ГБ, смотрим только облегчённую сетку */
 const meshOnly = new Set<string>();
 export const markMeshOnly = (conversationId: string, version: number) => meshOnly.add(`${conversationId}:${version}`);
+export const isMeshOnly = (conversationId: string, version: number) => meshOnly.has(`${conversationId}:${version}`);
 
 /** Путь облегчённой сетки, если её нужно брать вместо исходника; иначе null. */
 export const studioMeshPath = (conversationId: string, version: number) =>
