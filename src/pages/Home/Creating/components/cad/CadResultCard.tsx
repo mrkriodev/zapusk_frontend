@@ -10,6 +10,8 @@ import { useHumanSpec } from '../../../../../modelplace/specLabels';
 
 // Разбор замечаний as_note() — ленивый чанк: до загрузки строка показывается как есть (главный чанк — не больше +1 кБ)
 const ViolationText = lazy(() => import('./ViolationText'));
+// T175: сравнение CadQuery и PicoGK — отдельный чанк, только когда сервер прислал compare
+const DualCompare = lazy(() => import('./compare/DualCompare'));
 const Violation = ({ text }: { text: string }) => <Suspense fallback={<span className="whitespace-pre-wrap break-words">{text}</span>}><ViolationText text={text} /></Suspense>;
 
 const operationLabels: Record<string, string> = { set_cooling_channels_circular: 'Круглые каналы охлаждения', fillet: 'Скругление', chamfer: 'Фаска' };
@@ -51,17 +53,19 @@ export default function CadResultCard({ presentation, products, detailsOpen = fa
   const warnings = [...new Set([...(report?.warnings ?? []), ...(report?.conformance?.warnings ?? [])])];
   const deviated = material.differs || mismatches.length > 0 || report?.conformance?.status === 'deviated';
   const previewId = cad.conversation_id || conversationId;
-  const hasPreview = Boolean(onView && cad.files?.stl && previewId);
+  const compare = cad.compare?.enabled === true && previewId ? previewId : null;
+  const hasPreview = Boolean(!compare && onView && cad.files?.stl && previewId);
   const previewTitle = product ? `CAD v${cad.version} · ${product.label}` : `CAD v${cad.version}`;
   const principal = ['thrust_N', 'Pc_MPa', 'fuel', 'oxidizer', 'expansion_ratio'];
   // Без /capabilities подпись и единица — из глоссария параметров, а не ключ (T151-13)
   const human = useHumanSpec();
   return <section className="w-full min-w-0 overflow-hidden rounded-2xl bg-panel p-4 text-sm text-ink ring-1 ring-line/70" aria-label={t('CAD v{version} результат', { version: cad.version })}>
-    <div className="-mx-4 -mt-4 mb-1 flex flex-wrap items-center justify-between gap-2 bg-panel-2 px-4 py-3"><h3 className="flex items-center gap-2 text-[15px] font-medium text-ink"><FileBox className="h-[18px] w-[18px]" strokeWidth={1.7} />CAD v{cad.version}{product ? ` · ${product.label}` : ''}</h3><span className="flex items-center gap-2">{onView && !hasPreview && <button type="button" onClick={onView} className="flex items-center gap-1 rounded-full bg-card px-2.5 py-0.5 text-xs font-medium text-ink ring-1 ring-line transition-colors hover:bg-panel-3"><Rotate3d className="h-3.5 w-3.5" strokeWidth={1.8} />{t('Просмотр 3D')}</button>}<span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${deviated ? 'bg-warning-soft text-warning ring-1 ring-warning/30' : 'bg-accent-soft text-accent-text ring-1 ring-accent/30'}`}>{deviated ? t('Есть отклонения') : t('Модель создана')}</span></span></div>
+    <div className="-mx-4 -mt-4 mb-1 flex flex-wrap items-center justify-between gap-2 bg-panel-2 px-4 py-3"><h3 className="flex items-center gap-2 text-[15px] font-medium text-ink"><FileBox className="h-[18px] w-[18px]" strokeWidth={1.7} />CAD v{cad.version}{product ? ` · ${product.label}` : ''}</h3><span className="flex items-center gap-2">{onView && !hasPreview && !compare && <button type="button" onClick={onView} className="flex items-center gap-1 rounded-full bg-card px-2.5 py-0.5 text-xs font-medium text-ink ring-1 ring-line transition-colors hover:bg-panel-3"><Rotate3d className="h-3.5 w-3.5" strokeWidth={1.8} />{t('Просмотр 3D')}</button>}<span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${deviated ? 'bg-warning-soft text-warning ring-1 ring-warning/30' : 'bg-accent-soft text-accent-text ring-1 ring-accent/30'}`}>{deviated ? t('Есть отклонения') : t('Модель создана')}</span></span></div>
     {hasPreview && previewId && <button type="button" onClick={onView} aria-label={t('Просмотр 3D модели «{title}»', { title: previewTitle })} className="group relative mt-3 flex h-[88px] w-full items-center sm:w-1/2 justify-center overflow-hidden rounded-xl bg-[radial-gradient(circle_at_50%_40%,var(--color-card),var(--color-panel-3))] ring-1 ring-line/60 sm:h-[104px]">
       <ModelThumbnail conversationId={previewId} version={cad.version} title={previewTitle} />
       <span className="absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-card/90 px-2.5 py-1 text-xs font-medium text-ink shadow-sm ring-1 ring-line/70 transition-colors group-hover:bg-accent-strong group-hover:text-white group-hover:ring-accent"><Rotate3d className="h-3.5 w-3.5" strokeWidth={1.8} />{t('Просмотр 3D')}</span>
     </button>}
+    {compare && <Suspense fallback={null}><DualCompare cad={cad} conversationId={compare} title={previewTitle} /></Suspense>}
     {material.applied != null && <p className="mt-2">{t('Материал:')} <strong>{scalar(material.applied)}</strong></p>}
     {material.differs && <p role="alert" className="mt-2 rounded-lg border border-warning/30 bg-warning-soft p-2 text-warning">{t('Материал отличается от запрошенного: {requested} → {applied}.', { requested: scalar(material.requested), applied: scalar(material.applied) })}</p>}
     <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">{principal.map((key) => {

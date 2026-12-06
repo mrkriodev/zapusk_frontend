@@ -1,4 +1,4 @@
-import { fetchStl, stlKey } from "./stlSource";
+import { fetchStl, fetchThumbMesh, stlKey } from "./stlSource";
 
 // Миниатюры моделей для карточек объектов. Строятся в браузере из STL и кэшируются в IndexedDB
 // по объекту, версии модели и теме, чтобы не качать STL при каждом открытии профиля.
@@ -54,7 +54,7 @@ async function slot<T>(job: () => Promise<T>): Promise<T> {
 export const THUMB_W = 480;
 export const THUMB_H = 300;
 
-export function getThumbnail(conversationId: string, version: number): Promise<string> {
+export function getThumbnail(conversationId: string, version: number, mesh = false): Promise<string> {
   const theme = document.documentElement.dataset.theme === "dark" ? "d" : "l";
   const key = `${stlKey(conversationId, version)}:${theme}:v1`;
   const ready = memory.get(key);
@@ -65,7 +65,7 @@ export function getThumbnail(conversationId: string, version: number): Promise<s
     let blob = await idbGet(key);
     if (!blob) {
       blob = await slot(async () => {
-        const data = await fetchStl(conversationId, version);
+        const data = await (mesh ? fetchThumbMesh : fetchStl)(conversationId, version);
         const { renderThumbnail } = await import("./stlScene");
         return renderThumbnail(data, THUMB_W, THUMB_H);
       });
