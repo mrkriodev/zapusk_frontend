@@ -13,19 +13,29 @@ type State = { slug: string; status: "ok" | "error"; html: string };
  * Текст документа выравнивается по ширине (index.css, .legal-doc). Помечаем то, что остаётся по левому краю:
  * заголовки — абзац целиком из <strong> («1. Предмет», «ПУБЛИЧНАЯ ОФЕРТА»), строки шапки («Редакция от …», «г. Москва …»)
  * и реквизиты — абзацы после заголовка «Реквизиты».
+ * Шапка — первые HEAD_PARAGRAPHS абзацев до первого раздела «1. …»; строка шапки короче HEAD_MAX_CHARS.
+ * Абзац основного текста, начинающийся с «г. », остаётся по ширине.
  */
+const HEAD_PARAGRAPHS = 5;
+const HEAD_MAX_CHARS = 160;
+const HEAD_LINE = /^\s*(г\.\s|Редакция от\s)/;
+
 function markLegalLayout(html: string): string {
   if (typeof DOMParser === "undefined") return html;
   const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
   let requisites = false;
+  let head = true;
+  let index = 0;
   for (const p of Array.from(doc.body.children)) {
     if (p.tagName !== "P") continue;
+    const text = p.textContent ?? "";
+    if (index++ >= HEAD_PARAGRAPHS || /^\s*\d+\.\s/.test(text)) head = false;
     const strong = p.children.length === 1 && p.firstElementChild?.tagName === "STRONG" ? p.firstElementChild : null;
     const heading = Boolean(strong && strong.textContent?.trim() === p.textContent?.trim());
     if (heading) {
       p.classList.add("legal-heading");
-      requisites = /реквизит/i.test(p.textContent ?? "");
-    } else if (requisites || /^\s*(г\.\s|Редакция от\s)/.test(p.textContent ?? "")) p.classList.add("legal-requisites");
+      requisites = /реквизит/i.test(text);
+    } else if (requisites || (head && text.trim().length <= HEAD_MAX_CHARS && HEAD_LINE.test(text))) p.classList.add("legal-requisites");
   }
   return doc.body.innerHTML;
 }

@@ -126,6 +126,26 @@ def main():
             assert not errors, errors
             page.context.close()
 
+        # абзац основного текста, начинающийся с «г. », — по ширине (строкой шапки считается только короткий абзац в начале)
+        page, errors = new_page(browser, width=1440)
+        body_city = ("г. Москва является местом заключения Оферты; споры, не урегулированные в претензионном порядке, "
+                     "рассматриваются судом по месту нахождения Платформы, если иное не предусмотрено законодательством "
+                     "о защите прав потребителей.")
+
+        def inject(route):
+            res = route.fetch()
+            html = res.text()
+            at = html.find("<p><strong>2.")
+            assert at > 0, "в оферте нет раздела 2"
+            route.fulfill(response=res, body=html[:at] + f"<p>{body_city}</p>" + html[at:])
+        page.route("**/legal-docs/offer.html", inject)
+        r = check_doc(page, "offer", 1440)
+        assert any(x["t"] == body_city[:40] for x in r["body"]), "абзац «г. …» в тексте не выровнен по ширине"
+        assert not any(x["t"] == body_city[:40] for x in r["requisites"]), r["requisites"]
+        assert any(x["t"].startswith("г. Москва Дата") for x in r["requisites"]), r["requisites"]
+        assert not errors, errors
+        page.context.close()
+
         # en-интерфейс: текст документа на русском, lang="ru" и выравнивание те же
         page, errors = new_page(browser, width=390, height=844, lang="en")
         check_doc(page, "offer", 390)
