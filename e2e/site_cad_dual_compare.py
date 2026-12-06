@@ -280,18 +280,23 @@ def scenario_failed(browser, lang, theme, viewport, tag):
 
 
 class ProfileMock(SiteMock):
-    """«Мои объекты»: текущая версия c-chamber (v3) — из PicoGK, без STEP; POST /listings → 409 step_required (zapusk #154)."""
+    """«Мои объекты»: текущая версия c-chamber (v3) — из PicoGK, без STEP; GET /listings/draft и POST /listings → 409 step_required (zapusk #154)."""
+    draft_step_required = True
+
     def handle(self, route):
         req = route.request
         url = urlparse(req.url)
         path = re.sub(r"^/api", "", url.path)
+        if path == "/listings/draft" and req.method == "GET" and self.draft_step_required:
+            self.log.append((req.method, path, {}, True))
+            return self.err(route, 409, "step_required", "У версии нет STEP")
         if path == "/listings" and req.method == "POST":
             self.log.append((req.method, path, {}, True))
             return self.err(route, 409, "step_required", "У версии нет STEP")
         return super().handle(route)
 
 
-def scenario_profile(browser, lang, theme, viewport):
+def scenario_profile(browser, lang, theme, viewport, draft_409=True):
     ru = lang == "ru"
     ctx = browser.new_context(viewport=viewport, color_scheme=theme)
     ctx.add_init_script(f"localStorage.setItem('zapusk.lang','{lang}');localStorage.setItem('zapusk.theme','{theme}');"
@@ -300,6 +305,7 @@ def scenario_profile(browser, lang, theme, viewport):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     mock = ProfileMock(stl_path=str(STL))
+    mock.draft_step_required = draft_409
     mock.listings = [l for l in mock.listings if l["conversation_id"] != "c-chamber"]
     mock.install(page)
     page.goto(BASE + "/profile")
@@ -312,16 +318,28 @@ def scenario_profile(browser, lang, theme, viewport):
     assert not full and "/conversations/c-chamber/cad/3/preview-mesh" in mesh, (full, mesh)
     btn.first.click()
     dlg = page.get_by_role("dialog")
-    dlg.get_by_label("Описание" if ru else "Description", exact=True).fill("Камера сгорания с регенеративным охлаждением, кислород-керосин, 2,5 МПа.")
-    dlg.get_by_role("button", name="Отправить на проверку" if ru else "Submit for review").click()
     msg = "Для этой версии нет STEP" if ru else "This version has no STEP"
-    note = page.get_by_text(re.compile(msg)).first
-    expect(note).to_be_visible(timeout=10000)
-    note.scroll_into_view_if_needed()
-    page.wait_for_timeout(400)
-    page.screenshot(path=str(OUT / f"t175-step-required-{lang}-{viewport['width']}-{theme}.png"))
-    print("saved", OUT / f"t175-step-required-{lang}-{viewport['width']}-{theme}.png")
-    assert [m for (m, p, _b, _a) in mock.log if p == "/listings" and m == "POST"], "POST /listings не ушёл"
+    submit = dlg.get_by_role("button", name="Отправить на проверку" if ru else "Submit for review")
+    if draft_409:
+        # Сервер отвечает 409 уже на черновик: сообщение видно сразу при открытии, вверху окна, отправка недоступна
+        banner = dlg.get_by_test_id("publish-step-required")
+        expect(banner).to_be_visible(timeout=10000)
+        expect(banner).to_contain_text(msg)
+        assert [p for (m, p, _b, _a) in mock.log if p == "/listings/draft" and m == "GET"], "GET /listings/draft не ушёл"
+        box, dbox = banner.bounding_box(), dlg.bounding_box()
+        assert box and dbox and dbox["y"] <= box["y"] and box["y"] + box["height"] <= dbox["y"] + dbox["height"], (box, dbox)
+        expect(submit).to_be_disabled()
+        expect(dlg.get_by_text(re.compile(msg))).to_have_count(1)
+        page.wait_for_timeout(600)
+        page.screenshot(path=str(OUT / f"t175-step-required-{lang}-{viewport['width']}-{theme}.png"))
+        print("saved", OUT / f"t175-step-required-{lang}-{viewport['width']}-{theme}.png")
+        assert not [m for (m, p, _b, _a) in mock.log if p == "/listings" and m == "POST"], "POST /listings не должен уходить"
+    else:
+        # Черновик отдался, а POST /listings → 409 (версию подменили между открытием и отправкой)
+        dlg.get_by_label("Описание" if ru else "Description", exact=True).fill("Камера сгорания с регенеративным охлаждением, кислород-керосин, 2,5 МПа.")
+        submit.click()
+        expect(dlg.get_by_text(re.compile(msg)).first).to_be_visible(timeout=10000)
+        assert [m for (m, p, _b, _a) in mock.log if p == "/listings" and m == "POST"], "POST /listings не ушёл"
     assert not errors, errors
     ctx.close()
     print(lang, "profile OK: миниатюры по preview-mesh, step_required словами")
@@ -337,5 +355,6 @@ with sync_playwright() as p:
     scenario_compare(browser, "en", "dark", {"width": 390, "height": 844}, "phone", select=False)
     scenario_profile(browser, "ru", "light", {"width": 1440, "height": 900})
     scenario_profile(browser, "ru", "dark", {"width": 390, "height": 844})
+    scenario_profile(browser, "ru", "light", {"width": 1440, "height": 900}, draft_409=False)
     browser.close()
 print("OK site_cad_dual_compare")

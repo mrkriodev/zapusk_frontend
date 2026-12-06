@@ -4,6 +4,7 @@ import { getLang, t } from "../../../i18n/i18n";
 import { LICENSES } from "../../../modelplace/listingStore";
 import { CATEGORIES, defaultDistribution } from "../../../modelplace/catalog";
 import { useGetListingDraftQuery } from "../../../api/repository/ModelplaceApi";
+import { errorCode } from "../../../api/repository/ListingsApi";
 import { useAuth } from "../../../auth/authStore";
 import ModelThumbnail from "../../../viewer/ModelThumbnail";
 import SelectBox from "../../../components/SelectBox";
@@ -95,7 +96,10 @@ const splitList = (v: string) => [...new Set(v.split(/[,;\n]/).map((x) => x.trim
 
 type SpecRow = { key?: string; label: string; value: string; unit: string };
 
-function PublishForm({ initialTitle, version, conversationId, initial, draft, fieldComments, mode = "create", busy = false, error, onCancel, onSubmit }: PublishModelModalProps & { draft?: ListingDraft }) {
+/** T175: версия PicoGK без STEP — сервер отвечает 409 step_required уже на GET /listings/draft */
+export const STEP_REQUIRED_TEXT = "Для этой версии нет STEP: она построена PicoGK из воксельной сетки. Для публикации нужна версия со STEP: выберите вариант CadQuery или создайте новую версию.";
+
+function PublishForm({ initialTitle, version, conversationId, initial, draft, fieldComments, mode = "create", busy = false, error, onCancel, onSubmit, stepRequired = false }: PublishModelModalProps & { draft?: ListingDraft; stepRequired?: boolean }) {
   const { user } = useAuth();
   const base: Partial<ListingFields> = { ...(draft ?? {}), ...(initial ?? {}) };
   // Ключи, которые сервер берёт из модели: показываем актуальные значения модели и не даём править
@@ -175,7 +179,9 @@ function PublishForm({ initialTitle, version, conversationId, initial, draft, fi
     });
   };
 
-  const shownError = formError ?? error;
+  // Про отсутствие STEP уже сказано вверху окна — внизу не повторяем
+  const stepText = t(STEP_REQUIRED_TEXT);
+  const shownError = formError ?? (stepRequired && error === stepText ? null : error);
   const isEdit = mode === "edit";
 
   // Плитка так, как её увидят покупатели
@@ -210,6 +216,11 @@ function PublishForm({ initialTitle, version, conversationId, initial, draft, fi
           ? t("Версия модели v{version}. После исправления заявка снова уйдёт на проверку.", { version })
           : t("Версия модели v{version}. Модель появится в каталоге после проверки модератором.", { version })}
       </p>
+      {stepRequired && (
+        <p role="alert" data-testid="publish-step-required" className="mb-5 rounded-2xl bg-danger/10 px-4 py-3 text-sm leading-relaxed text-danger">
+          {stepText}
+        </p>
+      )}
 
       <div className="grid gap-x-4 sm:grid-cols-[minmax(0,1fr)_200px]">
         <div>
@@ -412,7 +423,7 @@ function PublishForm({ initialTitle, version, conversationId, initial, draft, fi
         <button type="button" onClick={onCancel} className="flex-1 rounded-full bg-panel-2 px-4 py-3 text-sm font-medium text-ink transition-colors hover:bg-panel-3">
           {t("Отмена")}
         </button>
-        <button type="submit" disabled={busy} className="flex-1 whitespace-nowrap rounded-full bg-accent-strong px-4 py-3 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active disabled:opacity-60">
+        <button type="submit" disabled={busy || stepRequired} className="flex-1 whitespace-nowrap rounded-full bg-accent-strong px-4 py-3 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active disabled:opacity-60">
           {busy ? t("Отправка…") : t("Отправить на проверку")}
         </button>
       </div>
@@ -428,7 +439,7 @@ const techText = (v: string | null | undefined) => (v ? TECH_TEXT[v] ?? v : "");
 export default function PublishModelModal(props: PublishModelModalProps) {
   // Черновик нужен и при правке: из него — актуальные поля модели и список заблокированных ключей
   const needDraft = !!props.conversationId;
-  const { data: draft, isLoading } = useGetListingDraftQuery(
+  const { data: draft, isLoading, error: draftError } = useGetListingDraftQuery(
     { conversation_id: props.conversationId ?? "", version: props.version, lang: getLang() },
     { skip: !needDraft },
   );
@@ -441,7 +452,7 @@ export default function PublishModelModal(props: PublishModelModalProps) {
           {t("Готовим карточку по параметрам модели…")}
         </div>
       ) : (
-        <PublishForm {...props} draft={needDraft ? draft : undefined} />
+        <PublishForm {...props} draft={needDraft ? draft : undefined} stepRequired={needDraft && errorCode(draftError) === "step_required"} />
       )}
     </div>
   );
