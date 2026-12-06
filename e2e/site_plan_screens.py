@@ -105,6 +105,8 @@ class PlanMock(SiteMock):
         if path == "/account/plans":
             return self.ok(route, {"plans": PLANS, "current": "pro" if self.paid else "free", "paid_plan": "pro",
                                    "billing_enabled": self.billing, "provider": "mock" if self.billing else None})
+        if path == "/account/subscription":  # T179: «Подписка и оплата» в кабинете
+            return self.ok(route, {"active": self.paid, "plan": "pro" if self.paid else None, "autorenew": False})
         if path.startswith("/billing/"):
             if not self.billing:
                 return self.err(route, 404, "billing_disabled")
@@ -116,6 +118,13 @@ class PlanMock(SiteMock):
                                       "provider": "mock", "status": "pending", "created_at": None, "paid_at": None,
                                       "plan_applied": False, "confirmation_url": None}
                 return self.ok(route, self.payments[pid], status=201)
+            if path == "/billing/payments" and req.method == "GET":
+                return self.ok(route, {"items": [], "total": 0})
+            if path == "/billing/refunds" and req.method == "GET":
+                return self.ok(route, {"items": []})
+            m = re.fullmatch(r"/billing/payments/([^/]+)", path)
+            if m and req.method == "GET":
+                return self.ok(route, self.payments[m.group(1)])
             m = re.fullmatch(r"/billing/mock/payments/([^/]+)/complete", path)
             if m and req.method == "POST":
                 self.payments[m.group(1)]["status"] = "succeeded"
@@ -247,9 +256,15 @@ def main():
         expect(pay.get_by_role("button")).to_contain_text("Оплатить 1\u00a0990 ₽")
         shot(page, "t133_05_billing_on", full=False)
         pay.get_by_role("button").click()
-        expect(pay).to_contain_text("Тестовый режим: деньги не списываются.")
+        # T179: окно оформления (оферта обязательна) → экран оплаты СБП с тестовым режимом
+        page.get_by_test_id("checkout-offer").check()
+        page.get_by_test_id("checkout-submit").click()
+        page.wait_for_url("**/billing/pay/pay-1")
+        expect(page.get_by_test_id("pay-mock")).to_contain_text("Тестовый режим: деньги не списываются.")
         shot(page, "t133_06_billing_mock_pending", full=False)
-        pay.get_by_role("button", name="Завершить тестовую оплату").click()
+        page.get_by_role("button", name="Завершить тестовую оплату").click()
+        expect(page.get_by_test_id("pay-status")).to_have_text("Оплачено", timeout=10000)
+        page.goto(BASE_ON + "/account/plan")
         expect(page.get_by_test_id("plan-current")).to_contain_text("Ваш тариф: PRO", timeout=15000)
         expect(page.get_by_test_id("plan-current")).to_contain_text("Оплаченный период")
         expect(page.get_by_test_id("plan-card-pro")).to_have_attribute("aria-current", "true")

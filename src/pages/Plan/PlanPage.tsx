@@ -1,20 +1,20 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { LucideIcon } from "lucide-react";
-import { AlertTriangle, Ban, Box, Clock, CreditCard, Cpu, Info, LogIn, Sparkles } from "lucide-react";
+import { AlertTriangle, Ban, Box, Cpu, Info, Sparkles } from "lucide-react";
 import Layout from "../../components/Layout";
-import { authStore, useAuth } from "../../auth/authStore";
+import { useAuth } from "../../auth/authStore";
 import { getLocale, t } from "../../i18n/i18n";
-import {
-  useCompleteMockPaymentMutation, useCreatePaymentMutation, useGetAccountPlansQuery, useGetAccountUsageQuery,
-} from "../../api/repository/BillingApi";
-import type { AccountUsage, LimitState, Payment, PlanInfo, UsageDay } from "../../types/apiTypes/BillingTypes";
+import { useGetAccountPlansQuery, useGetAccountUsageQuery } from "../../api/repository/BillingApi";
+import type { AccountUsage, LimitState, UsageDay } from "../../types/apiTypes/BillingTypes";
 import { mergePricing, resolveCurrentPlanId } from "../../pricing/catalog";
 import PricingSection, { PaySoon } from "./PricingSection";
-import { compact, fmt, rub } from "../../pricing/format";
+import PayButton from "../../billing/PayButton";
+import SubscriptionPanel from "./SubscriptionPanel";
+import { compact, fmt } from "../../pricing/format";
 
 // T133: тариф, лимиты и использование; сравнение FREE и платного.
 // Оплата — только при VITE_BILLING_ENABLED=1 и включённом BILLING_ENABLED на сервере, иначе «Оплата скоро».
-// Реального эквайринга нет: на сервере только мок-провайдер.
+// T179: оплата через СБП Газпромбанка — PayButton (окно оформления → /billing/pay/:id), блок «Подписка и оплата».
 const BILLING_FLAG = import.meta.env.VITE_BILLING_ENABLED === "1";
 const CHART_DAYS = 14;
 
@@ -99,69 +99,6 @@ function DailyTokens({ days }: { days: UsageDay[] }) {
   );
 }
 
-const btn = "inline-flex w-full items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-sm font-medium transition-colors";
-
-function PayAction({ plan, serverEnabled, provider, onPaid, v2 }: { plan: PlanInfo; serverEnabled: boolean; provider: string | null; onPaid: () => void; v2?: boolean }) {
-  const { token } = useAuth();
-  const [create, created] = useCreatePaymentMutation();
-  const [complete, completed] = useCompleteMockPaymentMutation();
-  const [payment, setPayment] = useState<Payment | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  if (!BILLING_FLAG || !serverEnabled) {
-    return (
-      <div data-testid="plan-pay-soon">
-        <button type="button" disabled className={`${btn} cursor-not-allowed bg-panel-3 text-muted`}>
-          <Clock className="h-4 w-4" strokeWidth={1.8} />{t("Оплата скоро")}
-        </button>
-        <p className="mt-2 text-center text-xs text-muted">{t("Приём оплаты подключим позже.")}</p>
-      </div>
-    );
-  }
-  if (!token) {
-    return (
-      <button type="button" data-testid="plan-pay-login" onClick={() => authStore.openDialog("login")} className={`${btn} bg-accent-strong text-white hover:bg-accent-strong-hover`}>
-        <LogIn className="h-4 w-4" strokeWidth={1.8} />{t("Войдите, чтобы оплатить")}
-      </button>
-    );
-  }
-  if (payment?.status === "succeeded") {
-    return <p data-testid="plan-pay-done" className="rounded-xl bg-success-soft p-3 text-center text-sm text-ink">{t("Оплата прошла. Спасибо!")}</p>;
-  }
-  const pay = async () => {
-    setFailed(false);
-    try { setPayment(await create(v2 ? { product: "plan", plan: plan.id } : { plan: plan.id }).unwrap()); } catch { setFailed(true); }
-  };
-  const finish = async () => {
-    if (!payment) return;
-    setFailed(false);
-    try {
-      const r = await complete({ id: payment.id, status: "succeeded" }).unwrap();
-      setPayment({ ...payment, status: r.status });
-      onPaid();
-    } catch { setFailed(true); }
-  };
-  return (
-    <div data-testid="plan-pay">
-      {!payment ? (
-        <button type="button" onClick={pay} disabled={created.isLoading} className={`${btn} bg-accent-strong text-white enabled:hover:bg-accent-strong-hover disabled:opacity-60`}>
-          <CreditCard className="h-4 w-4" strokeWidth={1.8} />{t("Оплатить {sum}", { sum: rub(plan.price_rub) })}
-        </button>
-      ) : provider === "mock" ? (
-        <>
-          <p className="mb-2 rounded-xl bg-warning-soft p-3 text-xs text-ink">{t("Тестовый режим: деньги не списываются.")}</p>
-          <button type="button" onClick={finish} disabled={completed.isLoading} className={`${btn} bg-accent-strong text-white enabled:hover:bg-accent-strong-hover disabled:opacity-60`}>
-            {t("Завершить тестовую оплату")}
-          </button>
-        </>
-      ) : (
-        <p className="text-center text-sm text-muted">{t("Платёж создан, ожидаем подтверждения.")}</p>
-      )}
-      {failed && <p role="alert" className="mt-2 text-center text-xs text-danger">{t("Не удалось провести оплату. Попробуйте позже.")}</p>}
-    </div>
-  );
-}
-
 const LIMIT_NAMES: Record<"generations" | "llm_tokens", string> = { generations: "генераций моделей", llm_tokens: "токенов ИИ-инженера" };
 
 /** Плашки 80 % и 100 % — только когда лимиты действуют (enforce, T132) */
@@ -211,6 +148,7 @@ function PeriodLine({ u }: { u: AccountUsage }) {
 }
 
 export default function PlanPage() {
+  const { token } = useAuth();
   const usage = useGetAccountUsageQuery(30);
   const plans = useGetAccountPlansQuery();
   const u = usage.data;
@@ -269,12 +207,11 @@ export default function PlanPage() {
             </section>
           )}
 
+          {p && BILLING_FLAG && p.billing_enabled && token && <SubscriptionPanel plans={p} usage={u} currentId={currentId} />}
+
           {p && (
             <PricingSection plans={pricing} currentId={currentId}
-              action={(plan) => plan.api ? (
-                <PayAction key={plan.id} plan={plan.api} serverEnabled={p.billing_enabled} provider={p.provider} v2={p.addons !== undefined}
-                  onPaid={() => { usage.refetch(); plans.refetch(); }} />
-              ) : <PaySoon />} />
+              action={(plan) => plan.api ? <PayButton key={plan.id} plan={plan.id} /> : <PaySoon />} />
           )}
         </div>
       </main>

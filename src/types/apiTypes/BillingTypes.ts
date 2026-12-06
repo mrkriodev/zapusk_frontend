@@ -33,16 +33,32 @@ export type PlanInfo = {
   price_range_rub?: [number, number] | null;
   /** FREE: разовое скачивание версии модели, ₽ */
   download_price_rub?: number | null;
+  /** T179: оплата тарифа временно закрыта сервером (решает сервер, фронт только показывает «Оплата скоро») */
+  pay_hold?: boolean;
+  /** T179: у тарифа можно включить автопродление (месячные); у годового и пакетов — нет */
+  autorenew_available?: boolean;
+  /** T179, «Бюро»: общая квота генераций команды за 30 дней (750 + 150 × доп. места) */
+  team_quota?: number | null;
 };
 
 export type PlanAddon = {
+  /** "generation_pack" — пакет генераций; "bureau_seat" — доп. место «Бюро» (T179) */
   id: string;
   title?: string;
   generations: number;
   price_rub: number;
+  /** T179: деньги — основное поле в копейках, *_rub рядом для показа */
+  price_kopecks?: number;
   currency?: "RUB";
   expires?: boolean;
   for_plans?: string[];
+  /** Пакет: срок действия, мес. */
+  validity_months?: number | null;
+  price_per_generation_kopecks?: number | null;
+  /** Доп. место: период, дней */
+  period_days?: number | null;
+  /** Сколько можно купить за раз */
+  max_quantity?: number | null;
 };
 
 export type DownloadPurchase = {
@@ -66,7 +82,16 @@ export type AccountPlans = {
   current: string;
   paid_plan: string;
   billing_enabled: boolean;
+  /** "gpb_sbp" — СБП Газпромбанка (T179), "mock" — тестовый провайдер */
   provider: string | null;
+  /** T179: действующая редакция оферты; её версию отправляем при оплате */
+  offer?: { version: string; url?: string; refund_url?: string } | null;
+  /** T179: условия автопродления — отдельное согласие, версия обязательна при autorenew=true */
+  autorenew_terms?: { version: string; url?: string } | null;
+  /** T179: автопродление в целом доступно (месячные тарифы) */
+  autorenew_available?: boolean;
+  methods?: string[];
+  vat_pct?: number | null;
 };
 
 export type LimitState = "ok" | "warn" | "stop";
@@ -92,18 +117,123 @@ export type AccountUsage = {
   bonus?: { welcome_generations: number; extra_generations: number };
 };
 
-export type PaymentStatus = "pending" | "succeeded" | "canceled" | "failed";
+export type PaymentStatus = "pending" | "succeeded" | "canceled" | "failed" | "expired";
 
 export type Payment = {
   id: string;
-  plan: string;
+  product?: "plan" | "generation_pack" | "model_download" | "addon";
+  plan: string | null;
+  addon?: string | null;
+  quantity?: number | null;
+  periods?: number | null;
   amount_rub: number;
+  amount_kopecks?: number;
+  vat_kopecks?: number | null;
   currency: "RUB";
-  period_days: number;
+  period_days?: number | null;
   provider: string;
+  method?: string;
   status: PaymentStatus;
   created_at: string | null;
   paid_at: string | null;
   plan_applied: boolean;
-  confirmation_url: string | null;
+  confirmation_url?: string | null;
+  /** T179: готовая строка для экрана оплаты; нет — собираем из plan/addon/quantity */
+  title?: string | null;
+  /** T179: до какого момента ждём оплату по QR; после — «истекло» */
+  expires_at?: string | null;
+  /** T179: СБП — ссылка НСПК для QR и диплинк в приложение банка */
+  sbp?: { qr_payload?: string | null; deeplink?: string | null } | null;
+  /** T179: код причины отказа (текст — на фронте) */
+  failure_reason?: string | null;
+  autorenew?: boolean;
+  subscription_id?: string | null;
+  refundable?: boolean;
+  refunded_kopecks?: number | null;
+  receipt?: { status: string; url: string | null } | null;
+  /** Интервал опроса статуса, с (сервер ещё отдаёт Retry-After) */
+  poll_after_s?: number | null;
+};
+
+/** T179: POST /billing/payments */
+export type CreatePaymentBody = {
+  product: "plan" | "generation_pack" | "addon";
+  plan?: string;
+  /** "bureau_seat" — доп. место «Бюро» */
+  addon?: string;
+  quantity?: number;
+  accept_offer: true;
+  offer_version?: string;
+  autorenew: boolean;
+  /** Обязателен при autorenew=true (иначе 409 autorenew_consent_required) */
+  autorenew_consent_version?: string;
+  payer_type?: "individual" | "legal";
+  payer_inn?: string;
+  return_url?: string;
+};
+
+/** T179: GET /account/subscription; без подписки — {active: false} */
+export type Subscription = {
+  active: boolean;
+  plan?: string | null;
+  plan_title?: string | null;
+  status?: string | null;
+  period_start?: string | null;
+  period_end?: string | null;
+  next_charge_at?: string | null;
+  amount_kopecks?: number | null;
+  amount_rub?: number | null;
+  autorenew?: boolean;
+  canceled_at?: string | null;
+  consent?: { version: string; accepted_at: string } | null;
+};
+
+export type RefundLine = { label: string; amount_kopecks: number; amount_rub?: number };
+
+/** T179: расчёт возврата (раздел 3 контракта) — считает сервер */
+export type RefundBreakdown = {
+  paid_kopecks: number;
+  already_refunded_kopecks?: number;
+  total_days?: number | null;
+  used_days?: number | null;
+  used_generations?: number | null;
+  total_generations?: number | null;
+  by_days_kopecks?: number | null;
+  by_generations_kopecks?: number | null;
+  retained_kopecks: number;
+  refund_kopecks: number;
+  refund_rub?: number;
+  /** Применённое правило: удержание по дням, по генерациям, пакет (29 ₽ × u) и др. */
+  rule?: "days" | "generations" | "pack" | "legal_current_period" | "after_autorenew_cancel" | string;
+  rule_text?: string | null;
+  lines?: RefundLine[];
+};
+
+export type RefundQuote = {
+  quote_id: string;
+  payment_id: string;
+  refund_kopecks: number;
+  refund_rub?: number;
+  breakdown?: RefundBreakdown | null;
+  used_days?: number | null;
+  total_days?: number | null;
+  used_generations?: number | null;
+  valid_until?: string | null;
+};
+
+/** calculated — заявление принято и ждёт решения сотрудника */
+export type RefundStatus = "calculated" | "approved" | "rejected" | "paid" | "canceled" | string;
+
+export type Refund = {
+  id: string;
+  payment_id: string;
+  status: RefundStatus;
+  /** Заявление с несогласием с расчётом — ручной разбор */
+  dispute?: boolean;
+  amount_kopecks: number;
+  amount_rub?: number;
+  requested_at: string;
+  decided_at?: string | null;
+  rejected_reason?: string | null;
+  receipt?: { status: string; url: string | null } | null;
 };

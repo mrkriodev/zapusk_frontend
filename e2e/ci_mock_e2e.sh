@@ -10,16 +10,28 @@ npx vite preview --port 4173 --strictPort >/tmp/ci_preview.log 2>&1 &
 PREVIEW=$!
 ADMIN_PREVIEW=
 PREVIEW_UF=
+PREVIEW_BILL=
 # Вторая сборка с VITE_USER_FILES_ENABLED=1 (T146-F), если есть.
 if [ -d dist-user-files ]; then
   npx vite preview --outDir dist-user-files --port 4174 --strictPort --bypass-lock >/tmp/ci_preview_uf.log 2>&1 &
   PREVIEW_UF=$!
 fi
-trap 'kill $PREVIEW $ADMIN_PREVIEW $PREVIEW_UF 2>/dev/null' EXIT
+# Третья сборка с VITE_BILLING_ENABLED=1 (T179, оплата через СБП), если есть.
+if [ -d dist-billing ]; then
+  npx vite preview --outDir dist-billing --port 4175 --strictPort --bypass-lock >/tmp/ci_preview_bill.log 2>&1 &
+  PREVIEW_BILL=$!
+fi
+trap 'kill $PREVIEW $ADMIN_PREVIEW $PREVIEW_UF $PREVIEW_BILL 2>/dev/null' EXIT
 for i in $(seq 1 30); do curl -sf http://localhost:4173/ >/dev/null && break; sleep 1; done
 if [ -n "$PREVIEW_UF" ]; then
   for i in $(seq 1 30); do curl -sf http://localhost:4174/ >/dev/null && break; sleep 1; done
   curl -sf http://localhost:4174/ >/dev/null || { echo "preview :4174 не поднялся"; tail -20 /tmp/ci_preview_uf.log; }
+fi
+SBP_ENV=()
+if [ -n "$PREVIEW_BILL" ]; then
+  for i in $(seq 1 30); do curl -sf http://localhost:4175/ >/dev/null && break; sleep 1; done
+  curl -sf http://localhost:4175/ >/dev/null || { echo "preview :4175 не поднялся"; tail -20 /tmp/ci_preview_bill.log; }
+  SBP_ENV=(SITE_E2E_URL_SBP=http://localhost:4175)
 fi
 
 SCRIPTS=${SCRIPTS:-"$(cat e2e/ci_mock_e2e.list | grep -v '^#' | grep .)"}
@@ -48,7 +60,7 @@ for s in $SCRIPTS; do
     cmd=(env BASE=http://localhost:4240 timeout 240 python "$s" "$OUT/admin_$name")
     log="$OUT/admin_$name.log"
   else
-    cmd=(env BASE=http://localhost:4173 SITE_E2E_URL=http://localhost:4173 SITE_E2E_URL_USER_FILES=http://localhost:4174 timeout 240 python "e2e/$s" "$OUT/$name")
+    cmd=(env BASE=http://localhost:4173 SITE_E2E_URL=http://localhost:4173 SITE_E2E_URL_USER_FILES=http://localhost:4174 "${SBP_ENV[@]}" timeout 240 python "e2e/$s" "$OUT/$name")
     log="$OUT/$name.log"
   fi
   if "${cmd[@]}" >"$log" 2>&1; then
