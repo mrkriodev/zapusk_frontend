@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Factory, LogIn } from "lucide-react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import Layout from "../../components/Layout";
+import { reachGoal } from "../../analytics/metrika";
 import { authStore, useAuth } from "../../auth/authStore";
 import { t } from "../../i18n/i18n";
 import { errorDetail, useAcceptRulesMutation, useGetFactoryCatalogQuery, useGetMyOrgsQuery, useGetOrgQuery, useSubmitOrgMutation } from "../../api/repository/FactoryApi";
@@ -161,6 +162,8 @@ function SubmitStep({ org, go }: { org: Org; go: (n: number) => void }) {
           className="w-full sm:w-auto"
           onClick={async () => {
             setError(null);
+            // Цель Метрики: нажали «Отправить на проверку» — подключение производства на /factory/join
+            reachGoal("factory_join_click", { from: "join_submit" });
             try {
               await submit(org.id).unwrap();
               navigate(`/factory/vendor?org=${org.id}`);

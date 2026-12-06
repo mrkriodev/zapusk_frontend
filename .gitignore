@@ -12,6 +12,7 @@ public/vendor/pyodide/
 dist
 dist-ssr
 dist-user-files
+dist-ym
 *.local
 
 # Editor directories and files

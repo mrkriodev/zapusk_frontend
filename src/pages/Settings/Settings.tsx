@@ -1,4 +1,6 @@
 import { Languages, Monitor, Moon, ServerOff, Sun } from "lucide-react";
+import { useConsent, type Consent } from "../../analytics/consent";
+import { chooseConsent as applyConsent, metrikaAvailable } from "../../analytics/metrika";
 import Layout from "../../components/Layout";
 import { getLang, LANGS, setLang, t } from "../../i18n/i18n";
 import { setThemePref, useTheme, useThemePref, type ThemePref } from "../../theme/theme";
@@ -13,6 +15,14 @@ export default function Settings() {
   const nextLang = LANGS[(index + 1) % LANGS.length];
   const theme = useTheme();
   const pref = useThemePref();
+  const consent = useConsent();
+  const consents: { value: Consent; label: string }[] = [
+    { value: "all", label: t("Принять") },
+    { value: "necessary", label: t("Только необходимые") },
+  ];
+  const chooseConsent = (value: Consent) => {
+    if (value !== consent) applyConsent(value);
+  };
   const themes: { value: ThemePref; label: string; Icon: typeof Sun }[] = [
     { value: "system", label: t("Как в системе"), Icon: Monitor },
     { value: "light", label: t("Светлая"), Icon: Sun },
@@ -62,6 +72,26 @@ export default function Settings() {
                 })}
               </div>
             </div>
+            {metrikaAvailable() && (
+              <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <h2 className="text-lg font-medium tracking-tight text-ink">{t("Cookie и аналитика")}</h2>
+                  <p className="mt-1 text-sm text-muted">{consent === "all" ? t("Яндекс Метрика включена: вы приняли cookie аналитики.") : consent === "necessary" ? t("Только необходимые cookie: Яндекс Метрика не загружается.") : t("Выбор ещё не сделан: Яндекс Метрика не загружается.")}</p>
+                </div>
+                <div role="radiogroup" aria-label={t("Cookie и аналитика")} data-testid="settings-consent"
+                  className="grid w-full shrink-0 grid-cols-2 gap-1 rounded-full bg-card p-1 ring-1 ring-line-strong sm:w-auto">
+                  {consents.map(({ value, label }) => {
+                    const on = consent === value;
+                    return (
+                      <button key={value} type="button" role="radio" aria-checked={on} onClick={() => chooseConsent(value)}
+                        className={`min-w-0 truncate rounded-full px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent ${on ? "bg-accent-strong text-white" : "text-ink hover:bg-panel-2"}`}>
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </section>
           <p className="mt-3 px-1 text-xs text-muted">{t("Ответы ИИ-инженера и ядро знаний остаются на языке, который возвращает сервер.")}</p>
 

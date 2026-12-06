@@ -6,7 +6,7 @@ import { hitPage } from "./metrika";
 export default function MetrikaRouteTracker() {
   const { pathname, search, hash } = useLocation();
   useEffect(() => {
-    // После useEffect в <Seo> заголовок уже новый
+    // После useEffect в PageMeta заголовок уже новый
     const id = window.setTimeout(() => hitPage(location.href), 0);
     return () => window.clearTimeout(id);
   }, [pathname, search, hash]);

@@ -4,6 +4,7 @@ import NotFound from '../pages/NotFound/NotFound';
 import Creating from '../pages/Home/Creating/Creating';
 import PageMeta from '../seo/PageMeta';
 import MetrikaRouteTracker from '../analytics/MetrikaRouteTracker';
+import CookieBanner from '../analytics/CookieBanner';
 import RouteFallback from './RouteFallback';
 
 // S17: редко открываемые разделы грузятся по требованию, отдельными чанками.
@@ -49,6 +50,7 @@ export default function AppRouter(){
             <BrowserRouter>
                 <PageMeta />
                 <MetrikaRouteTracker />
+                <CookieBanner />
                 <Suspense fallback={<RouteFallback />}>
                 <Routes>
                     <Route path="/" element={<Creating />} />

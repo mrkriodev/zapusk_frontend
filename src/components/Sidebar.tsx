@@ -7,6 +7,8 @@ import UserAvatar from "./UserAvatar";
 import { accountSections, isAccountPath, navItems } from "./navConfig";
 import { brandName, t } from "../i18n/i18n";
 import { displayName, useAuth } from "../auth/authStore";
+import { openCookieSettings } from "../analytics/consent";
+import { metrikaAvailable } from "../analytics/metrika";
 
 type SidebarProps = {
   onNewChat?: () => void;
@@ -125,6 +127,13 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
             className={({ isActive }) => `block text-[12px] transition-colors ${isActive ? "font-medium text-ink" : "text-muted hover:text-ink-2"}`}>
             {t("Открытое ПО")}
           </NavLink>
+          {/* Снова открывает баннер cookie — только если в сборке есть счётчик Метрики */}
+          {metrikaAvailable() && (
+            <button type="button" data-testid="footer-cookie-settings" onClick={() => { openCookieSettings(); onNavigate?.(); }}
+              className="block text-[12px] text-muted transition-colors hover:text-ink-2">
+              {t("Настройки cookie")}
+            </button>
+          )}
         </div>
       </div>
     </div>
