@@ -59,7 +59,7 @@ def check(cond, msg):
         failures.append(msg)
 
 
-def new_page(browser, base, *, human=True, consent=None, lang="ru", theme="light", viewport="desktop", authed=False):
+def new_page(browser, base, *, human=True, consent=None, lang="ru", theme="light", viewport="desktop", authed=False, mock=None):
     ctx = browser.new_context(viewport=VIEWPORTS[viewport], locale="ru-RU", base_url=base)
     if human:
         ctx.add_init_script(HUMAN)
@@ -85,7 +85,7 @@ def new_page(browser, base, *, human=True, consent=None, lang="ru", theme="light
     ctx.route("**/mc.yandex.*/**", ym)
     ctx.route("**/mc.webvisor.*/**", ym)
     page = ctx.new_page()
-    FieldsMock(stl_path=STL).install(page)
+    (mock or FieldsMock(stl_path=STL)).install(page)
     return ctx, page, tags, other
 
 
@@ -153,6 +153,7 @@ def main():
             want = {"ssr": True, "webvisor": True, "clickmap": True, "ecommerce": "dataLayer", "accurateTrackBounce": True, "trackLinks": True}
             check(all(opts.get(k) == v for k, v in want.items()) and opts.get("url", "").startswith(BASE_YM) and "referrer" in opts,
                   f"параметры init как в официальном коде ({opts})")
+        check(not [a for a in q if a[1] == "hit"], "первый просмотр отправляет только init: отдельного hit нет, просмотр не задваивается")
         # Смена маршрута react-router → hit с referer
         page.evaluate("() => { history.pushState({}, '', '/knowledge'); dispatchEvent(new PopStateEvent('popstate')); }")
         page.wait_for_timeout(800)
@@ -255,6 +256,41 @@ def main():
         check(dlg.locator("textarea, input").count() > 0, "в окне покупки есть поля ввода")
         page.screenshot(path=str(OUT / "fields-purchase-modal.png"))
         report["purchase_fields"] = r["total"]
+        ctx.close()
+
+        # 3в. Запрос в Лаборатории: tag.js, просмотр и цель generation_start — по одному разу
+        from site_lab_clarify_options import ClarifyMock
+
+        class ChatMock(ClarifyMock):
+            def handle(self, route):
+                req = route.request
+                if req.url.split("?")[0].endswith("/conversations/c-chamber/chat"):
+                    self.chats.append(json.loads(req.post_data or "{}"))
+                    return self.reply(route, self.chats[-1].get("text", ""), self.state, "Принято")
+                return super().handle(route)
+
+        chat = ChatMock()
+        ctx, page, tags, other = new_page(browser, BASE_YM, authed=True, consent="all", mock=chat)
+        open_home(page)
+        page.wait_for_function("() => window.__ymTagLoaded === 1", timeout=10000)
+        box = page.locator("#lab-chat-input")
+        expect(box).to_be_enabled(timeout=15000)
+        for text in ("Тяга 200 Н", "Топливо керосин"):
+            box.fill(text)
+            box.press("Enter")
+            n = len(chat.chats)
+            for _ in range(50):
+                if len(chat.chats) > n:
+                    break
+                page.wait_for_timeout(200)
+            expect(box).to_be_enabled(timeout=15000)
+        page.wait_for_timeout(500)
+        q = queue(page)
+        gen = [a for a in q if a[1] == "reachGoal" and a[2] == "generation_start"]
+        check(len(chat.chats) == 2 and len(gen) == 1, f"два запроса в Лаборатории → цель generation_start одна ({len(chat.chats)} запроса, {len(gen)} цели)")
+        check(len([a for a in q if a[1] == "init"]) == 1 and not [a for a in q if a[1] == "hit"],
+              "в Лаборатории один init и ни одного лишнего hit")
+        check(len(tags) == 1 and page.locator("script[src^='https://mc.yandex.ru/metrika/tag.js']").count() == 1, "в Лаборатории tag.js запрошен и вставлен один раз")
         ctx.close()
 
         # 4. Бот с согласием

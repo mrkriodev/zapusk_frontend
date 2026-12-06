@@ -2,13 +2,12 @@
 # Админка живёт на отдельном хосте admin.zapusk.io: у неё свой robots.txt (Disallow: /)
 # и заголовок X-Robots-Tag: noindex в nginx.
 User-agent: *
-Allow: /
 Disallow: /account/
 Disallow: /profile
-Disallow: /factory/vendor
-Disallow: /factory/join
 Disallow: /studio
+Disallow: /factory/vendor
 Disallow: /api/
 Disallow: /admin
+Allow: /
 
 Sitemap: https://zapusk.io/sitemap.xml

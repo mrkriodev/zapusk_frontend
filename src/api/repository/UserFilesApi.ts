@@ -1,7 +1,7 @@
 import { API_BASE_URL, baseApi } from "../baseApi";
 import { authHeaders } from "../authHeaders";
 import type {
-  ConfirmValuesRequest, ConfirmedValueList, EngineeringDocument, LabTransfer, Project, ProjectList, UserFile, UserFileList,
+  ConfirmValuesRequest, ConfirmedValueList, EngineeringDocument, LabTransfer, Project, ProjectList, UserFile, UserFileFormats, UserFileList,
 } from "../../types/apiTypes/UserFilesTypes";
 
 // T146: «Мои файлы» — личное ядро знаний. Контракт T146-A (api/openapi.yaml, тег user-files), только аккаунт по Bearer.
@@ -15,6 +15,11 @@ export const userFilesApi = baseApi.injectEndpoints({
     createProject: builder.mutation<Project, { title: string }>({
       query: (body) => ({ url: "/projects", method: "POST", body }),
       invalidatesTags: [{ type: "UserFiles", id: "projects" }],
+    }),
+    /** T177: какие форматы сервер читает сейчас (флаги чтения CDW/SPW/DXF/DWG и др.); 404 — «Мои файлы» выключены на сервере */
+    getUserFileFormats: builder.query<UserFileFormats, void>({
+      query: () => "/user-files/formats",
+      providesTags: [{ type: "UserFiles", id: "formats" }],
     }),
     getUserFiles: builder.query<UserFileList, string | void>({
       query: (projectId) => (projectId ? `/user-files?project_id=${encodeURIComponent(projectId)}` : "/user-files"),
@@ -60,7 +65,7 @@ export const userFilesApi = baseApi.injectEndpoints({
 export const {
   useGetProjectsQuery, useCreateProjectMutation, useGetUserFilesQuery, useGetUserFileDocumentQuery,
   useGetUserFileValuesQuery, useConfirmUserFileValuesMutation, useDeleteUserFileMutation, useSendFileToLabMutation,
-  useRereadUserFileMutation,
+  useRereadUserFileMutation, useGetUserFileFormatsQuery,
 } = userFilesApi;
 export const invalidateUserFiles = () => userFilesApi.util.invalidateTags([{ type: "UserFiles", id: "list" }]);
 
