@@ -58,3 +58,4 @@ site_metrica_consent.py
 site_cad_dual_compare.py
 site_auth_guard.py
 site_guest_sidebar.py
+site_kb_search.py

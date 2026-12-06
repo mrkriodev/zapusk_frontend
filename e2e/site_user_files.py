@@ -432,7 +432,7 @@ def run_ru(p, theme, width, lab=True):
     # 7. Ядро знаний /knowledge: метки источника в ответе
     if not mobile or theme == "dark":
         page.goto(BASE + "/knowledge")
-        box = page.get_by_label("Вопрос ИИ-инженеру")
+        box = page.get_by_label("Поиск по ядру знаний")
         box.fill("Какая тяга в моей записке?")
         box.press("Enter")
         src = page.locator("details").filter(has_text="Источники из ядра знаний (3)")
@@ -554,7 +554,7 @@ def run_xss(p, base, flag):
         shot(page, "files_ru_1440_light_xss")
         page.keyboard.press("Escape")
     page.goto(base + "/knowledge")
-    box = page.get_by_label("Вопрос ИИ-инженеру")
+    box = page.get_by_label("Поиск по ядру знаний")
     box.fill("Какая тяга в моей записке?")
     box.press("Enter")
     src = page.locator("details").filter(has_text="Источники из ядра знаний (3)")
@@ -581,7 +581,7 @@ def run_flag_off(p):
     expect(page.locator("[data-header-title]")).to_have_text("Личное ядро знаний")
     expect(page.locator("[data-user-files]")).to_have_count(0)
     page.goto(BASE_OFF + "/knowledge")
-    box = page.get_by_label("Вопрос ИИ-инженеру")
+    box = page.get_by_label("Поиск по ядру знаний")
     box.fill("Какая тяга в моей записке?")
     box.press("Enter")
     src = page.locator("details").filter(has_text="Источники из ядра знаний (3)")

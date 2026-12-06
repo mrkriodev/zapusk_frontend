@@ -100,9 +100,9 @@ def check(browser, lang, shots=False):
         page.mouse.move(1, 1)
         page.wait_for_timeout(500)
         section.screenshot(path=str(OUT / "t173-graph-selected-1440-light.png"))
-        hint = page.get_by_text("Поиск идёт по документам, формулам и кластерам ядра знаний.", exact=False)
-        if hint.count():
-            print("chat hint ok", flush=True)
+    # Подсказку под поиском убрали: её нет ни на одном языке
+    for gone in ("Поиск идёт по документам, формулам и кластерам ядра знаний", "Ask in your own words", "用您自己的话提问"):
+        assert page.get_by_text(gone, exact=False).count() == 0, gone
     assert not errors, errors
     ctx.close()
     print("ok", lang, flush=True)
