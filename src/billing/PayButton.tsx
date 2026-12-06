@@ -202,7 +202,7 @@ export function CheckoutDialog({ item, plans, onClose }: { item: Purchase; plans
               </div>
             </div>
           )}
-          {seat && <p data-testid="checkout-seat-prorata" className="mt-2 text-xs text-muted">{t("Если место подключается не в первый день периода «Бюро», плата считается пропорционально оставшимся дням (п. 9.5 оферты). Точную сумму покажет экран оплаты.")}</p>}
+          {seat && <p data-testid="checkout-seat-prorata" className="mt-2 text-xs text-muted">{t("Если место подключается не в первый день периода «Бюро», плата считается пропорционально оставшимся дням, включая день подключения (п. 9.5 оферты). Точную сумму покажет экран оплаты.")}</p>}
           {plans.vat_pct ? <p className="mt-2 text-xs text-muted">{t("В том числе НДС {p}%", { p: fmt(plans.vat_pct) })}</p> : null}
         </div>
 
