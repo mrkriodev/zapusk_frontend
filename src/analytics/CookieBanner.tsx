@@ -19,16 +19,18 @@ export default function CookieBanner() {
       data-testid="cookie-banner"
       className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center p-3 sm:p-4"
     >
-      <div className="pointer-events-auto flex w-full max-w-3xl flex-col gap-3 rounded-2xl bg-card p-4 shadow-[0_12px_40px_rgb(0_0_0/0.16)] ring-1 ring-line/70 sm:flex-row sm:items-center sm:gap-4 sm:p-5">
-        <span aria-hidden className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-text sm:flex">
+      <div className="pointer-events-auto flex w-full max-w-3xl lg:max-w-4xl flex-col gap-3 rounded-2xl bg-card p-4 shadow-[0_12px_40px_rgb(0_0_0/0.16)] ring-1 ring-line/70 sm:flex-row sm:items-center sm:gap-4 sm:p-5">
+        <span aria-hidden className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-text lg:flex">
           <Cookie className="h-5 w-5" strokeWidth={1.7} />
         </span>
-        <p className="min-w-0 flex-1 text-sm leading-relaxed text-ink-2">{t("Мы используем cookie для работы сайта")}</p>
+        <p className="min-w-0 flex-1 text-sm leading-relaxed text-ink-2 md:whitespace-nowrap">{t("Мы используем cookie для работы сайта")}</p>
         <div className="flex shrink-0 flex-col-reverse gap-2 sm:flex-row">
-          {/* Ссылка на политику — отдельной кнопкой, не в тексте баннера */}
+          {/* От 768 px фраза в одну строку (md:whitespace-nowrap), карточка на компьютере шире — lg:max-w-4xl.
+              Ссылка на политику — отдельной кнопкой, не в тексте баннера */}
           <Link to="/legal/privacy" data-testid="cookie-more" title={t("Политика обработки персональных данных")} className={`${btn} gap-1.5 text-accent-text hover:bg-panel-2 hover:text-accent-text-hover`}>
             <Info className="h-4 w-4" strokeWidth={1.8} aria-hidden />
-            {t("Подробнее")}
+            {/* 768–1023 px: только значок «i», чтобы фраза уместилась в одну строку */}
+            <span className="md:max-lg:sr-only">{t("Подробнее")}</span>
           </Link>
           <button type="button" data-testid="cookie-necessary" aria-pressed={consent === "necessary"} onClick={() => chooseConsent("necessary")} className={`${btn} bg-panel-2 text-ink hover:bg-panel-3`}>
             {t("Только необходимые")}

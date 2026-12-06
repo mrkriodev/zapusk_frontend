@@ -15,7 +15,7 @@
     в том числе появившиеся позже и после смены className;
   — бот (navigator.webdriver) с согласием: ни баннера, ни tag.js;
   — сборка без VITE_YM_ID с согласием: ни баннера, ни tag.js.
-Снимки баннера: OUT_DIR/banner-<desktop|mobile>-<lang>-<theme>.png; YM_SHOTS=/tmp — ещё /tmp/ym-banner-desktop.png и /tmp/ym-banner-mobile.png.
+Снимки баннера: OUT_DIR/banner-<desktop|tablet|mobile>-<lang>-<theme>.png (от 768 px фраза в одну строку); YM_SHOTS=/tmp — ещё /tmp/ym-banner-desktop.png и /tmp/ym-banner-mobile.png.
 """
 import json
 import os
@@ -46,7 +46,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 SHOTS = os.environ.get("YM_SHOTS")
 STL = "/tmp/test_chamber.stl" if Path("/tmp/test_chamber.stl").exists() else str(Path(__file__).parent / "fixtures" / "test_chamber.stl")
 YM_ID = 114907777
-VIEWPORTS = {"desktop": {"width": 1440, "height": 900}, "mobile": {"width": 390, "height": 844}}
+VIEWPORTS = {"desktop": {"width": 1440, "height": 900}, "tablet": {"width": 768, "height": 1024}, "mobile": {"width": 390, "height": 844}}
 HUMAN = "Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false });"
 
 failures: list[str] = []
@@ -324,6 +324,10 @@ def main():
                 expect(b).to_be_visible()
                 phrase = {"ru": "Мы используем cookie для работы сайта", "en": "We use cookies to run the site", "zh": "我们使用 Cookie 以保障网站运行"}[lang]
                 check(b.locator("p").inner_text().strip() == phrase, f"текст баннера {lang}: {b.locator('p').inner_text()!r}")
+                # От 768 px фраза в одну строку и не обрезана; на телефоне перенос допустим
+                lines = b.locator("p").evaluate("e => { const r = e.getBoundingClientRect(); const lh = parseFloat(getComputedStyle(e).lineHeight); return [Math.round(r.height / lh), e.scrollWidth <= e.clientWidth + 1]; }")
+                if vp != "mobile":
+                    check(lines[0] == 1 and lines[1], f"фраза баннера в одну строку {vp} {lang} {theme}: строк {lines[0]}, влезает {lines[1]}")
                 box = b.locator("> div").bounding_box()
                 check(box is not None and box["x"] >= 0 and box["x"] + box["width"] <= VIEWPORTS[vp]["width"] + 0.5, f"баннер в пределах экрана {vp} {lang} {theme}")
                 path = OUT / f"banner-{vp}-{lang}-{theme}.png"
