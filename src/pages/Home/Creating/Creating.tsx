@@ -66,11 +66,12 @@ const LocalDocumentReader = import.meta.env.VITE_ENABLE_KOMPAS_LAB === "1"
 
 export default function Creating() {
   const dispatch = useDispatch<AppDispatch>();
-  // гет и мемо список чатов
-  const { data: conversationsData, isLoading: conversationsLoading, error: conversationsError} = useGetConversationsQuery();
+  // гет и мемо список чатов; гостю список проектов не запрашиваем и «Недавние проекты» не показываем (T183)
+  const { token } = useAuth();
+  const { data: conversationsData, isLoading: conversationsLoading, error: conversationsError} = useGetConversationsQuery(undefined, { skip: !token });
   const chats = useMemo(
-    () => conversationsData?.items ?? [],
-    [conversationsData?.items],
+    () => (token ? conversationsData?.items ?? [] : []),
+    [token, conversationsData?.items],
   );
 
   // стейт для селекта чата + тянем сообщения + все кады
@@ -345,7 +346,6 @@ export default function Creating() {
   };
   // коллбек отмены создания чата
   // T180: после входа — к начатому действию: окно создания с названием или объект с набранным текстом
-  const { token } = useAuth();
   useEffect(() => {
     if (!token) return;
     const timer = window.setTimeout(() => {
@@ -703,7 +703,7 @@ export default function Creating() {
         </>
       ) : headerActions}
       onNewChat={() => setIsModalCreate(true)}
-      chatsSection={chatsSection}
+      chatsSection={token ? chatsSection : undefined}
       mobileOpen={isSidebarOpen}
       onMobileOpenChange={setIsSidebarOpen}
     >
