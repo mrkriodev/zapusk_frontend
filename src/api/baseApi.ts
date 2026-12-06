@@ -27,6 +27,12 @@ const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> =
     authStore.openDialog("login");
     api.dispatch(baseApi.util.resetApiState());
   }
+  // T180: гость пытается что-то создать (401 auth_required) — окно «Зарегистрируйтесь или войдите».
+  // На чтение (списки гостя) окно не всплывает: смотреть сайт можно без аккаунта.
+  if (result.error?.status === 401 && !sentToken) {
+    if (api.type === "mutation" && gateFromError(result.error)?.code === "auth_required" && !getAuthToken()) authStore.openDialog("register", "create");
+    return result;
+  }
   // T132: пробный лимит гостя, генерация без регистрации, функция платного тарифа — экран-ограничение.
   // Диалог (chat) показывает такое ограничение в ленте сам.
   const gate = result.error && api.type === "mutation" && api.endpoint !== "chat" ? gateFromError(result.error) : null;

@@ -34,12 +34,10 @@ export const trialApi = baseApi.injectEndpoints({
 });
 
 export type Access = {
-  /** Гость в пробном режиме (лимит включён на сервере) — данные счётчика */
-  guest?: TrialState;
   /** Аккаунт (не гость): тариф, лимиты и функции из GET /trial */
   free?: TrialState;
-  /** Запуск генерации закрыт: гостю — регистрация, аккаунту сверх лимита генераций (can_generate=false) — тариф */
-  lock?: "guest" | "plan";
+  /** Запуск генерации закрыт: аккаунту сверх лимита генераций (can_generate=false) — тариф */
+  lock?: "plan";
   /** Функция платного тарифа закрыта на FREE */
   blocked: (feature: PlanFeature) => boolean;
 };
@@ -47,13 +45,12 @@ export type Access = {
 export function useAccess(): Access {
   const signedIn = Boolean(useAuth().token);
   const d = trialApi.useGetTrialQuery().data;
-  const guest = !signedIn && d?.guest && d.dialogs_limit != null ? d : undefined;
+  // T180: пробного режима гостя больше нет — гость ничего не создаёт, окно регистрации открывает auth/guard
   // Аккаунт: генерации ограничивает enforce.limits (PLAN_LIMITS_ENFORCE), платные функции — enforce.free (STUDIO_FREE_ENFORCE)
   const free = signedIn && d && !d.guest ? d : undefined;
   return {
-    guest,
     free,
-    lock: d?.can_generate !== false ? undefined : guest ? "guest" : free ? "plan" : undefined,
+    lock: free && d?.can_generate === false ? "plan" : undefined,
     blocked: (f) => Boolean(free?.enforce?.free) && free?.features?.[f] === false,
   };
 }

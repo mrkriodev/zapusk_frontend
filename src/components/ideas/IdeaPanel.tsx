@@ -7,6 +7,9 @@ import SelectBox from "../SelectBox";
 import { useSubmitIdeaMutation } from "../../api/repository/IdeasApi";
 import type { IdeaSection, IdeaType } from "../../types/apiTypes/IdeaTypes";
 import { IDEA_SECTIONS, IDEA_TYPES, ideasUi, useIdeasUi } from "./ideasUi";
+import { clearIntent, requireAuth, takeIntent } from "../../auth/guard";
+
+type IdeaDraft = { title: string; description: string; section: IdeaSection; type: IdeaType; shareContext: boolean; contactAllowed: boolean };
 
 const TITLE_MAX = 120;
 const DESCRIPTION_MAX = 3000;
@@ -37,13 +40,15 @@ const errorText = (error: unknown) => {
 function IdeaForm() {
   const location = useLocation();
   const [submitIdea, { isLoading }] = useSubmitIdeaMutation();
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [section, setSection] = useState<IdeaSection>(() => sectionByPath(location.pathname));
-  const [type, setType] = useState<IdeaType>("feature");
+  // T180: идея, начатая до входа, — поля из sessionStorage (вложение не сохраняется)
+  const [saved] = useState(() => takeIntent<IdeaDraft>("idea")?.data);
+  const [title, setTitle] = useState(saved?.title ?? "");
+  const [description, setDescription] = useState(saved?.description ?? "");
+  const [section, setSection] = useState<IdeaSection>(() => saved?.section ?? sectionByPath(location.pathname));
+  const [type, setType] = useState<IdeaType>(saved?.type ?? "feature");
   const [file, setFile] = useState<File | null>(null);
-  const [shareContext, setShareContext] = useState(false);
-  const [contactAllowed, setContactAllowed] = useState(false);
+  const [shareContext, setShareContext] = useState(saved?.shareContext ?? false);
+  const [contactAllowed, setContactAllowed] = useState(saved?.contactAllowed ?? false);
   const [error, setError] = useState<string | null>(null);
 
   const canSubmit = title.trim().length > 0 && description.trim().length > 0 && !isLoading;
@@ -61,6 +66,7 @@ function IdeaForm() {
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (!canSubmit) return;
+    if (!requireAuth("idea", { title, description, section, type, shareContext, contactAllowed } satisfies IdeaDraft)) return;
     setError(null);
     try {
       const idea = await submitIdea({
@@ -74,6 +80,7 @@ function IdeaForm() {
           : null,
         attachment: file,
       }).unwrap();
+      clearIntent();
       // Лампочка загорается только после подтверждения сервера
       ideasUi.ignite(String(idea.number ?? idea.id));
     } catch (err) {

@@ -51,6 +51,8 @@ import { getLang, subscribeLang, t } from "../../../i18n/i18n";
 import LazyStudioViewer from "../../../studio/LazyStudioViewer";
 import { useStudioAccess } from "../../../studio/access";
 import { AccessSlot } from "../../../access/lazy";
+import { useAuth } from "../../../auth/authStore";
+import { requireAuth, takeIntent } from "../../../auth/guard";
 import SpecPanel from "./components/spec/SpecPanel";
 import { MathScope } from "../../../math/MathText";
 import type { stripConfirmCardText } from "./utils/confirmCardText";
@@ -324,6 +326,8 @@ export default function Creating() {
 
   // коллбек создания чата
   const handleCreateChat = async () => {
+    // T180: объекты — только в аккаунте; название сохраняется до входа
+    if (!requireAuth("lab_create", newChatName)) return;
     try {
       const newConversation = await createConversation({
         title: newChatName.trim() || t("Новый объект"),
@@ -340,6 +344,22 @@ export default function Creating() {
     }
   };
   // коллбек отмены создания чата
+  // T180: после входа — к начатому действию: окно создания с названием или объект с набранным текстом
+  const { token } = useAuth();
+  useEffect(() => {
+    if (!token) return;
+    const timer = window.setTimeout(() => {
+      const created = takeIntent<string>("lab_create");
+      if (created) {
+        setNewChatName(created.data ?? "");
+        setIsModalCreate(true);
+      }
+      const [chat, text] = takeIntent<[string | null, string]>("lab_prompt")?.data ?? [];
+      if (chat) setActiveChat(chat);
+      if (text) setInput(text);
+    });
+    return () => window.clearTimeout(timer);
+  }, [token]);
   const handleCancelCreateChat = () => {
     setNewChatName("");
     setIsModalCreate(false);
@@ -389,23 +409,25 @@ export default function Creating() {
   const isGeneratingModel = Boolean(activeJob);
   const isInputBusy = cadBusy || fem.busy;
 
+  // T180: генерация и диалог — только в аккаунте; объект и набранный текст сохраняются до входа
+  const signedIn = () => requireAuth("lab_prompt", [activeChat, input]);
   const handleAssistantSubmit = () => {
-    if (isInputBusy || !selection.canEnter) return;
+    if (isInputBusy || !selection.canEnter || !signedIn()) return;
     if (dialog.submit(input, selection.firstProductId)) {
       selection.markSubmitted();
       setInput("");
     }
   };
   const handleGenerate = () => {
-    if (!isInputBusy) dialog.confirm();
+    if (!isInputBusy && signedIn()) dialog.confirm();
   };
   // Запуск из панели «Спецификация» — тот же поток подтверждения, что в GenerateModal.
   const handleSpecLaunch = (draft: DialogDraft) => {
-    if (!isInputBusy) dialog.confirm(draft);
+    if (!isInputBusy && signedIn()) dialog.confirm(draft);
   };
   // Правка значения в панели — уточнение в диалог через обычную отправку.
   const handleSpecClarify = (text: string) => {
-    if (isInputBusy || !selection.canEnter) return false;
+    if (isInputBusy || !selection.canEnter || !signedIn()) return false;
     if (!dialog.submit(text, selection.firstProductId)) return false;
     selection.markSubmitted();
     return true;
