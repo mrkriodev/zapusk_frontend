@@ -10,10 +10,10 @@ import { authStore, useAuth } from "../auth/authStore";
 import { t } from "../i18n/i18n";
 import {
   invalidateUserFiles, uploadUserFile, UploadError, useCreateProjectMutation, useDeleteUserFileMutation, useGetProjectsQuery,
-  useGetUserFilesQuery, useRereadUserFileMutation,
+  useGetUserFileFormatsQuery, useGetUserFilesQuery, useRereadUserFileMutation,
 } from "../api/repository/UserFilesApi";
 import type { UserFile } from "../types/apiTypes/UserFilesTypes";
-import { ACCEPTED, checkFile, CLOSED_EXTENSIONS, MAX_FILE_BYTES, type CadSystem } from "./formats";
+import { acceptedNow, ACCEPTED, checkFile, CLOSED_EXTENSIONS, MAX_FILE_BYTES, OPTIONAL_ACCEPTED, type CadSystem } from "./formats";
 import ClosedFormatHint from "./ClosedFormatHint";
 import FileCard from "./FileCard";
 import RereadFileModal from "./RereadFileModal";
@@ -185,6 +185,11 @@ export default function UserFilesPage() {
   const guest = !token;
   const dispatch = useDispatch();
   const projects = useGetProjectsQuery(undefined, { skip: guest });
+  // T177: CDW/SPW/DXF/DWG принимаем, только если сервер включил формат; без ответа — подсказка, как раньше
+  const formats = useGetUserFileFormatsQuery(undefined, { skip: guest });
+  const enabledOptional = useMemo(() => new Set((formats.data?.items ?? [])
+    .filter((f) => f.enabled && (OPTIONAL_ACCEPTED as readonly string[]).includes(f.ext?.toLowerCase()))
+    .map((f) => f.ext.toLowerCase())), [formats.data]);
   const [createProject] = useCreateProjectMutation();
   const [projectId, setProjectId] = useState<string | null>(null);
   const project = projects.data?.items.find((p) => p.id === projectId) ?? defaultProject(projects.data?.items ?? []);
@@ -295,12 +300,12 @@ export default function UserFilesPage() {
     const accepted: { file: File; uid: string }[] = [];
     for (const file of Array.from(list)) {
       const uid = `u${++uidSeq}`;
-      const check = checkFile(file);
+      const check = checkFile(file, MAX_FILE_BYTES, enabledOptional);
       if (check.ok) { accepted.push({ file, uid }); continue; }
       if (check.reason === "closed") { setHints((prev) => [{ uid, name: file.name, cad: check.cad, drawing: check.drawing }, ...prev]); continue; }
       const error = check.reason === "too_big" ? t("Файл больше 100 МБ")
         : check.reason === "empty" ? t("Файл пустой")
-        : t("Формат {ext} не читается. Подойдут: {list}", { ext: check.ext || "?", list: ACCEPTED.join(" ") });
+        : t("Формат {ext} не читается. Подойдут: {list}", { ext: check.ext || "?", list: acceptedNow(enabledOptional).join(" ") });
       setUploads((prev) => [{ uid, name: file.name, size: file.size, loaded: 0, state: "error", error }, ...prev]);
     }
     if (!accepted.length) return;
@@ -374,6 +379,11 @@ export default function UserFilesPage() {
                 <Upload aria-hidden="true" className="h-7 w-7 text-ink-2" strokeWidth={1.6} />
                 <p className="mt-2 text-[15px] font-medium text-ink">{t("Перетащите файлы сюда")}</p>
                 <p className="mt-1 text-xs text-muted">{t("PDF, DOCX, XLSX, CSV, STEP, STL, 3MF, OBJ — до {size} каждый", { size: formatSize(MAX_FILE_BYTES) })}</p>
+                {enabledOptional.size > 0 && (
+                  <p className="text-xs text-muted" data-optional-formats>
+                    {t("Чертежи: {list}", { list: OPTIONAL_ACCEPTED.filter((ext) => enabledOptional.has(ext)).map((ext) => ext.slice(1).toUpperCase()).join(", ") })}
+                  </p>
+                )}
                 <button type="button" disabled={!projectsReady} onClick={() => inputRef.current?.click()}
                   className="mt-3 rounded-full bg-accent-strong px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-strong-hover active:bg-accent-strong-active focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50">
                   {t("Выбрать файлы")}

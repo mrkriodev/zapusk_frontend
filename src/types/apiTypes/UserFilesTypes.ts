@@ -33,6 +33,22 @@ export interface UserFileList {
   items: UserFile[];
 }
 
+/** T177: GET /user-files/formats — какие форматы сервер читает сейчас */
+export interface UserFileFormat {
+  ext: string;
+  enabled: boolean;
+  kind?: string | null;
+  max_bytes?: number | null;
+  /** Только при enabled:false — тот же текст, что POST /user-files отдаёт при отказе */
+  reason?: string | null;
+}
+
+export interface UserFileFormats {
+  items: UserFileFormat[];
+  enabled?: string[];
+  max_bytes?: number | null;
+}
+
 export type ProjectRole = "owner" | "editor" | "viewer";
 
 export interface Project {
