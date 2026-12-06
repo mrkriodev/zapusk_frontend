@@ -1,0 +1,33 @@
+name: help
+
+# «Инструкция» (src/help): npm run help:check на каждом PR. Отдельно от ci.yaml, чтобы метка no-docs
+# (labeled / unlabeled) перезапускала только эту короткую проверку, а не сборку и e2e.
+# Падает, если PR меняет src/pages/** или маршруты AppRouter.tsx и не трогает src/help/** (обход — метка no-docs).
+on:
+  pull_request:
+    branches: [test, main]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+concurrency:
+  group: help-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  help-check:
+    name: help:check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Для git diff origin/<base>...HEAD нужна история базовой ветки
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      # Скрипт без зависимостей: npm ci не нужен
+      - name: help:check
+        run: npm run help:check
