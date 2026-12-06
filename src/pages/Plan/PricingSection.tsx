@@ -1,19 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { Check, Clock } from "lucide-react";
-import { getLang, t } from "../../i18n/i18n";
-import { compact, fmt, rub } from "../../pricing/format";
+import { t } from "../../i18n/i18n";
+import { compact, fmt, plural, rub, type Forms } from "../../pricing/format";
 import type { PricingPlan } from "../../pricing/catalog";
 
 // Тарифы FREE / Старт / PRO (30 дней или год) / Бюро. Цены и лимиты — из mergePricing (сервер, иначе src/pricing/catalog.ts).
-
-type Forms = [one: string, few: string, many: string];
-/** Склонение: по-русски три формы, в en — одна или «много», в zh форма одна (перевод «много») */
-function plural(n: number, forms: Forms, vars: Record<string, string> = {}): string {
-  const lang = getLang();
-  const rule = new Intl.PluralRules(lang === "ru" ? "ru-RU" : lang).select(n);
-  const form = lang === "ru" ? (rule === "one" ? forms[0] : rule === "few" ? forms[1] : forms[2]) : rule === "one" ? forms[0] : forms[2];
-  return t(form, { ...vars, n: fmt(n) });
-}
 
 const WELCOME: Forms = ["{n} приветственная генерация при регистрации", "{n} приветственные генерации при регистрации", "{n} приветственных генераций при регистрации"];
 const PER_MONTH: Forms = ["Затем {n} генерация в месяц", "Затем {n} генерации в месяц", "Затем {n} генераций в месяц"];
@@ -62,7 +53,7 @@ export function PaySoon() {
   );
 }
 
-function Card({ plan, current, action, toggle }: { plan: PricingPlan; current: boolean; action?: ReactNode; toggle?: ReactNode }) {
+function Card({ plan, current, action, toggle, addon }: { plan: PricingPlan; current: boolean; action?: ReactNode; toggle?: ReactNode; addon?: ReactNode }) {
   const period = periodText(plan);
   return (
     <article data-testid={`plan-card-${plan.variant_of ?? plan.id}`} data-plan={plan.id} data-source={plan.from_api ? "api" : "config"}
@@ -85,6 +76,7 @@ function Card({ plan, current, action, toggle }: { plan: PricingPlan; current: b
           </li>
         ))}
       </ul>
+      {addon && <div data-testid="plan-addon-action" className="mt-3">{addon}</div>}
       {action && <div className="mt-5">{action}</div>}
     </article>
   );
@@ -101,11 +93,17 @@ function ProToggle({ year, onChange }: { year: boolean; onChange: (year: boolean
   );
 }
 
-export default function PricingSection({ plans, currentId, action }: {
+export default function PricingSection({ plans, currentId, action, addonAction, cta, title = "Сравнение тарифов" }: {
   plans: PricingPlan[];
   currentId?: string;
   /** Кнопка оплаты для тарифа, который сервер умеет оплачивать (payable); остальным — «Оплата скоро» */
-  action: (plan: PricingPlan) => ReactNode;
+  action?: (plan: PricingPlan) => ReactNode;
+  /** Кнопка покупки пакета генераций (plan.pack) в карточке тарифа, под списком. По умолчанию кнопки нет */
+  addonAction?: (plan: PricingPlan) => ReactNode;
+  /** Публичная страница /pricing: одна кнопка у каждой карточки вместо оплаты (регистрация или переход к тарифу) */
+  cta?: (plan: PricingPlan) => ReactNode;
+  /** Заголовок секции (переводится через t()) */
+  title?: string;
 }) {
   const [year, setYear] = useState(false);
   const by = (id: string) => plans.find((p) => p.id === id);
@@ -113,16 +111,21 @@ export default function PricingSection({ plans, currentId, action }: {
   const list = [by("free"), by("start"), pro, by("bureau")].filter((p): p is PricingPlan => Boolean(p));
   const yearDays = plans.find((p) => p.id === "pro_year")?.period_days ?? 360;
   // У подписчика PRO год users.plan = "pro": на карточке года оплату не предлагаем
-  const cardAction = (plan: PricingPlan, current: boolean) => (current || !plan.price_rub || (plan.variant_of && plan.variant_of === currentId) ? undefined : plan.payable ? action(plan) : <PaySoon />);
+  const cardAction = (plan: PricingPlan, current: boolean) => {
+    if (cta) return cta(plan);
+    if (current || !plan.price_rub || (plan.variant_of && plan.variant_of === currentId)) return undefined;
+    return plan.payable && action ? action(plan) : <PaySoon />;
+  };
 
   return (
-    <section data-testid="plan-compare" aria-label={t("Сравнение тарифов")} className="mt-8">
-      <h2 className="text-lg font-semibold tracking-tight text-ink">{t("Сравнение тарифов")}</h2>
+    <section data-testid="plan-compare" aria-label={t(title)} className="mt-8">
+      <h2 className="text-lg font-semibold tracking-tight text-ink">{t(title)}</h2>
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {list.map((plan) => {
           const current = currentId === plan.id;
           return (
             <Card key={plan.variant_of ?? plan.id} plan={plan} current={current} action={cardAction(plan, current)}
+              addon={plan.pack && addonAction ? addonAction(plan) : undefined}
               toggle={plan.id === "pro" || plan.variant_of === "pro" ? <ProToggle year={plan.id === "pro_year"} onChange={setYear} /> : undefined} />
           );
         })}

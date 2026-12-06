@@ -123,6 +123,14 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
             className={({ isActive }) => `block text-[12px] transition-colors ${isActive ? "font-medium text-ink" : "text-muted hover:text-ink-2"}`}>
             {t("Инструкция")}
           </NavLink>
+          <NavLink to="/pricing" onClick={onNavigate} data-testid="footer-pricing"
+            className={({ isActive }) => `block text-[12px] transition-colors ${isActive ? "font-medium text-ink" : "text-muted hover:text-ink-2"}`}>
+            {t("Тарифы")}
+          </NavLink>
+          <NavLink to="/about" onClick={onNavigate} data-testid="footer-about"
+            className={({ isActive }) => `block text-[12px] transition-colors ${isActive ? "font-medium text-ink" : "text-muted hover:text-ink-2"}`}>
+            {t("О компании")}
+          </NavLink>
           <NavLink to="/legal" onClick={onNavigate}
             className={({ isActive }) => `block text-[12px] transition-colors ${isActive ? "font-medium text-ink" : "text-muted hover:text-ink-2"}`}>
             {t("Документы")}

@@ -114,10 +114,12 @@ async function render(route, expectedTitle) {
     const doc = document.documentElement.cloneNode(true);
     doc.removeAttribute("data-theme");
     doc.setAttribute("lang", "ru");
-    // Скрипты, вставленные в рантайме (кроме исходных из index.html), не сохраняем — их снова подключит приложение
+    // Скрипты, вставленные в рантайме (кроме исходных из index.html и JSON-LD), не сохраняем — их снова подключит приложение
     doc.querySelectorAll("script").forEach((s) => {
       const src = s.getAttribute("src") || "";
       const original = src === "/boot.js" || (s.type === "module" && src.startsWith("/assets/"));
+      // Структурированные данные (src/seo/JsonLd.tsx) остаются в статическом HTML для поисковиков
+      if (s.type === "application/ld+json") return;
       if (!original) s.remove();
     });
     return "<!doctype html>\n" + doc.outerHTML;
