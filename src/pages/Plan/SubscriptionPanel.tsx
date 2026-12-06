@@ -204,6 +204,7 @@ function RefundCalc({ q }: { q: RefundQuote }) {
       )}
       <Row id="refund-calc-retained" strong value={kop(b.retained_kopecks)}
         label={appliedDays ? t("Удержано — больший размер, по дням") : appliedGens && !pack ? t("Удержано — больший размер, по генерациям") : t("Удержано")} />
+      <p data-testid="refund-calc-tokens" className="pt-1 text-xs text-muted">{t("Расход токенов ИИ-инженера в расчёт возврата не входит (п. 2.3 Правил возврата).")}</p>
     </dl>
   );
 }

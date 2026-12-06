@@ -66,7 +66,13 @@ function Meter({ icon: Icon, label, used, limit, percent, testId, state = "ok", 
           <div className={`h-full rounded-full ${tone}`} style={{ width: `${pct}%` }} />
         </div>
       ) : null}
-      {limit ? <p className="mt-1.5 text-xs text-muted">{t("использовано {p}%", { p: (percent ?? 0).toLocaleString(getLocale(), { maximumFractionDigits: 1 }) })}</p> : null}
+      {limit ? (
+        <p className="mt-1.5 flex flex-wrap justify-between gap-x-3 text-xs text-muted">
+          <span>{t("использовано {p}%", { p: (percent ?? 0).toLocaleString(getLocale(), { maximumFractionDigits: 1 }) })}</span>
+          {/* T179: остаток квоты (п. 7.5 оферты) */}
+          <span data-testid={`${testId}-left`}>{t("осталось {n}", { n: format(Math.max(0, limit - used)) })}</span>
+        </p>
+      ) : null}
     </div>
   );
 }
