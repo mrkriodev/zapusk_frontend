@@ -281,6 +281,8 @@ def run(p, theme, width):
 
     assert not errors, errors
     assert not [u for u in mock.unmatched if not u[1].startswith(("/ideas", "/listings", "/notifications", "/knowledge", "/trial"))], mock.unmatched
+    # T186: пока ход в пути, фронт опрашивает этап; мок отвечает «working»
+    assert mock.progress_polls and all(p.startswith(f"/conversations/{CONV}/chat/") for p in mock.progress_polls), mock.progress_polls
     browser.close()
     print("ok", tag)
 

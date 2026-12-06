@@ -23,11 +23,22 @@ function femDuration(seconds: number) {
   return t('{h} ч {m} мин', { h: Math.floor(m / 60), m: m % 60 });
 }
 
+/** Известные eta_note бэкенда (api/fem_progress.py) — с переводом; незнакомые — как есть в ru, иначе общая фраза */
+const ETA_NOTES: Record<string, string> = {
+  'оценка появится после первых прогонов': 'оценка появится после первых прогонов',
+  'расчёт идёт дольше обычного, оценка уточняется': 'расчёт идёт дольше обычного, оценка уточняется',
+};
+function etaNote(note: string | null | undefined, ru: boolean) {
+  if (!note) return t('оценка появится после первых прогонов');
+  if (ETA_NOTES[note]) return t(ETA_NOTES[note]);
+  return ru ? note : t('оценка уточняется');
+}
+
 /** T187: этап, прошедшее время, ETA (или почему её нет) и признак «завис» для прогона в очереди/в работе */
 function FemProgressBlock({ progress }: { progress: FemProgress }) {
   const ru = getLang() === 'ru';
   const eta = progress.eta_s != null ? t('осталось ≈ {time}', { time: femDuration(progress.eta_s) })
-    : (ru && progress.eta_note) || t('оценка появится после первых прогонов');
+    : etaNote(progress.eta_note, ru);
   return (
     <div data-fem-progress className="mt-3 rounded-lg border border-line p-2 text-xs">
       <p className="flex flex-wrap items-center gap-2 font-medium text-ink">

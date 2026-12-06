@@ -160,6 +160,14 @@ def shot(page, name):
     page.screenshot(path=str(OUT / name))
 
 
+def wait_chats(page, mock, text=None):
+    """Оптимистичное сообщение видно раньше, чем POST /chat дошёл до мока: ждём запрос (до 5 с)."""
+    for _ in range(50):
+        if mock.chats and (text is None or mock.chats[-1].get("text") == text):
+            return
+        page.wait_for_timeout(100)
+
+
 def run(p, theme, width):
     browser, page, mobile = context(p, theme, width)
     mock = ClarifyMock()
@@ -211,6 +219,7 @@ def run(p, theme, width):
     page.keyboard.press("ArrowDown")
     page.keyboard.press("Enter")
     expect(page.get_by_text("топливо: керосин", exact=True)).to_be_visible(timeout=10000)
+    wait_chats(page, mock, "топливо: керосин")
     assert mock.chats[-1]["text"] == "топливо: керосин" and mock.chats[-1].get("product_id") in (None, PRODUCT), mock.chats[-1]
     expect(chip(page, "fuel")).to_have_count(0, timeout=10000)  # бэкенд убрал поле из missing_inputs
     expect(block(page).locator("[data-clarify-chip]")).to_have_count(4)
@@ -237,6 +246,7 @@ def run(p, theme, width):
     shot(page, f"clarify_{tag}_pressure.png")
     tap(pc.nth(2))
     expect(chip(page, "Pc_MPa")).to_have_count(0, timeout=10000)
+    wait_chats(page, mock, "давление в камере: 3 МПа")
     assert mock.chats[-1]["text"] == "давление в камере: 3 МПа", mock.chats[-1]
 
     # 5. «материал»: названия и плотности из /materials, только сплавы каталога полей
@@ -249,6 +259,7 @@ def run(p, theme, width):
     shot(page, f"clarify_{tag}_material.png")
     tap(mat.nth(1))
     expect(chip(page, "material")).to_have_count(0, timeout=10000)
+    wait_chats(page, mock, "материал: Inconel718")
     assert mock.chats[-1]["text"] == "материал: Inconel718", mock.chats[-1]
 
     # 6. «Другое значение»: префикс в строке диалога, фокус, пользователь дописывает и отправляет
@@ -264,6 +275,7 @@ def run(p, theme, width):
     page.keyboard.type("12")
     page.keyboard.press("Enter")
     expect(chip(page, "expansion_ratio")).to_have_count(0, timeout=10000)
+    wait_chats(page, mock, "степень расширения сопла: 12")
     assert mock.chats[-1]["text"] == "степень расширения сопла: 12", mock.chats[-1]
     expect(block(page).locator("[data-clarify-chip]")).to_have_count(1)
     block(page).scroll_into_view_if_needed()
@@ -299,6 +311,7 @@ def run_lang(p, lang, theme="light"):
     shot(page, f"clarify_1440_{theme}_{lang}.png")
     page.keyboard.press("Enter")  # первый пункт: этанол — в /chat всё равно русская строка для бэкенда
     expect(chip(page, "fuel")).to_have_count(0, timeout=10000)
+    wait_chats(page, mock)
     assert mock.chats[-1]["text"] == "топливо: этанол" or mock.chats[-1]["text"] in EXACT, mock.chats[-1]
     assert not errors, errors
     browser.close()
