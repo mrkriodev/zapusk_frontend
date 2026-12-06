@@ -110,10 +110,10 @@ export default function HelpArticle() {
 
           {toc.length > 1 && (
             <aside className="hidden lg:block">
-              <div className="sticky top-0 pt-12">
-                <p className="px-2.5 pb-2 text-[13px] text-muted">{t("На этой странице")}</p>
+              <nav aria-labelledby="help-toc" className="sticky top-0 pt-12">
+                <p id="help-toc" className="px-2.5 pb-2 text-[13px] text-muted">{t("На этой странице")}</p>
                 <Toc items={toc} />
-              </div>
+              </nav>
             </aside>
           )}
         </div>

@@ -38,7 +38,7 @@ export default function HelpIndex() {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder={t("Поиск по инструкции: например, «спецификация» или «STEP»")}
+              placeholder={t("Поиск по инструкции")}
               aria-label={t("Поиск по инструкции")}
               data-testid="help-search"
               className="h-12 w-full rounded-full bg-card pl-11 pr-11 text-[15px] text-ink ring-1 ring-line outline-none transition-shadow placeholder:text-subtle focus:ring-2 focus:ring-accent [&::-webkit-search-cancel-button]:hidden"
