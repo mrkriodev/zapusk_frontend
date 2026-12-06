@@ -18,7 +18,8 @@ export const stlKey = (conversationId: string, version: number) => `${conversati
 export async function fetchThumbMesh(conversationId: string, version: number): Promise<ArrayBuffer> {
   const response = await fetch(API_BASE_URL + previewMeshPath(conversationId, version), { headers: await authHeaders() });
   if (response.ok) return response.arrayBuffer();
-  if (isMeshOnly(conversationId, version) || response.status === 409) throw new Error(`mesh ${response.status}`);
+  // Полный STL — только если облегчённой сетки у версии нет (404 mesh_not_found); 409/5xx/сеть — без миниатюры
+  if (isMeshOnly(conversationId, version) || response.status !== 404) throw new Error(`mesh ${response.status}`);
   return fetchStl(conversationId, version);
 }
 

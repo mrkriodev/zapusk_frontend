@@ -282,11 +282,18 @@ def scenario_failed(browser, lang, theme, viewport, tag):
 class ProfileMock(SiteMock):
     """«Мои объекты»: текущая версия c-chamber (v3) — из PicoGK, без STEP; GET /listings/draft и POST /listings → 409 step_required (zapusk #154)."""
     draft_step_required = True
+    mesh_broken: dict = {}  # conversation_id → "500" | "abort"
 
     def handle(self, route):
         req = route.request
         url = urlparse(req.url)
         path = re.sub(r"^/api", "", url.path)
+        m = re.fullmatch(r"/conversations/([^/]+)/cad/\d+/preview-mesh", path)
+        if m and m.group(1) in self.mesh_broken:
+            self.log.append((req.method, path, {}, True))
+            if self.mesh_broken[m.group(1)] == "abort":
+                return route.abort("connectionreset")
+            return route.fulfill(status=500, body="Internal Server Error", headers={"Content-Type": "text/plain"})
         if path == "/listings/draft" and req.method == "GET" and self.draft_step_required:
             self.log.append((req.method, path, {}, True))
             return self.err(route, 409, "step_required", "У версии нет STEP")
@@ -345,6 +352,40 @@ def scenario_profile(browser, lang, theme, viewport, draft_409=True):
     print(lang, "profile OK: миниатюры по preview-mesh, step_required словами")
 
 
+def scenario_thumb_unavailable(browser, lang, theme, viewport):
+    """preview-mesh → 500 / обрыв сети: заглушка «Превью недоступно», полный STL не качается (фолбэк только на 404)."""
+    ru = lang == "ru"
+    ctx = browser.new_context(viewport=viewport, color_scheme=theme)
+    ctx.add_init_script(f"localStorage.setItem('zapusk.lang','{lang}');localStorage.setItem('zapusk.theme','{theme}');"
+                        "localStorage.setItem('zapusk.authToken','site-token');")
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    mock = ProfileMock(stl_path=str(STL))
+    mock.mesh_broken = {"c-chamber": "500", "c-nozzle": "abort"}
+    mock.install(page)
+    page.goto(BASE + "/profile")
+    label = "Превью недоступно" if ru else "Preview unavailable"
+    stub = page.get_by_role("img", name=label)
+    expect(stub.first).to_be_visible(timeout=30000)
+    # На телефоне карточка сопла ниже экрана — миниатюра грузится, когда видна
+    page.get_by_text("Сопло Лаваля 1:8").first.scroll_into_view_if_needed()
+    expect(stub).to_have_count(2, timeout=15000)
+    expect(page.locator("img[alt='Камера сгорания ЖРД 2 кН']")).to_have_count(0)
+    page.wait_for_timeout(1500)
+    log = [p for (_m, p, _b, _a) in mock.log]
+    assert any(p.endswith("/c-chamber/cad/3/preview-mesh") for p in log), log
+    full = [p for p in log if re.search(r"/(c-chamber|c-nozzle)/cad/\d+/download", p)]
+    assert not full, full
+    stub.first.scroll_into_view_if_needed()
+    page.wait_for_timeout(400)
+    page.screenshot(path=str(OUT / f"t175-thumb-unavailable-{lang}-{viewport['width']}-{theme}.png"))
+    print("saved", OUT / f"t175-thumb-unavailable-{lang}-{viewport['width']}-{theme}.png")
+    assert not errors, errors
+    ctx.close()
+    print(lang, "thumb OK: 500 и обрыв сети — заглушка без полного STL")
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader"])
     scenario_off(browser)
@@ -356,5 +397,7 @@ with sync_playwright() as p:
     scenario_profile(browser, "ru", "light", {"width": 1440, "height": 900})
     scenario_profile(browser, "ru", "dark", {"width": 390, "height": 844})
     scenario_profile(browser, "ru", "light", {"width": 1440, "height": 900}, draft_409=False)
+    scenario_thumb_unavailable(browser, "ru", "light", {"width": 1440, "height": 900})
+    scenario_thumb_unavailable(browser, "ru", "dark", {"width": 390, "height": 844})
     browser.close()
 print("OK site_cad_dual_compare")
