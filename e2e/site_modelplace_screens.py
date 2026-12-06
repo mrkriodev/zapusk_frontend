@@ -213,7 +213,7 @@ with sync_playwright() as p:
     page.goto(BASE + "/modelplace/mp-housing")
     expect(page.get_by_role("heading", name="Корпус фильтра топлива высокого давления")).to_be_visible(timeout=15000)
     page.get_by_role("button", name="Купить").first.click()
-    expect(page.get_by_role("heading", name="Вход в аккаунт")).to_be_visible()
+    expect(page.get_by_role("heading", name="Зарегистрируйтесь или войдите")).to_be_visible()
     page.context.close()
 
     # 4. Мои запросы на покупку, отмена

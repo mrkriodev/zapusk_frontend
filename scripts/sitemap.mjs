@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // SEO этап 1, п. 3: sitemap.xml при сборке (после vite build, до пререндера).
-// Публичные страницы — из src/seo/pages.json. Опубликованные модели Моделплейса — из API на момент сборки,
+// Публичные страницы — из src/seo/pages.json и статьи «Инструкции» (src/help/content/*.md). Опубликованные модели Моделплейса — из API на момент сборки,
 // если API ответил за SITEMAP_API_TIMEOUT_MS; иначе карта собирается без них, сборка не падает.
 // Отключить запрос к API: SITEMAP_MODELS=0.
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { helpSeoPages, visibleSeoPages } from "./help-articles.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, process.env.DIST_DIR || "dist");
@@ -17,7 +18,9 @@ const today = new Date().toISOString().slice(0, 10);
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 const loc = (p) => seo.origin + (p === "/" ? "/" : p);
 
-const urls = seo.pages.map((p) => ({ loc: loc(p.path), lastmod: today, changefreq: p.changefreq, priority: p.priority }));
+// Статьи «Инструкции» (src/help/content) — без статей, скрытых флагами этой сборки; lastmod — поле updated
+const help = await helpSeoPages(seo.brand);
+const urls = [...visibleSeoPages(seo.pages), ...help].map((p) => ({ loc: loc(p.path), lastmod: p.lastmod || today, changefreq: p.changefreq, priority: p.priority }));
 
 async function fetchModels() {
   if (process.env.SITEMAP_MODELS === "0") return [];

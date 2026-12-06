@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
+import { saveIntent } from "../../auth/guard";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { Plus, UserRound } from "lucide-react";
 import Layout from "../../components/Layout";
 import ModelItem from "./components/ModelItem";
+import PasswordBlock from "./components/PasswordBlock";
 import ProfileCard from "./components/ProfileCard";
 import DeleteObjectModal from "./components/DeleteObjectModal";
 import LazyStudioViewer from "../../studio/LazyStudioViewer";
@@ -38,7 +40,37 @@ const saveBlob = (blob: Blob, fileName: string) => {
   window.URL.revokeObjectURL(fileUrl);
 };
 
+/** T180: профиль — только в аккаунте. Гостю — окно «Зарегистрируйтесь или войдите», после входа он вернётся сюда */
 export default function Profile() {
+  const { token } = useAuth();
+  return token ? <AccountProfile /> : <GuestProfile />;
+}
+
+function GuestProfile() {
+  const ask = (mode: "login" | "register") => {
+    saveIntent("profile", null, "/profile");
+    authStore.openDialog(mode, "profile");
+  };
+  useEffect(() => {
+    saveIntent("profile", null, "/profile");
+    authStore.openDialog("register", "profile");
+  }, []);
+  return (
+    <Layout title={t("Профиль")}>
+      <div data-testid="profile-guest" className="mx-auto mt-10 flex max-w-md flex-col items-center px-4 text-center">
+        <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-panel-2 text-ink-2"><UserRound className="h-6 w-6" strokeWidth={1.6} /></span>
+        <p className="mt-4 text-lg font-medium text-ink">{t("Зарегистрируйтесь или войдите")}</p>
+        <p className="mt-1 text-sm text-muted">{t("Профиль, объекты и настройки доступны в аккаунте. Регистрация бесплатная.")}</p>
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          <button type="button" onClick={() => ask("register")} className="rounded-full bg-accent-strong px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-strong-hover">{t("Зарегистрироваться")}</button>
+          <button type="button" onClick={() => ask("login")} className="rounded-full px-4 py-2 text-sm font-medium text-ink-2 ring-1 ring-line-strong transition-colors hover:bg-panel-3">{t("Войти")}</button>
+        </div>
+      </div>
+    </Layout>
+  );
+}
+
+function AccountProfile() {
   const navigate = useNavigate();
   // Объекты пользователя — это его диалоги в Лаборатории (GET /conversations)
   const { data, isLoading, isError, refetch } = useGetConversationsQuery({ limit: 100, offset: 0 });
@@ -195,6 +227,7 @@ export default function Profile() {
       <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-8 lg:px-6">
         <div className="mx-auto max-w-6xl">
           <ProfileCard total={total} isLoading={isLoading} />
+          <PasswordBlock />
 
           {token && <NotificationsLink />}
 

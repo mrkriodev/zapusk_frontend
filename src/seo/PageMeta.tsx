@@ -3,6 +3,7 @@ import { isAccountPath } from "../components/navConfig";
 import Seo from "./Seo";
 import seo from "./pages.json";
 import { useLocation } from "react-router-dom";
+import { SHOW_OPEN_SOURCE } from "../config/features";
 
 /** Мета-теги по маршруту (S15, SEO этап 1). Тексты публичных страниц — src/seo/pages.json.
  *  Страницы с данными (карточка Моделплейса) дополнительно ставят свой <Seo> с конкретным заголовком. */
@@ -10,12 +11,16 @@ type Meta = { name: string; title: string; description: string; noindex?: boolea
 
 const BRAND = seo.brand;
 const HOME = seo.pages[0];
+// Разделы, скрытые флагом (src/config/features.json): страница открывается по прямой ссылке, но не индексируется
+const HIDDEN_FLAGS: Record<string, boolean> = { OPEN_SOURCE: !SHOW_OPEN_SOURCE };
 
 function metaFor(pathname: string): Meta {
   const path = pathname.replace(/\/+$/, "") || "/";
   const page = seo.pages.find((p) => p.path === path);
-  if (page) return page;
+  if (page) return "flag" in page && page.flag && HIDDEN_FLAGS[page.flag] ? { ...page, noindex: true } : page;
   if (path.startsWith("/modelplace/")) return { name: "Моделплейс", title: `Модель — Моделплейс | ${BRAND}`, description: "Карточка инженерной 3D-модели на Моделплейсе ZAPUSK: характеристики, лицензия и 3D-просмотр." };
+  // Статья ставит свой <Seo> (src/pages/Help/HelpArticle.tsx); без статьи адрес не индексируется
+  if (path.startsWith("/help/")) return { name: "Инструкция", title: `Инструкция | ${BRAND}`, description: HOME.description, noindex: true };
   if (path.startsWith("/factory/vendor")) return { name: "Фабрика", title: `Кабинет фабриканта | ${BRAND}`, description: HOME.description, noindex: true };
   if (isAccountPath(path)) return { name: "Личный кабинет", title: `Личный кабинет | ${BRAND}`, description: HOME.description, noindex: true };
   return { name: "Страница не найдена", title: `Страница не найдена | ${BRAND}`, description: HOME.description, noindex: true };

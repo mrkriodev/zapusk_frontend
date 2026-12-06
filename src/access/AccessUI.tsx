@@ -44,8 +44,8 @@ function gateCopy(gate: Gate): { title: string; text: string } {
   }
   if (gate.code === "auth_required") {
     return {
-      title: t("Генерация — после регистрации"),
-      text: t("В пробном режиме доступны только диалоги. Зарегистрируйтесь, чтобы сгенерировать модель: черновик и история диалога сохранятся."),
+      title: t("Зарегистрируйтесь или войдите"),
+      text: t("Создавать объекты можно только в аккаунте. Это бесплатно; введённое сохранится, после входа вы вернётесь к действию."),
     };
   }
   if (gate.code === "plan_required") return { title: t("Доступно на платном тарифе"), text: featureText(gate.feature) };
@@ -74,7 +74,7 @@ function GateActions({ gate, onClose }: { gate: Gate; onClose?: () => void }) {
   return (
     <>
       <button type="button" onClick={register} className={primary}>
-        {gate.code === "auth_required" ? t("Зарегистрируйтесь, чтобы сгенерировать") : t("Зарегистрироваться")}
+        {t("Зарегистрироваться")}
       </button>
       <button type="button" onClick={login} className={secondary}>{t("Войти")}</button>
     </>
@@ -151,27 +151,10 @@ export function AccessHost() {
 
 type Usage = DialogChatOut["usage_warning"];
 
-/** Строка над полем ввода Лаборатории: счётчик пробных диалогов гостя или плашка тарифа FREE */
+/** Строка над полем ввода Лаборатории: плашка тарифа FREE или предупреждение о расходе лимита (T180: пробного режима гостя нет) */
 export function LabAccessBar({ usage }: { usage?: Usage }) {
   const access = useAccess();
   const box = "mb-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl px-4 py-2.5 text-[13px] ring-1";
-  const g = access.guest;
-  if (g) {
-    const limit = g.dialogs_limit ?? 0;
-    const trial = { limit, left: g.can_create_dialog === false ? 0 : Math.max(0, limit - (g.dialogs_used ?? 0)) };
-    const over = trial.left === 0;
-    return (
-      <div role="status" data-testid="trial-bar" className={`${box} ${over ? "bg-warning-soft text-warning ring-warning/30" : "bg-panel text-ink-2 ring-line/70"}`}>
-        <span className="min-w-0 flex-1">
-          <span className="font-medium text-ink">
-            {over ? t("Пробные диалоги закончились") : t("Пробный режим: осталось {n} из {limit} диалогов", { n: trial.left, limit: trial.limit })}
-          </span>
-          {" · "}{t("Генерация модели — после регистрации")}
-        </span>
-        <button type="button" onClick={register} className="shrink-0 font-medium text-accent-text hover:underline">{t("Зарегистрироваться")}</button>
-      </div>
-    );
-  }
   if (access.lock !== "plan") {
     // PRO: с 80 % лимита — ненавязчивое предупреждение со ссылкой на тариф
     const pct = Math.round(Number(typeof usage === "object" ? usage?.percent : usage) || 0);
@@ -195,20 +178,13 @@ export function LabAccessBar({ usage }: { usage?: Usage }) {
 
 const launchCls = "flex items-center justify-center gap-1.5 rounded-full bg-accent-strong px-4 text-sm font-medium text-white transition-colors hover:bg-accent-strong-hover focus-visible:outline-2 focus-visible:outline-accent";
 
-/** Вместо кнопки запуска генерации: регистрация для гостя или тариф для FREE; wide — во всю ширину панели */
-export function LockedLaunch({ kind, wide }: { kind: "guest" | "plan"; wide?: boolean }) {
+/** Вместо кнопки запуска генерации: тариф для FREE сверх лимита; wide — во всю ширину панели */
+export function LockedLaunch({ wide }: { wide?: boolean }) {
   const className = `${launchCls} ${wide ? "w-full py-2.5" : "flex-1 py-2 sm:flex-none"}`;
-  if (kind === "plan") {
-    return (
-      <Link to={PLAN_PATH} data-testid="launch-locked" className={className}>
-        <Lock aria-hidden className="h-4 w-4" />{t("Доступно на платном тарифе")}
-      </Link>
-    );
-  }
   return (
-    <button type="button" data-testid="launch-locked" onClick={register} className={className}>
-      <Lock aria-hidden className="h-4 w-4" />{t("Зарегистрируйтесь, чтобы сгенерировать")}
-    </button>
+    <Link to={PLAN_PATH} data-testid="launch-locked" className={className}>
+      <Lock aria-hidden className="h-4 w-4" />{t("Доступно на платном тарифе")}
+    </Link>
   );
 }
 
@@ -293,7 +269,7 @@ export default function AccessSlot(props: SlotProps) {
     case "host": return <AccessHost />;
     case "bar": return <LabAccessBar usage={props.usage} />;
     case "actions": return access.blocked("factory") || access.blocked("publish") ? <ModelActionsLocked access={access} factoryHref={props.factoryHref} /> : props.children;
-    case "launch": return access.lock ? <LockedLaunch kind={access.lock} wide={props.wide} /> : props.children;
+    case "launch": return access.lock ? <LockedLaunch wide={props.wide} /> : props.children;
     case "note": return <GateNote gate={props.gate} />;
     default: return access.blocked(props.feature) ? <PlanLink feature={props.feature} name={PLAN_NAME[props.feature]} /> : props.children;
   }

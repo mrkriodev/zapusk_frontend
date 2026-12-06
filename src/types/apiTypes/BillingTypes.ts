@@ -26,6 +26,8 @@ export type PlanInfo = {
   /** «Бюро»: мест в команде; limits_per_seat — лимиты указаны на одно место */
   seats?: number | null;
   limits_per_seat?: boolean;
+  /** T179 (backend PR #158): «Бюро» — limits.generations это общая квота команды */
+  team_quota?: boolean;
   priority_queue?: boolean;
   shared_files?: boolean;
   /** Общие «Мои файлы» команды уже работают (как в GET /account/team); нет поля или false — «скоро» */
@@ -42,6 +44,13 @@ export type PlanAddon = {
   price_rub: number;
   currency?: "RUB";
   expires?: boolean;
+  /** T179: срок действия пакета, месяцев с даты оплаты; null — без срока */
+  validity_months?: number | null;
+  /** bureau_seat: срок места и предел количества */
+  period_days?: number;
+  /** bureau_seat: токены ИИ-инженера, которые место добавляет к квоте команды */
+  llm_tokens?: number | null;
+  max_quantity?: number;
   for_plans?: string[];
 };
 
@@ -63,6 +72,8 @@ export type AccountPlans = {
   welcome_generations?: number;
   /** v2: разовая покупка скачивания на FREE */
   download_purchase?: DownloadPurchase | null;
+  /** T179: НДС в ценах, % */
+  vat_pct?: number;
   current: string;
   paid_plan: string;
   billing_enabled: boolean;

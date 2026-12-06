@@ -7,6 +7,8 @@ import UserAvatar from "./UserAvatar";
 import { accountSections, isAccountPath, navItems } from "./navConfig";
 import { brandName, t } from "../i18n/i18n";
 import { displayName, useAuth } from "../auth/authStore";
+import { SHOW_OPEN_SOURCE } from "../config/features";
+import { guardProfile } from "../auth/guard";
 import { openCookieSettings } from "../analytics/consent";
 import { metrikaAvailable } from "../analytics/metrika";
 
@@ -35,7 +37,7 @@ export function SectionTitle({ children, open, onToggle }: { children: ReactNode
 
 export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, onNavigate }: SidebarProps) {
   const [chatsOpen, setChatsOpen] = useState(true);
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   // Вне Лаборатории «Новый объект» переводит в Лабораторию и сразу открывает окно создания
@@ -111,22 +113,39 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
       )}
 
       <div className="px-2 pb-3 pt-2">
-        <NavLink to="/profile" onClick={onNavigate} className={`flex items-center gap-3 rounded-xl px-2 py-2 transition-colors ${accountMode ? "bg-sidebar-active" : "hover:bg-panel-3"}`}>
-          <UserAvatar />
-          <span className="min-w-0">
-            <span className="block truncate text-[14px] font-medium text-ink">{displayName(user) ?? t("Профиль")}</span>
-            <span className="block truncate text-xs text-muted">{user?.email ?? t("Объекты и аккаунт")}</span>
-          </span>
-        </NavLink>
+        {/* Блок профиля — только после входа; гость входит из шапки или окна входа */}
+        {token && (
+          <NavLink to="/profile" onClick={(e) => { onNavigate?.(); guardProfile(e); }} data-testid="sidebar-profile" className={`flex items-center gap-3 rounded-xl px-2 py-2 transition-colors ${accountMode ? "bg-sidebar-active" : "hover:bg-panel-3"}`}>
+            <UserAvatar />
+            <span className="min-w-0">
+              <span className="block truncate text-[14px] font-medium text-ink">{displayName(user) ?? t("Профиль")}</span>
+              <span className="block truncate text-xs text-muted">{user?.email ?? t("Объекты и аккаунт")}</span>
+            </span>
+          </NavLink>
+        )}
         <div className="mt-1 flex flex-wrap gap-x-3 px-2">
+          <NavLink to="/help" onClick={onNavigate} data-testid="footer-help"
+            className={({ isActive }) => `block text-[12px] transition-colors ${isActive ? "font-medium text-ink" : "text-muted hover:text-ink-2"}`}>
+            {t("Инструкция")}
+          </NavLink>
+          <NavLink to="/pricing" onClick={onNavigate} data-testid="footer-pricing"
+            className={({ isActive }) => `block text-[12px] transition-colors ${isActive ? "font-medium text-ink" : "text-muted hover:text-ink-2"}`}>
+            {t("Тарифы")}
+          </NavLink>
+          <NavLink to="/about" onClick={onNavigate} data-testid="footer-about"
+            className={({ isActive }) => `block text-[12px] transition-colors ${isActive ? "font-medium text-ink" : "text-muted hover:text-ink-2"}`}>
+            {t("О компании")}
+          </NavLink>
           <NavLink to="/legal" onClick={onNavigate}
             className={({ isActive }) => `block text-[12px] transition-colors ${isActive ? "font-medium text-ink" : "text-muted hover:text-ink-2"}`}>
             {t("Документы")}
           </NavLink>
-          <NavLink to="/open-source" onClick={onNavigate} data-testid="footer-open-source"
-            className={({ isActive }) => `block text-[12px] transition-colors ${isActive ? "font-medium text-ink" : "text-muted hover:text-ink-2"}`}>
-            {t("Открытое ПО")}
-          </NavLink>
+          {SHOW_OPEN_SOURCE && (
+            <NavLink to="/open-source" onClick={onNavigate} data-testid="footer-open-source"
+              className={({ isActive }) => `block text-[12px] transition-colors ${isActive ? "font-medium text-ink" : "text-muted hover:text-ink-2"}`}>
+              {t("Открытое ПО")}
+            </NavLink>
+          )}
           {/* Снова открывает баннер cookie — только если в сборке есть счётчик Метрики */}
           {metrikaAvailable() && (
             <button type="button" data-testid="footer-cookie-settings" onClick={() => { openCookieSettings(); onNavigate?.(); }}

@@ -15,6 +15,8 @@ export type AccountUser = {
   plan?: string | null;
   /** Права в Студии от сервера (T118); если есть — главнее клиентского флага */
   studio?: { lightweight_only?: boolean; can_download?: boolean } | null;
+  /** T180: false — пароля нет, в профиле «Установить пароль» без текущего */
+  has_password?: boolean;
 };
 
 type AuthState = {
@@ -22,6 +24,8 @@ type AuthState = {
   user: AccountUser | null;
   /** Окно «Вход / Регистрация» */
   dialog: null | "login" | "register";
+  /** T180: окно открыто попыткой гостя что-то создать — заголовок «Зарегистрируйтесь или войдите» */
+  reason?: "create" | "profile" | null;
   /** Сообщение после входа: сколько объектов перешло в аккаунт */
   notice: string | null;
   /** T132: открытое экран-ограничение пробного режима или тарифа */
@@ -29,6 +33,8 @@ type AuthState = {
 };
 
 const TOKEN_KEY = "zapusk.authToken";
+/** T180: отложенное действие гостя (auth/guard.ts) */
+export const INTENT_KEY = "zapusk.authIntent";
 const USER_KEY = "zapusk.authUser";
 
 function readUser(): AccountUser | null {
@@ -61,7 +67,7 @@ export const authStore = {
   signIn(token: string, user: AccountUser, notice: string | null) {
     localStorage.setItem(TOKEN_KEY, token);
     localStorage.setItem(USER_KEY, JSON.stringify(user));
-    emit({ token, user, dialog: null, notice });
+    emit({ token, user, dialog: null, reason: null, notice });
   },
   setUser(user: AccountUser) {
     localStorage.setItem(USER_KEY, JSON.stringify(user));
@@ -72,12 +78,17 @@ export const authStore = {
     localStorage.removeItem(USER_KEY);
     emit({ token: null, user: null, notice: null });
   },
-  openDialog: (mode: "login" | "register" = "login") => {
+  openDialog: (mode: "login" | "register" = "login", reason?: "create" | "profile") => {
     // Цель Метрики: открыли форму регистрации (кнопкой «Зарегистрироваться» или переключением из формы входа)
     if (mode === "register") reachGoal("signup_start");
-    emit({ dialog: mode, notice: null });
+    // Переключение «Вход ↔ Регистрация» внутри окна сохраняет причину
+    emit({ dialog: mode, notice: null, reason: reason ?? (state.dialog ? state.reason : null) });
   },
-  closeDialog: () => emit({ dialog: null }),
+  /** Гость закрыл окно, не войдя: отложенное действие отменяется */
+  closeDialog: () => {
+    if (!state.token) sessionStorage.removeItem(INTENT_KEY);
+    emit({ dialog: null, reason: null });
+  },
   dismissNotice: () => emit({ notice: null }),
   showGate: (gate: AuthState["gate"]) => emit({ gate }),
 };

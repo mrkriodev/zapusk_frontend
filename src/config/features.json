@@ -1,0 +1,4 @@
+{
+  "$comment": "Флаги разделов сайта. Читают src/config/features.ts (интерфейс) и scripts/help-articles.mjs (sitemap, пререндер, help:check). SHOW_OPEN_SOURCE: ссылки на «Открытое ПО» в меню, статья «Инструкции», sitemap и пререндер; сама страница /open-source по прямой ссылке работает всегда (уведомления о лицензиях LGPL, PicoGK, OCCT).",
+  "SHOW_OPEN_SOURCE": false
+}
