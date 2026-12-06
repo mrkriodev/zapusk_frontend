@@ -2,6 +2,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import { useGetCapabilitiesQuery } from "../api/repository/FemApi";
 import { getLang, subscribeLang, t } from "../i18n/i18n";
 import { localizeUnit } from "../modelplace/specLabels";
+import { serverLabel } from "../utils/units";
 import type { Capabilities, CapabilityField } from "../types/apiTypes/CapabilityTypes";
 import type { Glossary } from "./paramGlossary";
 import { useParamGlossary } from "./paramGlossary";
@@ -47,7 +48,8 @@ const localizeField = (glossary: Glossary | null, product: string, field: Capabi
   ...field,
   label: paramLabel(glossary, field.key, field.label, product),
   label_raw: field.label_raw ?? field.label,
-  unit: paramUnit(field.unit),
+  // T191: unit_label сервера на языке запроса; старый бэкенд без него — словарь фронта
+  unit: serverLabel(field.unit_label) ?? paramUnit(field.unit),
   unit_raw: field.unit_raw ?? field.unit ?? null,
 });
 
@@ -63,10 +65,10 @@ export function localizeCapabilities(data: Capabilities, glossary: Glossary | nu
 }
 
 /** Элементы draft.summary с подписями и единицами на языке сайта (значения не трогаем). */
-export function localizeSummary<T extends { key: string; label: string; unit?: string | null }>(
+export function localizeSummary<T extends { key: string; label: string; unit?: string | null; unit_label?: string | null }>(
   items: T[] | null | undefined, glossary: Glossary | null, product?: string | null,
 ): T[] | undefined {
-  return items?.map((item) => ({ ...item, label: paramLabel(glossary, item.key, item.label, product), unit: paramUnit(item.unit) ?? undefined }));
+  return items?.map((item) => ({ ...item, label: paramLabel(glossary, item.key, item.label, product), unit: serverLabel(item.unit_label) ?? paramUnit(item.unit) ?? undefined }));
 }
 
 /** useGetCapabilitiesQuery() с подписями на языке сайта; пересчитывается при смене языка и загрузке глоссария. */

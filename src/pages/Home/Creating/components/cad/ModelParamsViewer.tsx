@@ -42,7 +42,7 @@ const sources: Record<string, string> = { engine_conditions: 'Рассчитан
 /** Группы с входными параметрами генерации: у них есть описания в глоссарии (T76) */
 const INPUT_GROUPS = new Set(['component_params', 'explicit_component_params', 'engine_conditions', 'effective_engine_conditions']);
 
-function Value({ value, source = false, path, product }: { value: unknown; source?: boolean; path?: string; product?: string }) {
+function Value({ value, source = false, path, product, options }: { value: unknown; source?: boolean; path?: string; product?: string; options?: Record<string, string> | null }) {
   const [expanded, setExpanded] = useState(false);
   // Вложенные входные параметры (каналы охлаждения, форсунки) раскрыты сразу: названия, значения и «i» из глоссария
   if (path && value && typeof value === 'object' && !Array.isArray(value)) return <dl className="space-y-1.5">
@@ -61,7 +61,7 @@ function Value({ value, source = false, path, product }: { value: unknown; sourc
   </details>;
   if (source && typeof value === 'string') return <>{sources[value] ? t(sources[value]) : value}</>;
   // T189: топливо и окислитель словами, как в спецификации и чате (Kerosene → керосин)
-  if (path && typeof value === 'string') return <>{optionLabel(path.split('.').pop() ?? '', value)}</>;
+  if (path && typeof value === 'string') return <>{optionLabel(path.split('.').pop() ?? '', value, options)}</>;
   return <>{scalar(value)}</>;
 }
 
@@ -85,7 +85,7 @@ export default function ModelParamsViewer({ conversationId, version, productId, 
     const field = fields.find((field) => field.key === key || field.key === `${group}.${key}`);
     let unit = field?.unit;
     if ((group === 'component_params' || group === 'explicit_component_params') && typeof item === 'number' && /diameter|height|length|thickness|radius|width|depth|size|pitch/.test(key) && dimensionUnit && (!unit || ['mm', 'мм', 'm', 'м', 'cm', 'см'].includes(field?.unit_raw ?? unit))) unit = dimensionUnit;
-    return <div key={key} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 border-b border-line pb-2"><dt className="break-words text-muted"><ParamLabel label={field?.label ?? (labels[key] ? t(labels[key]) : key)} suffix={unitLabel(unit) ? ` (${unitLabel(unit)})` : ''} glossaryKey={INPUT_GROUPS.has(group) && !(item && typeof item === 'object') ? field?.key ?? key : ''} product={modelProduct} unit={unitLabel(unit) || undefined} /></dt><dd className="min-w-0 break-words"><Value value={item} source={group === 'parameter_source'} path={INPUT_GROUPS.has(group) ? key : undefined} product={modelProduct} /></dd></div>;
+    return <div key={key} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 border-b border-line pb-2"><dt className="break-words text-muted"><ParamLabel label={field?.label ?? (labels[key] ? t(labels[key]) : key)} suffix={unitLabel(unit) ? ` (${unitLabel(unit)})` : ''} glossaryKey={INPUT_GROUPS.has(group) && !(item && typeof item === 'object') ? field?.key ?? key : ''} product={modelProduct} unit={unitLabel(unit) || undefined} /></dt><dd className="min-w-0 break-words"><Value value={item} source={group === 'parameter_source'} path={INPUT_GROUPS.has(group) ? key : undefined} product={modelProduct} options={field?.option_labels} /></dd></div>;
   }) : <Value value={value} />}</dl>;
   const extra = valid ? Object.fromEntries(Object.entries(data).filter(([key]) => !groups.some(([group]) => group === key))) : {};
   return <dialog ref={dialog} aria-labelledby="model-params-title" aria-busy={query.isFetching} onCancel={(event) => { event.preventDefault(); onClose(); }} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }} className="m-auto w-[calc(100%_-_24px)] max-w-3xl overflow-visible border-0 bg-transparent p-0 text-ink backdrop:bg-black/35">

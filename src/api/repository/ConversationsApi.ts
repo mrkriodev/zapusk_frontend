@@ -10,6 +10,7 @@ import type {
     SendMessageArgs,
 } from "../../types/apiTypes/MessageTypes";
 import { baseApi } from "../baseApi";
+import { getLang } from "../../i18n/i18n";
 import type { DialogChatArgs, DialogChatOut } from "../../types/apiTypes/DialogTypes";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 
@@ -68,7 +69,8 @@ export const conversationApi = baseApi.injectEndpoints({
         }),
 
         getConservationById: builder.query<ConversationDetail, string>({
-            query: (conservationId) => `/conversations/${conservationId}`,
+            // T191: current_cad.generation_report (checks[].title, unit_label) и draft.summary — на языке ?lang
+            query: (conservationId) => ({ url: `/conversations/${conservationId}`, params: { lang: getLang() } }),
             providesTags: (_result, _error, conversationId) => [
                 { type: "Conversations", id: conversationId },
                 { type: "Messages", id: conversationId },

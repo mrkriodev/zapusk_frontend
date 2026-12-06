@@ -119,6 +119,8 @@ export interface EngineeringCheck {
   value?: number | null;
   limit?: number | null;
   unit?: string | null;
+  /** T191: единица на языке запроса (?lang); `unit` — код (K, mm). title тоже приходит на языке запроса. */
+  unit_label?: string | null;
   limit_kind?: "min" | "max" | string | null;
   message?: string;
   [key: string]: unknown;
