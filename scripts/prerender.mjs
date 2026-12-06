@@ -2,7 +2,7 @@
 // SEO этап 1, п. 1 и 4: статический HTML публичных страниц после vite build.
 //
 // Как работает: поднимаем vite preview над dist, открываем каждую публичную страницу из src/seo/pages.json
-// в headless Chromium (puppeteer), ждём <h1> и мета-теги от <Seo> и сохраняем готовый DOM:
+// (и каждую статью «Инструкции» из src/help/content) в headless Chromium (puppeteer), ждём <h1> и мета-теги от <Seo> и сохраняем готовый DOM:
 //   /            → dist/index.html
 //   /factory     → dist/factory/index.html  (nginx: try_files $uri $uri/index.html)
 //   неизвестный  → dist/404.html            (nginx: error_page 404)
@@ -17,6 +17,7 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { helpSeoPages } from "./help-articles.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
@@ -132,7 +133,9 @@ async function render(route, expectedTitle) {
 const results = [];
 let failed = false;
 try {
-  const jobs = [...seo.pages.map((p) => [p.path, p.title]), [NOT_FOUND, NOT_FOUND_TITLE]];
+  // Статьи «Инструкции» — как публичные страницы: заголовок вкладки из frontmatter (scripts/help-articles.mjs)
+  const help = await helpSeoPages(seo.brand);
+  const jobs = [...seo.pages, ...help].map((p) => [p.path, p.title]).concat([[NOT_FOUND, NOT_FOUND_TITLE]]);
   for (const [route, expected] of jobs) {
     try {
       results.push({ route, expected, ...(await render(route, expected)) });
@@ -154,7 +157,7 @@ for (const r of results) {
   const target = path.join(dist, file);
   await mkdir(path.dirname(target), { recursive: true });
   await writeFile(target, r.html);
-  console.log(`[prerender] ${ok ? "ok  " : "FAIL"} ${r.route.padEnd(18)} → dist/${file}  h1=${h1}  title="${r.title}"${ok ? "" : `  (ожидали "${r.expected}")`}`);
+  console.log(`[prerender] ${ok ? "ok  " : "FAIL"} ${r.route.padEnd(26)} → dist/${file}  h1=${h1}  title="${r.title}"${ok ? "" : `  (ожидали "${r.expected}")`}`);
 }
 if (failed) {
   console.error("[prerender] часть страниц собралась без <h1> или с неверным <title> — сборка остановлена");

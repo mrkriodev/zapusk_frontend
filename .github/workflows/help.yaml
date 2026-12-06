@@ -1,0 +1,34 @@
+name: help
+
+# «Инструкция» (src/help): npm run help:check на каждом PR, с проверкой диффа против базовой ветки.
+# Если PR меняет src/pages/** или маршруты AppRouter.tsx и не трогает src/help/**, выводится предупреждение
+# (::warning), PR не блокируется. Ошибки в самих статьях ловит ci.yaml (help:check --no-diff).
+on:
+  pull_request:
+    branches: [test, main]
+
+concurrency:
+  group: help-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  help-check:
+    name: help:check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Только предупреждение: не блокирует PR, required check из неё не делать
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Для git diff origin/<base>...HEAD нужна история базовой ветки
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      # Скрипт без зависимостей: npm ci не нужен
+      - name: help:check
+        run: npm run help:check

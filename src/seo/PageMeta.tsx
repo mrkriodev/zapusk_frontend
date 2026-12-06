@@ -16,6 +16,8 @@ function metaFor(pathname: string): Meta {
   const page = seo.pages.find((p) => p.path === path);
   if (page) return page;
   if (path.startsWith("/modelplace/")) return { name: "Моделплейс", title: `Модель — Моделплейс | ${BRAND}`, description: "Карточка инженерной 3D-модели на Моделплейсе ZAPUSK: характеристики, лицензия и 3D-просмотр." };
+  // Статья ставит свой <Seo> (src/pages/Help/HelpArticle.tsx); без статьи адрес не индексируется
+  if (path.startsWith("/help/")) return { name: "Инструкция", title: `Инструкция | ${BRAND}`, description: HOME.description, noindex: true };
   if (path.startsWith("/factory/vendor")) return { name: "Фабрика", title: `Кабинет фабриканта | ${BRAND}`, description: HOME.description, noindex: true };
   if (isAccountPath(path)) return { name: "Личный кабинет", title: `Личный кабинет | ${BRAND}`, description: HOME.description, noindex: true };
   return { name: "Страница не найдена", title: `Страница не найдена | ${BRAND}`, description: HOME.description, noindex: true };
