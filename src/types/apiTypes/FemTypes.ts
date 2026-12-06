@@ -34,6 +34,42 @@ export interface FemJobAccepted {
   version: number;
   status?: string;
 }
+/** T187: этап, время и оценка долгого FEM. eta_s = null — числа нет, причина в eta_note */
+export interface FemProgress {
+  step: number;
+  total: number;
+  label: string;
+  started_at?: string | null;
+  stage_started_at?: string | null;
+  last_activity_at?: string | null;
+  elapsed_s?: number | null;
+  eta_s?: number | null;
+  eta_note?: string | null;
+  eta_basis?: string | null;
+  stalled?: boolean | null;
+  timeout_s?: number | null;
+}
+/** T187: тепловая часть вердикта FEM — тепловой расчёт той же CAD-версии */
+export interface FemThermalVerdict {
+  passes: boolean;
+  fails?: string[];
+  T_wall_K?: number | null;
+  max_design_T_K?: number | null;
+  profile_id?: string | null;
+  applicable?: boolean;
+  fem_profile_id?: string | null;
+}
+/** T187: 409 material_profile_mismatch — FEM запрошен не с тем профилем, что у теплового расчёта */
+export interface FemProfileMismatch {
+  code: 'material_profile_mismatch';
+  message?: string;
+  material?: string;
+  thermal_profile_id: string;
+  requested_profile_id?: string | null;
+  thermal_profile_compatible: boolean;
+  recompute_available?: boolean;
+  hint?: string;
+}
 export interface FemSummary {
   max_stress_mpa?: number | null;
   limit_stress_mpa?: number | null;
@@ -43,7 +79,11 @@ export interface FemSummary {
   element_count?: number | null;
   duration_s?: number | null;
   freecad_version?: string | null;
+  /** Итог: прочность И тепло (T187) */
   passes?: boolean | null;
+  /** Только прочность при 20 °C; нет у прогонов до T187 */
+  strength_passes?: boolean | null;
+  thermal?: FemThermalVerdict | null;
   text?: string | null;
 }
 export interface FemPrecheck {
@@ -65,6 +105,7 @@ export interface FemRun {
   started_at?: string | null;
   finished_at?: string | null;
   summary?: FemSummary | null;
+  progress?: FemProgress | null;
   pre_fem?: FemPrecheck | null;
   updated?: boolean;
   json_changes?: string[];
