@@ -6,7 +6,7 @@ import { t } from "../i18n/i18n";
 import { useCreatePaymentMutation, useGetAccountPlansQuery } from "../api/repository/BillingApi";
 import { errorCode, errorStatus } from "../api/repository/ListingsApi";
 import type { AccountPlans, CreatePaymentBody, PlanAddon, PlanInfo } from "../types/apiTypes/BillingTypes";
-import { fmt, rub, rubles } from "../pricing/format";
+import { compact, fmt, rub, rubles } from "../pricing/format";
 import { canAutorenew, SEAT_ADDON, sitePath } from "./billing";
 import { BILLING_FLAG } from "./useDownloadPurchase";
 
@@ -82,7 +82,12 @@ function purchaseTitle(item: Purchase): string {
 
 function periodLine(item: Purchase): string {
   if (item.kind === "addon") {
-    if (item.addon.id === SEAT_ADDON) return t("{price} за место на {n} дней, +{g} генераций к квоте команды", { price: rub(addonPrice(item.addon)), n: fmt(item.addon.period_days ?? 30), g: fmt(item.addon.generations) });
+    if (item.addon.id === SEAT_ADDON) {
+      const vars = { price: rub(addonPrice(item.addon)), n: fmt(item.addon.period_days ?? 30), g: fmt(item.addon.generations) };
+      return item.addon.llm_tokens
+        ? t("{price} за место на {n} дней, +{g} генераций и +{tk} токенов к квоте команды", { ...vars, tk: compact(item.addon.llm_tokens) })
+        : t("{price} за место на {n} дней, +{g} генераций к квоте команды", vars);
+    }
     return item.addon.validity_months ? t("Действует {n} мес. с даты оплаты", { n: fmt(item.addon.validity_months) }) : t("Без срока действия");
   }
   const days = item.plan.total_days ?? item.plan.period_days ?? 30;

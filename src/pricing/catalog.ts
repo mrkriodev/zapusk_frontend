@@ -18,7 +18,7 @@ export type CatalogPlan = {
   period_days: number | null;
   /** Генерации за период (у «Бюро» — общая квота команды, team_quota) */
   generations: number | null;
-  /** Токены ИИ-инженера за период; null — не указываем */
+  /** Токены ИИ-инженера за период (у «Бюро» — общая квота команды: расход всех мест суммируется); null — не указываем */
   llm_tokens: number | null;
   /** Скачивание STL/STEP входит в тариф */
   download_included: boolean;
@@ -35,8 +35,11 @@ export type CatalogPlan = {
   seats?: number;
   /** «Бюро»: генерации — общая квота команды на все места (п. 9.4 оферты) */
   team_quota?: boolean;
-  /** «Бюро»: доп. место — +1 место и +generations к общей квоте на period_days */
-  seat_addon?: { price_rub: number; period_days: number; generations: number };
+  /**
+   * «Бюро»: доп. место — +1 место, +generations и +llm_tokens к общей квоте на period_days.
+   * prorated: купленное в середине периода — price_rub × оставшиеся дни / period_days, дальше по полной цене.
+   */
+  seat_addon?: { price_rub: number; period_days: number; generations: number; llm_tokens?: number | null; prorated?: boolean };
   /** Тариф только для организаций и ИП (Бизнес-пользователей, п. 1.8 оферты) */
   business_only?: boolean;
   team_files?: boolean;
@@ -52,14 +55,17 @@ export type CatalogPlan = {
 export const PRICING: CatalogPlan[] = [
   { id: "free", title: "FREE", price_rub: 0, period_days: null, generations: 1, llm_tokens: null, download_included: false,
     welcome_generations: 3, download_price_rub: 99 },
-  { id: "start", title: "Старт", price_rub: 690, period_days: 30, generations: 30, llm_tokens: 1_000_000, download_included: true },
+  // Пакет генераций докупается на «Старт», PRO и «Бюро» (plans.json бэкенда: addons.generation_pack.for_plans)
+  { id: "start", title: "Старт", price_rub: 690, period_days: 30, generations: 30, llm_tokens: 1_000_000, download_included: true,
+    pack: { generations: 10, price_rub: 290, validity_months: 12 } },
   { id: "pro", title: "PRO", price_rub: 1990, period_days: 30, generations: 150, llm_tokens: 5_000_000, download_included: true,
     pack: { generations: 10, price_rub: 290, validity_months: 12 } },
   { id: "pro_year", title: "PRO год", price_rub: 19_900, period_days: 360, generations: 150, llm_tokens: 5_000_000, download_included: true,
     year_months_price: 10, auto_renew: false, variant_of: "pro" },
-  { id: "bureau", title: "Бюро", price_rub: 29_900, period_days: 30, generations: 750, llm_tokens: 5_000_000, download_included: true,
-    seats: 5, team_quota: true, seat_addon: { price_rub: 5382, period_days: 30, generations: 150 }, business_only: true,
-    team_files: true, priority_queue: true, pay_hold: true },
+  // «Бюро» (решение Игоря 06.12): 25 млн токенов на команду; доп. место +150 генераций и +5 млн токенов, в середине периода — пропорционально дням
+  { id: "bureau", title: "Бюро", price_rub: 29_900, period_days: 30, generations: 750, llm_tokens: 25_000_000, download_included: true,
+    seats: 5, team_quota: true, seat_addon: { price_rub: 5382, period_days: 30, generations: 150, llm_tokens: 5_000_000, prorated: true }, business_only: true,
+    pack: { generations: 10, price_rub: 290, validity_months: 12 }, team_files: true, priority_queue: true, pay_hold: true },
 ];
 
 /** НДС в ценах, % (п. 3.1 и Приложение № 1 оферты); сервер отдаёт vat_pct в GET /account/plans (backend PR #158) */
@@ -95,10 +101,8 @@ export function mergePricing(api: AccountPlans | undefined, catalog: CatalogPlan
         price_rub: server.price_rub,
         period_days: server.paid ? server.total_days ?? server.period_days ?? plan.period_days : null,
         // Старый ответ (до T179) считает генерации «Бюро» на место; квоту команды тогда берём из каталога (оферта, п. 9.4)
-        // T179: по контракту у «Бюро» team_quota — число (750), это и есть общая квота команды
-        generations: typeof server.team_quota === "number" ? server.team_quota
-          : plan.team_quota && server.team_quota === undefined ? plan.generations : server.limits?.generations ?? plan.generations,
-        llm_tokens: server.limits?.llm_tokens ?? plan.llm_tokens,
+        generations: plan.team_quota && server.team_quota === undefined ? plan.generations : server.limits?.generations ?? plan.generations,
+        llm_tokens: plan.team_quota && server.team_quota === undefined ? plan.llm_tokens : server.limits?.llm_tokens ?? plan.llm_tokens,
         download_included: server.download ?? plan.download_included,
         from_api: true,
         // T179: закрыта ли оплата — решает сервер (pay_hold); нет поля — запасной вариант из конфига
@@ -106,7 +110,7 @@ export function mergePricing(api: AccountPlans | undefined, catalog: CatalogPlan
         api: server,
       };
       if (server.seats !== undefined) out.seats = server.seats ?? undefined;
-      if (server.team_quota !== undefined) out.team_quota = Boolean(server.team_quota);
+      if (server.team_quota !== undefined) out.team_quota = server.team_quota;
       if (server.priority_queue !== undefined) out.priority_queue = server.priority_queue;
       if (server.shared_files !== undefined) out.team_files = server.shared_files;
       out.team_files_ready = server.shared_files_available === true;
@@ -127,7 +131,12 @@ export function mergePricing(api: AccountPlans | undefined, catalog: CatalogPlan
     }
     // Доп. место «Бюро»: с сервера (T179), иначе из каталога
     if (seat && (seat.for_plans ?? []).includes(plan.id)) {
-      out.seat_addon = { price_rub: seat.price_rub, period_days: seat.period_days ?? 30, generations: seat.generations };
+      const base = plan.seat_addon;
+      out.seat_addon = {
+        price_rub: seat.price_rub, period_days: seat.period_days ?? 30, generations: seat.generations,
+        llm_tokens: seat.llm_tokens !== undefined ? seat.llm_tokens : base?.llm_tokens,
+        prorated: seat.prorated ?? base?.prorated,
+      };
     }
     return out;
   });

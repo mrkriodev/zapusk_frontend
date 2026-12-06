@@ -26,6 +26,8 @@ export type PlanInfo = {
   /** «Бюро»: мест в команде; limits_per_seat — лимиты указаны на одно место */
   seats?: number | null;
   limits_per_seat?: boolean;
+  /** T179 (backend PR #158): «Бюро» — limits.generations это общая квота команды */
+  team_quota?: boolean;
   priority_queue?: boolean;
   shared_files?: boolean;
   /** Общие «Мои файлы» команды уже работают (как в GET /account/team); нет поля или false — «скоро» */
@@ -37,9 +39,6 @@ export type PlanInfo = {
   pay_hold?: boolean;
   /** T179: у тарифа можно включить автопродление (месячные); у годового и пакетов — нет */
   autorenew_available?: boolean;
-  /** T179, «Бюро»: общая квота генераций команды за 30 дней (750 + 150 × доп. места) */
-  /** T179 (backend PR #158): «Бюро» — limits.generations это общая квота команды; по контракту число (750), в старом ответе — true */
-  team_quota?: number | boolean | null;
 };
 
 export type PlanAddon = {
@@ -52,14 +51,18 @@ export type PlanAddon = {
   price_kopecks?: number;
   currency?: "RUB";
   expires?: boolean;
-  for_plans?: string[];
-  /** Пакет: срок действия, мес. */
+  /** T179: срок действия пакета, месяцев с даты оплаты; null — без срока */
   validity_months?: number | null;
+  /** bureau_seat: срок места и предел количества */
+  period_days?: number;
+  /** bureau_seat: токены ИИ-инженера, которые место добавляет к квоте команды */
+  llm_tokens?: number | null;
+  /** bureau_seat: место в середине периода оплачивается пропорционально оставшимся дням */
+  prorated?: boolean;
+  max_quantity?: number;
+  for_plans?: string[];
+  /** T179, пакет: цена одной генерации для удержания при возврате */
   price_per_generation_kopecks?: number | null;
-  /** Доп. место: период, дней */
-  period_days?: number | null;
-  /** Сколько можно купить за раз */
-  max_quantity?: number | null;
 };
 
 export type DownloadPurchase = {
@@ -117,6 +120,29 @@ export type AccountUsage = {
   billing_enabled: boolean;
   /** v2: остаток приветственных и пакетных генераций (тратятся после лимита тарифа) */
   bonus?: { welcome_generations: number; extra_generations: number };
+  /** T179 (#160), «Бюро»: общий расход команды; limits/usage уже подменены на командные, *_own — свой */
+  team?: {
+    id: string; generations_used: number; generations_limit: number | null;
+    llm_tokens_used?: number; llm_tokens_limit?: number | null; extra_seats?: number; seats?: number;
+  } | null;
+  /** T179 (#160), п. 7.5 оферты: остаток квоты от сервера; null — без лимита */
+  remaining?: { generations: number | null; llm_tokens: number | null } | null;
+  /** T179 (#160), п. 7.1: false — токены исчерпаны, ИИ-инженер недоступен до нового периода */
+  ai_engineer_available?: boolean;
+};
+
+/** T179 (#160), п. 9.5: разбивка суммы доп. места — цена × места × оставшиеся дни / период */
+export type SeatPriceBreakdown = {
+  price_full_kopecks: number; period_days: number; days_left: number; day_of_period?: number; prorated: boolean;
+  quantity: number; unit_kopecks: number; unit_rub?: number; amount_kopecks: number; amount_rub?: number;
+  rounding?: string; formula?: string; term_end?: string;
+  quota_per_seat?: { generations: number; llm_tokens: number };
+};
+
+/** T179 (#160): разбивка следующего автосписания — тариф + доп. места по полной цене */
+export type RenewalBreakdown = {
+  plan_kopecks: number; seats: number; seat_kopecks: number; seats_kopecks: number; total_kopecks: number;
+  plan_rub?: number; seat_rub?: number; seats_rub?: number; total_rub?: number;
 };
 
 export type PaymentStatus = "pending" | "succeeded" | "canceled" | "failed" | "expired";
@@ -140,6 +166,8 @@ export type Payment = {
   paid_at: string | null;
   plan_applied: boolean;
   confirmation_url?: string | null;
+  /** T179 (#160): доп. место — как посчитана сумма (п. 9.5) */
+  price_breakdown?: SeatPriceBreakdown | null;
   /** T179: готовая строка для экрана оплаты; нет — собираем из plan/addon/quantity */
   title?: string | null;
   /** T179: до какого момента ждём оплату по QR; после — «истекло» */
@@ -191,6 +219,7 @@ export type Subscription = {
   next_amount_rub?: number | null;
   /** Конец льготных дней после неудачного списания (п. 6.6 оферты); иначе null */
   grace_until?: string | null;
+  next_amount_breakdown?: RenewalBreakdown | null;
   autorenew_terms?: { version: string; url: string } | null;
   plan?: string | null;
   plan_title?: string | null;

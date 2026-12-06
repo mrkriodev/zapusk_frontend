@@ -43,9 +43,13 @@ function limitState(u: AccountUsage, key: "generations" | "llm_tokens"): LimitSt
   return th.warn_pct != null && p >= th.warn_pct ? "warn" : "ok";
 }
 
-function Meter({ icon: Icon, label, used, limit, percent, testId, state = "ok", format = fmt }: {
+function Meter({ icon: Icon, label, used, limit, percent, testId, state = "ok", format = fmt, left, note }: {
   icon: LucideIcon; label: string; used: number; limit?: number | null; percent?: number | null; testId: string;
   state?: LimitState; format?: (n: number) => string;
+  /** Остаток от сервера (remaining, п. 7.5 оферты); нет — считаем limit − used */
+  left?: number | null;
+  /** Подпись под шкалой, например «общие для команды» */
+  note?: string;
 }) {
   const pct = Math.min(100, Math.max(0, percent ?? 0));
   // Цвет — только при действующих ограничениях (enforce); иначе расход информативный
@@ -70,9 +74,10 @@ function Meter({ icon: Icon, label, used, limit, percent, testId, state = "ok", 
         <p className="mt-1.5 flex flex-wrap justify-between gap-x-3 text-xs text-muted">
           <span>{t("использовано {p}%", { p: (percent ?? 0).toLocaleString(getLocale(), { maximumFractionDigits: 1 }) })}</span>
           {/* T179: остаток квоты (п. 7.5 оферты) */}
-          <span data-testid={`${testId}-left`}>{t("осталось {n}", { n: format(Math.max(0, limit - used)) })}</span>
+          <span data-testid={`${testId}-left`}>{t("осталось {n}", { n: format(left ?? Math.max(0, limit - used)) })}</span>
         </p>
       ) : null}
+      {note && <p data-testid={`${testId}-note`} className="mt-1 text-xs text-muted">{note}</p>}
     </div>
   );
 }
@@ -195,12 +200,23 @@ export default function PlanPage() {
               <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Meter testId="plan-meter-generations" icon={Box} label={t("Генерации моделей")}
                   state={u.enforce ? limitState(u, "generations") : "ok"}
-                  used={u.usage.generations} limit={u.limits.generations} percent={u.percent.generations} />
+                  used={u.team?.generations_used ?? u.usage.generations} limit={u.team ? u.team.generations_limit : u.limits.generations}
+                  percent={u.percent.generations} left={u.remaining?.generations}
+                  note={u.team ? t("Общие для команды «Бюро»") : undefined} />
+                {/* T179 (#160): у «Бюро» — общий расход токенов команды (team.*), остаток — remaining от сервера */}
                 <Meter testId="plan-meter-tokens" icon={Cpu} label={t("Токены ИИ-инженера")} format={compact}
                   state={u.enforce ? limitState(u, "llm_tokens") : "ok"}
-                  used={u.usage.llm_tokens} limit={u.limits.llm_tokens} percent={u.percent.llm_tokens} />
+                  used={u.team?.llm_tokens_used ?? u.usage.llm_tokens}
+                  limit={u.team && u.team.llm_tokens_limit !== undefined ? u.team.llm_tokens_limit : u.limits.llm_tokens}
+                  percent={u.percent.llm_tokens} left={u.remaining?.llm_tokens}
+                  note={u.team ? t("Общие для команды «Бюро»") : undefined} />
               </div>
               <LimitNotice u={u} />
+              {u.ai_engineer_available === false && (
+                <p role="status" data-testid="plan-ai-unavailable" className="mt-3 rounded-2xl bg-warning-soft p-3 text-sm text-ink ring-1 ring-warning/30">
+                  {t("Токены на этот период закончились: ИИ-инженер недоступен до начала следующего периода, остальные функции тарифа работают (п. 7.1 оферты).")}
+                </p>
+              )}
               {u.bonus && (u.bonus.welcome_generations > 0 || u.bonus.extra_generations > 0) && (
                 <p data-testid="plan-bonus" className="mt-2 text-xs text-muted">
                   {t("Сверх лимита тарифа: приветственных генераций {w}, из пакетов {e}", { w: fmt(u.bonus.welcome_generations), e: fmt(u.bonus.extra_generations) })}

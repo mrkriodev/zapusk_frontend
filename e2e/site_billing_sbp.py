@@ -48,8 +48,9 @@ def plans(bureau_hold=False):
         k(v2_plan("start", "Старт", 690, 30, 1_000_000), autorenew=True, pay_hold=False),
         k(v2_plan("pro", "PRO", 1990, 150, 5_000_000), autorenew=True, pay_hold=False),
         k(v2_plan("pro_year", "PRO год", 19_900, 150, 5_000_000, user_plan="pro", periods=12, total_days=360), autorenew=False, pay_hold=False),
-        k(v2_plan("bureau", "Бюро", 26_910, 150, 5_000_000, seats=5, limits_per_seat=False, priority_queue=True, shared_files=True),
-          autorenew=True, pay_hold=bureau_hold, team_quota=750),
+        # #160: limits «Бюро» — общая квота команды (750 генераций, 25 млн токенов), team_quota — флаг
+        k(v2_plan("bureau", "Бюро", 26_910, 750, 25_000_000, seats=5, limits_per_seat=False, priority_queue=True, shared_files=True),
+          autorenew=True, pay_hold=bureau_hold, team_quota=True),
     ]
 
 
@@ -57,7 +58,7 @@ ADDONS = [
     {"id": "generation_pack", "title": "Пакет", "generations": 100, "price_rub": 2900, "price_kopecks": 290_000, "currency": "RUB",
      "expires": True, "validity_months": 12, "price_per_generation_kopecks": 2900, "for_plans": ["start", "pro", "bureau"]},
     {"id": "bureau_seat", "title": "Место в «Бюро»", "generations": 150, "price_rub": 5382, "price_kopecks": 538_200, "currency": "RUB",
-     "period_days": 30, "for_plans": ["bureau"], "max_quantity": 20},
+     "period_days": 30, "for_plans": ["bureau"], "max_quantity": 20, "llm_tokens": 5_000_000, "prorated": True},
 ]
 
 TITLES = {"start": "Старт, 30 дней", "pro": "PRO, 30 дней", "pro_year": "PRO, 360 дней", "bureau": "Бюро, 30 дней"}
@@ -88,8 +89,14 @@ class SbpMock(ps.PlanMock):
 
     def payment(self, body):
         pid = f"pay-{len(self.payments) + 1}"
+        extra = {}
         if body.get("product") == "addon":
-            kop, title = 538_200 * body.get("quantity", 1), f"Места в «Бюро» × {body.get('quantity', 1)}, 30 дней"
+            # #160, п. 9.5: место в середине периода — 5 382 ₽ × места × 18 / 30
+            q = body.get("quantity", 1)
+            kop, title = round(538_200 * q * 18 / 30), f"Места в «Бюро» × {q}, до конца периода"
+            extra = {"price_breakdown": {"price_full_kopecks": 538_200, "period_days": 30, "days_left": 18, "day_of_period": 13,
+                                         "prorated": True, "quantity": q, "unit_kopecks": 322_920, "amount_kopecks": kop,
+                                         "rounding": "half_up", "formula": f"5382 ₽ × {q} × 18 / 30"}}
         elif body.get("product") == "generation_pack":
             kop, title = 290_000, "Пакет 100 генераций"
         else:
@@ -99,7 +106,7 @@ class SbpMock(ps.PlanMock):
              "amount_kopecks": kop, "amount_rub": kop / 100, "vat_kopecks": round(kop * 22 / 122), "currency": "RUB", "period_days": 30,
              "provider": "mock", "method": "sbp", "status": "pending", "created_at": iso(), "paid_at": None, "plan_applied": False,
              "title": title, "expires_at": iso(minutes=15), "sbp": {"qr_payload": QR, "deeplink": QR}, "failure_reason": None,
-             "autorenew": bool(body.get("autorenew")), "poll_after_s": 1, **self.next}
+             "autorenew": bool(body.get("autorenew")), "poll_after_s": 1, **extra, **self.next}
         self.payments[pid] = p
         return p
 
@@ -113,7 +120,15 @@ class SbpMock(ps.PlanMock):
             self.calls.append((req.method, path))
             return self.ok(route, self.plans())
         if path == "/account/usage":
-            return self.ok(route, {**self.usage(), "plan": self.current, "plan_title": {"bureau": "Бюро", "pro": "PRO"}.get(self.current, "FREE")})
+            u = {**self.usage(), "plan": self.current, "plan_title": {"bureau": "Бюро", "pro": "PRO"}.get(self.current, "FREE")}
+            if self.current == "bureau":  # #160: общий расход команды и остаток от сервера (п. 7.5)
+                u["team"] = {"id": "team-1", "generations_used": 212, "generations_limit": 1050,
+                             "llm_tokens_used": 18_400_000, "llm_tokens_limit": 35_000_000, "extra_seats": 2, "seats": 7}
+                u["limits"] = {"generations": 1050, "llm_tokens": 35_000_000}
+                u["percent"] = {"generations": 20.2, "llm_tokens": 52.6}
+                u["remaining"] = {"generations": 838, "llm_tokens": 16_600_000}
+                u["ai_engineer_available"] = True
+            return self.ok(route, u)
         if path.startswith("/billing/") or path.startswith("/account/subscription"):
             self.calls.append((req.method, path))
             if not self.billing:
@@ -170,6 +185,9 @@ class SbpMock(ps.PlanMock):
                                        "refund_rub": 796, "breakdown": bd, "used_days": 12, "total_days": 30, "used_generations": 90})
             if path == "/billing/refunds" and req.method == "POST":
                 self.refund_bodies.append(body)
+                # как бэкенд: confirm всегда true, и при disagree тоже
+                if body.get("confirm") is not True:
+                    return self.err(route, 422, "confirm_required", "Нужно подтверждение")
                 r = {"id": f"r-{len(self.refunds) + 1}", "payment_id": "pay-old", "status": "requested" if body.get("disagree") else "calculated",
                      "dispute": bool(body.get("disagree")), "amount_kopecks": 79_600, "amount_rub": 796, "requested_at": iso()}
                 self.refunds.append(r)
@@ -253,6 +271,8 @@ def check_pricing_page(browser):
     expect(card(page, "free").get_by_test_id("plan-pay")).to_have_count(0)
     # team_quota: 750 от сервера — общая квота «Бюро», а не limits.generations (150)
     expect(card(page, "bureau")).to_contain_text("750 генераций")
+    expect(card(page, "bureau")).to_contain_text("25 млн токенов ИИ-инженера за 30 дней — общая квота команды")
+    expect(card(page, "bureau")).to_contain_text("+5 млн токенов ИИ-инженера к квоте команды")
     ps.shot(page, "t179_pricing_pay_1440")
     dlg = open_checkout(page, "pro")
     expect(dlg.get_by_test_id("checkout-offer")).not_to_be_checked()
@@ -370,7 +390,8 @@ def check_account(browser, width=1440):
     sub = {"active": True, "plan": "bureau", "plan_title": "Бюро", "status": "active", "period_start": iso(days=-12), "period_end": iso(days=18),
            "next_charge_at": iso(days=18), "amount_kopecks": 2_691_000, "amount_rub": 26_910, "autorenew": True, "canceled_at": None,
            "consent": {"version": "2026-12-06", "accepted_at": iso(days=-12)},
-           "extra_seats": 2, "renew_seats": 2, "next_amount_kopecks": 3_767_400, "next_amount_rub": 37_674, "grace_until": None}
+           "extra_seats": 2, "renew_seats": 2, "next_amount_kopecks": 3_767_400, "next_amount_rub": 37_674, "grace_until": None,
+           "next_amount_breakdown": {"plan_kopecks": 2_691_000, "seats": 2, "seat_kopecks": 538_200, "seats_kopecks": 1_076_400, "total_kopecks": 3_767_400}}
     if width < 500:
         sub = {**sub, "status": "past_due", "failed_attempts": 1, "grace_until": iso(days=3)}
     mock = SbpMock(current="bureau", sub=sub)
@@ -380,7 +401,13 @@ def check_account(browser, width=1440):
     expect(panel).to_be_visible()
     expect(panel.get_by_test_id("sub-active")).to_contain_text("Бюро")
     # остаток и расход токенов (п. 7.5 оферты) — из /account/usage
-    expect(page.get_by_test_id("plan-meter-tokens-left")).to_contain_text("осталось")
+    expect(page.get_by_test_id("plan-meter-tokens")).to_contain_text("18,4 млн")
+    expect(page.get_by_test_id("plan-meter-tokens")).to_contain_text("из 35 млн")
+    expect(page.get_by_test_id("plan-meter-tokens-left")).to_contain_text("осталось 16,6 млн")
+    expect(page.get_by_test_id("plan-meter-tokens-note")).to_contain_text("Общие для команды")
+    expect(page.get_by_test_id("plan-meter-generations-left")).to_contain_text("осталось 838")
+    expect(page.get_by_test_id("plan-ai-unavailable")).to_have_count(0)
+    expect(panel.get_by_test_id("sub-seats-next")).to_contain_text(f"мест 2 × 5{NB}382{NB}₽ = 37{NB}674{NB}₽")
     expect(panel.get_by_test_id("sub-period-end")).to_be_visible()
     expect(panel.get_by_test_id("sub-autorenew-on")).to_be_visible()
     expect(panel.get_by_test_id("sub-buy-pack")).to_be_visible()
@@ -409,7 +436,7 @@ def check_account(browser, width=1440):
         # места «Бюро»: +150 генераций за место, количество в теле
         panel.get_by_test_id("sub-buy-seat").get_by_role("button").first.click()
         dlg = page.get_by_test_id("checkout")
-        expect(dlg).to_contain_text("+150 генераций")
+        expect(dlg).to_contain_text("+150 генераций и +5 млн токенов к квоте команды")
         expect(dlg.get_by_test_id("checkout-autorenew")).to_have_count(0)
         dlg.get_by_role("button", name="Больше").click()
         expect(dlg.get_by_test_id("checkout-total")).to_contain_text(f"10{NB}764{NB}₽")
@@ -425,6 +452,12 @@ def check_account(browser, width=1440):
         ps.shot(page, "t179_checkout_seats_1440", full=False)
         dlg.get_by_test_id("checkout-submit").click()
         page.wait_for_url("**/billing/pay/pay-1")
+        # #160: сумма доп. мест с сервера — пропорционально оставшимся дням (п. 9.5)
+        bd = page.get_by_test_id("pay-seat-breakdown")
+        expect(bd).to_have_attribute("data-prorated", "1")
+        expect(bd).to_contain_text(f"5{NB}382{NB}₽ × 2 × 18 / 30 = 6{NB}458,40{NB}₽")
+        expect(page.get_by_test_id("pay-amount")).to_contain_text(f"6{NB}458,40{NB}₽")
+        ps.shot(page, "t179_pay_seats_prorated_1440", full=False)
         b = mock.bodies[-1]
         assert {k: b.get(k) for k in ("product", "addon", "quantity", "accept_offer", "payer_type", "payer_inn")} == \
             {"product": "addon", "addon": "bureau_seat", "quantity": 2, "accept_offer": True, "payer_type": "legal", "payer_inn": "7707083893"}, b
@@ -488,7 +521,7 @@ def check_account(browser, width=1440):
         form.get_by_test_id("refund-submit").click()
         expect(form.get_by_test_id("refund-item")).to_have_count(2)
         assert mock.refund_bodies[-1] == {"quote_id": "q-1", "reason": "Генерации списаны по ошибке, я использовал 40",
-                                          "confirm": False, "disagree": True}, mock.refund_bodies
+                                          "confirm": True, "disagree": True}, mock.refund_bodies
         expect(form.get_by_test_id("refund-item").nth(1)).to_contain_text("Расчёт оспорен")
         ps.shot(page, "t179_refund_sent_1440")
 
@@ -507,6 +540,11 @@ def check_account(browser, width=1440):
         form.get_by_test_id("refund-disagree").check()
         expect(form.get_by_test_id("refund-submit")).to_be_enabled()
         ps.shot(page, "t179_refund_zero_1440")
+        # оспаривание при 0 ₽: confirm true + disagree true, заявление уходит на ручную проверку
+        form.get_by_test_id("refund-submit").click()
+        expect(page.get_by_text("Расчёт оспорен — на ручной проверке").first).to_be_visible()
+        assert mock.refund_bodies[-1] == {"quote_id": "q-1", "reason": "Не пользовался тарифом, генерации не мои",
+                                          "confirm": True, "disagree": True}, mock.refund_bodies
     assert not errors, errors
     page.context.close()
 

@@ -67,6 +67,14 @@ function RenewSeats({ sub }: { sub: Subscription }) {
             className={`${btn} bg-accent-strong text-white enabled:hover:bg-accent-strong-hover disabled:cursor-not-allowed`}>{t("Сохранить")}</button>
         </div>
       </div>
+      {sub.next_amount_breakdown && (
+        <p data-testid="sub-seats-next" className="mt-2 text-xs text-ink-2">
+          {t("Следующее списание: тариф {plan} + мест {n} × {seat} = {total}", {
+            plan: rub(kop(sub.next_amount_breakdown.plan_kopecks)), n: fmt(sub.next_amount_breakdown.seats),
+            seat: rub(kop(sub.next_amount_breakdown.seat_kopecks)), total: rub(kop(sub.next_amount_breakdown.total_kopecks)),
+          })}
+        </p>
+      )}
       <p className="mt-2 text-xs text-muted">{t("Отключение действует со следующего периода, плата за текущий не возвращается.")}</p>
       {msg && <p role={msg.kind === "err" ? "alert" : "status"} className={`mt-1 text-xs ${msg.kind === "err" ? "text-danger" : "text-success"}`}>{msg.text}</p>}
     </div>
@@ -234,7 +242,7 @@ function RefundForm() {
     setMsg(null);
     try {
       await send(disagree
-        ? { quote_id: q.quote_id, reason: reason.trim(), confirm: agree, disagree: true }
+        ? { quote_id: q.quote_id, reason: reason.trim(), confirm: true, disagree: true }
         : { quote_id: q.quote_id, reason: reason.trim(), confirm: true }).unwrap();
       setMsg({ kind: "ok", text: disagree
         ? t("Заявление с несогласием отправлено на ручную проверку. Ответ придёт на почту, статус — ниже.")

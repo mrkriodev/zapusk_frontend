@@ -5,7 +5,7 @@ import { ArrowLeft, CheckCircle2, Clock, ExternalLink, Loader2, QrCode, Smartpho
 import Layout from "../../components/Layout";
 import { t } from "../../i18n/i18n";
 import { useCompleteMockPaymentMutation, useGetBillingPaymentQuery } from "../../api/repository/BillingApi";
-import type { Payment } from "../../types/apiTypes/BillingTypes";
+import type { Payment, SeatPriceBreakdown } from "../../types/apiTypes/BillingTypes";
 import { fmt, rub, rubles } from "../../pricing/format";
 import { errorStatus } from "../../api/repository/ListingsApi";
 
@@ -89,6 +89,18 @@ function MockControls({ id }: { id: string }) {
   );
 }
 
+/** T179 (#160), п. 9.5 оферты: как посчитана сумма доп. мест «Бюро» — из ответа сервера */
+function SeatBreakdown({ b }: { b: SeatPriceBreakdown }) {
+  const full = rub(b.price_full_kopecks / 100);
+  return (
+    <p data-testid="pay-seat-breakdown" data-prorated={b.prorated ? "1" : "0"} className="mt-2 rounded-xl bg-panel px-3 py-2 text-xs text-ink-2">
+      {b.prorated
+        ? t("Пропорционально оставшимся дням (п. 9.5 оферты): {full} × {q} × {d} / {p} = {sum}", { full, q: fmt(b.quantity), d: fmt(b.days_left), p: fmt(b.period_days), sum: rub(b.amount_kopecks / 100) })
+        : t("Полный период: {full} × {q} = {sum}", { full, q: fmt(b.quantity), sum: rub(b.amount_kopecks / 100) })}
+    </p>
+  );
+}
+
 export default function PayPage() {
   const { id = "" } = useParams();
   const mobile = useIsMobile();
@@ -138,6 +150,7 @@ export default function PayPage() {
                 </div>
                 <p data-testid="pay-amount" className="shrink-0 text-xl font-semibold tabular-nums text-ink">{rub(amount)}</p>
               </div>
+              {p.price_breakdown && <SeatBreakdown b={p.price_breakdown} />}
 
               {view === "pending" && (
                 <div className="mt-5" role="status" aria-live="polite">

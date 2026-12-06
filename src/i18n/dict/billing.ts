@@ -3,6 +3,12 @@ import type { DictPart } from ".";
 // T179: оплата тарифов через СБП — окно оформления, экран оплаты, подписка, автопродление, возврат, /legal/offer и /legal/refund.
 const billing: DictPart = {
   en: {
+    "{price} за место на {n} дней, +{g} генераций и +{tk} токенов к квоте команды": "{price} per seat for {n} days, +{g} generations and +{tk} tokens to the team quota",
+    "Следующее списание: тариф {plan} + мест {n} × {seat} = {total}": "Next charge: plan {plan} + {n} seats × {seat} = {total}",
+    "Пропорционально оставшимся дням (п. 9.5 оферты): {full} × {q} × {d} / {p} = {sum}": "Pro rata for the remaining days (clause 9.5 of the offer): {full} × {q} × {d} / {p} = {sum}",
+    "Полный период: {full} × {q} = {sum}": "Full period: {full} × {q} = {sum}",
+    "Общие для команды «Бюро»": "Shared by the Bureau team",
+    "Токены на этот период закончились: ИИ-инженер недоступен до начала следующего периода, остальные функции тарифа работают (п. 7.1 оферты).": "You've used all tokens for this period: the AI engineer is unavailable until the next period starts. Other plan features still work (clause 7.1 of the offer).",
     "Докупить место можно после продления тарифа.": "You can add a seat once your plan is renewed.",
     "Если место подключается не в первый день периода «Бюро», плата считается пропорционально оставшимся дням (п. 9.5 оферты). Точную сумму покажет экран оплаты.": "If a seat is added after the first day of the Bureau period, it's charged pro rata for the remaining days (clause 9.5 of the offer). The payment screen shows the exact amount.",
     "Расход токенов ИИ-инженера в расчёт возврата не входит (п. 2.3 Правил возврата).": "AI engineer token usage isn't included in the refund calculation (clause 2.3 of the Refund Rules).",
@@ -178,6 +184,12 @@ const billing: DictPart = {
     "Как рассчитывается и оформляется возврат за тарифы и пакеты.": "How refunds for plans and packs are calculated and requested.",
   },
   zh: {
+    "{price} за место на {n} дней, +{g} генераций и +{tk} токенов к квоте команды": "每席位 {price}，{n} 天，团队额度增加 {g} 次生成和 {tk} 个令牌",
+    "Следующее списание: тариф {plan} + мест {n} × {seat} = {total}": "下次扣款：套餐 {plan} + {n} 个席位 × {seat} = {total}",
+    "Пропорционально оставшимся дням (п. 9.5 оферты): {full} × {q} × {d} / {p} = {sum}": "按剩余天数比例计算（要约第 9.5 条）：{full} × {q} × {d} / {p} = {sum}",
+    "Полный период: {full} × {q} = {sum}": "完整周期：{full} × {q} = {sum}",
+    "Общие для команды «Бюро»": "Bureau 团队共享",
+    "Токены на этот период закончились: ИИ-инженер недоступен до начала следующего периода, остальные функции тарифа работают (п. 7.1 оферты).": "本周期令牌已用完：AI 工程师在下一周期开始前不可用，套餐其他功能照常可用（要约第 7.1 条）。",
     "Докупить место можно после продления тарифа.": "续订套餐后即可加购席位。",
     "Если место подключается не в первый день периода «Бюро», плата считается пропорционально оставшимся дням (п. 9.5 оферты). Точную сумму покажет экран оплаты.": "若席位不在 Bureau 周期首日添加，费用按剩余天数比例计算（要约第 9.5 条）。准确金额将在支付页面显示。",
     "Расход токенов ИИ-инженера в расчёт возврата не входит (п. 2.3 Правил возврата).": "AI 工程师的 token 用量不计入退款计算（退款规则第 2.3 条）。",
