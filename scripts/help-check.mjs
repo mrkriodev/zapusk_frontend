@@ -2,7 +2,7 @@
 // npm run help:check — проверка «Инструкции» (src/help, README там же).
 //
 // 1. Покрытие: у каждого маршрута src/navigation/AppRouter.tsx есть статья (поле route) или явное исключение
-//    в src/help/coverage.json. Маршрут статьи, которого нет в роутере, — тоже ошибка (статья устарела).
+//    в src/help/route-exceptions.json. Маршрут статьи, которого нет в роутере, — тоже ошибка (статья устарела).
 // 2. Статьи и «Что нового»: обязательные поля frontmatter, длина заголовка вкладки и описания для поиска,
 //    ссылки на статьи и разделы (#якорь) существуют, ссылки на страницы платформы ведут на настоящие маршруты.
 //    Ссылки проверяются для каждого набора флагов: статья без флага не может ссылаться на статью, скрытую флагом.
@@ -19,7 +19,7 @@ const warnings = [];
 const err = (msg) => errorSet.add(msg);
 
 const seo = JSON.parse(await readFile(path.join(root, "src/seo/pages.json"), "utf8"));
-const coverage = JSON.parse(await readFile(path.join(root, "src/help/coverage.json"), "utf8"));
+const coverage = JSON.parse(await readFile(path.join(root, "src/help/route-exceptions.json"), "utf8"));
 const exceptions = coverage.exceptions ?? {};
 
 // --- Маршруты роутера
@@ -64,11 +64,11 @@ const covered = new Map();
 for (const a of articles) for (const r of a.routes) covered.set(r, [...(covered.get(r) ?? []), a.slug]);
 for (const r of routes) {
   if (covered.has(r) || r in exceptions) continue;
-  err(`Маршрут ${r} не описан: добавьте его в поле route статьи src/help/content/*.md или в исключения src/help/coverage.json (с причиной)`);
+  err(`Маршрут ${r} не описан: добавьте его в поле route статьи src/help/content/*.md или в исключения src/help/route-exceptions.json (с причиной)`);
 }
 for (const r of Object.keys(exceptions)) {
-  if (!routes.includes(r)) err(`src/help/coverage.json: исключение «${r}» — такого маршрута больше нет, уберите его`);
-  if (covered.has(r)) err(`src/help/coverage.json: «${r}» описан в статье ${covered.get(r).join(", ")} — исключение не нужно`);
+  if (!routes.includes(r)) err(`src/help/route-exceptions.json: исключение «${r}» — такого маршрута больше нет, уберите его`);
+  if (covered.has(r)) err(`src/help/route-exceptions.json: «${r}» описан в статье ${covered.get(r).join(", ")} — исключение не нужно`);
 }
 
 // --- Ссылки в статьях, для каждого набора флагов

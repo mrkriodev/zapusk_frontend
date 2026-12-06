@@ -54,7 +54,7 @@ article: laboratory#spetsifikatsiya
 
 `npm run help:check` (в CI — `ci.yaml` и `help.yaml`):
 
-- у каждого маршрута `AppRouter.tsx` есть статья (поле `route`) или исключение с причиной в `src/help/coverage.json`;
+- у каждого маршрута `AppRouter.tsx` есть статья (поле `route`) или исключение с причиной в `src/help/route-exceptions.json`;
 - поля frontmatter заполнены, ссылки на статьи, разделы и страницы существуют — с учётом флагов;
 - PR, который меняет `src/pages/**` или `AppRouter.tsx`, но не трогает `src/help/**`, не проходит. Если пользователю ничего не видно (рефакторинг, тесты) — поставьте на PR метку `no-docs`.
 
