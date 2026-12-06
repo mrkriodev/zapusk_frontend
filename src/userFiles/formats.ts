@@ -6,24 +6,37 @@ export const USER_FILES_ENABLED = import.meta.env.VITE_USER_FILES_ENABLED === "1
 /** Лимит одного файла по плану P0, если сервер не прислал свой */
 export const MAX_FILE_BYTES = 100 * 1024 * 1024;
 
-/** Читатели P0 (контракт T146-A): DOCX и PDF, XLSX/CSV, STEP/STL/3MF/OBJ */
-export const ACCEPTED = [".pdf", ".docx", ".xlsx", ".csv", ".step", ".stp", ".stl", ".3mf", ".obj"] as const;
+/** Читатели P0 (контракт T146-A): DOCX и PDF, XLSX/CSV, STEP/STL/3MF/OBJ — принимаются всегда */
+export const BASE_ACCEPTED = [".pdf", ".docx", ".xlsx", ".csv", ".step", ".stp", ".stl", ".3mf", ".obj"] as const;
+
+/** T177: чертежи КОМПАС (CDW, SPW), DXF и DWG — принимаются, только если сервер включил формат
+ *  (GET /user-files/formats → items[].enabled). Пока ответа нет или формат выключен — как раньше: подсказка про PDF/STEP. */
+export const OPTIONAL_ACCEPTED = [".cdw", ".spw", ".dxf", ".dwg"] as const;
+
+export const ACCEPTED = [...BASE_ACCEPTED, ...OPTIONAL_ACCEPTED] as const;
 
 export type CadSystem = "kompas" | "tflex" | "solidworks" | "nx" | "inventor" | "nanocad" | "catia";
 
 /** Закрытые форматы САПР: прочитать их без самой САПР нельзя, просим сохранить в STEP (модель) и PDF (чертёж) */
 const CLOSED: Record<string, CadSystem> = {
-  ".m3d": "kompas", ".a3d": "kompas", ".cdw": "kompas", ".frw": "kompas", ".spw": "kompas",
+  ".m3d": "kompas", ".a3d": "kompas", ".frw": "kompas",
   ".grb": "tflex", ".grs": "tflex",
   ".sldprt": "solidworks", ".sldasm": "solidworks", ".slddrw": "solidworks",
   ".prt": "nx",
   ".ipt": "inventor", ".iam": "inventor", ".idw": "inventor",
-  ".dwg": "nanocad",
   ".catpart": "catia", ".catproduct": "catia", ".catdrawing": "catia",
 };
 
+/** Выключенный на сервере формат из OPTIONAL_ACCEPTED: подсказка той САПР, как до T177 (у DXF подсказки не было) */
+const HINT_WHEN_OFF: Record<string, CadSystem> = { ".cdw": "kompas", ".spw": "kompas", ".dwg": "nanocad" };
+
 /** Расширения закрытых форматов: в выборе файла, чтобы показать подсказку про STEP и PDF */
 export const CLOSED_EXTENSIONS = Object.keys(CLOSED);
+
+const isOptional = (ext: string) => (OPTIONAL_ACCEPTED as readonly string[]).includes(ext);
+
+/** Что принимаем сейчас: базовые форматы и включённые сервером из OPTIONAL_ACCEPTED */
+export const acceptedNow = (enabled: ReadonlySet<string>): string[] => [...BASE_ACCEPTED, ...OPTIONAL_ACCEPTED.filter((ext) => enabled.has(ext))];
 
 /** Чертёжные расширения: для них важнее PDF, для моделей — STEP */
 const DRAWINGS = new Set([".cdw", ".frw", ".spw", ".grs", ".slddrw", ".idw", ".dwg", ".catdrawing"]);
@@ -60,11 +73,11 @@ export type FileCheck =
   | { ok: false; reason: "empty" };
 
 /** Проверка до загрузки; сервер всё равно проверяет расширение, сигнатуру и лимиты сам */
-export function checkFile(file: { name: string; size: number }, limit = MAX_FILE_BYTES): FileCheck {
+export function checkFile(file: { name: string; size: number }, limit = MAX_FILE_BYTES, enabled: ReadonlySet<string> = new Set()): FileCheck {
   const ext = extOf(file.name);
-  const cad = CLOSED[ext];
+  const cad = CLOSED[ext] ?? (isOptional(ext) && !enabled.has(ext) ? HINT_WHEN_OFF[ext] : undefined);
   if (cad) return { ok: false, reason: "closed", cad, drawing: DRAWINGS.has(ext), ext };
-  if (!(ACCEPTED as readonly string[]).includes(ext)) return { ok: false, reason: "unsupported", ext };
+  if (!acceptedNow(enabled).includes(ext)) return { ok: false, reason: "unsupported", ext };
   if (file.size === 0) return { ok: false, reason: "empty" };
   if (file.size > limit) return { ok: false, reason: "too_big", limit };
   return { ok: true };
