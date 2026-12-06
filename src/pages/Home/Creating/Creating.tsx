@@ -93,15 +93,19 @@ export default function Creating() {
       setScrollVersion(q.get("version"));
     }
   }
+  const activeChat = selectedChat ?? chats[0]?.id ?? null;
+  // T189: у открытого объекта свой адрес /?conversation=<id> — перезагрузка, закладка и ссылка открывают его же.
+  // version из уведомления одноразовый (прокрутка к версии уже запомнена) — убираем; историю не засоряем (replace).
   useEffect(() => {
     const q = new URLSearchParams(location.search);
-    if (!q.has("conversation")) return;
-    q.delete("conversation");
+    if (q.get("conversation") === activeChat && !q.has("version")) return;
+    if (!activeChat && !q.has("conversation") && !q.has("version")) return;
+    if (activeChat) q.set("conversation", activeChat);
+    else q.delete("conversation");
     q.delete("version");
     const rest = q.toString();
     navigate({ pathname: location.pathname, search: rest ? `?${rest}` : "" }, { replace: true, state: location.state });
-  }, [location.search, location.pathname, location.state, navigate]);
-  const activeChat = selectedChat ?? chats[0]?.id ?? null;
+  }, [activeChat, location.search, location.pathname, location.state, navigate]);
   const { currentData: conversationsIdData, refetch: refetchConversation } = useGetConservationByIdQuery(activeChat ?? skipToken);
   const messages = useMemo(() => conversationsIdData?.messages ?? [], [conversationsIdData?.messages]);
   const { currentData: cadVersionsData } = useGetCadVersionsQuery(activeChat ?? skipToken);
@@ -871,6 +875,7 @@ export default function Creating() {
           onChange={setNewChatName}
           onCancel={handleCancelCreateChat}
           onConfirm={handleCreateChat}
+          guest={!token}
         />
       )}
 

@@ -189,7 +189,8 @@ with sync_playwright() as p:
     expect(page.get_by_test_id("stat-objects")).to_be_visible()
     page.get_by_role("button", name=re.compile(r"^Объекты и модели")).click()
     events(page).first.click()
-    expect(page).to_have_url(BASE + "/")
+    # T189: открытый объект держит свой адрес /?conversation=<id>
+    expect(page).to_have_url(re.compile(re.escape(BASE) + r"/\?conversation=[^&]+$"))
     assert not errors, errors
 
     # 2. Тёмная тема 1440×900
