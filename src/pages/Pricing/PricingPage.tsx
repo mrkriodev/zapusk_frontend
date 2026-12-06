@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Building2, CreditCard, Factory, Info, Mail, UserPlus, type LucideIcon } from "lucide-react";
 import Layout from "../../components/Layout";
+import { PAGE_HERO_TOP } from "../../components/pageLayout";
 import { authStore, useAuth } from "../../auth/authStore";
 import { t } from "../../i18n/i18n";
 import { mergePricing, vatPct, type PricingPlan } from "../../pricing/catalog";
@@ -110,11 +111,8 @@ export default function PricingPage() {
       <JsonLd id="pricing-product" data={productLd(plans)} />
       <JsonLd id="pricing-faq" data={faqLd(faq)} />
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-6">
-        <div data-testid="pricing-page" className="mx-auto max-w-6xl pt-6 sm:pt-10">
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-accent-soft text-accent-text">
-            <CreditCard className="h-[22px] w-[22px]" strokeWidth={1.7} />
-          </span>
-          <h1 className="mt-4 max-w-4xl text-balance text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[36px]">
+        <div data-testid="pricing-page" className={`mx-auto max-w-6xl ${PAGE_HERO_TOP}`}>
+          <h1 className="max-w-4xl text-balance text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[36px]">
             {t("Тарифы ИИ-инженера для чертежей и CAD-моделей")}
           </h1>
           <p className="mt-2 max-w-2xl text-[15px] text-muted sm:text-base">

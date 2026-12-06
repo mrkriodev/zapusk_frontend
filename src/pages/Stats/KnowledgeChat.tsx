@@ -8,7 +8,7 @@ import { createUUID } from '../../utils/uuid';
 import { getLang, t } from '../../i18n/i18n';
 import SourceBadge from '../../userFiles/SourceBadge';
 import MathText, { MathScope } from '../../math/MathText';
-import { PAGE_SEARCH_WIDTH } from '../../components/pageSearch';
+import { PAGE_SEARCH_WIDTH } from '../../components/pageLayout';
 import { useRotatingPlaceholder } from './RotatingPlaceholder';
 
 type ChatMessage =

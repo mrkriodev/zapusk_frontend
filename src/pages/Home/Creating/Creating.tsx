@@ -1,5 +1,6 @@
 import { Plus } from "lucide-react";
 import Layout from "../../../components/Layout";
+import { PAGE_HERO_TOP } from "../../../components/pageLayout";
 import { useLocation, useNavigate } from "react-router-dom";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState, useRef, useMemo, useSyncExternalStore } from "react";
 import { useDispatch } from "react-redux";
@@ -708,8 +709,8 @@ export default function Creating() {
       onMobileOpenChange={setIsSidebarOpen}
     >
       {showEmptyChatsState ? (
-        <div className="flex flex-1 flex-col items-center justify-center px-6 pb-24 text-center">
-          <h1 className="text-3xl font-medium tracking-tight text-ink sm:text-[44px] sm:leading-[1.15]">{t("Дизайн аэрокосмических деталей")}</h1>
+        <div className={`flex flex-1 flex-col items-center px-6 pb-24 ${PAGE_HERO_TOP} text-center`}>
+          <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[44px]">{t("Дизайн аэрокосмических деталей")}</h1>
           <p className="mt-3 text-base text-muted sm:text-lg">{t("Опишите деталь и получите готовый STL-файл")}</p>
           <p className="mt-8 max-w-md text-sm leading-relaxed text-ink-2">{t("У вас пока нет чатов, создайте новый и начните генерировать!")}</p>
           <button type="button" onClick={() => setIsModalCreate(true)} className="mt-5 flex items-center gap-2 rounded-full bg-accent-strong px-5 py-2.5 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active">
@@ -737,7 +738,8 @@ export default function Creating() {
             followMessages.current = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
           }} className={`thin-scroll flex min-h-0 flex-1 flex-col overflow-y-auto pb-4 pt-2 [&>*]:shrink-0 ${centered}`}>
             {messages.length === 0 && !currentCad && <>
-              <li className="mb-8 mt-4 text-center sm:mt-10">
+              {/* Список уже даёт pt-2, поэтому у заголовка на 8 px меньше: в сумме общий PAGE_HERO_TOP */}
+              <li className={`mb-8 -mt-2 ${PAGE_HERO_TOP} text-center`}>
                 <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[44px]">{t("Дизайн аэрокосмических деталей")}</h1>
                 <p className="mt-2 text-[15px] text-muted sm:text-lg">{t("Опишите деталь и получите готовый STL-файл")}</p>
               </li>
