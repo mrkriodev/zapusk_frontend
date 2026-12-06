@@ -201,9 +201,19 @@ def check_v2(browser, base, billing):
         # «Бюро» пока не оплачиваем (блокер по местам в backend #131)
         expect(card(page, "bureau").get_by_test_id("plan-pay")).to_have_count(0)
         expect(card(page, "bureau").get_by_test_id("plan-pay-soon")).to_be_visible()
+        # T179: кнопка открывает оформление — без галочки оферты платёж не создаётся
         card(page, "start").get_by_test_id("plan-pay").get_by_role("button").first.click()
+        dlg = page.get_by_test_id("checkout")
+        expect(dlg).to_be_visible()
+        expect(dlg.get_by_test_id("checkout-submit")).to_be_disabled()
+        dlg.get_by_test_id("checkout-offer").check()
+        dlg.get_by_test_id("checkout-submit").click()
         page.wait_for_timeout(500)
-        assert mock.bodies and mock.bodies[0] == {"product": "plan", "plan": "start"}, mock.bodies
+        assert mock.bodies, mock.bodies
+        sent = mock.bodies[0]
+        assert {k: sent.get(k) for k in ("product", "plan", "accept_offer", "autorenew")} == \
+            {"product": "plan", "plan": "start", "accept_offer": True, "autorenew": False}, sent
+        assert sent.get("return_url", "").endswith("/account/plan"), sent
     else:
         for pid in ("start", "pro", "bureau"):
             expect(card(page, pid).get_by_test_id("plan-pay-soon")).to_be_visible()

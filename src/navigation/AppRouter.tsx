@@ -31,6 +31,8 @@ const FactoryInvite = lazy(() => import("../pages/Factory/Invite"));
 const Catalog = lazy(() => import("../pages/Modelplace/Catalog"));
 const ListingPage = lazy(() => import("../pages/Modelplace/ListingPage"));
 const MyPurchases = lazy(() => import("../pages/Modelplace/MyPurchases"));
+const PayPage = lazy(() => import("../pages/Billing/PayPage"));
+const CancelAutorenewPage = lazy(() => import("../pages/Billing/CancelAutorenewPage"));
 const LegalIndex = lazy(() => import("../pages/Legal/LegalIndex"));
 const LegalDoc = lazy(() => import("../pages/Legal/LegalDoc"));
 const OpenSourcePage = lazy(() => import("../pages/OpenSource/OpenSourcePage"));
@@ -79,6 +81,9 @@ export default function AppRouter(){
                     {USER_FILES && <Route path="/account/files" element={<Navigate to="/account/knowledge" replace />} />}
                     <Route path="/account/plan" element={<PlanPage />} />
                     {BILLING && <Route path="/account/team" element={<TeamPage />} />}
+                    {/* T179: экран оплаты СБП и отключение автопродления по ссылке из письма — только со сборкой оплаты */}
+                    {BILLING && <Route path="/billing/pay/:id" element={<PayPage />} />}
+                    {BILLING && <Route path="/billing/cancel" element={<CancelAutorenewPage />} />}
                     <Route path="/account/settings" element={<Settings />} />
                     <Route path="/account/ideas" element={<MyIdeas />} />
                     <Route path="/account/notifications" element={<NotificationsPage />} />

@@ -22,6 +22,7 @@ function metaFor(pathname: string): Meta {
   // Статья ставит свой <Seo> (src/pages/Help/HelpArticle.tsx); без статьи адрес не индексируется
   if (path.startsWith("/help/")) return { name: "Инструкция", title: `Инструкция | ${BRAND}`, description: HOME.description, noindex: true };
   if (path.startsWith("/factory/vendor")) return { name: "Фабрика", title: `Кабинет фабриканта | ${BRAND}`, description: HOME.description, noindex: true };
+  if (path.startsWith("/billing/")) return { name: "Оплата", title: `Оплата | ${BRAND}`, description: HOME.description, noindex: true };
   if (isAccountPath(path)) return { name: "Личный кабинет", title: `Личный кабинет | ${BRAND}`, description: HOME.description, noindex: true };
   return { name: "Страница не найдена", title: `Страница не найдена | ${BRAND}`, description: HOME.description, noindex: true };
 }

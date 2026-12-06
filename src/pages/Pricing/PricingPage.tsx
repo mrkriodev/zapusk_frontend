@@ -1,12 +1,14 @@
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Building2, CreditCard, Factory, Info, Mail, UserPlus, type LucideIcon } from "lucide-react";
 import Layout from "../../components/Layout";
 import { authStore, useAuth } from "../../auth/authStore";
 import { t } from "../../i18n/i18n";
-import { mergePricing, vatPct, type PricingPlan } from "../../pricing/catalog";
+import { mergePricing, resolveCurrentPlanId, vatPct, type PricingPlan } from "../../pricing/catalog";
+import { useGetAccountPlansQuery } from "../../api/repository/BillingApi";
+import PayButton from "../../billing/PayButton";
 import { pricingFaq } from "../../pricing/faq";
-import PricingSection from "../Plan/PricingSection";
+import PricingSection, { PaySoon } from "../Plan/PricingSection";
 import JsonLd from "../../seo/JsonLd";
 import seo from "../../seo/pages.json";
 import { COMPANY } from "../../company/company";
@@ -15,6 +17,9 @@ import { seatLdText } from "../../pricing/bureau";
 // /pricing — публичная страница тарифов. Цены и лимиты — только из каталога (src/pricing/catalog.ts),
 // как на /account/plan; здесь их не повторяем. Ставку вознаграждения Фабрики не называем.
 
+// T179: оплата на /pricing — только при VITE_BILLING_ENABLED=1, вошедшему пользователю и billing_enabled от сервера.
+// Иначе (и при пререндере) страница как раньше: каталог без сервера и кнопка «Начать бесплатно» / «Мой тариф».
+const BILLING_FLAG = import.meta.env.VITE_BILLING_ENABLED === "1";
 const PAGE_URL = `${seo.origin}/pricing`;
 const primary = "inline-flex items-center justify-center gap-1.5 rounded-full bg-accent-strong px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-accent-strong-hover active:bg-accent-strong-active";
 const secondary = "inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-sm font-medium text-ink ring-1 ring-line-strong transition-colors hover:bg-panel-3";
@@ -102,7 +107,10 @@ function InfoCard({ icon: Icon, title, text, children, testId }: {
 export default function PricingPage() {
   const { token } = useAuth();
   const signedIn = Boolean(token);
-  const plans = mergePricing(undefined);
+  const server = useGetAccountPlansQuery(undefined, { skip: !BILLING_FLAG || !signedIn }).data;
+  const live = BILLING_FLAG && signedIn && server?.billing_enabled ? server : undefined;
+  const plans = useMemo(() => mergePricing(live), [live]);
+  const currentId = live ? resolveCurrentPlanId(live.current, live.plans.find((x) => x.id === live.current)?.paid, live) : undefined;
   const faq = pricingFaq(plans);
 
   return (
@@ -130,7 +138,12 @@ export default function PricingPage() {
             <span>{t("Оплата подключается. До её запуска ограничения тарифов не действуют.")}</span>
           </p>
 
-          <PricingSection plans={plans} vat={vatPct(undefined)} title="Тарифы и цены" cta={() => <StartButton signedIn={signedIn} wide />} />
+          {live ? (
+            <PricingSection plans={plans} currentId={currentId} vat={vatPct(live)} title="Тарифы и цены"
+              action={(plan) => plan.api ? <PayButton key={plan.id} plan={plan.id} /> : <PaySoon />} />
+          ) : (
+            <PricingSection plans={plans} vat={vatPct(undefined)} title="Тарифы и цены" cta={() => <StartButton signedIn={signedIn} wide />} />
+          )}
 
           <div className="mt-10 grid gap-3 md:grid-cols-2">
             <InfoCard icon={Building2} testId="pricing-enterprise" title={t("Для предприятий")}
