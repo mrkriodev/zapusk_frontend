@@ -61,16 +61,26 @@ with sync_playwright() as p:
         for dark in (False, True):
             mock = PlanMock(PRO)
             page, errors = new_page(browser, mock, width, height, dark)
+            # Миниатюра в «Моих объектах» берётся по preview-mesh (ревью #146) — это не просмотрщик
+            expect(page.get_by_role("button", name=f"Просмотр 3D модели «{TITLE}»")).to_be_visible(timeout=15000)
+            own = "/c-chamber/cad/3/preview-mesh"
+            for _ in range(50):
+                if mock.paths(own):
+                    break
+                page.wait_for_timeout(200)
+            thumbs = len(mock.paths(own))
+            assert thumbs == 1, mock.paths(own)
+            assert not mock.paths("/download"), "миниатюры без полного STL"
             dlg = open_viewer(page)
             fmt = dlg.get_by_role("group", name="Формат модели")
             expect(fmt.get_by_role("button")).to_have_text(["STL", "3MF", "STEP"])
             expect(dlg.get_by_role("button", name="Скачать STEP")).to_be_visible()
-            assert not mock.paths("/preview-mesh"), "STL по умолчанию — исходник"
+            assert len(mock.paths(own)) == thumbs, "STL по умолчанию — исходник"
             fmt.get_by_role("button", name="STEP").click()
             expect(dlg.get_by_text("STEP · облегчённая сетка · версия модели v3")).to_be_visible()
             expect(dlg.get_by_text("STEP показан по облегчённой сетке")).to_be_visible()
             expect(dlg.get_by_text("Габариты")).to_be_visible(timeout=20000)
-            assert mock.paths("/preview-mesh"), "STEP показывается по preview-mesh"
+            assert len(mock.paths(own)) > thumbs, "STEP показывается по preview-mesh"
             page.wait_for_timeout(900)
             page.screenshot(path=str(OUT / f"t123_{width}_{'dark' if dark else 'light'}.png"))
             if width == 1440 and not dark:

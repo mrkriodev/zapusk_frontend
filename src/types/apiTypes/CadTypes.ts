@@ -123,6 +123,8 @@ export interface GenerationReport {
   advisor_note?: string | null;
   validation?: JsonObject | null;
   feature_plan?: JsonObject | null;
+  /** T175: версия из выбранного варианта PicoGK */
+  geometry?: { engine?: string; from_version?: number; voxel_mm?: number | null } | null;
 }
 
 export interface CadState {
@@ -140,6 +142,45 @@ export interface CadState {
   /** T123: kernel — построило ядро; upload — загрузил пользователь (сетка от конвертера приёма) */
   source?: "kernel" | "upload" | string;
   created_at: string;
+  /** T175: две модели (CadQuery и PicoGK) на выбор; поля нет или enabled !== true — прежний интерфейс */
+  compare?: CadCompare | null;
+}
+
+/** T175: ядро построения варианта модели */
+export type CadVariantEngine = "cadquery" | "picogk" | string;
+export type CadVariantStatus = "building" | "ready" | "failed" | "expired";
+
+/** T175: вариант модели одного ядра; метрики null — сервер их не посчитал */
+export interface CadVariant {
+  id: string;
+  engine: CadVariantEngine;
+  status: CadVariantStatus;
+  build_time_ms?: number | null;
+  stl_size_bytes?: number | null;
+  watertight?: boolean | null;
+  triangles?: number | null;
+  volume_mm3?: number | null;
+  surface_area_mm2?: number | null;
+  bbox_mm?: BoundingBox | null;
+  error_code?: string | null;
+  error_message?: string | null;
+  /** только у PicoGK */
+  voxel_mm?: number | null;
+  /** признак наличия файла; качаем по …/variants/{id}/download?format=… */
+  files?: { stl?: string | null; preview_mesh?: string | null; step?: string | null } | null;
+  /** expired — невыбранный PicoGK удалён по сроку (72 ч) */
+  expires_at?: string | null;
+}
+
+/** T175: сравнение вариантов версии CAD */
+export interface CadCompare {
+  enabled?: boolean;
+  selected_variant_id?: string | null;
+  /** номер версии выбранного варианта: v у CadQuery, v+1 у PicoGK */
+  selected_version?: number | null;
+  items: CadVariant[];
+  /** null, пока PicoGK не готов */
+  diff?: { volume_delta_pct?: number | null; bbox_delta_mm?: BoundingBox | null; hausdorff_mm?: number | null; hausdorff_p95_mm?: number | null; hausdorff_mean_mm?: number | null; samples?: number | null } | null;
 }
 
 export interface CadVersionsResponse {

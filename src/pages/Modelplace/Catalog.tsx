@@ -179,8 +179,7 @@ export default function Catalog() {
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-6">
         <div className="mx-auto max-w-[1136px]">
           <section className="pb-8 pt-6 text-center sm:pt-10">
-            <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[40px]">{t("Хорошие идеи уже обрели форму")}</h1>
-            <p className="mt-2 text-[15px] text-muted sm:text-lg">{t("Готовые инженерные решения, проверенные модерацией")}</p>
+            <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[40px]">{t("Ваши идеи уже обрели форму")}</h1>
             <form
               role="search"
               onSubmit={(e) => {
