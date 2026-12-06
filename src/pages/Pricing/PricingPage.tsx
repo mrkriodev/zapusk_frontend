@@ -4,7 +4,7 @@ import { ArrowRight, Building2, CreditCard, Factory, Info, Mail, UserPlus, type 
 import Layout from "../../components/Layout";
 import { authStore, useAuth } from "../../auth/authStore";
 import { t } from "../../i18n/i18n";
-import { mergePricing, type PricingPlan } from "../../pricing/catalog";
+import { mergePricing, vatPct, type PricingPlan } from "../../pricing/catalog";
 import { pricingFaq } from "../../pricing/faq";
 import PricingSection from "../Plan/PricingSection";
 import JsonLd from "../../seo/JsonLd";
@@ -36,6 +36,8 @@ function StartButton({ signedIn, wide = false, testId }: { signedIn: boolean; wi
 }
 
 function productLd(plans: PricingPlan[]) {
+  const pack = plans.find((p) => p.pack && !p.variant_of)?.pack;
+  const seat = plans.find((p) => p.seat_addon)?.seat_addon;
   return {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -44,13 +46,25 @@ function productLd(plans: PricingPlan[]) {
     brand: { "@type": "Brand", name: COMPANY.name },
     url: PAGE_URL,
     image: seo.defaultImage,
-    offers: plans.map((p) => ({
-      "@type": "Offer",
-      name: t(p.title),
-      price: String(p.price_rub),
-      priceCurrency: "RUB",
-      url: PAGE_URL,
-    })),
+    offers: [
+      ...plans.map((p) => offer(t(p.title), p.price_rub, p.business_only ? t("Только для организаций и ИП") : undefined)),
+      // Пакет генераций и доп. место «Бюро» — отдельные позиции оферты (п. 7.2 и 9.4)
+      ...(pack ? [offer(t("Пакет {n} генераций", { n: String(pack.generations) }), pack.price_rub, pack.validity_months ? t("Действует {n} месяцев с даты оплаты", { n: String(pack.validity_months) }) : undefined)] : []),
+      ...(seat ? [offer(t("Доп. место «Бюро»"), seat.price_rub, t("+{n} генераций к общей квоте команды на {days} дней", { n: String(seat.generations), days: String(seat.period_days) }))] : []),
+    ],
+  };
+}
+
+/** Позиция Offer: цена с НДС (valueAddedTaxIncluded). availability не ставим — оплата ещё не подключена */
+function offer(name: string, price: number, description?: string) {
+  return {
+    "@type": "Offer",
+    name,
+    ...(description ? { description } : {}),
+    price: String(price),
+    priceCurrency: "RUB",
+    priceSpecification: { "@type": "PriceSpecification", price: String(price), priceCurrency: "RUB", valueAddedTaxIncluded: true },
+    url: PAGE_URL,
   };
 }
 
@@ -107,7 +121,7 @@ export default function PricingPage() {
             <span>{t("Оплата подключается. До её запуска ограничения тарифов не действуют.")}</span>
           </p>
 
-          <PricingSection plans={plans} title="Тарифы и цены" cta={() => <StartButton signedIn={signedIn} wide />} />
+          <PricingSection plans={plans} vat={vatPct(undefined)} title="Тарифы и цены" cta={() => <StartButton signedIn={signedIn} wide />} />
 
           <div className="mt-10 grid gap-3 md:grid-cols-2">
             <InfoCard icon={Building2} testId="pricing-enterprise" title={t("Для предприятий")}

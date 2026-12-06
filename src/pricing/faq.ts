@@ -14,6 +14,7 @@ export type FaqItem = { id: string; q: string; a: string };
 
 const GEN: Forms = ["{n} генерация", "{n} генерации", "{n} генераций"];
 const MONTHS: Forms = ["{n} месяца", "{n} месяцев", "{n} месяцев"];
+const MONTHS_NOM: Forms = ["{n} месяц", "{n} месяца", "{n} месяцев"];
 const SEATS: Forms = ["{n} место", "{n} места", "{n} мест"];
 
 export function pricingFaq(plans: PricingPlan[]): FaqItem[] {
@@ -43,7 +44,7 @@ export function pricingFaq(plans: PricingPlan[]): FaqItem[] {
     out.push({
       id: "free",
       q: t("Что даёт тариф FREE?"),
-      a: `${t("FREE — бесплатный тариф без срока действия: {list}.", { list: parts.join(", ") })} ${download}`,
+      a: `${t("FREE — бесплатный тариф: {list}.", { list: parts.join(", ") })} ${download}`,
     });
   }
 
@@ -61,7 +62,7 @@ export function pricingFaq(plans: PricingPlan[]): FaqItem[] {
     out.push({
       id: "pack",
       q: t("Что такое пакет генераций?"),
-      a: t("Пакет — {gens} за {price} сверх лимита тарифа, доступен на тарифе {plans}. У пакета нет срока действия: неизрасходованные генерации не сгорают.", { gens: plural(pack.generations, GEN), price: rub(pack.price_rub), plans: owners }),
+      a: `${t("Пакет — {gens} за {price} сверх лимита тарифа, доступен на тарифе {plans}.", { gens: plural(pack.generations, GEN), price: rub(pack.price_rub), plans: owners })}${pack.validity_months ? ` ${t("Пакет действует {months} с даты оплаты.", { months: plural(pack.validity_months, MONTHS_NOM) })}` : ""}`,
     });
   }
 
@@ -79,11 +80,18 @@ export function pricingFaq(plans: PricingPlan[]): FaqItem[] {
     const extras: string[] = [];
     if (bureau.team_files) extras.push(bureau.team_files_ready ? t("общие «Мои файлы» команды") : t("общие «Мои файлы» команды (скоро)"));
     if (bureau.priority_queue) extras.push(t("приоритетная очередь генерации"));
-    const perSeat = bureau.generations ? ` ${t("Лимиты считаются на место: {gens} за 30 дней.", { gens: plural(bureau.generations, GEN) })}` : "";
+    // Общая квота команды (п. 9.4 оферты); без team_quota (старый ответ сервера) — лимиты на место
+    const quota = !bureau.generations ? ""
+      : bureau.team_quota ? ` ${t("Генерации — общая квота команды: {gens} за 30 дней на все места.", { gens: plural(bureau.generations, GEN) })}`
+        : ` ${t("Лимиты считаются на место: {gens} за 30 дней.", { gens: plural(bureau.generations, GEN) })}`;
+    const seat = bureau.seat_addon
+      ? ` ${t("Дополнительное место — {price} за {days} дней, оно добавляет {gens} к квоте.", { price: rub(bureau.seat_addon.price_rub), days: String(bureau.seat_addon.period_days), gens: plural(bureau.seat_addon.generations, GEN) })}`
+      : "";
+    const business = bureau.business_only ? ` ${t("Тариф доступен только организациям и ИП.")}` : "";
     out.push({
       id: "bureau",
       q: t("Сколько мест в тарифе «Бюро»?"),
-      a: `${t("«Бюро» — тариф для команды: {seats}.", { seats: plural(bureau.seats, SEATS) })}${perSeat}${extras.length ? ` ${t("Также: {list}.", { list: extras.join(", ") })}` : ""}`,
+      a: `${t("«Бюро» — тариф для команды: {seats}.", { seats: plural(bureau.seats, SEATS) })}${quota}${seat}${business}${extras.length ? ` ${t("Также: {list}.", { list: extras.join(", ") })}` : ""}`,
     });
   }
 

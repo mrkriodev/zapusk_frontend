@@ -27,6 +27,7 @@ const marketing: DictPart = {
     "{n} генерация": "{n} generation",
     "{n} генерации": "{n} generations",
     "{n} генераций": "{n} generations",
+    "{n} месяц": "{n} month",
     "{n} месяца": "{n} month",
     "{n} месяцев": "{n} months",
     "{n} место": "{n} seat",
@@ -36,7 +37,6 @@ const marketing: DictPart = {
     "Генерация — построение CAD-модели детали по спецификации, которую вы собрали с ИИ-инженером в Лаборатории: кнопка «Сгенерировать». Тарифы различаются числом генераций за период. Ответы ИИ-инженера в чате считаются отдельно — в токенах ИИ-инженера.":
       "A generation is building a part’s CAD model from the specification you put together with the AI engineer in the Laboratory: the Generate button. Plans differ in the number of generations per period. AI engineer replies in the chat are counted separately, in AI engineer tokens.",
     "Что даёт тариф FREE?": "What does the FREE plan include?",
-    "FREE — бесплатный тариф без срока действия: {list}.": "FREE is a free plan with no expiry: {list}.",
     "{gens} при регистрации": "{gens} on sign-up",
     "затем {gens} в месяц": "then {gens} per month",
     "Скачивание STL/STEP включено.": "STL/STEP download is included.",
@@ -46,8 +46,6 @@ const marketing: DictPart = {
     "Скачивание версии модели в STL/STEP на тарифе FREE стоит {price}, повторное скачивание той же версии бесплатно. На платных тарифах скачивание входит в тариф.":
       "Downloading a model version in STL/STEP on the FREE plan costs {price}; downloading the same version again is free. On paid plans, downloads are included.",
     "Что такое пакет генераций?": "What is a generation pack?",
-    "Пакет — {gens} за {price} сверх лимита тарифа, доступен на тарифе {plans}. У пакета нет срока действия: неизрасходованные генерации не сгорают.":
-      "A pack is {gens} for {price} on top of the plan limit, available on the {plans} plan. A pack has no expiry: unused generations do not expire.",
     "Продлевается ли годовой PRO автоматически?": "Does yearly PRO renew automatically?",
     "Нет, годовой PRO не продлевается автоматически.": "No, yearly PRO does not renew automatically.",
     "Годовой PRO продлевается по правилам тарифа.": "Yearly PRO renews according to the plan rules.",
@@ -87,6 +85,16 @@ const marketing: DictPart = {
     "Юридические документы": "Legal documents",
     "Пользовательское соглашение, лицензионные условия, политики и согласие на обработку данных.": "Terms of use, license terms, policies and consent to data processing.",
     "Открыть документы": "Open documents",
+    "FREE — бесплатный тариф: {list}.": "FREE is a free plan: {list}.",
+    "Пакет — {gens} за {price} сверх лимита тарифа, доступен на тарифе {plans}.": "A pack is {gens} for {price} on top of the plan limit, available on the {plans} plan.",
+    "Пакет действует {months} с даты оплаты.": "A pack is valid for {months} from the payment date.",
+    "Генерации — общая квота команды: {gens} за 30 дней на все места.": "Generations are a shared team quota: {gens} per 30 days for all seats.",
+    "Дополнительное место — {price} за {days} дней, оно добавляет {gens} к квоте.": "An extra seat costs {price} per {days} days and adds {gens} to the quota.",
+    "Тариф доступен только организациям и ИП.": "The plan is available to companies and sole proprietors only.",
+    "Пакет {n} генераций": "Pack of {n} generations",
+    "Действует {n} месяцев с даты оплаты": "Valid for {n} months from the payment date",
+    "Доп. место «Бюро»": "Extra Bureau seat",
+    "+{n} генераций к общей квоте команды на {days} дней": "+{n} generations to the shared team quota for {days} days",
   },
   zh: {
     "Тарифы": "价格",
@@ -113,6 +121,7 @@ const marketing: DictPart = {
     "{n} генерация": "{n} 次生成",
     "{n} генерации": "{n} 次生成",
     "{n} генераций": "{n} 次生成",
+    "{n} месяц": "{n} 个月",
     "{n} месяца": "{n} 个月",
     "{n} месяцев": "{n} 个月",
     "{n} место": "{n} 个席位",
@@ -122,7 +131,6 @@ const marketing: DictPart = {
     "Генерация — построение CAD-модели детали по спецификации, которую вы собрали с ИИ-инженером в Лаборатории: кнопка «Сгенерировать». Тарифы различаются числом генераций за период. Ответы ИИ-инженера в чате считаются отдельно — в токенах ИИ-инженера.":
       "生成是指根据您在实验室中与 AI 工程师整理的规格构建零件的 CAD 模型（“生成”按钮）。各套餐的区别在于每个周期的生成次数。AI 工程师在聊天中的回复单独计算，按 AI 工程师令牌计。",
     "Что даёт тариф FREE?": "FREE 套餐包含什么？",
-    "FREE — бесплатный тариф без срока действия: {list}.": "FREE 是不限期限的免费套餐：{list}。",
     "{gens} при регистрации": "注册时 {gens}",
     "затем {gens} в месяц": "之后每月 {gens}",
     "Скачивание STL/STEP включено.": "包含 STL/STEP 下载。",
@@ -132,8 +140,6 @@ const marketing: DictPart = {
     "Скачивание версии модели в STL/STEP на тарифе FREE стоит {price}, повторное скачивание той же версии бесплатно. На платных тарифах скачивание входит в тариф.":
       "FREE 套餐下载一个模型版本（STL/STEP）为 {price}，再次下载同一版本免费。付费套餐包含下载。",
     "Что такое пакет генераций?": "什么是生成包？",
-    "Пакет — {gens} за {price} сверх лимита тарифа, доступен на тарифе {plans}. У пакета нет срока действия: неизрасходованные генерации не сгорают.":
-      "生成包为 {gens}，价格 {price}，在套餐额度之外使用，适用于 {plans} 套餐。生成包不设期限：未用完的生成不会过期。",
     "Продлевается ли годовой PRO автоматически?": "年度 PRO 会自动续费吗？",
     "Нет, годовой PRO не продлевается автоматически.": "不会，年度 PRO 不自动续费。",
     "Годовой PRO продлевается по правилам тарифа.": "年度 PRO 按套餐规则续费。",
@@ -173,6 +179,16 @@ const marketing: DictPart = {
     "Юридические документы": "法律文件",
     "Пользовательское соглашение, лицензионные условия, политики и согласие на обработку данных.": "用户协议、许可条款、政策以及数据处理同意书。",
     "Открыть документы": "打开文件",
+    "FREE — бесплатный тариф: {list}.": "FREE 是免费套餐：{list}。",
+    "Пакет — {gens} за {price} сверх лимита тарифа, доступен на тарифе {plans}.": "生成包为 {gens}，价格 {price}，在套餐额度之外使用，适用于 {plans} 套餐。",
+    "Пакет действует {months} с даты оплаты.": "生成包自付款之日起 {months}内有效。",
+    "Генерации — общая квота команды: {gens} за 30 дней на все места.": "生成为团队共享额度：所有席位每 30 天共 {gens}。",
+    "Дополнительное место — {price} за {days} дней, оно добавляет {gens} к квоте.": "额外席位每 {days} 天 {price}，额度增加 {gens}。",
+    "Тариф доступен только организациям и ИП.": "该套餐仅面向企业和个体工商户。",
+    "Пакет {n} генераций": "{n} 次生成包",
+    "Действует {n} месяцев с даты оплаты": "自付款之日起 {n} 个月内有效",
+    "Доп. место «Бюро»": "团队版额外席位",
+    "+{n} генераций к общей квоте команды на {days} дней": "{days} 天内团队共享额度增加 {n} 次生成",
   },
 };
 

@@ -95,8 +95,23 @@ def run(p, theme, width):
     expect(page.get_by_test_id("pricing-faq")).to_contain_text("99 ₽")
     product = ld(page, "Product")
     assert {o["priceCurrency"] for o in product["offers"]} == {"RUB"}, product
-    assert [o["price"] for o in product["offers"]] == ["0", "690", "1990", "19900", "29900"], product["offers"]
-    assert len(ld(page, "FAQPage")["mainEntity"]) == faq.count()
+    # Тарифы, затем пакет генераций и доп. место «Бюро»; цены с НДС, availability нет (оплата не подключена)
+    assert [o["price"] for o in product["offers"]] == ["0", "690", "1990", "19900", "29900", "290", "5382"], product["offers"]
+    assert all(o["priceSpecification"]["valueAddedTaxIncluded"] is True and "availability" not in o for o in product["offers"]), product["offers"]
+    assert "12 месяцев" in product["offers"][5]["description"], product["offers"][5]
+    faq_ld = ld(page, "FAQPage")
+    assert len(faq_ld["mainEntity"]) == faq.count()
+    faq_text = re.sub(r"[\u00a0\u202f]", " ", " ".join(q["acceptedAnswer"]["text"] for q in faq_ld["mainEntity"]))
+    assert "без срока" not in faq_text and "не сгорают" not in faq_text, faq_text
+    assert "12 месяцев с даты оплаты" in faq_text and "750 генераций" in faq_text and "5 382 ₽" in faq_text, faq_text
+    pricing_text = page.get_by_test_id("pricing-page").inner_text()
+    assert "без срока" not in pricing_text and "не сгорают" not in pricing_text and "на место" not in pricing_text, pricing_text
+    expect(page.get_by_test_id("plan-vat")).to_have_text("Цены указаны с НДС 22 %.")
+    bureau = page.get_by_test_id("plan-card-bureau")
+    expect(bureau).to_contain_text("750 генераций за 30 дней — общая квота команды")
+    expect(bureau).to_contain_text("Доп. место — 5 382 ₽ за 30 дней, +150 генераций к квоте")
+    expect(bureau.get_by_test_id("plan-business-only")).to_have_text("Только для организаций и ИП")
+    expect(page.get_by_test_id("plan-card-pro")).to_contain_text("Пакет 10 генераций — 290 ₽, действует 12 месяцев с даты оплаты")
     page.get_by_test_id("pricing-start").click()
     expect(page.get_by_role("dialog").get_by_role("heading", name="Регистрация")).to_be_visible()
     page.keyboard.press("Escape")

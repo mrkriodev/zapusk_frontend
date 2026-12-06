@@ -9,9 +9,12 @@ import type { PricingPlan } from "../../pricing/catalog";
 const WELCOME: Forms = ["{n} приветственная генерация при регистрации", "{n} приветственные генерации при регистрации", "{n} приветственных генераций при регистрации"];
 const PER_MONTH: Forms = ["Затем {n} генерация в месяц", "Затем {n} генерации в месяц", "Затем {n} генераций в месяц"];
 const PER_PERIOD: Forms = ["{n} генерация за 30 дней", "{n} генерации за 30 дней", "{n} генераций за 30 дней"];
+const TEAM_QUOTA: Forms = ["{n} генерация за 30 дней — общая квота команды", "{n} генерации за 30 дней — общая квота команды", "{n} генераций за 30 дней — общая квота команды"];
 const PER_SEAT: Forms = ["{n} генерация на место за 30 дней", "{n} генерации на место за 30 дней", "{n} генераций на место за 30 дней"];
 const SEATS: Forms = ["{n} место в команде", "{n} места в команде", "{n} мест в команде"];
-const PACK: Forms = ["Пакет {n} генерация — {price}, без срока действия", "Пакет {n} генерации — {price}, без срока действия", "Пакет {n} генераций — {price}, без срока действия"];
+const PACK: Forms = ["Пакет {n} генерация — {price}", "Пакет {n} генерации — {price}", "Пакет {n} генераций — {price}"];
+const VALID_MONTHS: Forms = ["действует {n} месяц с даты оплаты", "действует {n} месяца с даты оплаты", "действует {n} месяцев с даты оплаты"];
+const SEAT_ADDON: Forms = ["Доп. место — {price} за {days} дней, +{n} генерация к квоте", "Доп. место — {price} за {days} дней, +{n} генерации к квоте", "Доп. место — {price} за {days} дней, +{n} генераций к квоте"];
 const YEAR_MONTHS: Forms = ["Год по цене {n} месяца", "Год по цене {n} месяцев", "Год по цене {n} месяцев"];
 
 function rows(plan: PricingPlan): string[] {
@@ -23,15 +26,21 @@ function rows(plan: PricingPlan): string[] {
     if (plan.llm_tokens) out.push(t("{n} токенов ИИ-инженера в месяц", { n: compact(plan.llm_tokens) }));
   } else {
     if (plan.year_months_price) out.push(plural(plan.year_months_price, YEAR_MONTHS));
-    if (plan.generations) out.push(plural(plan.generations, plan.seats ? PER_SEAT : PER_PERIOD));
-    if (plan.llm_tokens) out.push(t(plan.seats ? "{n} токенов ИИ-инженера на место за 30 дней" : "{n} токенов ИИ-инженера за 30 дней", { n: compact(plan.llm_tokens) }));
+    // «Бюро»: общая квота команды (п. 9.4 оферты); без team_quota — лимиты на место
+    const perSeat = Boolean(plan.seats && !plan.team_quota);
+    if (plan.generations) out.push(plural(plan.generations, plan.team_quota ? TEAM_QUOTA : perSeat ? PER_SEAT : PER_PERIOD));
+    if (plan.llm_tokens) out.push(t(perSeat ? "{n} токенов ИИ-инженера на место за 30 дней" : "{n} токенов ИИ-инженера за 30 дней", { n: compact(plan.llm_tokens) }));
+    if (plan.seat_addon) out.push(plural(plan.seat_addon.generations, SEAT_ADDON, { price: rub(plan.seat_addon.price_rub), days: String(plan.seat_addon.period_days) }));
   }
   if (plan.download_included) out.push(t("Скачивание STL/STEP включено"));
   else if (plan.download_price_rub) out.push(t("Скачивание STL/STEP — {price} за версию, повторно бесплатно", { price: rub(plan.download_price_rub) }));
   else out.push(t("Только просмотр в Студии, без скачивания"));
   if (plan.team_files) out.push(plan.team_files_ready ? t("Общие «Мои файлы» команды") : t("Общие «Мои файлы» команды — скоро"));
   if (plan.priority_queue) out.push(t("Приоритетная очередь генерации"));
-  if (plan.pack) out.push(plural(plan.pack.generations, PACK, { price: rub(plan.pack.price_rub) }));
+  if (plan.pack) {
+    const pack = plural(plan.pack.generations, PACK, { price: rub(plan.pack.price_rub) });
+    out.push(plan.pack.validity_months ? t("{pack}, {validity}", { pack, validity: plural(plan.pack.validity_months, VALID_MONTHS) }) : pack);
+  }
   if (plan.auto_renew === false) out.push(t("Без автопродления"));
   return out;
 }
@@ -63,6 +72,7 @@ function Card({ plan, current, action, toggle, addon }: { plan: PricingPlan; cur
         <h3 className="text-lg font-semibold tracking-tight text-ink">{t(plan.variant_of ? "PRO" : plan.title)}</h3>
         {current && <span className="rounded-full bg-accent-strong px-2.5 py-0.5 text-xs font-medium text-white">{t("Текущий")}</span>}
       </div>
+      {plan.business_only && <p data-testid="plan-business-only" className="mt-1 text-xs font-medium text-muted">{t("Только для организаций и ИП")}</p>}
       {toggle}
       <p className="mt-2 flex flex-wrap items-baseline gap-x-1.5">
         <span data-testid="plan-price" className="text-3xl font-semibold tracking-tight text-ink">{plan.price_rub ? rub(plan.price_rub) : t("Бесплатно")}</span>
@@ -93,7 +103,7 @@ function ProToggle({ year, onChange }: { year: boolean; onChange: (year: boolean
   );
 }
 
-export default function PricingSection({ plans, currentId, action, addonAction, cta, title = "Сравнение тарифов" }: {
+export default function PricingSection({ plans, currentId, action, addonAction, cta, vat, title = "Сравнение тарифов" }: {
   plans: PricingPlan[];
   currentId?: string;
   /** Кнопка оплаты для тарифа, который сервер умеет оплачивать (payable); остальным — «Оплата скоро» */
@@ -102,6 +112,8 @@ export default function PricingSection({ plans, currentId, action, addonAction, 
   addonAction?: (plan: PricingPlan) => ReactNode;
   /** Публичная страница /pricing: одна кнопка у каждой карточки вместо оплаты (регистрация или переход к тарифу) */
   cta?: (plan: PricingPlan) => ReactNode;
+  /** НДС в ценах, % — строка «Цены указаны с НДС …» под карточками */
+  vat?: number;
   /** Заголовок секции (переводится через t()) */
   title?: string;
 }) {
@@ -130,7 +142,8 @@ export default function PricingSection({ plans, currentId, action, addonAction, 
           );
         })}
       </div>
-      <p className="mt-3 text-xs text-muted">{t("Цены в рублях. Платные тарифы действуют 30 дней с даты оплаты, годовой — {days} дней; лимиты обновляются каждые 30 дней.", { days: fmt(yearDays) })}</p>
+      {vat !== undefined && <p data-testid="plan-vat" className="mt-3 text-sm font-medium text-ink-2">{t("Цены указаны с НДС {pct} %.", { pct: vat })}</p>}
+      <p className={`${vat !== undefined ? "mt-1" : "mt-3"} text-xs text-muted`}>{t("Цены в рублях. Платные тарифы действуют 30 дней с даты оплаты, годовой — {days} дней; лимиты обновляются каждые 30 дней.", { days: fmt(yearDays) })}</p>
     </section>
   );
 }
