@@ -199,16 +199,14 @@ def run_idea(p, theme, width):
     page.wait_for_load_state("networkidle")  # Layout перемонтируется после загрузки каталога
     page.locator("header button:has(.lamp-bulb)").click()
     panel = page.get_by_role("dialog", name="Предложить идею")
-    panel.locator("#idea-title").fill("Экспорт в STEP AP242")
-    panel.locator("#idea-description").fill("Нужен экспорт с PMI для передачи на производство.")
+    panel.locator("#idea-description").fill("Экспорт в STEP AP242\nНужен экспорт с PMI для передачи на производство.")
     panel.get_by_role("button", name="Отправить идею").click()
     expect_gate(page)
     assert not any(e[1].startswith("/ideas") and e[0] == "POST" for e in mock.log)
     shot(page, f"guard_{tag}_idea.png")
     login(page)
     panel = page.get_by_role("dialog", name="Предложить идею")
-    expect(panel.locator("#idea-title")).to_have_value("Экспорт в STEP AP242", timeout=10000)
-    expect(panel.locator("#idea-description")).to_have_value("Нужен экспорт с PMI для передачи на производство.")
+    expect(panel.locator("#idea-description")).to_have_value("Экспорт в STEP AP242\nНужен экспорт с PMI для передачи на производство.", timeout=10000)
     panel.get_by_role("button", name="Отправить идею").click()
     page.wait_for_timeout(800)
     assert mock.idea_posts, "идея не отправлена после входа"
