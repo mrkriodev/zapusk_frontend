@@ -50,3 +50,4 @@ site_notifications_read_all_disabled.py
 site_notifications_page_filters.py
 site_spec_close.py
 site_kb_cluster_graph.py
+site_cad_dual_compare.py

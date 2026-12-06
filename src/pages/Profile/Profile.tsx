@@ -8,7 +8,7 @@ import DeleteObjectModal from "./components/DeleteObjectModal";
 import LazyStudioViewer from "../../studio/LazyStudioViewer";
 import type { StudioFormat } from "../../studio/formats";
 import { useStudioAccess } from "../../studio/access";
-import PublishModelModal, { type PublishFormValues } from "./components/PublishModelModal";
+import PublishModelModal, { STEP_REQUIRED_TEXT, type PublishFormValues } from "./components/PublishModelModal";
 import NotificationsLink from "./components/NotificationsLink";
 import { clearPublishIntent, peekPublishIntent, rememberPublishIntent } from "../../modelplace/listingStore";
 import { latestByConversation } from "../../modelplace/listingStatus";
@@ -125,6 +125,7 @@ export default function Profile() {
     const status = errorStatus(err);
     if (status === 401) return t("Войдите в аккаунт, чтобы разместить модель.");
     if (code === "listing_exists") return t("На этот объект уже подана заявка.");
+    if (code === "step_required") return t(STEP_REQUIRED_TEXT);
     if (code === "model_not_ready") return t("У этой версии ещё нет модели STL. Дождитесь окончания построения.");
     if (code === "conversation_not_found" || code === "version_not_found") return t("Объект или версия модели не найдены. Обновите страницу.");
     if (code === "invalid_title") return t("Название — от 3 до 120 символов.");

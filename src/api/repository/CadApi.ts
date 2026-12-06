@@ -7,11 +7,14 @@ import type {
 } from "../../types/apiTypes/CadTypes";
 import type { JobAccepted } from "../../types/apiTypes/JobTypes";
 import { baseApi } from "../baseApi";
+import { markMeshOnly } from "../../studio/access";
 
 export const cadApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getCadVersions: builder.query<CadVersionsResponse, string>({
       query: (conversationId) => `/conversations/${conversationId}/cad`,
+      // T175: версия из PicoGK — в просмотр и миниатюру только облегчённая сетка
+      transformResponse: (r: CadVersionsResponse) => { for (const c of r?.items ?? []) if (c.generation_report?.geometry?.engine === "picogk") markMeshOnly(c.conversation_id, c.version); return r; },
       providesTags: (_result, _error, conversationId) => [
         { type: "Cad", id: conversationId },
       ],

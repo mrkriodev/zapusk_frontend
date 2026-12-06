@@ -27,16 +27,18 @@ export type StlViewerProps = {
   downloads?: StlViewerDownload[];
   /** Слой поверх холста */
   children?: ReactNode;
+  /** Без инструментов Студии (T175: вариант модели — ещё не версия, сравнение и поля версии к нему не относятся) */
+  noTools?: boolean;
 };
 
 const fmt = (n: number) => n.toLocaleString(getLocale(), { maximumFractionDigits: n < 10 ? 2 : 1 });
 
 /** Просмотр модели на платформе (Студия): вращение, масштаб, сдвиг, каркас, размеры и инструменты Студии. */
-export default function StlViewerModal({ conversationId, version, title, onClose, onDownload, load, parse, onReady, formatLabel, downloads, children }: StlViewerProps) {
+export default function StlViewerModal({ conversationId, version, title, onClose, onDownload, load, parse, onReady, formatLabel, downloads, children, noTools }: StlViewerProps) {
   const mountRef = useRef<HTMLDivElement>(null);
   const { status, info, viewer, wire, setWire, reset, retry } = useStlViewer(mountRef, load ?? (() => fetchStl(conversationId, version)), `${conversationId}:${version}`, { parse, onReady });
   const model: StudioModel = useMemo(() => ({ conversationId, version, title }), [conversationId, version, title]);
-  const tools = useMemo(() => studioTools.filter((tool) => tool.available?.(model) ?? true), [model]);
+  const tools = useMemo(() => (noTools ? [] : studioTools.filter((tool) => tool.available?.(model) ?? true)), [model, noTools]);
   // Активный инструмент и его данные переживают перемонтирование окна (смена раскладки, темы, языка)
   const [toolId, setToolId] = useToolState<string | null>(model, "tool", null);
   const close = useCallback(() => { clearToolState(model); onClose(); }, [model, onClose]);
