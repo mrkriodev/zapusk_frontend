@@ -9,7 +9,7 @@
 В режиме after проверяет правило:
   1440, меню развёрнуто — название раздела, совпадающее с активным пунктом, скрыто; собственное название видно;
   1440, меню свёрнуто, и 390 — название в шапке видно всегда;
-  видимый заголовок шапки не повторяется первым заголовком страницы.
+  видимый заголовок шапки не повторяется первым заголовком страницы (h1.sr-only для поиска и скринридеров не считается).
 """
 import json
 import os
@@ -48,7 +48,7 @@ ROUTES = [
     ("purchases", "/account/purchases", "Запросы на покупку", True),
     ("ideas", "/account/ideas", "Мои идеи", True),
     ("personal-core", "/account/knowledge", "Личное ядро знаний", True),
-    ("plan", "/account/plan", "", False),
+    ("plan", "/account/plan", "Тарифный план", True),  # тарифы v2: своё название в шапке, без h1 под ней
     ("settings", "/account/settings", "", False),
     ("legal", "/legal", "", False),
     ("legal-doc", "/legal/terms", "Пользовательское соглашение", False),
@@ -60,7 +60,7 @@ PROBE = """() => {
   const head = document.querySelector('header [data-header-title]') || document.querySelector('header .truncate');
   const nav = [...document.querySelectorAll('aside a[aria-current=page]')].filter(vis).map((a) => a.textContent.trim());
   const main = head ? head.closest('header').nextElementSibling : document.body;
-  const heads = [...(main || document.body).querySelectorAll('h1, h2')].filter(vis).slice(0, 3).map((h) => [h.tagName, h.textContent.trim()]);
+  const heads = [...(main || document.body).querySelectorAll('h1, h2')].filter((h) => vis(h) && !h.classList.contains('sr-only')).slice(0, 3).map((h) => [h.tagName, h.textContent.trim()]);
   return { title: head ? head.textContent.trim() : null, titleVisible: vis(head), activeNav: nav, headings: heads };
 }"""
 

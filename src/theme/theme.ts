@@ -9,7 +9,7 @@ const STORAGE_KEY = "zapusk.theme";
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 // Явный выбор хранится как раньше ("light"/"dark"), поэтому сохранённая тема у существующих пользователей не сбрасывается.
-// «Как в системе» — отсутствие ключа. Та же логика — во inline-скрипте index.html (тема до первого рендера).
+// «Как в системе» — отсутствие ключа. Та же логика — в public/boot.js (тема до первого рендера).
 function readStored(): ThemePref {
   try {
     const v = localStorage.getItem(STORAGE_KEY);
