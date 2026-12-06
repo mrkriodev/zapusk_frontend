@@ -9,6 +9,7 @@ import type { DialogChatOut, DialogChatRequest, DialogDraft, KnowledgeSource } f
 import type { Message } from '../../../../types/apiTypes/MessageTypes';
 import type { AppDispatch } from '../../../../store/store';
 import { createUUID } from '../../../../utils/uuid';
+import { reachGoalOnce } from '../../../../analytics/metrika';
 import { t } from "../../../../i18n/i18n";
 import { gateFromError, type Gate } from '../../../../access/gate';
 
@@ -195,6 +196,8 @@ export function useConversationChat(conversationId: string | null, onCadJob: (id
       conversationId, request: Object.freeze({ request_id: createUUID(), text: text.trim(), ...(productId ? { product_id: productId } : {}) }),
       confirmation: false, visit: visit.current.token, createdAt: new Date().toISOString(),
     };
+    // Цель Метрики: первый запрос в Лаборатории за визит
+    reachGoalOnce('generation_start');
     void perform(turn, true);
     return true;
   };

@@ -1,9 +1,14 @@
-/** Яндекс Метрика (SEO этап 1, п. 5).
- *  Номер счётчика — VITE_YM_ID при сборке. Пусто — счётчик не грузится, reachGoal/hit ничего не делают.
- *  Скрипт подключается из модуля, без inline-кода: работает при CSP script-src 'self' https://mc.yandex.ru.
- *  При пререндере (scripts/prerender.mjs ставит window.__PRERENDER__) счётчик не грузится, чтобы не попасть в статический HTML. */
+/** Яндекс Метрика.
+ *  Номер счётчика — VITE_YM_ID при сборке. Пусто — счётчик не грузится вообще, reachGoal/hitPage ничего не делают, баннер cookie не показывается.
+ *  Счётчик грузится только после согласия «Принять» (consent.ts) и не грузится для ботов (utils/isBot.ts)
+ *  и при пререндере (scripts/prerender.mjs ставит window.__PRERENDER__), чтобы не попасть в статический HTML.
+ *  Скрипт подключается из модуля, без inline-кода: работает при CSP script-src 'self' https://mc.yandex.ru …
+ *  (шаблон политики — docs/nginx/csp-yandex-metrica.conf). */
+import { isBot } from "../utils/isBot";
+import { closeCookieSettings, getConsent, setConsent, subscribeConsent, type Consent } from "./consent";
 
-export type Goal = "signup_start" | "signup_done" | "generation_start" | "factory_join_click";
+/** Цели. С такими же идентификаторами их нужно завести в интерфейсе счётчика (тип «JavaScript-событие»). */
+export type Goal = "signup_start" | "signup_done" | "login_done" | "generation_start" | "factory_join_click" | "factory_order_start";
 
 type Ym = ((id: number, method: string, ...args: unknown[]) => void) & { a?: unknown[][]; l?: number };
 
@@ -14,32 +19,61 @@ declare global {
   }
 }
 
+export const TAG_URL = "https://mc.yandex.ru/metrika/tag.js";
 const ID = Number(import.meta.env.VITE_YM_ID || 0);
+
 let started = false;
 let lastUrl = "";
 
+/** Счётчик вообще может работать в этой сборке и в этом браузере (без учёта согласия) */
+export function metrikaAvailable(): boolean {
+  if (!Number.isInteger(ID) || ID <= 0 || typeof window === "undefined") return false;
+  if (window.__PRERENDER__) return false;
+  return !isBot();
+}
+
 const enabled = () => started && typeof window.ym === "function";
 
-export function initMetrika() {
-  if (started || !ID || typeof window === "undefined" || window.__PRERENDER__) return;
+function initMetrika() {
+  if (started || !metrikaAvailable() || getConsent() !== "all") return;
   started = true;
+  installFieldGuard();
+  // ecommerce: "dataLayer" — как в официальном коде счётчика
+  const w = window as Window & { dataLayer?: unknown[] };
+  w.dataLayer = w.dataLayer || [];
   // Очередь вызовов до загрузки tag.js — как в официальном сниппете
-  const ym: Ym = (...args: unknown[]) => { (ym.a = ym.a || []).push(args); };
-  ym.l = Date.now();
-  window.ym = ym;
-  const script = document.createElement("script");
-  script.async = true;
-  script.src = "https://mc.yandex.ru/metrika/tag.js";
-  document.head.appendChild(script);
+  if (typeof window.ym !== "function") {
+    const ym: Ym = (...args: unknown[]) => { (ym.a = ym.a || []).push(args); };
+    ym.l = Date.now();
+    window.ym = ym;
+  }
+  // Тег — один на страницу: повторный вызов и уже вставленный tag.js не дублируются
+  if (!document.querySelector(`script[src^="${TAG_URL}"]`)) {
+    const script = document.createElement("script");
+    script.async = true;
+    script.src = `${TAG_URL}?id=${ID}`;
+    document.head.appendChild(script);
+  }
   lastUrl = location.href;
-  window.ym(ID, "init", {
-    defer: true, // просмотры шлём сами в hitPage: первый — сразу после init, дальше — на смену маршрута
-    clickmap: true,
-    trackLinks: true,
-    accurateTrackBounce: true,
+  // Параметры — из официального кода счётчика. Первый просмотр init отправляет сам (url, referrer),
+  // дальше просмотры шлёт MetrikaRouteTracker при смене маршрута react-router.
+  window.ym!(ID, "init", {
+    ssr: true,
     webvisor: true,
+    clickmap: true,
+    ecommerce: "dataLayer",
+    referrer: document.referrer,
+    url: lastUrl,
+    accurateTrackBounce: true,
+    trackLinks: true,
   });
-  window.ym(ID, "hit", lastUrl, { title: document.title, referer: document.referrer });
+}
+
+/** Вызывается один раз при старте приложения: грузит счётчик сразу, если согласие уже дано, иначе — в момент «Принять» */
+export function startMetrika() {
+  if (!metrikaAvailable()) return;
+  initMetrika();
+  if (!started) subscribeConsent(initMetrika);
 }
 
 /** Просмотр страницы при переходе внутри SPA */
@@ -50,8 +84,75 @@ export function hitPage(url: string = location.href) {
   window.ym!(ID, "hit", url, { title: document.title, referer });
 }
 
-/** Цель Метрики. Цели с такими же идентификаторами нужно завести в интерфейсе счётчика (тип «JavaScript-событие»). */
+/** Цель Метрики. Без согласия или без счётчика — ничего не делает. */
 export function reachGoal(goal: Goal, params?: Record<string, unknown>) {
   if (!enabled()) return;
   window.ym!(ID, "reachGoal", goal, params);
+}
+
+/** Цель, которая засчитывается не чаще раза за визит (вкладку): например, первый запрос в Лаборатории */
+export function reachGoalOnce(goal: Goal, params?: Record<string, unknown>) {
+  if (!enabled()) return;
+  const key = `zapusk.ymGoal.${goal}`;
+  try {
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+  } catch {
+    /* sessionStorage недоступен — засчитываем */
+  }
+  reachGoal(goal, params);
+}
+
+// Вебвизор не записывает содержимое полей ввода (п. 3.3 Политики ПДн): каждый input, textarea, select и [contenteditable]
+// на любой странице получает класс ym-disable-keys — Вебвизор заменяет их содержимое звёздочками.
+// Поля появляются позже (модалки, чат, ленивые страницы), а React при смене className стирает чужие классы,
+// поэтому MutationObserver следит и за добавлением узлов, и за атрибутами class/contenteditable.
+// Вторая линия защиты — опция счётчика «Записывать все поля» выключена (Настройки → Вебвизор в интерфейсе Метрики).
+export const NO_RECORD_CLASS = "ym-disable-keys";
+const FIELDS = "input, textarea, select, [contenteditable]:not([contenteditable='false'])";
+
+function markField(el: Element) {
+  if (el.matches(FIELDS) && !el.classList.contains(NO_RECORD_CLASS)) el.classList.add(NO_RECORD_CLASS);
+}
+
+function markTree(root: Element | Document) {
+  if (root instanceof Element) markField(root);
+  root.querySelectorAll(FIELDS).forEach(markField);
+}
+
+function installFieldGuard() {
+  markTree(document);
+  if (typeof MutationObserver === "undefined") return;
+  new MutationObserver((records) => {
+    for (const r of records) {
+      if (r.type === "attributes") {
+        if (r.target instanceof Element) markField(r.target);
+      } else {
+        r.addedNodes.forEach((n) => { if (n instanceof Element) markTree(n); });
+      }
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "contenteditable"] });
+}
+
+/** Отзыв согласия: убрать cookie и данные Метрики (_ym*) и перезагрузить страницу — уже загруженный tag.js иначе не выгрузить */
+export function withdrawMetrika() {
+  const host = location.hostname;
+  const domains = ["", host, `.${host}`, `.${host.split(".").slice(-2).join(".")}`];
+  document.cookie.split(";").map((c) => c.split("=")[0].trim()).filter((n) => n.startsWith("_ym")).forEach((name) => {
+    domains.forEach((d) => { document.cookie = `${name}=; Max-Age=0; path=/${d ? `; domain=${d}` : ""}`; });
+  });
+  try {
+    Object.keys(localStorage).filter((k) => k.startsWith("_ym")).forEach((k) => localStorage.removeItem(k));
+  } catch {
+    /* ignore */
+  }
+  if (started) location.reload();
+}
+
+/** Выбор в баннере или в Настройках: сохранить, закрыть баннер; «Только необходимые» после «Принять» — отзыв согласия */
+export function chooseConsent(value: Consent) {
+  const before = getConsent();
+  setConsent(value);
+  closeCookieSettings();
+  if (value === "necessary" && before !== "necessary") withdrawMetrika();
 }

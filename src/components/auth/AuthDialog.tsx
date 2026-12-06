@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { reachGoal } from "../../analytics/metrika";
 import { Eye, EyeOff, X } from "lucide-react";
+import { reachGoal } from "../../analytics/metrika";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import { AccessSlot } from "../../access/lazy";
 import { t } from "../../i18n/i18n";
@@ -12,7 +12,8 @@ import { EMAIL_RE, useProfile } from "../../profile/profileStore";
 import { LEGAL_CONSENT_REQUIRED, LEGAL_ACCEPTANCE, legalPath, type LegalDocSlug } from "../../constants/legal";
 
 const PASSWORD_MIN = 8;
-const field = "h-11 w-full rounded-xl bg-card px-3 text-[15px] text-ink ring-1 ring-line-strong outline-none placeholder:text-subtle focus:ring-2 focus:ring-accent";
+// ym-disable-keys: Вебвизор Метрики не записывает почту, имя и пароль (содержимое заменяется звёздочками)
+const field = "ym-disable-keys h-11 w-full rounded-xl bg-card px-3 text-[15px] text-ink ring-1 ring-line-strong outline-none placeholder:text-subtle focus:ring-2 focus:ring-accent";
 const label = "mb-1.5 block text-sm font-medium text-ink-2";
 
 const docLink = "font-medium text-accent-text underline-offset-2 hover:underline";
@@ -79,7 +80,7 @@ function AuthForm({ mode }: { mode: "login" | "register" }) {
       const result = mode === "login"
         ? await login({ email: cleanEmail, password }).unwrap()
         : await register({ email: cleanEmail, password, name: name.trim() || undefined, ...(LEGAL_CONSENT_REQUIRED ? { legal_acceptance: { ...LEGAL_ACCEPTANCE } } : {}) }).unwrap();
-      if (mode === "register") reachGoal("signup_done");
+      reachGoal(mode === "register" ? "signup_done" : "login_done");
       const moved = result.claimed_conversations;
       authStore.signIn(result.token, result.user, moved > 0 ? t("Объекты этого браузера перенесены в аккаунт: {n}.", { n: moved }) : null);
       // Списки объектов и чатов перечитываются уже от имени аккаунта

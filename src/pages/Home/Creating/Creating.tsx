@@ -1,5 +1,4 @@
 import { Plus } from "lucide-react";
-import { reachGoal } from "../../../analytics/metrika";
 import Layout from "../../../components/Layout";
 import { useLocation, useNavigate } from "react-router-dom";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState, useRef, useMemo, useSyncExternalStore } from "react";
@@ -168,7 +167,6 @@ export default function Creating() {
   const canPollJob = Boolean(activeJob && !activeJob.paused);
   const [readingCad, setReadingCad] = useState(false);
   const startJob = useCallback((jobId: string, conversationId: string) => {
-    reachGoal("generation_start");
     setJobFailure((current) => current?.conversationId === conversationId ? null : current);
     setActiveJob({ jobId, conversationId });
   }, []);
@@ -646,7 +644,8 @@ export default function Creating() {
 
   const activeChatTitle = chats.find((chat) => chat.id === activeChat)?.title;
   const centered = "px-[max(1rem,calc((100%_-_760px)/2))]";
-  const showLocalReader = Boolean(LocalDocumentReader && window.location.hostname === "test.zapusk.io");
+  // T177: читатель КОМПАС и PDF включается флагом сборки VITE_ENABLE_KOMPAS_LAB (test и prod), без привязки к домену
+  const showLocalReader = Boolean(LocalDocumentReader);
   // T161: на телефоне (< lg) кнопок Фабрика, Моделплейс и Студия в шапке нет — место отдано названию проекта;
   // Фабрика и Моделплейс на телефоне открываются из бокового меню, Студия пока неактивна
   const modelActions = activeChat && currentCad ? <div className="hidden shrink-0 lg:block"><ModelActions conversationId={activeChat} version={currentCad.version} /></div> : undefined;

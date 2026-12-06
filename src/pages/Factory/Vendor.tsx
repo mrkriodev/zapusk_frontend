@@ -107,7 +107,7 @@ export default function FactoryVendor() {
             <div className="mx-auto max-w-lg pt-10 text-center">
               <h1 className="text-2xl font-medium tracking-tight text-ink">{t("Вы пока не состоите в организации-фабриканте")}</h1>
               <p className="mt-2 text-[15px] text-muted">{t("Подайте заявку своей компании или попросите владельца организации прислать приглашение.")}</p>
-              <Btn variant="primary" className="mt-6" onClick={() => { reachGoal("factory_join_click"); navigate("/factory/join"); }}><Plus className="h-4 w-4" />{t("Стать фабрикантом")}</Btn>
+              <Btn variant="primary" className="mt-6" onClick={() => { reachGoal("factory_join_click", { from: "vendor_empty" }); navigate("/factory/join"); }}><Plus className="h-4 w-4" />{t("Стать фабрикантом")}</Btn>
             </div>
           ) : error || !org ? (
             <Notice tone="danger">{factoryErrorText(errorDetail(error).code)}</Notice>

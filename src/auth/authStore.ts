@@ -73,6 +73,7 @@ export const authStore = {
     emit({ token: null, user: null, notice: null });
   },
   openDialog: (mode: "login" | "register" = "login") => {
+    // Цель Метрики: открыли форму регистрации (кнопкой «Зарегистрироваться» или переключением из формы входа)
     if (mode === "register") reachGoal("signup_start");
     emit({ dialog: mode, notice: null });
   },

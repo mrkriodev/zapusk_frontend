@@ -30,7 +30,7 @@ export default function VendorEntry() {
           </>
         )}
       </div>
-      <Link to={org ? `/factory/vendor?org=${org.id}` : "/factory/join"} onClick={org ? undefined : () => reachGoal("factory_join_click")} className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-accent-strong px-4 text-sm font-medium text-white hover:bg-accent-strong-hover active:bg-accent-strong-active">
+      <Link to={org ? `/factory/vendor?org=${org.id}` : "/factory/join"} onClick={org ? undefined : () => reachGoal("factory_join_click", { from: "factory_entry" })} className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-accent-strong px-4 text-sm font-medium text-white hover:bg-accent-strong-hover active:bg-accent-strong-active">
         {org ? t("Кабинет фабриканта") : t("Стать фабрикантом")}
         <ArrowRight className="h-4 w-4" />
       </Link>

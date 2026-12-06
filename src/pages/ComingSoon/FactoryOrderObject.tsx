@@ -1,4 +1,6 @@
 import { Factory, X } from "lucide-react";
+import { useEffect } from "react";
+import { reachGoal } from "../../analytics/metrika";
 import { useSearchParams } from "react-router-dom";
 import ModelThumbnail from "../../viewer/ModelThumbnail";
 import { useGetConservationByIdQuery } from "../../api/repository/ConversationsApi";
@@ -11,6 +13,12 @@ export default function FactoryOrderObject() {
   const version = Number(params.get("version"));
   // Диалог по id (из кеша, если пришли из чата), а не поиск среди первых 100 в списке
   const { data } = useGetConservationByIdQuery(id ?? "", { skip: !id });
+  const valid = !!id && Number.isFinite(version) && version > 0;
+  // Цель Метрики: начат заказ на производство — в Фабрику пришли с объектом и версией
+  // («Изготовить деталь» в чате Лаборатории или «Заказать» в «Мои объекты»)
+  useEffect(() => {
+    if (valid) reachGoal("factory_order_start", { version });
+  }, [valid, id, version]);
   if (!id || !Number.isFinite(version) || version <= 0) return null;
   const title = data?.title?.trim() || t("Без названия");
 
