@@ -180,7 +180,15 @@ export type Subscription = {
   subscription_plan?: string | null;
   /** Сколько раз автосписание не прошло (past_due) */
   failed_attempts?: number | null;
-  canceled_via?: string | null;
+  canceled_via?: "user" | "token" | "bank" | string | null;
+  /** Доп. места «Бюро»: подключено и сколько продлится со следующего периода */
+  extra_seats?: number | null;
+  renew_seats?: number | null;
+  /** Сумма следующего списания вместе с местами */
+  next_amount_kopecks?: number | null;
+  next_amount_rub?: number | null;
+  /** Конец льготных дней после неудачного списания (п. 6.6 оферты); иначе null */
+  grace_until?: string | null;
   autorenew_terms?: { version: string; url: string } | null;
   plan?: string | null;
   plan_title?: string | null;

@@ -4,10 +4,10 @@ import { BellOff, CalendarClock, ReceiptText, Undo2 } from "lucide-react";
 import { getLocale, t } from "../../i18n/i18n";
 import {
   useCreateRefundMutation, useDisableAutorenewMutation, useGetRefundablePaymentsQuery, useGetRefundQuoteQuery,
-  useGetRefundsQuery, useGetSubscriptionQuery,
+  useGetRefundsQuery, useGetSubscriptionQuery, useSetRenewSeatsMutation,
 } from "../../api/repository/BillingApi";
 import { errorCode } from "../../api/repository/ListingsApi";
-import type { AccountPlans, AccountUsage, Payment, Refund, RefundQuote } from "../../types/apiTypes/BillingTypes";
+import type { AccountPlans, AccountUsage, Payment, Refund, RefundQuote, Subscription } from "../../types/apiTypes/BillingTypes";
 import { fmt, rub, rubles } from "../../pricing/format";
 import PayButton from "../../billing/PayButton";
 import { PACK_ADDON, SEAT_ADDON } from "../../billing/billing";
@@ -30,17 +30,61 @@ const REFUND_STATUS: Record<string, string> = {
   failed: "Банк не провёл возврат — поддержка разбирается",
 };
 
+/** Доп. места «Бюро»: сколько продлить со следующего периода (п. 9.4 оферты) — только уменьшение, без возврата за текущий */
+function RenewSeats({ sub }: { sub: Subscription }) {
+  const extra = sub.extra_seats ?? 0;
+  const [n, setN] = useState(sub.renew_seats ?? extra);
+  const [save, saving] = useSetRenewSeatsMutation();
+  const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  if (extra <= 0) return null;
+  const changed = n !== (sub.renew_seats ?? extra);
+  const step = "flex h-7 w-7 items-center justify-center rounded-full text-ink hover:bg-panel-2 disabled:opacity-40";
+  const submit = async () => {
+    setMsg(null);
+    try {
+      await save(n).unwrap();
+      setMsg({ kind: "ok", text: t("Сохранено. Со следующего периода продлится мест: {n}.", { n: fmt(n) }) });
+    } catch (e) {
+      const code = errorCode(e);
+      setMsg({ kind: "err", text: code === "autorenew_off" ? t("Автопродление выключено — места не продлятся.")
+        : code === "no_extra_seats" ? t("Дополнительных мест нет.")
+          : code === "too_many_seats" ? t("Столько мест продлить нельзя.")
+            : t("Не удалось сохранить. Попробуйте ещё раз.") });
+    }
+  };
+  return (
+    <div data-testid="sub-seats" className="mt-3 rounded-xl bg-card p-3 ring-1 ring-line">
+      <p className="text-sm text-ink">{t("Дополнительные места: {n}", { n: fmt(extra) })}</p>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm text-muted">{t("Продлить со следующего периода")}</span>
+        <div className="flex items-center gap-2">
+          <div role="group" aria-label={t("Продлить со следующего периода")} className="flex items-center gap-1 rounded-full bg-panel p-1 ring-1 ring-line-strong">
+            <button type="button" aria-label={t("Меньше")} disabled={n <= 0} onClick={() => setN((v) => Math.max(0, v - 1))} className={step}>−</button>
+            <span data-testid="sub-seats-renew" className="min-w-6 text-center text-sm tabular-nums text-ink">{n}</span>
+            <button type="button" aria-label={t("Больше")} disabled={n >= extra} onClick={() => setN((v) => Math.min(extra, v + 1))} className={step}>+</button>
+          </div>
+          <button type="button" data-testid="sub-seats-save" disabled={!changed || saving.isLoading} onClick={submit}
+            className={`${btn} bg-accent-strong text-white enabled:hover:bg-accent-strong-hover disabled:cursor-not-allowed`}>{t("Сохранить")}</button>
+        </div>
+      </div>
+      <p className="mt-2 text-xs text-muted">{t("Отключение действует со следующего периода, плата за текущий не возвращается.")}</p>
+      {msg && <p role={msg.kind === "err" ? "alert" : "status"} className={`mt-1 text-xs ${msg.kind === "err" ? "text-danger" : "text-success"}`}>{msg.text}</p>}
+    </div>
+  );
+}
+
 function AutorenewBlock({ endIso }: { endIso: string | null }) {
   const { data: sub, isLoading, isError, refetch } = useGetSubscriptionQuery();
   const [disable, disabling] = useDisableAutorenewMutation();
   const [confirm, setConfirm] = useState(false);
   if (isLoading) return <p className="text-sm text-muted">{t("Загрузка…")}</p>;
   if (isError || !sub) return <p role="alert" className="text-sm text-danger">{t("Не удалось загрузить подписку.")}</p>;
-  const end = sub.period_end ?? endIso;
+  // Банк не провёл повторы (canceled_via=bank) — доступ до конца льготных дней
+  const end = (sub.canceled_via === "bank" && sub.grace_until) || sub.period_end || endIso;
   // Без подписки сервер всё равно отдаёт текущий тариф и срок (PRO год, автопродление не включали)
   const paidNoSub = !sub.active && Boolean(sub.plan && sub.plan !== "free" && end);
   if (!sub.active && !paidNoSub) return <p data-testid="sub-none" className="text-sm text-muted">{t("Платной подписки нет.")}</p>;
-  const amount = rubles(sub.amount_kopecks, sub.amount_rub);
+  const amount = sub.next_amount_kopecks != null ? rubles(sub.next_amount_kopecks, sub.next_amount_rub) : rubles(sub.amount_kopecks, sub.amount_rub);
   return (
     <div data-testid="sub-active">
       <p className="text-[15px] font-medium text-ink">{t("Тариф {plan}", { plan: sub.plan_title ?? (sub.plan ?? "").toUpperCase() })}</p>
@@ -48,6 +92,7 @@ function AutorenewBlock({ endIso }: { endIso: string | null }) {
       {sub.status === "past_due" && (
         <p data-testid="sub-past-due" role="alert" className="mt-3 rounded-xl bg-warning-soft px-3 py-2 text-sm text-ink">
           {t("Автосписание не прошло. Повторим попытку в течение 3 дней; если оплата не поступит, тариф сменится на FREE.")}
+          {sub.grace_until && <> {t("Доступ сохранится до {date}.", { date: day(sub.grace_until) })}</>}
         </p>
       )}
       {sub.active && sub.autorenew ? (
@@ -56,6 +101,7 @@ function AutorenewBlock({ endIso }: { endIso: string | null }) {
             <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-accent" strokeWidth={1.8} />
             <span>{sub.next_charge_at ? t("Автопродление включено: {date} спишем {sum} через СБП.", { date: day(sub.next_charge_at), sum: rub(amount) }) : t("Автопродление включено.")}</span>
           </p>
+          <RenewSeats sub={sub} />
           {!confirm ? (
             <button type="button" data-testid="sub-autorenew-off" onClick={() => setConfirm(true)} className={`${btn} mt-3 bg-panel-2 text-ink hover:bg-panel-3`}>
               <BellOff className="h-4 w-4" strokeWidth={1.8} />{t("Отключить автопродление")}
@@ -79,7 +125,8 @@ function AutorenewBlock({ endIso }: { endIso: string | null }) {
           )}
         </div>
       ) : (
-        <p data-testid="sub-autorenew-none" className="mt-3 text-sm text-muted">
+        <p data-testid="sub-autorenew-none" data-via={sub.canceled_via ?? undefined} className="mt-3 text-sm text-muted">
+          {sub.canceled_via === "bank" && <>{t("Автопродление отключено: банк не провёл повторные списания.")} </>}
           {end ? t("Автопродление выключено. Тариф действует до {date}, списаний не будет.", { date: day(end) }) : t("Автопродление выключено.")}
         </p>
       )}

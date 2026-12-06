@@ -76,7 +76,8 @@ class SbpMock(ps.PlanMock):
         self.refund_bodies = []
         self.refunds = []
         self.token_calls = []
-        self.zero = False  # расчёт «к возврату 0 ₽»
+        self.zero = False
+        self.seat_bodies = []  # расчёт «к возврату 0 ₽»
 
     def plans(self):
         return {"plans": plans(self.bureau_hold), "addons": ADDONS, "welcome_generations": 3, "current": self.current, "paid_plan": "pro",
@@ -123,6 +124,11 @@ class SbpMock(ps.PlanMock):
                     return self.err(route, 400, "bad_token")
                 return self.ok(route, {"canceled": True, "plan": "pro", "plan_title": "PRO", "period_end": iso(days=17)})
             if path == "/account/subscription" and req.method == "GET":
+                return self.ok(route, self.sub)
+            if path == "/account/subscription/seats" and req.method == "POST":
+                self.seat_bodies.append(body)
+                n = body["renew_seats"]
+                self.sub = {**self.sub, "renew_seats": n, "next_amount_kopecks": 2_691_000 + 538_200 * n}
                 return self.ok(route, self.sub)
             if path == "/account/subscription/autorenew" and req.method == "POST":
                 assert body == {"enabled": False}, body
@@ -315,9 +321,10 @@ def check_mobile(browser):
 def check_account(browser, width=1440):
     sub = {"active": True, "plan": "bureau", "plan_title": "Бюро", "status": "active", "period_start": iso(days=-12), "period_end": iso(days=18),
            "next_charge_at": iso(days=18), "amount_kopecks": 2_691_000, "amount_rub": 26_910, "autorenew": True, "canceled_at": None,
-           "consent": {"version": "2026-12-06", "accepted_at": iso(days=-12)}}
+           "consent": {"version": "2026-12-06", "accepted_at": iso(days=-12)},
+           "extra_seats": 2, "renew_seats": 2, "next_amount_kopecks": 3_767_400, "next_amount_rub": 37_674, "grace_until": None}
     if width < 500:
-        sub = {**sub, "status": "past_due", "failed_attempts": 1}
+        sub = {**sub, "status": "past_due", "failed_attempts": 1, "grace_until": iso(days=3)}
     mock = SbpMock(current="bureau", sub=sub)
     page, errors = ps.new_page(browser, mock, BASE_ON, width=width, height=900 if width > 500 else 844)
     ps.open_plan(page, BASE_ON)
@@ -330,6 +337,13 @@ def check_account(browser, width=1440):
     expect(panel.get_by_test_id("sub-buy-seat")).to_be_visible()
     sfx = "1440" if width > 500 else "390"
     expect(panel.get_by_test_id("sub-past-due")).to_have_count(0 if width > 500 else 1)
+    if width < 500:
+        expect(panel.get_by_test_id("sub-past-due")).to_contain_text("Доступ сохранится до")
+    expect(panel.get_by_test_id("sub-autorenew-on")).to_contain_text(f"37{NB}674{NB}₽")
+    seats = panel.get_by_test_id("sub-seats")
+    expect(seats).to_contain_text("Дополнительные места: 2")
+    expect(seats).to_contain_text("плата за текущий не возвращается")
+    expect(seats.get_by_test_id("sub-seats-save")).to_be_disabled()
     ps.shot(page, f"t179_account_subscription_{sfx}")
 
     if width > 500:
@@ -356,6 +370,14 @@ def check_account(browser, width=1440):
             {"product": "addon", "addon": "bureau_seat", "quantity": 2, "accept_offer": True, "payer_type": "legal", "payer_inn": "7707083893"}, b
         ps.open_plan(page, BASE_ON)
         panel = page.get_by_test_id("plan-subscription")
+
+        # доп. места: продлить со следующего периода одно из двух
+        seats.get_by_role("button", name="Меньше").click()
+        expect(seats.get_by_test_id("sub-seats-renew")).to_have_text("1")
+        seats.get_by_test_id("sub-seats-save").click()
+        expect(seats).to_contain_text("продлится мест: 1")
+        assert mock.seat_bodies == [{"renew_seats": 1}], mock.seat_bodies
+        expect(panel.get_by_test_id("sub-autorenew-on")).to_contain_text(f"32{NB}292{NB}₽")
 
         # отключить автопродление — с подтверждением
         panel.get_by_test_id("sub-autorenew-off").click()

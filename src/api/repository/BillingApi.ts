@@ -37,6 +37,10 @@ const billingApi = baseApi.injectEndpoints({
       invalidatesTags: ["Subscription"],
     }),
     /** Ссылка из письма за 3 дня до списания: без входа, по одноразовому токену */
+    setRenewSeats: builder.mutation<Subscription, number>({
+      query: (renew_seats) => ({ url: "/account/subscription/seats", method: "POST", body: { renew_seats } }),
+      invalidatesTags: ["Subscription"],
+    }),
     cancelAutorenewByToken: builder.mutation<{ canceled: boolean; already?: boolean; plan?: string; plan_title?: string; period_end?: string | null }, string>({
       query: (token) => ({ url: "/account/subscription/cancel-by-token", method: "POST", body: { token } }),
     }),
@@ -63,5 +67,5 @@ const billingApi = baseApi.injectEndpoints({
 export const {
   useGetAccountUsageQuery, useGetAccountPlansQuery, useCreatePaymentMutation, useCompleteMockPaymentMutation,
   useGetBillingPaymentQuery, useGetSubscriptionQuery, useDisableAutorenewMutation, useCancelAutorenewByTokenMutation, useGetRefundablePaymentsQuery,
-  useGetRefundQuoteQuery, useCreateRefundMutation, useGetRefundsQuery,
+  useGetRefundQuoteQuery, useCreateRefundMutation, useGetRefundsQuery, useSetRenewSeatsMutation,
 } = billingApi;
