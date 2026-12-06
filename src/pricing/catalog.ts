@@ -37,7 +37,7 @@ export type CatalogPlan = {
   team_quota?: boolean;
   /**
    * «Бюро»: доп. место — +1 место, +generations и +llm_tokens к общей квоте команды на period_days.
-   * Купленное в середине периода — price_rub × оставшиеся дни / period_days, дальше по полной цене.
+   * Купленное в середине периода — price_rub × оставшиеся дни (включая день подключения, п. 9.5 оферты) / period_days, дальше по полной цене.
    */
   seat_addon?: { price_rub: number; period_days: number; generations: number; llm_tokens?: number | null };
   /** Тариф только для организаций и ИП (Бизнес-пользователей, п. 1.8 оферты) */
