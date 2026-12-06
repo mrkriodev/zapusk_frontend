@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { FormEvent } from 'react';
-import { ArrowUp, BookOpen, ChevronDown, CornerDownLeft, FileSearch, Lightbulb, RotateCcw, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowUp, BookOpen, ChevronDown, FileSearch, Lightbulb, RotateCcw, Sparkles, Trash2 } from 'lucide-react';
 import { RAG_BACKEND_TIMEOUT_S, RAG_SLOW_NOTICE_S, RAG_TIMEOUT_MS, useAskRagMutation } from '../../api/repository/RagApi';
 import type { RagDomain, RagKnowledgeStatus, RagSource } from '../../types/apiTypes/RagTypes';
 import { createUUID } from '../../utils/uuid';
 import { getLang, t } from '../../i18n/i18n';
-import SelectBox from '../../components/SelectBox';
 import SourceBadge from '../../userFiles/SourceBadge';
 import MathText, { MathScope } from '../../math/MathText';
+import { PAGE_SEARCH_WIDTH } from '../../components/pageLayout';
+import { useRotatingPlaceholder } from './RotatingPlaceholder';
 
 type ChatMessage =
   | { id: string; role: 'user'; text: string; domain: RagDomain }
@@ -17,19 +18,14 @@ type ChatMessage =
 
 const STORAGE_KEY = 'knowledge-chat';
 
-const domains: { id: RagDomain; label: string }[] = [
-  { id: 'all', label: 'Все разделы' },
-  { id: 'structural', label: 'Прочность' },
-  { id: 'thermo', label: 'Термодинамика' },
-  { id: 'hydraulic', label: 'Гидравлика' },
-  { id: 'geometry', label: 'Геометрия' },
-  { id: 'general', label: 'Общая инженерия' },
-];
+// Поиск идёт по всему ядру: раздел не выбирается, на сервер уходит domain «all»
+const DOMAIN: RagDomain = 'all';
 
-const suggestions: { text: string; domain: RagDomain }[] = [
-  { text: 'Что такое коэффициент Пуассона материала?', domain: 'structural' },
-  { text: 'Как рассчитать прогиб консольной балки?', domain: 'structural' },
-  { text: 'Как определить потери давления в трубопроводе?', domain: 'hydraulic' },
+// Примеры вопросов: показываются по очереди как placeholder поля поиска
+const examples = [
+  'Что такое коэффициент Пуассона материала?',
+  'Как рассчитать прогиб консольной балки?',
+  'Как определить потери давления в трубопроводе?',
 ];
 
 /* Этапы ожидания: API ответа не стримит, показываем прогресс по времени */
@@ -136,7 +132,7 @@ function Pending({ elapsed }: { elapsed: number }) {
 export default function KnowledgeChat() {
   const [messages, setMessages] = useState<ChatMessage[]>(loadHistory);
   const [question, setQuestion] = useState('');
-  const [domain, setDomain] = useState<RagDomain>('all');
+  const [focused, setFocused] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [askRag, { isLoading }] = useAskRagMutation();
   const listRef = useRef<HTMLDivElement>(null);
@@ -198,14 +194,14 @@ export default function KnowledgeChat() {
     if (!query || asked.current === query) return;
     asked.current = query;
     setSearchParams((params) => { params.delete('ask'); return params; }, { replace: true });
-    void send(query, 'all');
+    void send(query, DOMAIN);
     // send читает только актуальное состояние запроса; повторять по его изменению не нужно
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [askParam]);
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    void send(question, domain);
+    void send(question, DOMAIN);
   };
 
   const clear = () => {
@@ -214,7 +210,7 @@ export default function KnowledgeChat() {
   };
 
   const hasChat = messages.length > 0 || isLoading;
-  const domainLabel = (id: RagDomain) => { const label = domains.find((item) => item.id === id)?.label; return label ? t(label) : undefined; };
+  const placeholder = useRotatingPlaceholder(examples.map((item) => t(item)), focused || question.length > 0);
 
   return (
     <div className="mx-auto mt-10 max-w-[800px] text-left">
@@ -227,7 +223,6 @@ export default function KnowledgeChat() {
                 return (
                   <div key={message.id} className="flex flex-col items-end">
                     <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl bg-panel px-4 py-3 text-[15px] leading-relaxed text-ink sm:max-w-[65%]">{message.text}</p>
-                    {message.domain !== 'all' && <span className="mt-1 text-xs text-muted">{domainLabel(message.domain)}</span>}
                   </div>
                 );
               }
@@ -265,44 +260,31 @@ export default function KnowledgeChat() {
             </button>
           </div>
         </div>
-      ) : (
-        <div className="flex flex-wrap justify-center gap-2">
-          {suggestions.map((item) => (
-            <button
-              key={item.text}
-              type="button"
-              onClick={() => { setDomain(item.domain); void send(t(item.text), item.domain); }}
-              className="flex items-center gap-2 rounded-lg bg-panel-3 px-3 py-1.5 text-left text-[13px] text-ink transition-colors hover:bg-line-strong/60 sm:text-sm"
-            >
-              <CornerDownLeft className="h-4 w-4 shrink-0" strokeWidth={1.7} />
-              {t(item.text)}
-            </button>
-          ))}
-        </div>
-      )}
+      ) : null}
 
-      <form onSubmit={handleSubmit} className="mx-auto mt-6 flex max-w-[580px] items-center gap-1 rounded-full bg-card py-1.5 pl-5 pr-1.5 ring-1 ring-line focus-within:ring-accent">
-        <input
-          value={question}
-          onChange={(event) => setQuestion(event.target.value)}
-          placeholder={t("Спросите ИИ-инженера…")}
-          aria-label={t("Вопрос ИИ-инженеру")}
-          className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-subtle"
-        />
-        <label className="shrink-0">
-          <span className="sr-only">{t("Раздел ядра знаний")}</span>
-          {/* На телефоне раздел тоже выбирается: чип сужается, длинное название обрезается многоточием (T74) */}
-          <SelectBox variant="chip" value={domain} onChange={(event) => setDomain(event.target.value as RagDomain)} className="max-w-[8.5rem] sm:max-w-none">
-            {domains.map((item) => <option key={item.id} value={item.id}>{t(item.label)}</option>)}
-          </SelectBox>
-        </label>
+      <form onSubmit={handleSubmit} className={`${PAGE_SEARCH_WIDTH} mt-6 flex items-center gap-1 rounded-full bg-card py-1.5 pl-5 pr-1.5 ring-1 ring-line focus-within:ring-accent`}>
+        <div className="relative min-w-0 flex-1">
+          {/* Пример вопроса — свой слой над полем: у ::placeholder нет плавного перехода. Сам placeholder тот же текст, но прозрачный */}
+          {!question && (
+            <span aria-hidden="true" data-placeholder
+              className={`pointer-events-none absolute inset-y-0 left-0 right-0 flex items-center truncate text-[15px] text-subtle transition-opacity duration-300 motion-reduce:transition-none ${placeholder.visible ? 'opacity-100' : 'opacity-0'}`}>
+              <span className="truncate">{placeholder.text}</span>
+            </span>
+          )}
+          <input
+            value={question}
+            onChange={(event) => setQuestion(event.target.value)}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            placeholder={placeholder.text}
+            aria-label={t('Поиск по ядру знаний')}
+            className="relative w-full bg-transparent py-1.5 text-[15px] text-ink outline-none placeholder:text-transparent"
+          />
+        </div>
         <button type="submit" disabled={!question.trim() || isLoading} aria-label={t("Спросить")} className="ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-strong text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active disabled:bg-panel-3 disabled:text-muted">
           <ArrowUp className="h-[18px] w-[18px]" strokeWidth={2} />
         </button>
       </form>
-      <p className="mt-3 text-center text-xs text-muted">
-        {t('Спросите своими словами. Поиск идёт по документам, формулам и кластерам ядра знаний.')}
-      </p>
     </div>
   );
 }

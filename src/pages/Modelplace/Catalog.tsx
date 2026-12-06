@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { PAGE_HERO_TOP, PAGE_SEARCH_WIDTH } from "../../components/pageLayout";
 import { ChevronLeft, ChevronRight, Flame, Gift, Plus, Search, ServerOff, SlidersHorizontal, Store, X } from "lucide-react";
 import Layout from "../../components/Layout";
 import SelectBox from "../../components/SelectBox";
@@ -178,7 +179,7 @@ export default function Catalog() {
     <Layout title={t("Моделплейс")} actions={placeCta}>
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-6">
         <div className="mx-auto max-w-[1136px]">
-          <section className="pb-8 pt-6 text-center sm:pt-10">
+          <section className={`pb-8 ${PAGE_HERO_TOP} text-center`}>
             <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[40px]">{t("Ваши идеи уже обрели форму")}</h1>
             <form
               role="search"
@@ -186,7 +187,7 @@ export default function Catalog() {
                 e.preventDefault();
                 set({ q: query.trim(), page: "" });
               }}
-              className="mx-auto mt-6 flex max-w-2xl items-center gap-2 rounded-full bg-card p-1.5 pl-4 shadow-[0_8px_30px_rgb(0_0_0/0.06)] ring-1 ring-line"
+              className={`${PAGE_SEARCH_WIDTH} mt-6 flex items-center gap-2 rounded-full bg-card p-1.5 pl-4 shadow-[0_8px_30px_rgb(0_0_0/0.06)] ring-1 ring-line`}
             >
               <Search className="h-5 w-5 shrink-0 text-muted" strokeWidth={1.7} />
               <input
