@@ -967,8 +967,9 @@ export default function Creating() {
   );
 }
 
-/** «Читаю файл…» сервера сразу после вложения: статус уже в самом сообщении-вложении, второй раз не показываем */
-const READING_STUB = /^Читаю файл…?\.{0,3}$/;
+/** Ответ сервера сразу после вложения — «Читаю файл «имя», это займёт около N минут. Пишите дальше…»
+ *  (api/chat_files.py reading_text) или короткое «Читаю файл…»: статус уже в самом сообщении-вложении, второй раз не показываем */
+const READING_STUB = /^Читаю файл(?:…|\.{0,3}$| «.*», это займёт )/;
 function isReadingStub(message: Message, prev?: { type: string; message?: Message }) {
   return message.role === "assistant" && READING_STUB.test(message.content.trim()) && Boolean(prev?.type !== "cad" && prev?.message?.attachment);
 }
