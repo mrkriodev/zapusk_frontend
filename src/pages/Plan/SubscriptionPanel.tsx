@@ -20,6 +20,9 @@ const day = (iso: string) => new Date(iso).toLocaleDateString(getLocale(), { day
 const card = "rounded-2xl bg-panel p-4 ring-1 ring-line/70";
 const btn = "inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition-colors disabled:opacity-60";
 
+/** Минимальная длина причины возврата — как на сервере (reason_required, ≥ 3 символов) */
+const REASON_MIN = 3;
+
 const REFUND_STATUS: Record<string, string> = {
   requested: "Заявление принято",
   calculated: "Ожидает решения",
@@ -234,7 +237,7 @@ function RefundForm() {
   // Несогласие с расчётом не требует подтверждения суммы — заявление уходит на ручной разбор
   // К возврату 0 ₽ — подать можно только с несогласием (иначе сервер ответит not_refundable)
   const zero = Boolean(q && q.refund_kopecks <= 0);
-  const ready = Boolean(q && (disagree || (agree && !zero)) && reason.trim().length >= 5 && !sending.isLoading);
+  const ready = Boolean(q && (disagree || (agree && !zero)) && reason.trim().length >= REASON_MIN && !sending.isLoading);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();

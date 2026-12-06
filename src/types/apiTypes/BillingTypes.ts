@@ -270,7 +270,8 @@ export type RefundQuote = {
 };
 
 /** calculated — заявление принято и ждёт решения сотрудника */
-export type RefundStatus = "calculated" | "approved" | "rejected" | "paid" | "canceled" | string;
+/** Статусы возврата на бэкенде (api/billing/refunds.py): requested — оспоренный расчёт на ручной проверке */
+export type RefundStatus = "requested" | "calculated" | "approved" | "processing" | "succeeded" | "rejected" | "failed";
 
 export type Refund = {
   id: string;

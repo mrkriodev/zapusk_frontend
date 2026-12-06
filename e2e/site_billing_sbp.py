@@ -154,6 +154,9 @@ class SbpMock(ps.PlanMock):
                 # п. 9.5 оферты: в льготные дни (past_due) доп. место не подключается
                 if body.get("product") == "addon" and self.sub.get("status") == "past_due":
                     return self.err(route, 409, "plan_term_ended", "Тариф не продлён")
+                # seats + extra + quantity ≤ 100: в моке команда уже на пределе при 3 местах сверх двух
+                if body.get("product") == "addon" and body.get("quantity", 1) > 2:
+                    return self.err(route, 422, "too_many_seats", "Слишком много мест")
                 return self.ok(route, self.payment(body), status=201)
             if path == "/billing/payments" and req.method == "GET":
                 assert q.get("refundable") == ["1"], q
@@ -450,6 +453,11 @@ def check_account(browser, width=1440):
         dlg.get_by_test_id("checkout-inn").fill("7707083893")
         expect(dlg.get_by_test_id("checkout-submit")).to_be_enabled()
         ps.shot(page, "t179_checkout_seats_1440", full=False)
+        # 422 too_many_seats — понятный текст, окно остаётся открытым
+        dlg.get_by_role("button", name="Больше").click()
+        dlg.get_by_test_id("checkout-submit").click()
+        expect(dlg).to_contain_text("в команде «Бюро» не больше 100 мест вместе с дополнительными")
+        dlg.get_by_role("button", name="Меньше").click()
         dlg.get_by_test_id("checkout-submit").click()
         page.wait_for_url("**/billing/pay/pay-1")
         # #160: сумма доп. мест с сервера — пропорционально оставшимся дням (п. 9.5)
@@ -504,6 +512,12 @@ def check_account(browser, width=1440):
 
     if width > 500:
         form.get_by_test_id("refund-confirm").check()
+        # причина — не короче 3 символов, как на сервере (reason_required)
+        form.get_by_test_id("refund-reason").fill("ок ")
+        expect(form.get_by_test_id("refund-submit")).to_be_disabled()
+        form.get_by_test_id("refund-reason").fill("нет")
+        expect(form.get_by_test_id("refund-submit")).to_be_enabled()
+        form.get_by_test_id("refund-reason").fill("Тариф не подошёл для моих задач")
         form.get_by_test_id("refund-submit").click()
         expect(form.get_by_test_id("refund-item")).to_have_count(1)
         assert mock.refund_bodies[-1] == {"quote_id": "q-1", "reason": "Тариф не подошёл для моих задач", "confirm": True}, mock.refund_bodies

@@ -3,6 +3,7 @@ import type { DictPart } from ".";
 // T179: оплата тарифов через СБП — окно оформления, экран оплаты, подписка, автопродление, возврат, /legal/offer и /legal/refund.
 const billing: DictPart = {
   en: {
+    "Столько мест подключить нельзя: в команде «Бюро» не больше 100 мест вместе с дополнительными. Уменьшите количество.": "You can't add that many seats: a Bureau team can have at most 100 seats including extra ones. Reduce the number.",
     "{price} за место на {n} дней, +{g} генераций и +{tk} токенов к квоте команды": "{price} per seat for {n} days, +{g} generations and +{tk} tokens to the team quota",
     "Следующее списание: тариф {plan} + мест {n} × {seat} = {total}": "Next charge: plan {plan} + {n} seats × {seat} = {total}",
     "Пропорционально оставшимся дням (п. 9.5 оферты): {full} × {q} × {d} / {p} = {sum}": "Pro rata for the remaining days (clause 9.5 of the offer): {full} × {q} × {d} / {p} = {sum}",
@@ -184,6 +185,7 @@ const billing: DictPart = {
     "Как рассчитывается и оформляется возврат за тарифы и пакеты.": "How refunds for plans and packs are calculated and requested.",
   },
   zh: {
+    "Столько мест подключить нельзя: в команде «Бюро» не больше 100 мест вместе с дополнительными. Уменьшите количество.": "无法添加这么多席位：Bureau 团队包括额外席位在内最多 100 个席位。请减少数量。",
     "{price} за место на {n} дней, +{g} генераций и +{tk} токенов к квоте команды": "每席位 {price}，{n} 天，团队额度增加 {g} 次生成和 {tk} 个令牌",
     "Следующее списание: тариф {plan} + мест {n} × {seat} = {total}": "下次扣款：套餐 {plan} + {n} 个席位 × {seat} = {total}",
     "Пропорционально оставшимся дням (п. 9.5 оферты): {full} × {q} × {d} / {p} = {sum}": "按剩余天数比例计算（要约第 9.5 条）：{full} × {q} × {d} / {p} = {sum}",
