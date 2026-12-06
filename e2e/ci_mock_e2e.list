@@ -57,3 +57,4 @@ site_kb_cluster_graph.py
 site_metrica_consent.py
 site_cad_dual_compare.py
 site_auth_guard.py
+site_guest_sidebar.py

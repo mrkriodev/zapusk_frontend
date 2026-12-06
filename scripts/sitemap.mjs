@@ -6,7 +6,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { helpSeoPages } from "./help-articles.mjs";
+import { helpSeoPages, visibleSeoPages } from "./help-articles.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, process.env.DIST_DIR || "dist");
@@ -20,7 +20,7 @@ const loc = (p) => seo.origin + (p === "/" ? "/" : p);
 
 // Статьи «Инструкции» (src/help/content) — без статей, скрытых флагами этой сборки; lastmod — поле updated
 const help = await helpSeoPages(seo.brand);
-const urls = [...seo.pages, ...help].map((p) => ({ loc: loc(p.path), lastmod: p.lastmod || today, changefreq: p.changefreq, priority: p.priority }));
+const urls = [...visibleSeoPages(seo.pages), ...help].map((p) => ({ loc: loc(p.path), lastmod: p.lastmod || today, changefreq: p.changefreq, priority: p.priority }));
 
 async function fetchModels() {
   if (process.env.SITEMAP_MODELS === "0") return [];

@@ -94,6 +94,7 @@
     },
     {
       "path": "/open-source",
+      "flag": "OPEN_SOURCE",
       "name": "Открытое ПО",
       "title": "Открытое ПО | ZAPUSK",
       "description": "Компоненты с открытым исходным кодом и их лицензии.",
