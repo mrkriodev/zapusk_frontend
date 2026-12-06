@@ -41,6 +41,9 @@ const HelpIndex = lazy(() => import("../pages/Help/HelpIndex"));
 const HelpArticle = lazy(() => import("../pages/Help/HelpArticle"));
 const PricingPage = lazy(() => import("../pages/Pricing/PricingPage"));
 const AboutPage = lazy(() => import("../pages/About/AboutPage"));
+// Инженерный справочник: главная, раздел и страница — один ленивый чанк (материалы, KaTeX, калькуляторы)
+const SpravochnikIndex = lazy(() => import("../pages/Spravochnik/SpravochnikIndex"));
+const SpravochnikPage = lazy(() => import("../pages/Spravochnik/SpravochnikPage"));
 
 
 /** /statistics → /knowledge с сохранением query и hash */
@@ -94,6 +97,9 @@ export default function AppRouter(){
                     <Route path="/help/:slug" element={<HelpArticle />} />
                     <Route path="/pricing" element={<PricingPage />} />
                     <Route path="/about" element={<AboutPage />} />
+                    <Route path="/spravochnik" element={<SpravochnikIndex />} />
+                    <Route path="/spravochnik/:section" element={<SpravochnikPage />} />
+                    <Route path="/spravochnik/:section/:slug" element={<SpravochnikPage />} />
                     <Route path="*" element={<NotFound />} />
                 </Routes>
                 </Suspense>

@@ -59,3 +59,4 @@ site_cad_dual_compare.py
 site_billing_sbp.py
 site_auth_guard.py
 site_guest_sidebar.py
+site_spravochnik.py
