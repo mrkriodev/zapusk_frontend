@@ -11,13 +11,15 @@
   — «Только необходимые»: баннер скрыт, tag.js не запрашивается и после перезагрузки;
   — «Принять»: tag.js?id=114907777 запрошен ровно один раз, один <script>, init с параметрами официального кода,
     hit при смене маршрута react-router, цель signup_start, поля входа с ym-disable-keys; после перезагрузки — сразу, без баннера;
-  — приватная страница: поля ввода получают ym-disable-keys, на публичной — нет;
+  — все поля ввода на всех страницах (/, Лаборатория, панель идей, окно покупки, приватные) получают ym-disable-keys,
+    в том числе появившиеся позже и после смены className;
   — бот (navigator.webdriver) с согласием: ни баннера, ни tag.js;
   — сборка без VITE_YM_ID с согласием: ни баннера, ни tag.js.
 Снимки баннера: OUT_DIR/banner-<desktop|mobile>-<lang>-<theme>.png; YM_SHOTS=/tmp — ещё /tmp/ym-banner-desktop.png и /tmp/ym-banner-mobile.png.
 """
 import json
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -25,7 +27,17 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).parent))
-from site_mock_api import SiteMock  # noqa: E402
+from site_mock_api import USER  # noqa: E402
+from site_modelplace_mock import ModelplaceMock  # noqa: E402
+
+
+class FieldsMock(ModelplaceMock):
+    """Превью моделей проверке не нужны: файлов из /tmp/mp_assets в CI может не быть."""
+
+    def route_any(self, route):
+        if re.search(r"/modelplace/listings/[^/]+/preview\.(png|stl)", route.request.url):
+            return self.err(route, 404, "no_preview")
+        return super().route_any(route)
 
 BASE = os.environ.get("BASE", "http://localhost:4173")
 BASE_YM = os.environ.get("SITE_E2E_URL_YM", "http://localhost:4175")
@@ -47,13 +59,16 @@ def check(cond, msg):
         failures.append(msg)
 
 
-def new_page(browser, base, *, human=True, consent=None, lang="ru", theme="light", viewport="desktop"):
+def new_page(browser, base, *, human=True, consent=None, lang="ru", theme="light", viewport="desktop", authed=False):
     ctx = browser.new_context(viewport=VIEWPORTS[viewport], locale="ru-RU", base_url=base)
     if human:
         ctx.add_init_script(HUMAN)
     init = {"zapusk.lang": lang, "zapusk.theme": theme}
     if consent:
         init["zapusk.cookieConsent"] = consent
+    if authed:
+        init["zapusk.authToken"] = "site-token"
+        init["zapusk.authUser"] = json.dumps(USER, ensure_ascii=False)
     ctx.add_init_script(f"if (!sessionStorage.getItem('__e2e_init')) {{ sessionStorage.setItem('__e2e_init', '1'); "
                         f"for (const [k, v] of Object.entries({json.dumps(init)})) localStorage.setItem(k, v); }}")
     tags: list[str] = []
@@ -70,12 +85,24 @@ def new_page(browser, base, *, human=True, consent=None, lang="ru", theme="light
     ctx.route("**/mc.yandex.*/**", ym)
     ctx.route("**/mc.webvisor.*/**", ym)
     page = ctx.new_page()
-    SiteMock(stl_path=STL).install(page)
+    FieldsMock(stl_path=STL).install(page)
     return ctx, page, tags, other
 
 
 def queue(page):
     return page.evaluate("() => (window.ym && window.ym.a || []).map((a) => JSON.parse(JSON.stringify(a)))")
+
+
+FIELDS_PROBE = """() => {
+  const all = [...document.querySelectorAll("input, textarea, select, [contenteditable]:not([contenteditable='false'])")];
+  return { total: all.length, bare: all.filter((e) => !e.classList.contains('ym-disable-keys')).map((e) => e.outerHTML.slice(0, 120)) };
+}"""
+
+
+def fields_ok(page, where, min_total=1):
+    r = page.evaluate(FIELDS_PROBE)
+    check(r["total"] >= min_total and not r["bare"], f"{where}: все поля ввода с ym-disable-keys ({r['total']} шт., без класса: {r['bare'][:3]})")
+    return r
 
 
 def open_home(page):
@@ -160,7 +187,7 @@ def main():
         page.wait_for_timeout(1000)
         page.evaluate("() => { const i = document.createElement('input'); i.id = 'e2e-public'; document.querySelector('main').appendChild(i); }")
         page.wait_for_timeout(200)
-        check("ym-disable-keys" not in (page.get_attribute("#e2e-public", "class") or ""), "публичная страница: поле ввода без ym-disable-keys")
+        check("ym-disable-keys" in (page.get_attribute("#e2e-public", "class") or ""), "публичная страница: поле ввода тоже с ym-disable-keys")
         # Перезагрузка с согласием — тег сразу, баннера нет
         tags.clear()
         page.reload(wait_until="domcontentloaded")
@@ -183,6 +210,51 @@ def main():
             check(not tags and page.evaluate("() => typeof window.ym") == "undefined" and "_ym_uid" not in names,
                   f"после отзыва согласия Метрика не грузится, cookie _ym удалены ({tags}, {names})")
             check(page.get_by_test_id("cookie-banner").count() == 0, "после отзыва баннер закрыт")
+        ctx.close()
+
+        # 3б. Глобальная защита полей (п. 3.3 Политики): после «Принять» — на /, в Лаборатории, в панели идей и в окне покупки
+        ctx, page, tags, other = new_page(browser, BASE_YM, authed=True)
+        open_home(page)
+        page.get_by_test_id("cookie-accept").click()
+        page.wait_for_function("() => window.__ymTagLoaded === 1", timeout=10000)
+        page.wait_for_timeout(500)
+        fields_ok(page, "/ (Лаборатория) сразу после «Принять»")
+        lab = page.locator("#lab-chat-input")
+        check(lab.count() == 1, "в Лаборатории есть поле запроса (#lab-chat-input)")
+        if lab.count():
+            if lab.is_enabled():
+                lab.fill("Камера сгорания 2 кН, кислород-керосин")
+            page.wait_for_timeout(300)
+            check("ym-disable-keys" in (lab.get_attribute("class") or ""), "поле запроса Лаборатории после ввода с ym-disable-keys")
+        # Перерисовка React с новым className не снимает защиту
+        page.evaluate("() => { const t = document.createElement('textarea'); t.id = 'e2e-late'; document.body.appendChild(t); }")
+        page.wait_for_timeout(100)
+        page.evaluate("() => { document.getElementById('e2e-late').className = 'rounded-xl'; }")
+        page.wait_for_timeout(100)
+        check("ym-disable-keys" in (page.get_attribute("#e2e-late", "class") or ""), "после смены className класс возвращается")
+        page.evaluate("() => { const d = document.createElement('div'); d.id = 'e2e-ce'; document.body.appendChild(d); d.setAttribute('contenteditable', 'true'); }")
+        page.wait_for_timeout(100)
+        check("ym-disable-keys" in (page.get_attribute("#e2e-ce", "class") or ""), "[contenteditable], ставший редактируемым позже, с ym-disable-keys")
+        # Панель идей
+        page.get_by_role("button", name="Идеи и предложения").first.click()
+        page.wait_for_selector("[aria-labelledby=idea-panel-title]", timeout=5000)
+        page.wait_for_timeout(300)
+        fields_ok(page, "панель идей (IdeaPanel)")
+        page.locator("[aria-labelledby=idea-panel-title]").get_by_role("button", name="Закрыть").click()
+        page.wait_for_selector("[aria-labelledby=idea-panel-title]", state="detached", timeout=5000)
+        # Окно покупки в Моделплейсе
+        page.evaluate("() => { history.pushState({}, '', '/modelplace/mp-chamber'); dispatchEvent(new PopStateEvent('popstate')); }")
+        buy = page.get_by_role("button", name="Купить").first
+        buy.wait_for(timeout=20000)
+        buy.click()
+        dlg = page.get_by_role("dialog")
+        expect(dlg.get_by_role("heading", name="Запрос на покупку")).to_be_visible()
+        dlg.get_by_label("Комментарий автору").fill("Нужна для стендовых испытаний")
+        page.wait_for_timeout(300)
+        r = fields_ok(page, "окно покупки (PurchaseModal)")
+        check(dlg.locator("textarea, input").count() > 0, "в окне покупки есть поля ввода")
+        page.screenshot(path=str(OUT / "fields-purchase-modal.png"))
+        report["purchase_fields"] = r["total"]
         ctx.close()
 
         # 4. Бот с согласием

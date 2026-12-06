@@ -22,9 +22,6 @@ declare global {
 export const TAG_URL = "https://mc.yandex.ru/metrika/tag.js";
 const ID = Number(import.meta.env.VITE_YM_ID || 0);
 
-/** Разделы с личными данными: Вебвизор не записывает содержимое полей ввода (класс ym-disable-keys) */
-export const PRIVATE_PATH = /^\/(account(\/|$)|profile(\/|$)|factory\/(vendor|join)(\/|$))/;
-
 let started = false;
 let lastUrl = "";
 
@@ -84,7 +81,6 @@ export function hitPage(url: string = location.href) {
   if (!enabled() || url === lastUrl) return;
   const referer = lastUrl;
   lastUrl = url;
-  markPrivateFields();
   window.ym!(ID, "hit", url, { title: document.title, referer });
 }
 
@@ -107,21 +103,35 @@ export function reachGoalOnce(goal: Goal, params?: Record<string, unknown>) {
   reachGoal(goal, params);
 }
 
-// На приватных страницах все поля ввода получают ym-disable-keys: Вебвизор заменяет их содержимое звёздочками.
-// Поля появляются и пропадают вместе с React-деревом, поэтому проверяем DOM при каждом изменении.
+// Вебвизор не записывает содержимое полей ввода (п. 3.3 Политики ПДн): каждый input, textarea, select и [contenteditable]
+// на любой странице получает класс ym-disable-keys — Вебвизор заменяет их содержимое звёздочками.
+// Поля появляются позже (модалки, чат, ленивые страницы), а React при смене className стирает чужие классы,
+// поэтому MutationObserver следит и за добавлением узлов, и за атрибутами class/contenteditable.
+// Вторая линия защиты — опция счётчика «Записывать все поля» выключена (Настройки → Вебвизор в интерфейсе Метрики).
+export const NO_RECORD_CLASS = "ym-disable-keys";
 const FIELDS = "input, textarea, select, [contenteditable]:not([contenteditable='false'])";
 
-function markPrivateFields(root: ParentNode = document) {
-  if (!PRIVATE_PATH.test(location.pathname)) return;
-  root.querySelectorAll<HTMLElement>(FIELDS).forEach((el) => {
-    if (!el.classList.contains("ym-disable-keys")) el.classList.add("ym-disable-keys");
-  });
+function markField(el: Element) {
+  if (el.matches(FIELDS) && !el.classList.contains(NO_RECORD_CLASS)) el.classList.add(NO_RECORD_CLASS);
+}
+
+function markTree(root: Element | Document) {
+  if (root instanceof Element) markField(root);
+  root.querySelectorAll(FIELDS).forEach(markField);
 }
 
 function installFieldGuard() {
+  markTree(document);
   if (typeof MutationObserver === "undefined") return;
-  markPrivateFields();
-  new MutationObserver(() => markPrivateFields()).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver((records) => {
+    for (const r of records) {
+      if (r.type === "attributes") {
+        if (r.target instanceof Element) markField(r.target);
+      } else {
+        r.addedNodes.forEach((n) => { if (n instanceof Element) markTree(n); });
+      }
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "contenteditable"] });
 }
 
 /** Отзыв согласия: убрать cookie и данные Метрики (_ym*) и перезагрузить страницу — уже загруженный tag.js иначе не выгрузить */
