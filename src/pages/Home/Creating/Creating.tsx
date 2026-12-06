@@ -774,7 +774,7 @@ export default function Creating() {
             )}
 
             <FemReports fem={fem} conversationId={activeChat} />
-            {isWaitingForMessage && <LoadingMessage />}
+            {isWaitingForMessage && <LoadingMessage conversationId={activeChat} requestId={dialog.pendingRequestId} />}
             {activeJob?.conversationId === activeChat && <CadJobCard job={jobData} percent={jobPercent} paused={Boolean(activeJob.paused)} error={jobFailure?.conversationId === activeChat ? jobFailure.message : undefined} reading={readingCad} onRetry={() => void retryCad()} />}
             {dialog.notice && <li role="status" className="mb-4 rounded-2xl bg-panel px-4 py-3 text-sm text-ink-2">{dialog.notice}</li>}
             {dialog.failures.filter(({ turn }) => turn.request.request_id !== dialog.prompt?.requestId).map(({ turn, message, retryable, gate }) => gate ? (

@@ -130,3 +130,14 @@ export interface DialogChatArgs {
 export interface UserSettings {
   skip_confirm_card: boolean;
 }
+
+/** T186: этап текущего хода диалога (GET /conversations/{id}/chat/{request_id}/progress) */
+export type DialogStage = 'received' | 'range_check' | 'parsing' | 'queued' | 'model' | 'knowledge' | 'applying' | 'done' | 'working';
+export interface DialogProgressOut {
+  stage: DialogStage | string;
+  elapsed_s: number | null;
+  stages: string[];
+  known: boolean;
+  queue_position?: number | null;
+  fast?: boolean | null;
+}

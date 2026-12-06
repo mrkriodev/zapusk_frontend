@@ -249,6 +249,8 @@ export function useConversationChat(conversationId: string | null, onCadJob: (id
     busy: Boolean(pending),
     isConfirming: Boolean(pending?.confirmation),
     pendingConversationId: pending?.conversationId,
+    // T186: request_id текущего хода — для опроса этапа ответа
+    pendingRequestId: pending?.request.request_id,
     optimisticMessage,
     queueBusy: Boolean(conversationId && waiting.includes(conversationId)),
     launchedRevision: conversationId ? launched[conversationId] ?? null : null,
