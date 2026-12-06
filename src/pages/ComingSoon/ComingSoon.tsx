@@ -9,7 +9,7 @@ export type ComingSoonProps = {
   title: string;
   icon: LucideIcon;
   heading: string;
-  subtitle: string;
+  subtitle?: string;
   /** Что появится в разделе после подключения API */
   features: { title: string; text: string }[];
   /** Блок над уведомлением (например, выбранный для заказа объект) */
@@ -29,7 +29,7 @@ export default function ComingSoon({ title, icon: Icon, heading, subtitle, featu
               <Icon className="h-6 w-6" strokeWidth={1.6} />
             </span>
             <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[44px]">{t(heading)}</h1>
-            <p className="mx-auto mt-2 max-w-xl text-[15px] text-muted sm:text-lg">{t(subtitle)}</p>
+            {subtitle && <p className="mx-auto mt-2 max-w-xl text-[15px] text-muted sm:text-lg">{t(subtitle)}</p>}
           </div>
 
           {intro}
