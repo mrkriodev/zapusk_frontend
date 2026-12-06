@@ -245,6 +245,7 @@ def run_harness_error(p, theme, width, lang="ru"):
         note = page.locator('[data-cad-verdict="unchecked"]').first
         expect(note).to_be_visible()
         expect(note).to_have_attribute("role", "alert")
+        note.locator("summary").click()
         expect(note).to_contain_text("harness crashed")
         if lang == "ru":
             expect(badge).to_have_text("Создана, проверки не выполнены")
