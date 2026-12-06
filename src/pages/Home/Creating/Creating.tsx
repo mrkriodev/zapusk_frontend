@@ -58,6 +58,10 @@ import { requireAuth, takeIntent } from "../../../auth/guard";
 import SpecPanel from "./components/spec/SpecPanel";
 import { MathScope } from "../../../math/MathText";
 import type { stripConfirmCardText } from "./utils/confirmCardText";
+import AttachButton, { DropZone } from "../../../chatFiles/AttachButton";
+import { useLabAttachments } from "../../../chatFiles/useLabAttachments";
+// T184: сообщение-вложение и карточка «Как я понял» по файлу — отдельный чанк, только в сборке с «Моими файлами»
+const ChatAttachment = lazy(() => import("../../../chatFiles/ChatAttachment"));
 // Окно «Параметры модели» открывается по кнопке — отдельным чанком вместе с карточками глоссария (T76)
 const ModelParamsViewer = lazy(() => import("./components/cad/ModelParamsViewer"));
 // Карточка «Как я понял» (T80) — отдельный чанк, грузится только для сборки, когда бэкенд ждёт подтверждения
@@ -438,6 +442,40 @@ export default function Creating() {
     selection.markSubmitted();
     return true;
   };
+  // T184: файлы в чате — скрепка и перетаскивание; загрузка и чтение не блокируют диалог
+  const attachments = useLabAttachments({
+    conversationId: activeChat,
+    ensureConversation: async (title) => {
+      try {
+        const created = await createConversation({ title }).unwrap();
+        dialog.hideForNavigation();
+        setActiveChat(created.id);
+        return created.id;
+      } catch (error) {
+        console.error("Ошибка создания чата под файл:", error);
+        return null;
+      }
+    },
+    onMessages: (conversationId) => { dispatch(baseApi.util.invalidateTags([{ type: "Conversations", id: conversationId }])); },
+    // Объект создан под файл, но файл не принят — удаляем, чтобы не оставалось пустой «сироты»
+    discardConversation: async (conversationId) => {
+      try {
+        await deleteConversation(conversationId).unwrap();
+      } catch (error) {
+        console.error("Ошибка удаления объекта после неудачной загрузки:", error);
+      }
+      setActiveChat((current) => (current === conversationId ? null : current));
+    },
+  });
+  const onAttachFiles = (files: File[]) => { void attachments.onFiles(files); };
+  const renderLocalUploads = (list: ReturnType<typeof attachments.localFor>) => list.map((upload) => (
+    <Suspense key={upload.uid} fallback={null}>
+      <ChatAttachment name={upload.name} size={upload.size} limit={attachments.limit} errorMessage={upload.message}
+        phase={upload.state === "error" ? { kind: "error", code: upload.code ?? "network" } : upload.state === "checking" ? { kind: "checking" }
+          : { kind: "uploading", percent: upload.size ? Math.min(99, Math.floor((upload.loaded / upload.size) * 100)) : 0 }}
+        onRetry={() => attachments.retry(upload.uid)} onDismiss={() => attachments.dismiss(upload.uid)} />
+    </Suspense>
+  ));
   const rawSpecDraft = conversationsIdData?.id === activeChat ? conversationsIdData?.dialog_state?.draft : undefined;
   // T151-15: подписи draft.summary приходят по-русски — показываем на языке сайта по ключу
   const specDraft = useMemo(() => rawSpecDraft && { ...rawSpecDraft, summary: localizeSummary(rawSpecDraft.summary, glossary, rawSpecDraft.product_id) ?? rawSpecDraft.summary },
@@ -715,7 +753,7 @@ export default function Creating() {
       onMobileOpenChange={setIsSidebarOpen}
     >
       {showEmptyChatsState ? (
-        <div className={`flex flex-1 flex-col items-center px-6 pb-24 ${PAGE_HERO_TOP} text-center`}>
+        <DropZone onFiles={onAttachFiles} disabled={!attachments.enabled} className={`flex flex-1 flex-col items-center px-6 pb-24 ${PAGE_HERO_TOP} text-center`}>
           <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[44px]">{t("Дизайн аэрокосмических деталей")}</h1>
           <p className="mt-3 text-base text-muted sm:text-lg">{t("Опишите деталь и получите готовый STL-файл")}</p>
           {/* T183: гостю фраза про чаты не нужна — у него нет списка проектов */}
@@ -724,7 +762,17 @@ export default function Creating() {
             <Plus className="h-4 w-4" />
             {t("Новый объект")}
           </button>
-        </div>
+          {/* T184: скрепка видна и гостю — по клику окно входа; в аккаунте объект создаётся под файл */}
+          {attachments.enabled && (
+            <AttachButton accept={attachments.accept} onFiles={onAttachFiles} label={t("Приложить файл")}
+              className="mt-3 flex items-center gap-2 rounded-full bg-card px-5 py-2.5 text-sm font-medium text-ink ring-1 ring-line transition-colors hover:bg-panel focus-visible:outline-2 focus-visible:outline-accent" />
+          )}
+          {attachments.enabled && <p className="mt-2 max-w-md text-xs text-muted">{t("Расчётная записка, таблица, чертёж PDF или модель STEP — до 200 МБ")}</p>}
+          {/* Файл не принят — объект не создан (или удалён), ошибка видна здесь */}
+          {attachments.enabled && attachments.localFor(null).length > 0 && (
+            <div data-empty-uploads className="mt-4 w-full max-w-md text-left">{renderLocalUploads(attachments.localFor(null))}</div>
+          )}
+        </DropZone>
       ) : (
         <>
           <div className="shrink-0 px-4 pb-2 lg:hidden">
@@ -738,7 +786,7 @@ export default function Creating() {
             </div>
           </div>
           <div className="flex min-h-0 flex-1">
-          <div className={`min-h-0 min-w-0 flex-1 flex-col ${mobileView === "spec" ? "hidden lg:flex" : "flex"}`}>
+          <DropZone onFiles={onAttachFiles} disabled={!attachments.enabled} className={`min-h-0 min-w-0 flex-1 flex-col ${mobileView === "spec" ? "hidden lg:flex" : "flex"}`}>
           {(messages.length > 0 || currentCad) && selection.product && <div className={`shrink-0 pb-2 ${centered}`}><CatalogHints product={selection.product} engine={capabilities.data?.products.find((item) => item.id === 'engine_assembly')} /></div>}
           <ul ref={chatListRef} onScroll={(event) => {
             const list = event.currentTarget;
@@ -757,9 +805,15 @@ export default function Creating() {
               />
             </>}
             <MathScope texts={timeline.map((event) => (event.type === 'cad' ? null : event.message.content))}>
-            {timeline.map((event) => event.type === 'cad' ? (
+            {timeline.map((event, index) => event.type === 'cad' ? (
               <li key={event.key} data-cad-version={event.cad.version} className="mb-4 w-full"><CadResultCard presentation={presentationFor(event.cad)} products={capabilities.data?.products} conversationId={activeChat || undefined} onView={event.cad.files.stl ? () => setViewTarget({ conversationId: event.cad.conversation_id || activeChat || "", version: event.cad.version }) : undefined} /></li>
-            ) : lastAssistantMessage?.id === event.message.id && !lastAssistantMessage.content.trim() ? null : (
+            ) : attachments.enabled && event.message.attachment ? (
+              <Suspense key={event.key} fallback={null}>
+                <AttachmentFromServer message={event.message} view={attachments.viewFor(event.message.id, event.message.attachment.file_id)}
+                  conversationId={activeChat} draftRevision={specDraft?.revision} limit={attachments.limit} />
+              </Suspense>
+            ) : lastAssistantMessage?.id === event.message.id && !lastAssistantMessage.content.trim() ? null
+              : attachments.enabled && isReadingStub(event.message, timeline[index - 1]) ? null : (
               <MessageItem key={event.key} message={lastAssistantMessage?.id === event.message.id ? lastAssistantMessage : event.message} knowledge={dialog.knowledge[event.message.id]} clarify={event.message.id === lastAssistantId ? clarifyWithActions : undefined} onRetryKnowledge={event.message.id === lastAssistantId ? () => void handleSpecClarify(KNOWLEDGE_RETRY) : undefined} retryDisabled={isInputBusy || dialog.busy} onDownloadCadFile={studio.canDownload ? handleDownloadMessageCadFile : undefined} isDownloading={isDownloadingCadFile && downloadingCadItemId === event.message.id} />
             ))}
             </MathScope>
@@ -774,6 +828,9 @@ export default function Creating() {
                 />
               </Suspense>
             )}
+            {renderLocalUploads(attachments.localFor(activeChat))}
+            {/* Файлы, под которые объект не создан или удалён после ошибки */}
+            {activeChat && renderLocalUploads(attachments.localFor(null))}
             {optimisticMessage?.conversation_id === activeChat && (
               <MessageItem message={optimisticMessage} />
             )}
@@ -829,9 +886,10 @@ export default function Creating() {
               isStartingFem={fem.starting}
               onStartFem={() => void fem.start()}
               onOpenModelParams={handleOpenModelParams}
+              attach={attachments.enabled ? <AttachButton accept={attachments.accept} onFiles={onAttachFiles} disabled={Boolean(token) && (isInputBusy || !selection.canEnter)} /> : undefined}
             />
           </div>
-          </div>
+          </DropZone>
           <aside aria-label={t("Спецификация")}
             onKeyDown={(event) => event.key === "Escape" && closeSpec()}
             className={`relative min-h-0 w-full shrink-0 flex-col lg:mb-4 lg:mr-4 lg:w-[340px] lg:rounded-2xl lg:bg-panel lg:ring-1 lg:ring-line/70 xl:w-[380px] ${mobileView === "spec" ? "flex" : "hidden"} ${specOpen ? "lg:flex" : "lg:hidden"}`}>
@@ -906,5 +964,25 @@ export default function Creating() {
         />
       )}
     </Layout>
+  );
+}
+
+/** «Читаю файл…» сервера сразу после вложения: статус уже в самом сообщении-вложении, второй раз не показываем */
+const READING_STUB = /^Читаю файл…?\.{0,3}$/;
+function isReadingStub(message: Message, prev?: { type: string; message?: Message }) {
+  return message.role === "assistant" && READING_STUB.test(message.content.trim()) && Boolean(prev?.type !== "cad" && prev?.message?.attachment);
+}
+
+/** Сообщение-вложение из GET /conversations/{id}: статус и карточка — по списку вложений диалога */
+function AttachmentFromServer({ message, view, conversationId, draftRevision, limit }: {
+  message: Message; view: ReturnType<ReturnType<typeof useLabAttachments>["viewFor"]>; conversationId: string | null;
+  draftRevision?: number; limit?: number | null;
+}) {
+  const attachment = message.attachment;
+  if (!attachment) return null;
+  return (
+    <ChatAttachment name={view?.item.file.name ?? attachment.name} size={view?.item.file.size ?? attachment.size} ext={view?.ext ?? attachment.ext}
+      phase={view?.phase ?? { kind: "checking" }} fileId={view?.fileId ?? attachment.file_id} projectId={view?.projectId ?? null}
+      conversationId={conversationId} draftRevision={draftRevision} limit={limit} />
   );
 }

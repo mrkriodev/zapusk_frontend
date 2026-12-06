@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { FormEvent } from 'react';
 import { ArrowUp, BookOpen, ChevronDown, FileSearch, Lightbulb, RotateCcw, Sparkles, Trash2 } from 'lucide-react';
@@ -10,11 +10,22 @@ import SourceBadge from '../../userFiles/SourceBadge';
 import MathText, { MathScope } from '../../math/MathText';
 import { PAGE_SEARCH_WIDTH } from '../../components/pageLayout';
 import { useRotatingPlaceholder } from './RotatingPlaceholder';
+import AttachButton, { DropZone } from '../../chatFiles/AttachButton';
+import { useChatUploads } from '../../chatFiles/useChatUploads';
+import { phaseOf } from '../../chatFiles/progress';
+import { useGetUserFileQuery } from '../../api/repository/UserFilesApi';
+import { useChatAttachSupported } from '../../chatFiles/support';
+import { ATTACH_POLL_MS } from '../../chatFiles/useLabAttachments';
+
+// T184: сообщение-вложение и карточка «Как я понял» — отдельный чанк
+const ChatAttachment = lazy(() => import('../../chatFiles/ChatAttachment'));
 
 type ChatMessage =
   | { id: string; role: 'user'; text: string; domain: RagDomain }
   | { id: string; role: 'assistant'; text: string; status: RagKnowledgeStatus; sources: RagSource[] }
-  | { id: string; role: 'error'; text: string; retry: { query: string; domain: RagDomain } };
+  | { id: string; role: 'error'; text: string; retry: { query: string; domain: RagDomain } }
+  /** T184: файл в чате ядра — лежит в «Файлах из чатов»; прочитанные файлы сужают поиск (file_ids) */
+  | { id: string; role: 'file'; fileId: string; projectId: string; name: string; size: number; ext: string };
 
 const STORAGE_KEY = 'knowledge-chat';
 
@@ -62,6 +73,7 @@ function errorText(error: unknown): string {
     const retry = detail && typeof detail === 'object' ? Number((detail as { retry_after_s?: unknown }).retry_after_s) : NaN;
     const sp = getLang() === 'zh' ? '' : ' ';
     const later = Number.isFinite(retry) && retry > 0 ? t('Повторите через {sec} с.', { sec: Math.round(retry) }) : t('Попробуйте ещё раз позже.');
+    if (code === 'file_not_found') return t('Приложенный файл удалён из «Моих файлов». Уберите его из диалога или приложите заново.');
     if (code === 'llm_busy') return `${t('Модель сейчас занята другим запросом.')}${sp}${later}`;
     if (code === 'rag_user_busy') return t('Дождитесь ответа на предыдущий вопрос, затем задайте следующий.');
     if (code === 'rag_queue_full' || status === 429) return `${t('Очередь запросов к ядру знаний заполнена.')}${sp}${later}`;
@@ -129,6 +141,25 @@ function Pending({ elapsed }: { elapsed: number }) {
   );
 }
 
+/** Вложение в чате ядра: статус чтения опрашиваем раз в 2 с, пока файл в очереди или читается */
+function KnowledgeFile({ message, onReady }: { message: Extract<ChatMessage, { role: 'file' }>; onReady: (fileId: string, ready: boolean) => void }) {
+  const [active, setActive] = useState(true);
+  const file = useGetUserFileQuery(message.fileId, { pollingInterval: active ? ATTACH_POLL_MS : 0, skipPollingIfUnfocused: false });
+  const gone = (file.error as { status?: unknown } | undefined)?.status === 404;
+  const phase = gone ? { kind: 'error' as const, code: 'file_not_found' } : file.data ? phaseOf(file.data.id, file.data.progress, file.data.error_code) : { kind: 'checking' as const };
+  const nowActive = !gone && (phase.kind === 'checking' || phase.kind === 'reading');
+  if (nowActive !== active) setActive(nowActive);
+  const ready = phase.kind === 'ready';
+  useEffect(() => { onReady(message.fileId, ready); }, [message.fileId, ready, onReady]);
+  return (
+    <ul className="list-none">
+      <Suspense fallback={null}>
+        <ChatAttachment name={message.name} size={message.size} ext={message.ext} fileId={message.fileId} projectId={message.projectId} phase={phase} />
+      </Suspense>
+    </ul>
+  );
+}
+
 export default function KnowledgeChat() {
   const [messages, setMessages] = useState<ChatMessage[]>(loadHistory);
   const [question, setQuestion] = useState('');
@@ -160,6 +191,21 @@ export default function KnowledgeChat() {
   // Уход со страницы отменяет ожидающий запрос
   useEffect(() => () => requestRef.current?.abort(), []);
 
+  // T184: прочитанные вложения — по ним и ищем ответ; без вложений — всё ядро, как раньше
+  const [readyFiles, setReadyFiles] = useState<string[]>([]);
+  const onFileReady = useRef((fileId: string, ready: boolean) => {
+    setReadyFiles((prev) => (ready ? (prev.includes(fileId) ? prev : [...prev, fileId]) : prev.filter((id) => id !== fileId)));
+  }).current;
+  const attachOn = useChatAttachSupported();
+  const uploads = useChatUploads({
+    target: {},
+    enabled: attachOn,
+    onUploaded: (result) => {
+      setMessages((prev) => [...prev, { id: createUUID(), role: 'file', fileId: result.id, projectId: result.project_id, name: result.name, size: result.size, ext: result.ext }]);
+    },
+  });
+  const fileIds = readyFiles.filter((id) => messages.some((m) => m.role === 'file' && m.fileId === id)).slice(-20);
+
   const send = async (text: string, askDomain: RagDomain, withUserMessage = true) => {
     const query = text.trim();
     if (!query || isLoading) return;
@@ -169,7 +215,7 @@ export default function KnowledgeChat() {
       ...(withUserMessage ? [{ id: createUUID(), role: 'user' as const, text: query, domain: askDomain }] : []),
     ]);
 
-    const request = askRag({ query, domain: askDomain });
+    const request = askRag({ query, domain: askDomain, ...(fileIds.length ? { file_ids: fileIds } : {}) });
     requestRef.current = request;
     try {
       const data = await request.unwrap();
@@ -209,11 +255,11 @@ export default function KnowledgeChat() {
     setMessages([]);
   };
 
-  const hasChat = messages.length > 0 || isLoading;
+  const hasChat = messages.length > 0 || isLoading || uploads.uploads.length > 0;
   const placeholder = useRotatingPlaceholder(examples.map((item) => t(item)), focused || question.length > 0);
 
   return (
-    <div className="mx-auto mt-10 max-w-[800px] text-left">
+    <DropZone onFiles={uploads.start} disabled={!attachOn} className="mx-auto mt-10 max-w-[800px] text-left">
       {hasChat ? (
         <div className="relative">
           <div ref={listRef} className="thin-scroll max-h-[min(440px,55vh)] min-h-[200px] space-y-5 overflow-y-auto pb-2 pr-2">
@@ -225,6 +271,9 @@ export default function KnowledgeChat() {
                     <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl bg-panel px-4 py-3 text-[15px] leading-relaxed text-ink sm:max-w-[65%]">{message.text}</p>
                   </div>
                 );
+              }
+              if (message.role === 'file') {
+                return <KnowledgeFile key={message.id} message={message} onReady={onFileReady} />;
               }
               if (message.role === 'error') {
                 return (
@@ -251,6 +300,18 @@ export default function KnowledgeChat() {
               );
             })}
             </MathScope>
+            {uploads.uploads.length > 0 && (
+              <ul className="list-none">
+                {uploads.uploads.map((upload) => (
+                  <Suspense key={upload.uid} fallback={null}>
+                    <ChatAttachment name={upload.name} size={upload.size} limit={uploads.limit} errorMessage={upload.message}
+                      phase={upload.state === 'error' ? { kind: 'error', code: upload.code ?? 'network' } : upload.state === 'checking' ? { kind: 'checking' }
+                        : { kind: 'uploading', percent: upload.size ? Math.min(99, Math.floor((upload.loaded / upload.size) * 100)) : 0 }}
+                      onRetry={() => uploads.retry(upload.uid)} onDismiss={() => uploads.dismiss(upload.uid)} />
+                  </Suspense>
+                ))}
+              </ul>
+            )}
             {isLoading && <Pending elapsed={elapsed} />}
           </div>
           <div className="mt-2 flex justify-end">
@@ -262,8 +323,9 @@ export default function KnowledgeChat() {
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit} className={`${PAGE_SEARCH_WIDTH} mt-6 flex items-center gap-1 rounded-full bg-card py-1.5 pl-5 pr-1.5 ring-1 ring-line focus-within:ring-accent`}>
-        <div className="relative min-w-0 flex-1">
+      <form onSubmit={handleSubmit} className={`${PAGE_SEARCH_WIDTH} mt-6 flex items-center gap-1 rounded-full bg-card py-1.5 ${attachOn ? 'pl-1.5' : 'pl-5'} pr-1.5 ring-1 ring-line focus-within:ring-accent`}>
+        {attachOn && <AttachButton accept={uploads.accept} onFiles={uploads.start} />}
+        <div className={`relative min-w-0 flex-1 ${attachOn ? 'pl-1' : ''}`}>
           {/* Пример вопроса — свой слой над полем: у ::placeholder нет плавного перехода. Сам placeholder тот же текст, но прозрачный */}
           {!question && (
             <span aria-hidden="true" data-placeholder
@@ -285,6 +347,11 @@ export default function KnowledgeChat() {
           <ArrowUp className="h-[18px] w-[18px]" strokeWidth={2} />
         </button>
       </form>
-    </div>
+      {fileIds.length > 0 && (
+        <p data-file-scope={fileIds.length} className={`${PAGE_SEARCH_WIDTH} mt-2 text-center text-xs text-muted`}>
+          {t('Отвечаю по приложенным файлам: {n}', { n: fileIds.length })}
+        </p>
+      )}
+    </DropZone>
   );
 }

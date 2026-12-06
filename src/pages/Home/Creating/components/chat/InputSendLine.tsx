@@ -1,4 +1,5 @@
 import { ArrowUp, RefreshCcw, Settings, WandSparkles } from "lucide-react";
+import type { ReactNode } from "react";
 import { t } from "../../../../../i18n/i18n";
 
 type InputSendLineProps = {
@@ -16,6 +17,8 @@ type InputSendLineProps = {
   isStartingFem: boolean;
   onStartFem: () => void;
   onOpenModelParams: () => void;
+  /** T184: скрепка слева от поля — видна и гостю (по клику окно входа) */
+  attach?: ReactNode;
 };
 
 export function InputSendLine({
@@ -33,6 +36,7 @@ export function InputSendLine({
   isStartingFem,
   onStartFem,
   onOpenModelParams,
+  attach,
 }: InputSendLineProps) {
   const chip = "flex shrink-0 items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-sm transition-colors disabled:cursor-not-allowed";
   return (
@@ -73,7 +77,8 @@ export function InputSendLine({
         </button>}
       </div>
 
-      <div className="flex items-center gap-2 rounded-[22px] bg-card py-1.5 pl-4 pr-1.5 ring-1 ring-line shadow-[0_1px_2px_rgb(0_0_0/0.03)] transition-shadow focus-within:ring-accent/60 focus-within:shadow-[0_0_0_4px_rgb(20_147_255/0.10)] has-[input:disabled]:bg-panel">
+      <div className={`flex items-center gap-2 rounded-[22px] bg-card py-1.5 ${attach ? "pl-1.5" : "pl-4"} pr-1.5 ring-1 ring-line shadow-[0_1px_2px_rgb(0_0_0/0.03)] transition-shadow focus-within:ring-accent/60 focus-within:shadow-[0_0_0_4px_rgb(20_147_255/0.10)] has-[input:disabled]:bg-panel`}>
+        {attach}
         <input
           id="lab-chat-input"
           type="text"
