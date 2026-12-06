@@ -37,7 +37,7 @@ const steps = [
 
 const statusNotes: Partial<Record<RagKnowledgeStatus, string>> = {
   no_evidence: 'Подтверждение в документах ядра знаний не найдено.',
-  unavailable: 'Ядро знаний сейчас недоступна, ответ без источников.',
+  unavailable: 'Ядро знаний сейчас недоступно, ответ без источников.',
 };
 
 function loadHistory(): ChatMessage[] {

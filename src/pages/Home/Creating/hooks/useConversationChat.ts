@@ -6,6 +6,7 @@ import {
   canRetryChat, isChatStillRunning, conversationApi, useChatMutation, useGetConservationByIdQuery, useLazyGetConservationByIdQuery,
 } from '../../../../api/repository/ConversationsApi';
 import type { DialogChatOut, DialogChatRequest, DialogDraft, KnowledgeSource } from '../../../../types/apiTypes/DialogTypes';
+import { KNOWLEDGE_RETRY } from '../../../../types/apiTypes/DialogTypes';
 import type { Message } from '../../../../types/apiTypes/MessageTypes';
 import type { AppDispatch } from '../../../../store/store';
 import { createUUID } from '../../../../utils/uuid';
@@ -61,7 +62,7 @@ export function useConversationChat(conversationId: string | null, onCadJob: (id
   // Ревизия, подтверждённая запуском генерации в этой сессии (для статуса «подтверждена rN»).
   const [launched, setLaunched] = useState<Record<string, number>>({});
   // Источники из ядра знаний (knowledge_status + sources из ответа /chat). В истории разговора их нет, поэтому храним в памяти.
-  const [knowledge, setKnowledge] = useState<Record<string, { status: DialogChatOut['knowledge_status']; sources: KnowledgeSource[] }>>({});
+  const [knowledge, setKnowledge] = useState<Record<string, { status: DialogChatOut['knowledge_status']; sources: KnowledgeSource[]; retry?: boolean }>>({});
   const lock = useRef(false);
   const visit = useRef({ conversationId, token: Symbol() });
   const watchedJobs = useRef(new Set<string>());
@@ -128,7 +129,9 @@ export function useConversationChat(conversationId: string | null, onCadJob: (id
       const response = await sendChat({ conversationId: turn.conversationId, request: turn.request, retryOnce }).unwrap();
       const currentVisit = visit.current.conversationId === turn.conversationId && visit.current.token === turn.visit;
       if (response.knowledge_status && response.knowledge_status !== 'not_requested') {
-        setKnowledge((values) => ({ ...values, [response.assistant_message.id]: { status: response.knowledge_status, sources: response.sources ?? [] } }));
+        setKnowledge((values) => ({ ...values, [response.assistant_message.id]: { status: response.knowledge_status, sources: response.sources ?? [],
+          // T185: Ядро не ответило (таймаут/ошибка) или файл ещё читается — кнопка «Повторить» под ответом
+          retry: response.knowledge_status === 'unavailable' || Boolean(response.options?.includes(KNOWLEDGE_RETRY)) } }));
       }
       setPrompt((current) => current?.conversationId === turn.conversationId ? null : current);
       // Для сборки подтверждение — карточка «Как я понял» в ленте (draft.confirm_card), отдельное окно не нужно

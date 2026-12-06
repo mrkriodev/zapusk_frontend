@@ -7,6 +7,7 @@ import { useDispatch } from "react-redux";
 import type { CadVersionModel, Chat } from "../../../types/UITypes/creatingTypes";
 import type { Message } from "../../../types/apiTypes/MessageTypes";
 import type { DialogDraft } from "../../../types/apiTypes/DialogTypes";
+import { KNOWLEDGE_RETRY } from "../../../types/apiTypes/DialogTypes";
 import type { CadDownloadFormat } from "../../../types/apiTypes/CadTypes";
 import ChatItem from "./components/chat/ChatItem";
 import ErrorMessage from "./components/chat/ErrorMessage";
@@ -755,7 +756,7 @@ export default function Creating() {
             {timeline.map((event) => event.type === 'cad' ? (
               <li key={event.key} data-cad-version={event.cad.version} className="mb-4 w-full"><CadResultCard presentation={presentationFor(event.cad)} products={capabilities.data?.products} conversationId={activeChat || undefined} onView={event.cad.files.stl ? () => setViewTarget({ conversationId: event.cad.conversation_id || activeChat || "", version: event.cad.version }) : undefined} /></li>
             ) : lastAssistantMessage?.id === event.message.id && !lastAssistantMessage.content.trim() ? null : (
-              <MessageItem key={event.key} message={lastAssistantMessage?.id === event.message.id ? lastAssistantMessage : event.message} knowledge={dialog.knowledge[event.message.id]} clarify={event.message.id === lastAssistantId ? clarifyWithActions : undefined} onDownloadCadFile={studio.canDownload ? handleDownloadMessageCadFile : undefined} isDownloading={isDownloadingCadFile && downloadingCadItemId === event.message.id} />
+              <MessageItem key={event.key} message={lastAssistantMessage?.id === event.message.id ? lastAssistantMessage : event.message} knowledge={dialog.knowledge[event.message.id]} clarify={event.message.id === lastAssistantId ? clarifyWithActions : undefined} onRetryKnowledge={event.message.id === lastAssistantId ? () => void handleSpecClarify(KNOWLEDGE_RETRY) : undefined} retryDisabled={isInputBusy || dialog.busy} onDownloadCadFile={studio.canDownload ? handleDownloadMessageCadFile : undefined} isDownloading={isDownloadingCadFile && downloadingCadItemId === event.message.id} />
             ))}
             </MathScope>
             {confirmCard && (

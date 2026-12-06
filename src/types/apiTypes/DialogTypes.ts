@@ -117,11 +117,15 @@ export interface DialogChatOut extends DialogState {
   action: 'reply' | 'clarify' | 'draft_updated' | 'generation_started' | 'generation_pending';
   knowledge_status: 'not_requested' | 'grounded' | 'no_evidence' | 'unavailable';
   sources?: KnowledgeSource[];
+  /** T185: варианты ответа; «Повторить» — повторить последний вопрос в Ядро знаний */
+  options?: string[];
   /** Счётчик пробного режима гостя (T132), если сервер его присылает */
   trial?: import('../../access/trial').TrialState | null;
   /** T132: PRO — доля израсходованного лимита, % (с 80 %) */
   usage_warning?: { percent?: number; resource?: string; state?: "warn" | "stop"; used?: number; limit?: number; period_end?: string; plan_url?: string } | number | null;
 }
+/** T185: текст варианта, по которому сервер повторяет последний вопрос в Ядро знаний */
+export const KNOWLEDGE_RETRY = 'Повторить';
 export interface DialogChatArgs {
   conversationId: string;
   request: Readonly<DialogChatRequest>;

@@ -11,11 +11,17 @@ GET /v1/conversations/{id}/chat/{request_id}/progress (тот же request_id, �
   2. Быстрый путь (parsing, без модели): пояснения «Первый ответ после перерыва» нет даже через 20 с.
   3. Промах воркера ({stage: "working", known: false}) и ошибка эндпоинта (500) — прежний текст «Генерируем ответ...».
   4. en/zh: подписи этапов переведены.
+  5. Вопрос в Ядро знаний (T185): этап knowledge — «Ищу в Ядре знаний…»; Ядро не ответило
+     (knowledge_status=unavailable, options=["Повторить"]) — под ответом кнопка «Повторить»,
+     она отправляет «Повторить» (сервер повторяет тот же вопрос); ответ с источниками — кнопки нет.
 """
+import copy
 import json
 import sys
 import time
 from pathlib import Path
+
+from datetime import datetime, timedelta, timezone
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -26,6 +32,8 @@ from site_mock_api import USER  # noqa: E402
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e/out/chat_progress")
 OUT.mkdir(parents=True, exist_ok=True)
 TEXT = "Тяга 0,5 МН"
+QUESTION = "Что такое степень расширения сопла?"
+SOURCE = {"citation_id": 1, "chunk_id": "c-1", "source": "Сопла ЖРД.pdf", "page": 12, "chapter": "2.1", "excerpt": "Степень расширения — отношение площади среза к площади горла."}
 PLACEHOLDER = {"en": "Describe the part you need", "zh": "描述您需要的零件"}
 
 
@@ -57,6 +65,14 @@ class ProgressMock(CardMock):
             return route.fulfill(status=200, content_type="application/json", body=json.dumps(self.progress()))
         if path.endswith("/chat") and req.method == "POST":
             body = json.loads(req.post_data or "{}")
+            if body.get("text") in (QUESTION, "Повторить"):
+                self.chats.append(body)
+                if body["text"] == QUESTION and not self.held and self.request_id is None:
+                    self.request_id = body.get("request_id")
+                    self.t0 = time.time()
+                    self.held.append((route, body["text"]))
+                    return None
+                return self.knowledge(route, body["text"], "grounded", "Степень расширения сопла — отношение площади среза к площади горла [1].", [SOURCE], [])
             if body.get("text") == TEXT and not self.held and self.request_id is None:
                 self.chats.append(body)
                 self.request_id = body.get("request_id")
@@ -64,6 +80,23 @@ class ProgressMock(CardMock):
                 self.held.append(route)
                 return None
         return super().handle(route)
+
+    def knowledge(self, route, text, status, answer, sources, options):
+        n = len(self.messages)
+        now = datetime.now(timezone.utc)
+        user = {"id": f"m-{n + 1}", "conversation_id": self.messages[0]["conversation_id"], "role": "user", "content": text,
+                "cad_state_id": None, "has_model_params": False, "created_at": now.isoformat()}
+        reply = {**user, "id": f"m-{n + 2}", "role": "assistant", "content": answer,
+                 "created_at": (now + timedelta(milliseconds=1)).isoformat()}
+        self.messages += [user, reply]
+        return route.fulfill(status=200, content_type="application/json", body=json.dumps({
+            "conversation_id": user["conversation_id"], "request_id": "r", "user_message": user, "assistant_message": reply,
+            "action": "reply", "knowledge_status": status, "sources": sources, "options": options,
+            "draft": copy.deepcopy(self.state), "generation": {}}, ensure_ascii=False))
+
+    def release_unavailable(self):
+        route, text = self.held.pop(0)
+        self.knowledge(route, text, "unavailable", "Ядро знаний сейчас не ответило. Нажмите «Повторить», чтобы задать вопрос ещё раз.", [], ["Повторить"])
 
     def release(self):
         # повтор с тем же request_id после 503 llm_busy — ход доходит до обычного мока
@@ -155,6 +188,31 @@ def translated(p, lang, expected):
     browser.close()
 
 
+def knowledge_retry(p, theme, width):
+    mock = ProgressMock("knowledge")
+    browser, page, errors = page_for(p, mock, theme, width)
+    send(page, QUESTION)
+    expect(page.get_by_test_id("chat-progress")).to_contain_text("Ищу в Ядре знаний…", timeout=10000)
+    page.screenshot(path=str(OUT / f"knowledge_stage_{width}_{theme}.png"), full_page=False)
+    mock.release_unavailable()
+    retry = page.get_by_test_id("knowledge-retry")
+    expect(retry).to_be_visible(timeout=10000)
+    expect(retry).to_have_text("Повторить")
+    retry.scroll_into_view_if_needed()
+    page.screenshot(path=str(OUT / f"knowledge_unavailable_{width}_{theme}.png"), full_page=False)
+    retry.click()
+    expect(page.get_by_text("отношение площади среза к площади горла [1]", exact=False).last).to_be_visible(timeout=10000)
+    texts = [c.get("text") for c in mock.chats]
+    assert texts == [QUESTION, "Повторить"], texts
+    ids = [c.get("request_id") for c in mock.chats]
+    assert ids[0] != ids[1], "повтор — новый ход с новым request_id"
+    expect(page.get_by_test_id("knowledge-retry")).to_have_count(0)
+    expect(page.get_by_text("Источники из ядра знаний (1)")).to_be_visible()
+    page.screenshot(path=str(OUT / f"knowledge_retried_{width}_{theme}.png"), full_page=False)
+    assert not errors, errors
+    browser.close()
+
+
 if __name__ == "__main__":
     with sync_playwright() as p:
         for theme in ("light", "dark"):
@@ -165,4 +223,7 @@ if __name__ == "__main__":
         fallback(p, "queued", 500)
         translated(p, "en", "The model is writing a reply…")
         translated(p, "zh", "模型正在生成回复…")
+        for theme in ("light", "dark"):
+            for width in (1440, 390):
+                knowledge_retry(p, theme, width)
     print("ok", OUT)
