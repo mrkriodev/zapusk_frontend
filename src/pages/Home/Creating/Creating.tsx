@@ -668,7 +668,8 @@ export default function Creating() {
   const activeChatTitle = chats.find((chat) => chat.id === activeChat)?.title;
   const centered = "px-[max(1rem,calc((100%_-_760px)/2))]";
   // T177: читатель КОМПАС и PDF включается флагом сборки VITE_ENABLE_KOMPAS_LAB (test и prod), без привязки к домену
-  const showLocalReader = Boolean(LocalDocumentReader);
+  // T183: гостю значок папки (читатель документов) не показываем — объекты доступны только в аккаунте
+  const showLocalReader = Boolean(LocalDocumentReader) && Boolean(token);
   // T161: на телефоне (< lg) кнопок Фабрика, Моделплейс и Студия в шапке нет — место отдано названию проекта;
   // Фабрика и Моделплейс на телефоне открываются из бокового меню, Студия пока неактивна
   const modelActions = activeChat && currentCad ? <div className="hidden shrink-0 lg:block"><ModelActions conversationId={activeChat} version={currentCad.version} /></div> : undefined;
@@ -712,8 +713,9 @@ export default function Creating() {
         <div className={`flex flex-1 flex-col items-center px-6 pb-24 ${PAGE_HERO_TOP} text-center`}>
           <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[44px]">{t("Дизайн аэрокосмических деталей")}</h1>
           <p className="mt-3 text-base text-muted sm:text-lg">{t("Опишите деталь и получите готовый STL-файл")}</p>
-          <p className="mt-8 max-w-md text-sm leading-relaxed text-ink-2">{t("У вас пока нет чатов, создайте новый и начните генерировать!")}</p>
-          <button type="button" onClick={() => setIsModalCreate(true)} className="mt-5 flex items-center gap-2 rounded-full bg-accent-strong px-5 py-2.5 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active">
+          {/* T183: гостю фраза про чаты не нужна — у него нет списка проектов */}
+          {token && <p className="mt-8 max-w-md text-sm leading-relaxed text-ink-2">{t("У вас пока нет чатов, создайте новый и начните генерировать!")}</p>}
+          <button type="button" onClick={() => setIsModalCreate(true)} className={`${token ? "mt-5" : "mt-8"} flex items-center gap-2 rounded-full bg-accent-strong px-5 py-2.5 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active`}>
             <Plus className="h-4 w-4" />
             {t("Новый объект")}
           </button>
