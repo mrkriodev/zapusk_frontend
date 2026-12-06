@@ -178,7 +178,8 @@ def install_billing(page, state):
                           {"id": "pro", "title": "PRO", "price_rub": 1990, "period_days": 30, "periods": 1, "paid": True},
                           {"id": "pro_year", "title": "PRO год", "price_rub": 19900, "period_days": 30, "periods": 12, "paid": True},
                           {"id": "bureau", "title": "Бюро", "price_rub": 29900, "period_days": 30, "periods": 1, "paid": True, "seats": 5}],
-                "addons": [{"id": "generation_pack", "title": "Пакет 10 генераций", "generations": 10, "price_rub": 290}]})
+                "addons": [{"id": "generation_pack", "title": "Пакет 10 генераций", "generations": 10, "price_rub": 290},
+                           {"id": "bureau_seat", "title": "Доп. место «Бюро»", "generations": 150, "price_rub": 5382}]})
         if path == "/admin/billing/status":
             return okr({"enabled": state["enabled"], "provider": "gpb_sbp_stub", "fiscal": "stub", "mailer": "stub", "methods": ["sbp"],
                         "can": {**c, "grant_confirm": c["grant"]}, "grant_two_keys": state["two_keys"]})

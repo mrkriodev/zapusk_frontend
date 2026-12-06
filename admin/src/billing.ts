@@ -157,7 +157,10 @@ export const FALLBACK_PLANS: PlansOut = {
     { id: "pro_year", title: "PRO год", price_rub: 19900, period_days: 30, periods: 12, paid: true },
     { id: "bureau", title: "Бюро", price_rub: 29900, period_days: 30, periods: 1, paid: true, seats: 5 },
   ],
-  addons: [{ id: "generation_pack", title: "Пакет 10 генераций", generations: 10, price_rub: 290 }],
+  addons: [
+    { id: "generation_pack", title: "Пакет 10 генераций", generations: 10, price_rub: 290 },
+    { id: "bureau_seat", title: "Доп. место «Бюро»", generations: 150, price_rub: 5382 },
+  ],
 };
 
 export type Page<T> = { items: T[]; total: number; limit: number; offset: number };
@@ -232,7 +235,8 @@ export const PROVIDER: Record<string, string> = { gpb_sbp_stub: "Газпром�
 
 export const OPEN_REFUND: RefundStatus[] = ["requested", "calculated", "approved", "processing"];
 
-const rubFmt = new Intl.NumberFormat("ru-RU", { style: "currency", currency: "RUB", maximumFractionDigits: 2, minimumFractionDigits: 0 });
+// Во всём разделе — всегда два знака копеек: «1 326,70 ₽», «1 990,00 ₽»
+const rubFmt = new Intl.NumberFormat("ru-RU", { style: "currency", currency: "RUB", maximumFractionDigits: 2, minimumFractionDigits: 2 });
 export const rub = (v: number | null | undefined) => (v === null || v === undefined ? "—" : rubFmt.format(v));
 /** Копейки → «1 234,56 ₽» */
 export const kop = (k: number | null | undefined) => (k === null || k === undefined ? "—" : rubFmt.format(k / 100));

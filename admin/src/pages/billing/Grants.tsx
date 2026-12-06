@@ -4,7 +4,7 @@ import { Check } from "lucide-react";
 import { api, buildPath } from "../../api";
 import { useApi } from "../../useApi";
 import { fmtDateTime } from "../../format";
-import { FALLBACK_PLANS, GRANT_KIND, GRANT_STATUS, billingErrorText, idemKey, type Grant, type GrantKind, type Page, type PlansOut } from "../../billing";
+import { FALLBACK_PLANS, GRANT_KIND, GRANT_STATUS, billingErrorText, idemKey, rub, type Grant, type GrantKind, type Page, type PlansOut } from "../../billing";
 import type { AdminUser, UserList } from "../../types";
 import ReasonModal from "../../components/ReasonModal";
 import SearchInput from "../../components/SearchInput";
@@ -59,7 +59,8 @@ function GrantForm({ onDone }: { onDone: () => void }) {
   const plansQ = useApi<PlansOut>("/admin/billing/plans");
   const cat = plansQ.data?.plans?.length ? plansQ.data : plansQ.error ? FALLBACK_PLANS : null;
   const paid = cat?.plans.filter((p) => p.paid) ?? [];
-  const pack = cat?.addons?.[0];
+  const pack = cat?.addons?.find((a) => a.id === "generation_pack");
+  const seat = cat?.addons?.find((a) => a.id === "bureau_seat");
   const [user, setUser] = useState<AdminUser | null>(null);
   const [kind, setKind] = useState<GrantKind>("plan");
   const [plan, setPlan] = useState("");
@@ -111,7 +112,7 @@ function GrantForm({ onDone }: { onDone: () => void }) {
                 <select aria-label="Тариф" className={`${selectCls} w-full`} value={planId} onChange={(e) => setPlan(e.target.value)}>
                   {paid.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.title} · {p.price_rub.toLocaleString("ru-RU")} ₽{p.periods && p.periods > 1 ? ` / ${p.periods} × ${p.period_days} дн.` : ` / ${p.period_days ?? 30} дн.`}
+                      {p.title} · {rub(p.price_rub)}{p.periods && p.periods > 1 ? ` / ${p.periods} × ${p.period_days} дн.` : ` / ${p.period_days ?? 30} дн.`}
                     </option>
                   ))}
                 </select>
@@ -121,7 +122,7 @@ function GrantForm({ onDone }: { onDone: () => void }) {
               </Field>
             </div>
           ) : (
-            <Field label={kind === "addon" ? `Мест (1–${maxQ})` : "Генераций (1–1000)"} hint={kind === "generation_pack" ? `Обычный пакет: ${pack?.generations ?? 10} генераций за ${pack?.price_rub ?? 290} ₽. Срок — 12 месяцев.` : "Только для команды на тарифе «Бюро»"}>
+            <Field label={kind === "addon" ? `Мест (1–${maxQ})` : "Генераций (1–1000)"} hint={kind === "generation_pack" ? `Обычный пакет: ${pack?.generations ?? 10} генераций за ${rub(pack?.price_rub ?? 290)}. Срок — 12 месяцев.` : `Только для команды на тарифе «Бюро». Место: ${rub(seat?.price_rub ?? 5382)} / 30 дн., +${seat?.generations ?? 150} генераций`}>
               <input aria-label="Количество" type="number" min={1} max={maxQ} className={`${inputCls} sm:w-40`} value={quantity} onChange={(e) => setQuantity(e.target.value)} />
             </Field>
           )}
@@ -142,7 +143,7 @@ function GrantForm({ onDone }: { onDone: () => void }) {
       {confirm && user && (
         <ReasonModal
           title="Подтвердить начисление"
-          description={`${user.email}: ${what}. Начисление бесплатное, пишется как платёж «Ручное начисление» на 0 ₽.${twoKeys ? " Вступит в силу после подтверждения другим сотрудником." : ""}`}
+          description={`${user.email}: ${what}. Начисление бесплатное, пишется как платёж «Ручное начисление» на ${rub(0)}.${twoKeys ? " Вступит в силу после подтверждения другим сотрудником." : ""}`}
           confirmLabel="Начислить"
           minLength={10}
           hint="Не короче 10 символов: номер обращения, договор, компенсация. Пишется в журнал (billing.grant)."

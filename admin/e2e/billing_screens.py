@@ -139,6 +139,9 @@ with sync_playwright() as p:
     expect(rows.filter(has_text="m.petrova@bmstu.ru")).to_contain_text("Ожидает оплаты")
     expect(rows.filter(has_text="n.sokolova@mai.ru")).to_contain_text("Истёк")
     expect(rows.filter(has_text="i.morozov@energia.ru")).to_contain_text("Частичный возврат")
+    # деньги во всём разделе — с двумя знаками копеек
+    expect(rows.filter(has_text="i.morozov@energia.ru")).to_contain_text("1 990,00 ₽")
+    expect(page.get_by_label("Итоги")).to_contain_text("95 420,00 ₽")
     expect(rows.filter(has_text="k.lebedev@cniimash.ru")).to_contain_text("PRO год · 12 × 30 дн.")
     expect(rows.filter(has_text="k.lebedev@cniimash.ru")).to_contain_text("возврат открыт")
     # счётчик открытых возвратов на вкладке
@@ -335,6 +338,9 @@ with sync_playwright() as p:
     page.goto(BASE + "/billing/grants")
     expect(page.get_by_text("Каталог тарифов недоступен")).to_be_visible()
     expect(page.get_by_label("Тариф").locator("option")).to_have_count(4)
+    expect(page.get_by_label("Тариф")).to_contain_text("PRO · 1 990,00 ₽")
+    page.get_by_role("radio", name="Доп. место «Бюро»").click()
+    expect(page.get_by_text("Место: 5 382,00 ₽ / 30 дн., +150 генераций")).to_be_visible()
     all_errors += errs
     page.context.close()
 
