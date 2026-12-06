@@ -188,6 +188,10 @@ with sync_playwright() as p:
     # расхождение суммы с банком — выделено в карточке
     page.goto(BASE + "/billing/payments/pay_0009")
     expect(page.get_by_role("alert")).to_contain_text("ждёт ручного разбора")
+    page.goto(BASE + "/billing/payments/pay_0010")
+    expect(page.get_by_role("alert")).to_contain_text("после отмены или ошибки")
+    page.goto(BASE + "/billing/payments/pay_0008")
+    expect(page.get_by_text("Автовозврат: Двойная оплата")).to_be_visible()
     # неоплаченный платёж вернуть нельзя — кнопка выключена с объяснением
     page.goto(BASE + "/billing/payments/pay_0002")
     expect(page.get_by_role("button", name="Оформить возврат")).to_be_disabled()

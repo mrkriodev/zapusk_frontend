@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useApi } from "../../useApi";
 import { fmtDate, fmtDateTime } from "../../format";
-import { EVENT, EVENT_ALERT, METHOD, PROVIDER, OPEN_REFUND, PAY_STATUS, PRODUCT, RECEIPT_STATUS, billingErrorText, productLine, kop, type Consent, type PaymentDetail } from "../../billing";
+import { EVENT_ALERT, METHOD, PROVIDER, OPEN_REFUND, PAY_STATUS, PRODUCT, RECEIPT_STATUS, billingErrorText, eventLabel, productLine, kop, type Consent, type PaymentDetail } from "../../billing";
 import BackLink from "../../components/BackLink";
 import { Button, Card, Empty, ErrorBox, KV, PageHeader, Spinner } from "../../components/ui";
 import { PayBadge } from "./common";
@@ -109,9 +109,9 @@ export default function PaymentCard() {
           ) : (
             <ol className="space-y-3">
               {p.events.map((e, i) => (
-                <li key={i} className={`border-l-2 pl-3 text-sm ${EVENT_ALERT[e.kind] ? (EVENT_ALERT[e.kind]![1] === "danger" ? "border-danger" : "border-warning") : "border-line-strong"}`}>
+                <li key={i} className={`border-l-2 pl-3 text-sm ${EVENT_ALERT[e.kind] ? (EVENT_ALERT[e.kind][1] === "danger" ? "border-danger" : "border-warning") : "border-line-strong"}`}>
                   <div className="flex flex-wrap items-center gap-x-2">
-                    <span className="font-medium text-ink">{EVENT[e.kind] ?? e.kind}</span>
+                    <span className="font-medium text-ink">{eventLabel(e.kind)}</span>
                     {e.status && <span className="text-ink-2">{PAY_STATUS[e.status as keyof typeof PAY_STATUS]?.[0] ?? e.status}</span>}
                   </div>
                   <div className="text-xs text-muted">

@@ -61,7 +61,8 @@ export type Payment = {
   receipt_status?: string | null;
 };
 
-export type PaymentEvent = { at: string; kind: "created" | "status" | "webhook" | "refund" | "grant" | "receipt" | "late_success" | "amount_mismatch"; status: string | null; actor_email: string | null; note: string | null };
+/** kind — из billing_events; список растёт (auto_refund_<source> и др.), неизвестные показываем как есть */
+export type PaymentEvent = { at: string; kind: string; status: string | null; actor_email: string | null; note: string | null };
 export type Receipt = { id: string; type: "income" | "income_return" | string; provider?: string; amount_kopecks: number; status: string; fiscal_id: string | null; created_at: string; error: string | null };
 
 export type RefundCalc = {
@@ -196,7 +197,7 @@ export const SOURCE: Record<RefundSource, string> = {
   technical: "Техническая ошибка",
   autorenew_after_cancel: "Списание после отказа от автопродления",
 };
-export const EVENT: Record<PaymentEvent["kind"], string> = {
+export const EVENT: Record<string, string> = {
   created: "Создан",
   status: "Смена статуса",
   webhook: "Уведомление банка",
@@ -205,11 +206,23 @@ export const EVENT: Record<PaymentEvent["kind"], string> = {
   receipt: "Чек",
   late_success: "Оплата после истечения QR",
   amount_mismatch: "Сумма банка не совпала",
+  late_success_after_final: "Оплата после отмены или ошибки",
+  duplicate_payment: "Повторная оплата",
+  charge_after_cancel: "Списание после отказа от автопродления",
+  autorenew_stopped: "Автопродление остановлено",
+  binding_cancel_error: "Ошибка отмены привязки СБП",
+  plan_expired: "Тариф закончился",
 };
+export const eventLabel = (kind: string) =>
+  EVENT[kind] ?? (kind.startsWith("auto_refund_") ? `Автовозврат: ${SOURCE[kind.slice(12) as RefundSource] ?? kind.slice(12)}` : kind);
 /** События, которые требуют внимания: подсвечиваем в карточке платежа */
-export const EVENT_ALERT: Partial<Record<PaymentEvent["kind"], [string, "warning" | "danger"]>> = {
+export const EVENT_ALERT: Record<string, [string, "warning" | "danger"]> = {
   late_success: ["Оплата пришла после истечения QR-кода и засчитана — проверьте, что тариф выдан", "warning"],
   amount_mismatch: ["Сумма от банка не совпала с заказом — платёж ждёт ручного разбора", "danger"],
+  late_success_after_final: ["Банк подтвердил оплату после отмены или ошибки — платёж ждёт ручного разбора", "danger"],
+  duplicate_payment: ["Повторная оплата при уже оплаченном заказе — оформлен автовозврат", "warning"],
+  charge_after_cancel: ["Списание после отказа от автопродления — оформлен полный автовозврат", "warning"],
+  binding_cancel_error: ["Не удалось отменить привязку СБП — проверьте, что списаний больше не будет", "danger"],
 };
 export const GRANT_KIND: Record<GrantKind, string> = { plan: "Тариф", generation_pack: "Пакет генераций", addon: "Доп. место «Бюро»" };
 export const GRANT_STATUS: Record<GrantStatus, [string, Tone]> = { pending: ["Ждёт второго ключа", "warning"], confirmed: ["Действует", "success"], rejected: ["Отклонено", "neutral"] };
