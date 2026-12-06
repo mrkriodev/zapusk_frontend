@@ -5,10 +5,75 @@ import type { ConversationFem } from '../../hooks/useConversationFem';
 import { canReviseFem } from '../../hooks/useConversationFem';
 import { isFemPending } from '../../../../../api/repository/FemApi';
 import type { JsonObject } from '../../../../../types/apiTypes/CadTypes';
-import { getLocale, t } from '../../../../../i18n/i18n';
+import type { FemProgress, FemSummary } from '../../../../../types/apiTypes/FemTypes';
+import { getLang, getLocale, t } from '../../../../../i18n/i18n';
 
 // T151-2: выбор профиля материала нужен редко — отдельный чанк
 const FemProfilePicker = lazy(() => import('./FemProfilePicker'));
+// T187: несовпадение профиля FEM и теплового расчёта — тоже редко
+const FemProfileMismatch = lazy(() => import('./FemProfileMismatch'));
+const isMismatch = (detail: unknown) => (detail as { code?: unknown } | null)?.code === 'material_profile_mismatch';
+
+/** 75 → «1 мин 15 с», 3725 → «1 ч 2 мин» */
+function femDuration(seconds: number) {
+  const s = Math.max(0, Math.round(seconds));
+  if (s < 60) return t('{n} с', { n: s });
+  const m = Math.floor(s / 60);
+  if (m < 60) return s % 60 ? t('{m} мин {s} с', { m, s: s % 60 }) : t('{m} мин', { m });
+  return t('{h} ч {m} мин', { h: Math.floor(m / 60), m: m % 60 });
+}
+
+/** T187: этап, прошедшее время, ETA (или почему её нет) и признак «завис» для прогона в очереди/в работе */
+function FemProgressBlock({ progress }: { progress: FemProgress }) {
+  const ru = getLang() === 'ru';
+  const eta = progress.eta_s != null ? t('осталось ≈ {time}', { time: femDuration(progress.eta_s) })
+    : (ru && progress.eta_note) || t('оценка появится после первых прогонов');
+  return (
+    <div data-fem-progress className="mt-3 rounded-lg border border-line p-2 text-xs">
+      <p className="flex flex-wrap items-center gap-2 font-medium text-ink">
+        <span>{progress.total > 0 && progress.step > 0 ? t('Этап {step} из {total}: {label}', { step: progress.step, total: progress.total, label: progress.label }) : progress.label}</span>
+        {progress.stalled && <span data-fem-stalled className="rounded-full bg-warning-soft px-2 py-0.5 font-normal text-warning ring-1 ring-warning/30">{t('нет новых записей в журнале расчёта')}</span>}
+      </p>
+      <p className="mt-1 text-ink-2">
+        {progress.elapsed_s != null && <span className="whitespace-nowrap">{t('Идёт {time}', { time: femDuration(progress.elapsed_s) })} · </span>}
+        <span data-fem-eta className={progress.eta_s != null ? 'whitespace-nowrap' : undefined}>{eta}</span>
+        {progress.timeout_s != null && <span className="whitespace-nowrap text-muted"> · {t('предел {time}', { time: femDuration(progress.timeout_s) })}</span>}
+      </p>
+    </div>
+  );
+}
+
+/** T187: итог FEM разделён на прочность (σ при 20 °C) и тепловой расчёт версии. Старые прогоны — прежняя строка */
+function FemVerdict({ summary }: { summary: FemSummary }) {
+  const thermal = summary.thermal;
+  const split = summary.strength_passes !== undefined || thermal !== undefined;
+  if (!split) {
+    return summary.passes == null ? null : <p className={`mt-3 font-medium ${summary.passes ? 'text-success' : 'text-warning'}`}>
+      {summary.passes ? t('Прочностной критерий выполнен') : t('Прочностной критерий не выполнен')}
+    </p>;
+  }
+  const strength = summary.strength_passes;
+  const kelvin = (value?: number | null) => value == null ? '?' : `${Math.round(value)} K`;
+  const thermalLine = !thermal ? t('Тепловой расчёт версии не найден — перегрев стенки не проверен')
+    : thermal.applicable === false ? t('Тепловой расчёт сделан для другого профиля ({id}) — перегрев не проверен', { id: thermal.profile_id ?? '—' })
+    : thermal.passes ? t('Тепловой расчёт ({id}): стенка {T} ≤ {limit}', { id: thermal.profile_id ?? '—', T: kelvin(thermal.T_wall_K), limit: kelvin(thermal.max_design_T_K) })
+    : t('Тепловой расчёт ({id}): перегрев стенки {T} > {limit}', { id: thermal.profile_id ?? '—', T: kelvin(thermal.T_wall_K), limit: kelvin(thermal.max_design_T_K) });
+  const thermalOk = thermal && thermal.applicable !== false ? thermal.passes : null;
+  const tone = (ok: boolean | null | undefined) => ok == null ? 'text-ink-2' : ok ? 'text-success' : 'text-warning';
+  return (
+    <div data-fem-verdict className="mt-3">
+      <p className={`font-medium ${tone(summary.passes)}`}>
+        {summary.passes == null ? t('Итог FEM не определён') : summary.passes ? t('Итог FEM: проходит') : t('Итог FEM: не проходит')}
+      </p>
+      <ul className="mt-1 space-y-0.5 text-xs">
+        <li data-fem-verdict-strength className={tone(strength)}>
+          {strength == null ? t('Прочность при 20 °C не оценена') : strength ? t('Прочность при 20 °C: σmax ≤ [σ]') : t('Прочность при 20 °C: σmax > [σ]')}
+        </li>
+        <li data-fem-verdict-thermal className={tone(thermalOk)}>{thermalLine}</li>
+      </ul>
+    </div>
+  );
+}
 
 const statusLabels: Record<string, string> = {
   queued: 'В очереди', running: 'Выполняется', ok: 'Расчёт завершён',
@@ -31,7 +96,9 @@ export default function FemReports({ fem, conversationId }: { fem: ConversationF
   useEffect(() => { if (generalError) errorRef.current?.scrollIntoView({ block: 'nearest' }); }, [generalError]);
   return (
     <>
-      {fem.profileChoice && <Suspense fallback={null}><FemProfilePicker key={`${fem.profileChoice.conversationId}:${fem.profileChoice.version}`} fem={fem} choice={fem.profileChoice} /></Suspense>}
+      {fem.profileChoice && <Suspense fallback={null}>{isMismatch(fem.profileChoice.detail)
+        ? <FemProfileMismatch key={`m:${fem.profileChoice.conversationId}:${fem.profileChoice.version}`} fem={fem} choice={fem.profileChoice} />
+        : <FemProfilePicker key={`${fem.profileChoice.conversationId}:${fem.profileChoice.version}`} fem={fem} choice={fem.profileChoice} />}</Suspense>}
       {(generalError || fem.historyError || fem.statusError || fem.capabilitiesError) && (
         <li ref={errorRef} className="mb-4 w-full rounded-2xl border border-warning/30 bg-warning-soft p-3 text-sm text-warning" role="status">
           <p>{generalError || (fem.capabilitiesError ? t('Не удалось проверить поддержку FEM.') : fem.historyError ? t('Не удалось загрузить историю FEM.') : t('Не удалось обновить статус FEM. Расчёт может продолжаться.'))}</p>
@@ -58,9 +125,8 @@ export default function FemReports({ fem, conversationId }: { fem: ConversationF
               <p>{t('Перед FEM исправлена геометрия: исходная CAD v{source} → расчёт по CAD v{version}.', { source: run.pre_fem.source_version, version: run.version })}</p>
               {run.pre_fem.json_changes.map((change, index) => <p key={index} className="mt-1">{change}</p>)}
             </div>}
-            {summary?.passes != null && <p className={`mt-3 font-medium ${summary.passes ? 'text-success' : 'text-warning'}`}>
-              {summary.passes ? t('Прочностной критерий выполнен') : t('Прочностной критерий не выполнен')}
-            </p>}
+            {pending && <FemProgressBlock progress={run.progress ?? { step: 0, total: 0, label: t(statusLabels[run.status] ?? run.status), eta_note: null }} />}
+            {summary && <FemVerdict summary={summary} />}
             {summary?.text && <p className="mt-2 whitespace-pre-wrap">{summary.text}</p>}
             <dl className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
               {metrics.filter(([, value]) => value != null).map(([label, value, unit]) => (
