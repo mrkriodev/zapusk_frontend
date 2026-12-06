@@ -12,55 +12,27 @@
     <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/fonts/inter.css" />
     <meta name="theme-color" content="#ffffff" />
-    <!-- S15: описание и превью ссылки для главной; на остальных страницах title и description ставит src/seo/PageMeta.tsx -->
-    <meta name="description" content="ИИ-инженер для дизайна аэрокосмических деталей: от запроса в чате до CAD-модели, расчёта и производства." />
+    <!-- SEO: title, description, canonical и Open Graph ниже — для главной; на остальных страницах их ставит src/seo/Seo.tsx,
+         а при сборке scripts/prerender.mjs сохраняет готовый HTML каждой публичной страницы. Тексты — src/seo/pages.json -->
+    <title>ZAPUSK — инженерная платформа: дизайн деталей с ИИ</title>
+    <meta name="description" content="Инженерная платформа ZAPUSK: ИИ-инженер ведёт от запроса в чате до CAD-модели, расчёта и подготовки аэрокосмической детали к производству." />
+    <link rel="canonical" href="https://zapusk.io/" />
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Запуск" />
+    <meta property="og:site_name" content="ZAPUSK" />
     <meta property="og:locale" content="ru_RU" />
     <meta property="og:url" content="https://zapusk.io/" />
-    <meta property="og:title" content="Запуск — дизайн аэрокосмических деталей" />
-    <meta property="og:description" content="ИИ-инженер для дизайна аэрокосмических деталей: от запроса в чате до CAD-модели, расчёта и производства." />
+    <meta property="og:title" content="ZAPUSK — инженерная платформа: дизайн деталей с ИИ" />
+    <meta property="og:description" content="Инженерная платформа ZAPUSK: ИИ-инженер ведёт от запроса в чате до CAD-модели, расчёта и подготовки аэрокосмической детали к производству." />
     <meta property="og:image" content="https://zapusk.io/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Запуск — дизайн аэрокосмических деталей" />
+    <meta property="og:image:alt" content="ZAPUSK — инженерная платформа: дизайн деталей с ИИ" />
     <meta name="twitter:card" content="summary_large_image" />
-    <script>
-      // Поисковые и превью-боты и автоматизированные браузеры: язык ru и светлая тема (src/utils/isBot.ts — та же проверка)
-      window.__zapuskBot = (function () {
-        try {
-          if (navigator.webdriver) return true;
-          return /googlebot|google-inspectiontool|googleother|adsbot-google|mediapartners-google|storebot-google|yandex(bot|renderresourcesbot|images|mobilebot|metrika|direct|accessibilitybot|\.com\/bots)|bingbot|bingpreview|msnbot|applebot|duckduckbot|duckassistbot|baiduspider|sogou|360spider|petalbot|yeti\/|seznambot|mail\.ru_bot|facebookexternalhit|facebookcatalog|meta-externalagent|telegrambot|twitterbot|linkedinbot|slackbot|discordbot|whatsapp|skypeuripreview|vkshare|pinterestbot|redditbot|embedly|quora link preview|ahrefsbot|semrushbot|mj12bot|dotbot|gptbot|chatgpt-user|oai-searchbot|perplexitybot|claudebot|bytespider|amazonbot|ccbot|crawler|spider|(^|[^u])bot\b|bot\//i.test(navigator.userAgent || "");
-        } catch (e) { return false; }
-      })();
-    </script>
-    <script>
-      // Тема до загрузки приложения — без вспышки. Явный выбор ("light"/"dark") главнее, иначе — как в системе (src/theme/theme.ts)
-      (function () {
-        var t = null;
-        try { t = localStorage.getItem("zapusk.theme"); } catch (e) {}
-        if (t !== "light" && t !== "dark") { try { t = !window.__zapuskBot && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; } catch (e) { t = "light"; } }
-        document.documentElement.dataset.theme = t;
-        if (t === "dark") { var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", "#121212"); }
-      })();
-    </script>
-    <title>Запуск</title>
-    <script>
-      // Язык и название платформы до загрузки приложения: «Запуск» по-русски, Zapusk на других языках.
-      // Явный выбор главнее, иначе первый поддерживаемый из navigator.languages (detectBrowserLang в src/i18n/i18n.ts)
-      (function () {
-        var ok = { ru: 1, en: 1, zh: 1 }, l = null;
-        try { l = localStorage.getItem("zapusk.lang"); } catch (e) {}
-        if (!ok[l]) {
-          l = "ru";
-          // боты — всегда ru; люди — по браузеру
-          var list = window.__zapuskBot ? [] : (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language];
-          for (var i = 0; i < list.length; i++) { var b = String(list[i] || "").toLowerCase().split(/[-_]/)[0]; if (ok[b]) { l = b; break; } }
-        }
-        document.documentElement.lang = l;
-        if (l !== "ru") document.title = "Zapusk";
-      })();
-    </script>
+    <meta name="twitter:title" content="ZAPUSK — инженерная платформа: дизайн деталей с ИИ" />
+    <meta name="twitter:description" content="Инженерная платформа ZAPUSK: ИИ-инженер ведёт от запроса в чате до CAD-модели, расчёта и подготовки аэрокосмической детали к производству." />
+    <meta name="twitter:image" content="https://zapusk.io/og-image.png" />
+    <!-- Тема и язык до загрузки приложения; отдельный файл вместо inline-скриптов — для CSP script-src 'self' -->
+    <script src="/boot.js"></script>
   </head>
   <body>
     <div id="root"></div>

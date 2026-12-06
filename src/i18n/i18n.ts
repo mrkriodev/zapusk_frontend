@@ -31,7 +31,7 @@ const isLang = (v: unknown): v is Lang => v === "ru" || v === "en" || v === "zh"
 
 /**
  * Язык браузера: первый поддерживаемый из navigator.languages (zh-CN/zh-TW → zh, en-US → en), иначе ru.
- * Та же логика продублирована во inline-скрипте index.html (lang и title до первого рендера).
+ * Та же логика продублирована в public/boot.js (lang и title до первого рендера).
  */
 export function detectBrowserLang(languages: readonly string[] | undefined = typeof navigator === "undefined" ? undefined : navigator.languages?.length ? navigator.languages : [navigator.language]): Lang {
   for (const tag of languages ?? []) {
