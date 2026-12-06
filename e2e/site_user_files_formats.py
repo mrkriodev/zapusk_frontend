@@ -2,7 +2,7 @@
 
 Случаи: формат включён (файлы уходят на POST /user-files, под зоной загрузки «Чертежи: …»);
 формат выключен и ручки нет (404, как до T177): подсказка про PDF/STEP для CDW/SPW/DWG, «не читается» для DXF, на сервер ничего не уходит.
-.m3d, .a3d и .frw закрыты всегда. Проверка на ru, en и zh.
+.m3d, .a3d и .frw закрыты всегда. Лимит файла — max_bytes из ответа (у формата или общий), без ответа 100 МБ. Проверка на ru, en и zh.
 
     VITE_USER_FILES_ENABLED=1 npm run build && npx vite preview --port 4174 &
     SITE_E2E_URL_USER_FILES=http://localhost:4174 python3 e2e/site_user_files_formats.py [OUT_DIR]
@@ -15,7 +15,7 @@ from urllib.parse import urlparse
 from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).parent))
-from site_user_files import BASE, OUT, FilesMock, context, drop, no_overflow  # noqa: E402
+from site_user_files import BASE, OUT, FilesMock, context, drop, drop_big, no_overflow  # noqa: E402
 
 MB100 = 100 * 1024 * 1024
 BASE_EXT = [".docx", ".pdf", ".xlsx", ".csv", ".step", ".stp", ".stl", ".3mf", ".obj"]
@@ -23,18 +23,20 @@ OPTIONAL = [".cdw", ".spw", ".dxf", ".dwg"]
 DRAWINGS = ["Корпус форсунки.cdw", "Спецификация узла.spw", "Фланец.dxf", "План цеха.dwg"]
 ALWAYS_CLOSED = ["Камера.m3d", "Сборка ТНА.a3d", "Эскиз.frw"]
 TEXT = {
-    "ru": {"drawings": "Чертежи: CDW, SPW, DXF, DWG", "dxf": "Формат .dxf не читается"},
-    "en": {"drawings": "Drawings: CDW, SPW, DXF, DWG", "dxf": "The .dxf format cannot be read"},
-    "zh": {"drawings": "图纸：CDW, SPW, DXF, DWG", "dxf": "无法读取 .dxf 格式"},
+    "ru": {"drawings": "Чертежи и спецификации: CDW, SPW, DXF, DWG", "dxf": "Формат .dxf не читается"},
+    "en": {"drawings": "Drawings and specifications: CDW, SPW, DXF, DWG", "dxf": "The .dxf format cannot be read"},
+    "zh": {"drawings": "图纸和明细表：CDW, SPW, DXF, DWG", "dxf": "无法读取 .dxf 格式"},
 }
 
 
 class FormatsMock(FilesMock):
     """mode: on — все четыре включены; off — выключены (с reason); none — ручки нет, 404 как у роутера без T177"""
 
-    def __init__(self, mode):
+    def __init__(self, mode, max_bytes=MB100, ext_max=None):
         super().__init__()
         self.mode = mode
+        self.max_bytes = max_bytes
+        self.ext_max = ext_max or {}  # свой лимит у отдельных форматов
         self.format_gets = 0
 
     def handle(self, route):
@@ -48,12 +50,14 @@ class FormatsMock(FilesMock):
             items += [{"ext": e, "enabled": on, "kind": "drawing", "max_bytes": MB100,
                        **({} if on else {"reason": f"Файлы {e[1:].upper()} пока не читаются: пришлите PDF или STEP"})} for e in OPTIONAL]
             items += [{"ext": ".igs", "enabled": True, "kind": "model", "max_bytes": MB100}]  # чужой флаг — фронт его не трогает
-            return self.ok(route, {"items": items, "enabled": [i["ext"] for i in items if i["enabled"]], "max_bytes": MB100})
+            for i in items:
+                i["max_bytes"] = self.ext_max.get(i["ext"], self.max_bytes)
+            return self.ok(route, {"items": items, "enabled": [i["ext"] for i in items if i["enabled"]], "max_bytes": self.max_bytes})
         return super().handle(route)
 
 
-def open_page(p, mode, lang, theme, width):
-    mock = FormatsMock(mode)
+def open_page(p, mode, lang, theme, width, **kw):
+    mock = FormatsMock(mode, **kw)
     browser, ctx = context(p, lang, theme, width)
     page = ctx.new_page()
     mock.install(page)
@@ -115,6 +119,36 @@ def run_off(p, mode, lang, theme, width, shot=False):
     print("ok", mode, lang, width, theme, flush=True)
 
 
+def run_limit(p, lang, theme, width):
+    """Лимит из ответа: общий max_bytes 20 МБ, у .dwg свой — 5 МБ; без ответа (404) — 100 МБ, как раньше"""
+    mb = 1024 * 1024
+    browser, page, mock = open_page(p, "on", lang, theme, width, max_bytes=20 * mb, ext_max={".dwg": 5 * mb})
+    expect(page.locator("[data-dropzone]")).to_contain_text({"ru": "до 20 МБ каждый", "en": "up to 20 MB each"}[lang])
+    drop_big(page, "Отчёт.pdf", 30 * mb)
+    drop_big(page, "План.dwg", 8 * mb)
+    drop_big(page, "Модель.step", 15 * mb)
+    err = page.locator("li[data-upload='error']")
+    expect(err).to_have_count(2)
+    expect(err.filter(has_text="Отчёт.pdf")).to_contain_text({"ru": "Файл больше 20 МБ", "en": "The file is larger than 20 MB"}[lang])
+    expect(err.filter(has_text="План.dwg")).to_contain_text({"ru": "Файл больше 5 МБ", "en": "The file is larger than 5 MB"}[lang])
+    for _ in range(50):
+        if mock.uploads:
+            break
+        page.wait_for_timeout(100)
+    assert [u["name"] for u in mock.uploads] == ["Модель.step"], mock.uploads
+    browser.close()
+    browser, page, mock = open_page(p, "none", lang, theme, width)
+    expect(page.locator("[data-dropzone]")).to_contain_text({"ru": "до 100 МБ каждый", "en": "up to 100 MB each"}[lang])
+    drop_big(page, "Отчёт.pdf", 30 * mb)
+    for _ in range(50):
+        if mock.uploads:
+            break
+        page.wait_for_timeout(100)
+    assert [u["name"] for u in mock.uploads] == ["Отчёт.pdf"], mock.uploads
+    browser.close()
+    print("ok limit", lang, width, theme, flush=True)
+
+
 if __name__ == "__main__":
     with sync_playwright() as p:
         run_on(p, "ru", "light", 1440, shot=True)
@@ -126,4 +160,6 @@ if __name__ == "__main__":
         run_off(p, "none", "ru", "light", 1440)
         run_off(p, "off", "en", "dark", 1440, shot=True)
         run_off(p, "none", "zh", "light", 390)
+        run_limit(p, "ru", "light", 1440)
+        run_limit(p, "en", "dark", 390)
     print("OK site_user_files_formats")
