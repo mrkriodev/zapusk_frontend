@@ -25,7 +25,7 @@ export default function FactoryOrderObject() {
   return (
     <section aria-label={t("Объект для заказа")} className="mx-auto mb-4 flex max-w-2xl items-center gap-4 rounded-2xl bg-panel p-3 ring-1 ring-line/70">
       <div className="h-20 w-28 shrink-0 overflow-hidden rounded-xl bg-[radial-gradient(circle_at_50%_40%,var(--color-card),var(--color-panel-3))]">
-        <ModelThumbnail conversationId={id} version={version} title={title} />
+        <ModelThumbnail conversationId={id} version={version} title={title} mesh />
       </div>
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 text-xs text-muted">
