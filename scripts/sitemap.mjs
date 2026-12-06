@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SEO этап 1, п. 3: sitemap.xml при сборке (после vite build, до пререндера).
-// Публичные страницы — из src/seo/pages.json и статьи «Инструкции» (src/help/content/*.md). Опубликованные модели Моделплейса — из API на момент сборки,
+// Публичные страницы — из src/seo/pages.json и статьи «Инструкции» (src/help/content/*.md), проверенные страницы справочника — из src/spravochnik/content. Опубликованные модели Моделплейса — из API на момент сборки,
 // если API ответил за SITEMAP_API_TIMEOUT_MS; иначе карта собирается без них, сборка не падает.
 // Отключить запрос к API: SITEMAP_MODELS=0.
 import { readFile, writeFile } from "node:fs/promises";
@@ -21,6 +21,12 @@ const loc = (p) => seo.origin + (p === "/" ? "/" : p);
 // Статьи «Инструкции» (src/help/content) — без статей, скрытых флагами этой сборки; lastmod — поле updated
 const help = await helpSeoPages(seo.brand);
 const urls = [...visibleSeoPages(seo.pages), ...help].map((p) => ({ loc: loc(p.path), lastmod: p.lastmod || today, changefreq: p.changefreq, priority: p.priority }));
+
+// Справочник: только страницы, проверенные инженером (reviewed: true); остальные закрыты noindex и в карту не идут
+const { spravochnikPages } = await import("./spravochnik-pages.mjs");
+const sprav = (await spravochnikPages()).filter((p) => p.reviewed && p.indexable);
+for (const p of sprav) urls.push({ loc: loc(p.path), lastmod: p.updated || today, changefreq: "monthly", priority: p.path === "/spravochnik" ? "0.7" : "0.6" });
+console.log(`[sitemap] страницы справочника: ${sprav.length}`);
 
 async function fetchModels() {
   if (process.env.SITEMAP_MODELS === "0") return [];

@@ -8,6 +8,7 @@ site_lab_clarify_options.py
 site_spec_of_default.py
 site_activity_screens.py
 site_ideas_screens.py
+site_ideas_single_field.py
 site_glossary_screens.py
 site_lang_screens.py
 site_notifications_bell.py
@@ -31,6 +32,7 @@ admin/e2e/runners_screens.py
 admin/e2e/agents_screens.py
 admin/e2e/agents_ui_screens.py
 admin/e2e/billing_screens.py
+admin/e2e/ideas_single_field.py
 site_user_files.py
 site_user_files_scroll.py
 site_user_files_formats.py
@@ -60,3 +62,4 @@ site_billing_sbp.py
 site_auth_guard.py
 site_guest_sidebar.py
 site_guest_recent.py
+site_spravochnik.py

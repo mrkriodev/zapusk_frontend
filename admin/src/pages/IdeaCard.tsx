@@ -7,7 +7,7 @@ import { useSession } from "../session";
 import { canAccess } from "../roles";
 import type { IdeaDetail, IdeaEvent, IdeaList, IdeaRef, IdeaTemplate } from "../types";
 import { fmtDateTime } from "../format";
-import { IDEA_SECTION, IDEA_STATUS, IDEA_TYPE, LANG_NAME, actorName, viaAgent, canBeMergeTarget, canHandleIdeas, canMerge, fmtSize, personId, personName, refreshIdeaCounts } from "../ideas";
+import { IDEA_SECTION, IDEA_STATUS, IDEA_TYPE, LANG_NAME, actorName, viaAgent, canBeMergeTarget, canHandleIdeas, canMerge, fmtSize, personId, personName, refreshIdeaCounts, titleRepeatsDescription } from "../ideas";
 import BackLink from "../components/BackLink";
 import ReasonModal from "../components/ReasonModal";
 import { Badge, Button, Card, ErrorBox, PageHeader, Spinner, inputCls } from "../components/ui";
@@ -365,7 +365,10 @@ export default function IdeaCard() {
         back={<BackLink to="/ideas" label="Идеи" />}
         title={
           <span>
-            <span className="tabular text-ink-2">№{idea.number}</span> {idea.title}
+            {/* Заголовок, совпадающий с началом описания, не дублируем: описание — ниже целиком */}
+            {titleRepeatsDescription(idea.title, idea.description)
+              ? <>Идея <span className="tabular text-ink-2">№{idea.number}</span></>
+              : <><span className="tabular text-ink-2">№{idea.number}</span> {idea.title}</>}
           </span>
         }
         subtitle={

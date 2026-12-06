@@ -147,6 +147,10 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
               {t("Открытое ПО")}
             </NavLink>
           )}
+          <NavLink to="/spravochnik" onClick={onNavigate} data-testid="footer-spravochnik"
+            className={({ isActive }) => `block text-[12px] transition-colors ${isActive ? "font-medium text-ink" : "text-muted hover:text-ink-2"}`}>
+            {t("Справочник")}
+          </NavLink>
           {/* Снова открывает баннер cookie — только если в сборке есть счётчик Метрики */}
           {metrikaAvailable() && (
             <button type="button" data-testid="footer-cookie-settings" onClick={() => { openCookieSettings(); onNavigate?.(); }}
