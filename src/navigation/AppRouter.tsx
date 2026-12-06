@@ -67,6 +67,8 @@ export default function AppRouter(){
                     <Route path="/knowledge" element={<Stats />} />
                     {/* S19: старый адрес раздела «Ядро знаний» */}
                     <Route path="/statistics" element={<StatisticsRedirect />} />
+                    {/* Лаборатория — на главной; на prod /lab → / отдаёт nginx (301), здесь — для preview и переходов внутри SPA */}
+                    <Route path="/lab" element={<Navigate to="/" replace />} />
                     {/* Разделы из дизайна, для которых пока нет backend API */}
                     <Route path="/modelplace" element={<Catalog />} />
                     <Route path="/modelplace/:id" element={<ListingPage />} />

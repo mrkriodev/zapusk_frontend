@@ -2,7 +2,7 @@
 title: Лаборатория
 description: Диалог с ИИ-инженером, спецификация, генерация CAD-модели, отчёт CAD, прочностной расчёт FEM и скачивание файлов.
 order: 20
-route: /
+route: /, /lab
 flag:
 icon: lab
 updated: 2026-12-06

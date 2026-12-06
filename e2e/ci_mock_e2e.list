@@ -46,6 +46,7 @@ site_factory_inn.py
 site_user_files_to_lab_hint.py
 site_modelplace_spec_labels.py
 site_open_source.py
+site_legal_justify.py
 site_browser_lang_theme.py
 site_lab_en_labels.py
 site_pricing_plans.py
@@ -61,7 +62,9 @@ site_cad_dual_compare.py
 site_billing_sbp.py
 site_auth_guard.py
 site_guest_sidebar.py
+site_guest_recent.py
 site_kb_search.py
 site_page_hero.py
 site_spravochnik.py
 site_help_toc.py
+site_modelplace_filters_panel.py
