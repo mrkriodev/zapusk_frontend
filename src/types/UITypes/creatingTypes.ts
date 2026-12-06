@@ -90,6 +90,8 @@ export type CreateModalProps = {
   onChange: (value: string) => void;
   onCancel: () => void;
   onConfirm: () => void;
+  /** T189: гостю заранее объясняем, что создание — после бесплатного входа */
+  guest?: boolean;
 }
 
 export type CadModalListProps = {

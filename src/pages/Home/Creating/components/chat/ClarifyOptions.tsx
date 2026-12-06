@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { Check, PencilLine } from "lucide-react";
+import { PencilLine } from "lucide-react";
 import { getLang, t } from "../../../../../i18n/i18n";
 import { useGetMaterialsQuery } from "../../../../../viewer/studio/props/materialsApi";
 import { clarifyOptions, type ClarifyOption } from "./clarifyOptionsData";
@@ -143,7 +143,8 @@ export default function ClarifyOptions({ item, onPick, onOther, onClose }: Props
                 data-value={option.send}
                 onPointerMove={() => setActive(index)} onClick={() => choose(index)}
                 className={base}>
-                <Check className={`h-4 w-4 shrink-0 text-accent ${isActive ? "opacity-100" : "opacity-0"}`} strokeWidth={2} aria-hidden="true" />
+                {/* T189: галочка у пункта под курсором выглядела как уже выбранное значение («этанол», хотя топливо
+                    не задано). Чип открывается только для незаданного поля — курсор показываем фоном, без галочки. */}
                 <span className="min-w-0 flex-1 truncate">{option.label}</span>
                 {option.hint && <span className="shrink-0 text-xs text-muted">{option.hint}</span>}
               </li>

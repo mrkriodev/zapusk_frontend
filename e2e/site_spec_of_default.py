@@ -54,7 +54,7 @@ def of_row(p, mode, theme, width):
 
 def run_default(p, theme, width):
     browser, page, row, errors = of_row(p, "default", theme, width)
-    expect(row).to_contain_text("2.4")
+    expect(row).to_contain_text("2,4")  # T189: число в формате языка сайта
     expect(row).to_contain_text("предложено системой")
     expect(row).not_to_contain_text("не задано")
     assert "bg-warning-soft" not in (row.get_attribute("class") or ""), row.get_attribute("class")

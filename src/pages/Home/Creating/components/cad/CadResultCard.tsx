@@ -2,7 +2,9 @@ import { lazy, Suspense } from 'react';
 import type { CapabilityField, ProductCapability } from '../../../../../types/apiTypes/CapabilityTypes';
 import type { GenerationMismatch } from '../../../../../types/apiTypes/CadTypes';
 import { FileBox, Rotate3d } from 'lucide-react';
-import { engineValue, leafEntries, materialComparison, scalar } from './cadPresentation';
+import { cadVerdict, engineValue, leafEntries, materialComparison, scalar } from './cadPresentation';
+import type { CadVerdict } from './cadPresentation';
+import { formatQuantity, optionLabel, unitLabel } from '../../../../../utils/units';
 import type { CadPresentation } from './cadPresentation';
 import { t } from '../../../../../i18n/i18n';
 import ModelThumbnail from '../../../../../viewer/ModelThumbnail';
@@ -36,6 +38,39 @@ function Changes({ rows, fields }: { rows: GenerationMismatch[]; fields: Capabil
     return <tr key={`${row.path}-${index}`} className="border-t border-line align-top"><th className="max-w-44 break-words p-2 font-normal text-ink-2">{field?.label ?? row.path}{field?.unit ? ` (${field.unit})` : ''}</th><td className="max-w-44 break-words p-2"><DataValue value={row.requested} /></td><td className="max-w-44 break-words p-2"><DataValue value={row.applied} /></td></tr>;
   })}</tbody></table></div>;
 }
+type CardStatus = 'ok' | 'warn' | 'deviated' | 'fail' | 'unchecked';
+const STATUS_STYLE: Record<CardStatus, string> = {
+  ok: 'bg-accent-soft text-accent-text ring-1 ring-accent/30',
+  warn: 'bg-warning-soft text-warning ring-1 ring-warning/30',
+  deviated: 'bg-warning-soft text-warning ring-1 ring-warning/30',
+  fail: 'bg-danger-soft text-danger ring-1 ring-danger/30',
+  unchecked: 'bg-warning-soft text-warning ring-1 ring-warning/30',
+};
+const STATUS_TEXT: Record<CardStatus, () => string> = {
+  ok: () => t('Модель создана'),
+  warn: () => t('Создана, есть замечания'),
+  deviated: () => t('Есть отклонения'),
+  fail: () => t('Создана, не проходит проверку'),
+  unchecked: () => t('Создана, проверки не выполнены'),
+};
+/** Главная причина отказа и сводка: «Температура огневой стенки Twg: 1 591 К при пределе 1 033 К» */
+function VerdictNote({ verdict }: { verdict: CadVerdict }) {
+  const { main, failed, warned } = verdict;
+  const value = typeof main?.value === 'number' ? formatQuantity(main.value, main.unit, 1) : null;
+  const limit = typeof main?.limit === 'number' ? formatQuantity(main.limit, main.unit, 1) : null;
+  const reason = main?.title ? value && limit ? t('{title}: {value} при пределе {limit}', { title: main.title, value, limit }) : main.title : null;
+  return <div role="alert" data-cad-verdict className="mt-3 rounded-lg border border-danger/30 bg-danger-soft p-2.5 text-danger">
+    {reason && <p className="font-medium">{reason}</p>}
+    <p className="mt-0.5 text-xs">{warned > 0 ? t('Не пройдено проверок: {failed} · предупреждений: {warned}', { failed, warned }) : t('Не пройдено проверок: {failed}', { failed })}</p>
+  </div>;
+}
+/** Харнесс упал целиком: модель есть, но инженерные проверки не выполнены */
+function UncheckedNote({ error }: { error: string | null }) {
+  return <div role="alert" data-cad-verdict="unchecked" className="mt-3 rounded-lg border border-warning/30 bg-warning-soft p-2.5 text-warning">
+    <p className="font-medium">{t('Инженерные проверки не выполнены из-за ошибки — пригодность модели не подтверждена.')}</p>
+    {error && <details className="mt-1 text-xs"><summary className="cursor-pointer">{t('Подробности ошибки')}</summary><p className="mt-0.5 break-words font-mono">{error}</p></details>}
+  </div>;
+}
 export default function CadResultCard({ presentation, products, detailsOpen = false, onView, conversationId }: {
   presentation: CadPresentation;
   conversationId?: string;
@@ -52,6 +87,9 @@ export default function CadResultCard({ presentation, products, detailsOpen = fa
   const mismatches = report?.conformance?.mismatches ?? [];
   const warnings = [...new Set([...(report?.warnings ?? []), ...(report?.conformance?.warnings ?? [])])];
   const deviated = material.differs || mismatches.length > 0 || report?.conformance?.status === 'deviated';
+  // T189: зелёный — только если проверки пройдены; при fail — красный, при замечаниях или отклонениях — жёлтый
+  const verdict = cadVerdict(presentation);
+  const status: CardStatus = verdict.kind === 'fail' ? 'fail' : verdict.kind === 'unchecked' ? 'unchecked' : deviated ? 'deviated' : verdict.kind === 'warn' ? 'warn' : 'ok';
   const previewId = cad.conversation_id || conversationId;
   const compare = cad.compare?.enabled === true && previewId ? previewId : null;
   const hasPreview = Boolean(!compare && onView && cad.files?.stl && previewId);
@@ -60,7 +98,9 @@ export default function CadResultCard({ presentation, products, detailsOpen = fa
   // Без /capabilities подпись и единица — из глоссария параметров, а не ключ (T151-13)
   const human = useHumanSpec();
   return <section className="w-full min-w-0 overflow-hidden rounded-2xl bg-panel p-4 text-sm text-ink ring-1 ring-line/70" aria-label={t('CAD v{version} результат', { version: cad.version })}>
-    <div className="-mx-4 -mt-4 mb-1 flex flex-wrap items-center justify-between gap-2 bg-panel-2 px-4 py-3"><h3 className="flex items-center gap-2 text-[15px] font-medium text-ink"><FileBox className="h-[18px] w-[18px]" strokeWidth={1.7} />CAD v{cad.version}{product ? ` · ${product.label}` : ''}</h3><span className="flex items-center gap-2">{onView && !hasPreview && !compare && <button type="button" onClick={onView} className="flex items-center gap-1 rounded-full bg-card px-2.5 py-0.5 text-xs font-medium text-ink ring-1 ring-line transition-colors hover:bg-panel-3"><Rotate3d className="h-3.5 w-3.5" strokeWidth={1.8} />{t('Просмотр 3D')}</button>}<span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${deviated ? 'bg-warning-soft text-warning ring-1 ring-warning/30' : 'bg-accent-soft text-accent-text ring-1 ring-accent/30'}`}>{deviated ? t('Есть отклонения') : t('Модель создана')}</span></span></div>
+    <div className="-mx-4 -mt-4 mb-1 flex flex-wrap items-center justify-between gap-2 bg-panel-2 px-4 py-3"><h3 className="flex items-center gap-2 text-[15px] font-medium text-ink"><FileBox className="h-[18px] w-[18px]" strokeWidth={1.7} />CAD v{cad.version}{product ? ` · ${product.label}` : ''}</h3><span className="flex items-center gap-2">{onView && !hasPreview && !compare && <button type="button" onClick={onView} className="flex items-center gap-1 rounded-full bg-card px-2.5 py-0.5 text-xs font-medium text-ink ring-1 ring-line transition-colors hover:bg-panel-3"><Rotate3d className="h-3.5 w-3.5" strokeWidth={1.8} />{t('Просмотр 3D')}</button>}<span data-cad-status={status} className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLE[status]}`}>{STATUS_TEXT[status]()}</span></span></div>
+    {status === 'fail' && <VerdictNote verdict={verdict} />}
+    {status === 'unchecked' && <UncheckedNote error={verdict.error} />}
     {hasPreview && previewId && <button type="button" onClick={onView} aria-label={t('Просмотр 3D модели «{title}»', { title: previewTitle })} className="group relative mt-3 flex h-[88px] w-full items-center sm:w-1/2 justify-center overflow-hidden rounded-xl bg-[radial-gradient(circle_at_50%_40%,var(--color-card),var(--color-panel-3))] ring-1 ring-line/60 sm:h-[104px]">
       <ModelThumbnail conversationId={previewId} version={cad.version} title={previewTitle} />
       <span className="absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-card/90 px-2.5 py-1 text-xs font-medium text-ink shadow-sm ring-1 ring-line/70 transition-colors group-hover:bg-accent-strong group-hover:text-white group-hover:ring-accent"><Rotate3d className="h-3.5 w-3.5" strokeWidth={1.8} />{t('Просмотр 3D')}</span>
@@ -73,7 +113,8 @@ export default function CadResultCard({ presentation, products, detailsOpen = fa
       const field = fields.find((item) => item.key === key);
       const label = field?.label ?? human({ key, label: key, value: '' }).label;
       const unit = field ? field.unit : human({ key, label: key, value: '' }).unit;
-      return value == null ? null : <div key={key}><dt className="text-xs text-muted">{label}</dt><dd className="mt-0.5 font-medium">{scalar(value)}{unit ? ` ${unit}` : ''}</dd></div>;
+      const shown = typeof value === 'number' ? formatQuantity(value, unit) : typeof value === 'string' ? optionLabel(key, value) : scalar(value);
+      return value == null ? null : <div key={key}><dt className="text-xs text-muted">{label}</dt><dd className="mt-0.5 font-medium">{shown}{typeof value !== 'number' && unit ? ` ${unitLabel(unit)}` : ''}</dd></div>;
     })}</dl>
     {mismatches.length > 0 && <p className="mt-3 text-warning">{t('Отклонений параметров: {count}', { count: mismatches.length })}</p>}
     {warnings.length > 0 && <div className="mt-3 rounded-lg border border-warning/30 p-2 text-xs text-warning"><h4 className="font-medium">{t('Предупреждения ({count})', { count: warnings.length })}</h4>{warnings.slice(0, 2).map((text, index) => <p key={index} className="mt-1"><Violation text={text} /></p>)}</div>}

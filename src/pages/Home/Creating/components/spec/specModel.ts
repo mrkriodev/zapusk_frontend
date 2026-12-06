@@ -1,3 +1,4 @@
+import { formatNumber, optionLabel } from '../../../../../utils/units';
 import type { CapabilityField, ProductCapability } from '../../../../../types/apiTypes/CapabilityTypes';
 import type { DialogDraft, DialogGeneration } from '../../../../../types/apiTypes/DialogTypes';
 import type { JsonObject, JsonValue } from '../../../../../types/apiTypes/CadTypes';
@@ -127,8 +128,11 @@ export function buildSpecView({ product, engine, draft, generation, launchedRevi
   const row = (field: CapabilityField): SpecRow => {
     const value = fieldValue(params, field.key, alternatives && engineKeys.has(field.key));
     const shown = summary.get(field.key);
-    const display = shown && present(shown.value)
-      ? typeof shown.value === 'boolean' ? (shown.value ? yes : no) : String(shown.value)
+    // T189: числа — на языке сайта (10 000, 0,01), коды топлива — словами (Kerosene → керосин)
+    const raw = shown && present(shown.value) ? shown.value : value;
+    const display = typeof raw === 'number' ? formatNumber(raw)
+      : typeof raw === 'string' ? optionLabel(field.key, raw)
+      : shown && present(shown.value) && typeof shown.value === 'boolean' ? (shown.value ? yes : no)
       : formatValue(value, yes, no);
     // O/F по умолчанию для пары (zapusk #111): в params его нет, но сервер его предлагает и берёт в расчёт — «предложено», а не «не задано»
     const byDefault = !present(value) && shown?.origin === 'default' && present(shown.value);

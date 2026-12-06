@@ -5,6 +5,7 @@ import type { CapabilityField, ProductCapability } from '../../../../../types/ap
 import type { DialogDraft, DialogGeneration } from '../../../../../types/apiTypes/DialogTypes';
 import { t } from '../../../../../i18n/i18n';
 import SelectBox from '../../../../../components/SelectBox';
+import { formatNumber, optionLabel, unitLabel } from '../../../../../utils/units';
 import ParamLabel from '../../../../../glossary/ParamLabel';
 import { buildSpecView, clarificationText, numberProblem } from './specModel';
 import type { GroupId, SpecRow, SpecStatus, ValueStatus } from './specModel';
@@ -51,11 +52,15 @@ function statusLabel(status: SpecStatus) {
 }
 
 function hint(field: CapabilityField) {
-  if (field.options?.length) return field.options.join(', ');
+  // T189: варианты словами (Ethanol → этанол), числа с десятичной запятой, единица — как в остальной Лаборатории
+  if (field.options?.length) return field.options.map((option) => optionLabel(field.key, option)).join(', ');
   if (field.minimum != null || field.maximum != null) {
-    const unit = field.unit ? ` ${field.unit}` : '';
-    if (field.minimum != null && field.maximum != null) return `${field.minimum}–${field.maximum}${unit}`;
-    return field.minimum != null ? `${t('От {value}', { value: field.minimum })}${unit}` : `${t('До {value}', { value: field.maximum ?? '' })}${unit}`;
+    const label = unitLabel(field.unit);
+    const unit = label ? ` ${label}` : '';
+    const min = field.minimum != null ? formatNumber(field.minimum) : null;
+    const max = field.maximum != null ? formatNumber(field.maximum) : null;
+    if (min != null && max != null) return `${min}–${max}${unit}`;
+    return min != null ? `${t('От {value}', { value: min })}${unit}` : `${t('До {value}', { value: max ?? '' })}${unit}`;
   }
   return null;
 }
@@ -94,7 +99,7 @@ function Editor({ row, disabled, onSave, onCancel }: { row: SpecRow; disabled: b
           <option value="" disabled>{t('Выберите значение')}</option>
           {field.type === 'boolean'
             ? <><option value="true">{t('Да')}</option><option value="false">{t('Нет')}</option></>
-            : field.options?.map((option) => <option key={option} value={option}>{option}</option>)}
+            : field.options?.map((option) => <option key={option} value={option}>{optionLabel(field.key, option)}</option>)}
         </SelectBox>
       ) : (
         <input id={id} autoFocus value={raw} onChange={(event) => setRaw(event.target.value)}
@@ -106,7 +111,7 @@ function Editor({ row, disabled, onSave, onCancel }: { row: SpecRow; disabled: b
           aria-invalid={Boolean(problem && !empty)} aria-describedby={problem && !empty ? `${id}-error` : undefined}
           className={inputClass} />
       )}
-      {field.unit && <span className="shrink-0 text-sm text-ink-2">{field.unit}</span>}
+      {field.unit && <span className="shrink-0 text-sm text-ink-2">{unitLabel(field.unit)}</span>}
     </div>
     {problem && !empty && <p id={`${id}-error`} role="alert" className="mt-1.5 text-xs text-danger">{messages[problem]}</p>}
     <div className="mt-2 flex flex-wrap justify-end gap-2">
@@ -136,7 +141,7 @@ function Row({ row, product, editing, busy, onEdit, onSave, onCancel }: { row: S
         onClick={(event) => { event.stopPropagation(); toggle(); }}
         className="flex max-w-[48%] shrink-0 items-start gap-1.5 rounded-md text-right focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed">
         <span className={`break-words text-right text-[13px] font-medium leading-snug ${display == null ? 'text-muted' : 'text-ink'}`}>
-          {display == null ? '—' : `${display}${field.unit ? ` ${field.unit}` : ''}`}
+          {display == null ? '—' : `${display}${unitLabel(field.unit) ? ` ${unitLabel(field.unit)}` : ''}`}
         </span>
         <Pencil aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted opacity-60 group-hover:opacity-100" />
       </button>
@@ -163,6 +168,7 @@ export default function SpecPanel({ product, engine, draft, generation, started,
   const status = statusLabel(view.status);
   const percent = view.required ? Math.round((view.filled / view.required) * 100) : 100;
   const canLaunch = Boolean(draft.ready_to_generate) && !activeTask && !busy;
+  const builtFromModel = view.status.kind === 'confirmed' && draft.base_version != null && draft.base_version === latestVersion && !activeTask;
   const reason = activeTask ? t('Дождитесь завершения текущей генерации')
     : !draft.ready_to_generate ? t('Заполните недостающие параметры в диалоге или в списке') : null;
 
@@ -175,7 +181,12 @@ export default function SpecPanel({ product, engine, draft, generation, started,
         <span className="inline-flex items-center gap-1.5 rounded-full bg-panel-2 px-2.5 py-1 font-medium text-ink ring-1 ring-line">
           <span aria-hidden className={`h-2 w-2 rounded-full ${status.dot}`} />{status.text}
         </span>
-        <span className="text-ink-2">{t('Ревизия {revision}', { revision: draft.revision })}</span>
+        <span className="text-ink-2" data-spec-revision>{t('Ревизия {revision}', { revision: draft.revision })}</span>
+        {/* T189: после сборки бэкенд подтягивает черновик к модели (worker, T151-8) — ревизия +1 без действий
+            пользователя. Поясняем, откуда новый номер, чтобы он не «прыгал» молча. */}
+        {builtFromModel && <span className="w-full text-muted" data-spec-revision-note title={t('После сборки в черновик записываются значения, рассчитанные для модели; поэтому номер ревизии вырос без ваших правок.')}>
+          {t('Дополнена значениями модели v{version}', { version: draft.base_version ?? '' })}
+        </span>}
       </div>
       <div className="mt-3">
         <p className="text-xs text-ink-2">{t('Заполнено {filled} из {total} обязательных', { filled: view.filled, total: view.required })}</p>

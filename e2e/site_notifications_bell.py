@@ -521,11 +521,11 @@ with sync_playwright() as p:
     lst.get_by_test_id("notif-item").filter(has_text="Файл обработан").click()
     expect(page).to_have_url(re.compile(r"/account/knowledge"))
     assert mock.count("POST", "/notifications/nl-4/read") == 1, mock.calls
-    # Доступный диалог — открывается в Лаборатории, параметры из адреса убраны
+    # Доступный диалог — открывается в Лаборатории; одноразовый version убран, адрес объекта остаётся (T189)
     page.goto(BASE + "/account/notifications")
     expect(lst.get_by_test_id("notif-item").first).to_be_visible(timeout=15000)
     lst.get_by_test_id("notif-item").filter(has_text="Модель готова").click()
-    expect(page).to_have_url(BASE + "/", timeout=15000)
+    expect(page).to_have_url(BASE + "/?conversation=c-nozzle", timeout=15000)
     page.wait_for_timeout(800)
     conv_gets = [c[1] for c in mock.calls if c[0] == "GET" and c[1].startswith("/conversations/")]
     assert conv_gets and conv_gets[-1] == "/conversations/c-nozzle", conv_gets

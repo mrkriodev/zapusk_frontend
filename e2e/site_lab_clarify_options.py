@@ -199,6 +199,8 @@ def run(p, theme, width):
     expect(listbox(page)).to_be_focused()
     expect(listbox(page)).to_have_attribute("aria-labelledby", re.compile(".+"))
     expect(options.nth(0)).to_have_attribute("aria-selected", "true")
+    # T189: курсор на первом пункте — только фон, без галочки «выбрано» (на prod выглядело как предвыбранный «этанол»)
+    expect(listbox(page).locator("svg.lucide-check")).to_have_count(0)
     page.keyboard.press("ArrowUp")  # с первого пункта — на последний
     expect(options.last).to_have_attribute("aria-selected", "true")
     page.keyboard.press("ArrowDown")
@@ -223,7 +225,7 @@ def run(p, theme, width):
     expect(block(page).locator("[data-clarify-chip]")).to_have_count(4)
     spec = page.get_by_role("complementary", name="Спецификация")
     if not mobile:
-        expect(spec.get_by_role("button", name="Изменить «топливо»")).to_have_text("Kerosene")
+        expect(spec.get_by_role("button", name="Изменить «топливо»")).to_have_text("керосин")  # T189: значение словами, как в чате
         expect(spec).to_contain_text("Заполнено 2 из 6")
 
     # 3a. окислитель после керосина — только допустимые пары из /capabilities propellant_pairs (H2O2, LOX)
