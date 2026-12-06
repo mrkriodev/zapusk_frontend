@@ -69,7 +69,8 @@ export function leafEntries(value: unknown, prefix = ''): [string, JsonValue][] 
 }
 
 /** T189: итог проверок модели для статуса карточки. Раньше «Модель создана» горела зелёным и при fail. */
-export type CadVerdictKind = 'ok' | 'warn' | 'fail';
+/** unchecked — харнесс упал целиком (checks_summary.verdict error, checks пустые): зелёным не показываем */
+export type CadVerdictKind = 'ok' | 'warn' | 'fail' | 'unchecked';
 export interface CadVerdict {
   kind: CadVerdictKind;
   /** Сколько проверок не пройдено и сколько с предупреждением (по checks_summary или списку checks) */
@@ -77,6 +78,8 @@ export interface CadVerdict {
   warned: number;
   /** Главная причина — первая непройденная проверка (или первое предупреждение) */
   main: EngineeringCheck | null;
+  /** Текст ошибки харнесса из checks_summary.error (не переводится) */
+  error: string | null;
 }
 const FAIL = new Set(['fail', 'error']);
 export function cadVerdict(presentation: CadPresentation): CadVerdict {
@@ -92,7 +95,9 @@ export function cadVerdict(presentation: CadPresentation): CadVerdict {
   const byId = new Map(checks.map((check) => [check.check, check]));
   const main = summary?.fails?.map((id) => byId.get(id)).find(Boolean) ?? failedChecks[0] ?? warnedChecks[0] ?? null;
   const verdict = String(summary?.verdict ?? '');
+  const error = typeof summary?.error === 'string' && summary.error.trim() ? summary.error.trim() : null;
   const kind: CadVerdictKind = verdict === 'fail' || failed > 0 ? 'fail'
-    : verdict === 'warn' || warned > 0 ? 'warn' : 'ok';
-  return { kind, failed, warned, main };
+    : verdict === 'error' ? 'unchecked'
+      : verdict === 'warn' || warned > 0 ? 'warn' : 'ok';
+  return { kind, failed, warned, main, error };
 }

@@ -38,18 +38,20 @@ function Changes({ rows, fields }: { rows: GenerationMismatch[]; fields: Capabil
     return <tr key={`${row.path}-${index}`} className="border-t border-line align-top"><th className="max-w-44 break-words p-2 font-normal text-ink-2">{field?.label ?? row.path}{field?.unit ? ` (${field.unit})` : ''}</th><td className="max-w-44 break-words p-2"><DataValue value={row.requested} /></td><td className="max-w-44 break-words p-2"><DataValue value={row.applied} /></td></tr>;
   })}</tbody></table></div>;
 }
-type CardStatus = 'ok' | 'warn' | 'deviated' | 'fail';
+type CardStatus = 'ok' | 'warn' | 'deviated' | 'fail' | 'unchecked';
 const STATUS_STYLE: Record<CardStatus, string> = {
   ok: 'bg-accent-soft text-accent-text ring-1 ring-accent/30',
   warn: 'bg-warning-soft text-warning ring-1 ring-warning/30',
   deviated: 'bg-warning-soft text-warning ring-1 ring-warning/30',
   fail: 'bg-danger-soft text-danger ring-1 ring-danger/30',
+  unchecked: 'bg-warning-soft text-warning ring-1 ring-warning/30',
 };
 const STATUS_TEXT: Record<CardStatus, () => string> = {
   ok: () => t('Модель создана'),
   warn: () => t('Создана, есть замечания'),
   deviated: () => t('Есть отклонения'),
   fail: () => t('Создана, не проходит проверку'),
+  unchecked: () => t('Создана, проверки не выполнены'),
 };
 /** Главная причина отказа и сводка: «Температура огневой стенки Twg: 1 591 К при пределе 1 033 К» */
 function VerdictNote({ verdict }: { verdict: CadVerdict }) {
@@ -60,6 +62,13 @@ function VerdictNote({ verdict }: { verdict: CadVerdict }) {
   return <div role="alert" data-cad-verdict className="mt-3 rounded-lg border border-danger/30 bg-danger-soft p-2.5 text-danger">
     {reason && <p className="font-medium">{reason}</p>}
     <p className="mt-0.5 text-xs">{warned > 0 ? t('Не пройдено проверок: {failed} · предупреждений: {warned}', { failed, warned }) : t('Не пройдено проверок: {failed}', { failed })}</p>
+  </div>;
+}
+/** Харнесс упал целиком: модель есть, но инженерные проверки не выполнены */
+function UncheckedNote({ error }: { error: string | null }) {
+  return <div role="alert" data-cad-verdict="unchecked" className="mt-3 rounded-lg border border-warning/30 bg-warning-soft p-2.5 text-warning">
+    <p className="font-medium">{t('Инженерные проверки не выполнены из-за ошибки — пригодность модели не подтверждена.')}</p>
+    {error && <p className="mt-0.5 break-words text-xs">{error}</p>}
   </div>;
 }
 export default function CadResultCard({ presentation, products, detailsOpen = false, onView, conversationId }: {
@@ -80,7 +89,7 @@ export default function CadResultCard({ presentation, products, detailsOpen = fa
   const deviated = material.differs || mismatches.length > 0 || report?.conformance?.status === 'deviated';
   // T189: зелёный — только если проверки пройдены; при fail — красный, при замечаниях или отклонениях — жёлтый
   const verdict = cadVerdict(presentation);
-  const status: CardStatus = verdict.kind === 'fail' ? 'fail' : deviated ? 'deviated' : verdict.kind === 'warn' ? 'warn' : 'ok';
+  const status: CardStatus = verdict.kind === 'fail' ? 'fail' : verdict.kind === 'unchecked' ? 'unchecked' : deviated ? 'deviated' : verdict.kind === 'warn' ? 'warn' : 'ok';
   const previewId = cad.conversation_id || conversationId;
   const compare = cad.compare?.enabled === true && previewId ? previewId : null;
   const hasPreview = Boolean(!compare && onView && cad.files?.stl && previewId);
@@ -91,6 +100,7 @@ export default function CadResultCard({ presentation, products, detailsOpen = fa
   return <section className="w-full min-w-0 overflow-hidden rounded-2xl bg-panel p-4 text-sm text-ink ring-1 ring-line/70" aria-label={t('CAD v{version} результат', { version: cad.version })}>
     <div className="-mx-4 -mt-4 mb-1 flex flex-wrap items-center justify-between gap-2 bg-panel-2 px-4 py-3"><h3 className="flex items-center gap-2 text-[15px] font-medium text-ink"><FileBox className="h-[18px] w-[18px]" strokeWidth={1.7} />CAD v{cad.version}{product ? ` · ${product.label}` : ''}</h3><span className="flex items-center gap-2">{onView && !hasPreview && !compare && <button type="button" onClick={onView} className="flex items-center gap-1 rounded-full bg-card px-2.5 py-0.5 text-xs font-medium text-ink ring-1 ring-line transition-colors hover:bg-panel-3"><Rotate3d className="h-3.5 w-3.5" strokeWidth={1.8} />{t('Просмотр 3D')}</button>}<span data-cad-status={status} className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLE[status]}`}>{STATUS_TEXT[status]()}</span></span></div>
     {status === 'fail' && <VerdictNote verdict={verdict} />}
+    {status === 'unchecked' && <UncheckedNote error={verdict.error} />}
     {hasPreview && previewId && <button type="button" onClick={onView} aria-label={t('Просмотр 3D модели «{title}»', { title: previewTitle })} className="group relative mt-3 flex h-[88px] w-full items-center sm:w-1/2 justify-center overflow-hidden rounded-xl bg-[radial-gradient(circle_at_50%_40%,var(--color-card),var(--color-panel-3))] ring-1 ring-line/60 sm:h-[104px]">
       <ModelThumbnail conversationId={previewId} version={cad.version} title={previewTitle} />
       <span className="absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-card/90 px-2.5 py-1 text-xs font-medium text-ink shadow-sm ring-1 ring-line/70 transition-colors group-hover:bg-accent-strong group-hover:text-white group-hover:ring-accent"><Rotate3d className="h-3.5 w-3.5" strokeWidth={1.8} />{t('Просмотр 3D')}</span>

@@ -56,6 +56,10 @@ SUMMARY = {"verdict": "fail", "counts": {"fail": 2, "info": 0, "pass": 1, "warn"
 CAD = {"id": "cad-1", "conversation_id": CONV, "message_id": None, "version": 1, "base_version": None, "params": PARAMS, "physics": None,
        "generation_report": {"warnings": [], "requested_params": PARAMS, "applied_params": PARAMS, "checks": CHECKS, "checks_summary": SUMMARY},
        "files": {"stl": "v1.stl", "step": None, "model_params": None}, "created_at": ago(hours=3)}
+# Харнесс упал целиком (api/generation_report.py): checks пустые, verdict error — зелёной «Модель создана» быть не должно
+CAD_HARNESS_ERROR = {**CAD, "generation_report": {**CAD["generation_report"], "checks": [],
+                                                  "checks_summary": {"verdict": "error", "error": "harness crashed: KeyError 'Twg'"}}}
+STATE = {"cad": CAD}
 RAW_EN = re.compile(r"\b(Kerosene|LOX|Ethanol|LH2|Methane)\b")  # марки материалов (Inconel718) — коды, их не переводим
 
 
@@ -97,7 +101,7 @@ class Mock(SiteMock):
         lang = (re.search(r"lang=(\w+)", req.url) or [None, "ru"])[1]
         if path == "/capabilities" or re.fullmatch(r"/conversations/[^/]+(/cad)?|/jobs/[^/]+", path):
             self.t191_langs.append((path, (re.search(r"(?:^|&)lang=(\w+)", url.query) or [None, None])[1]))
-        caps, cad = with_labels(lang) if self.labels else (CAPS, CAD)
+        caps, cad = with_labels(lang) if self.labels else (CAPS, STATE["cad"])
         if path == "/capabilities":
             return self.ok(route, caps)
         if path == "/params/glossary":
@@ -230,6 +234,33 @@ def run_lab(p, theme, width, lang="ru"):
     print("ok lab", tag, flush=True)
 
 
+def run_harness_error(p, theme, width, lang="ru"):
+    STATE["cad"] = CAD_HARNESS_ERROR
+    try:
+        browser, page, mobile, errors = context(p, theme, width, lang)
+        page.goto(BASE + "/")
+        badge = page.locator("[data-cad-status]").first
+        expect(badge).to_be_visible(timeout=20000)
+        expect(badge).to_have_attribute("data-cad-status", "unchecked")
+        note = page.locator('[data-cad-verdict="unchecked"]').first
+        expect(note).to_be_visible()
+        expect(note).to_have_attribute("role", "alert")
+        expect(note).to_contain_text("harness crashed")
+        if lang == "ru":
+            expect(badge).to_have_text("Создана, проверки не выполнены")
+            expect(note).to_contain_text("Инженерные проверки не выполнены из-за ошибки")
+        else:
+            expect(badge).to_have_text("Created, checks not run")
+        assert page.get_by_text("Модель создана", exact=True).count() == 0
+        no_overflow(page)
+        shot(page, f"harness_error_{width}_{theme}_{lang}.png")
+        assert not errors, errors
+        browser.close()
+        print("ok harness_error", width, theme, lang, flush=True)
+    finally:
+        STATE["cad"] = CAD
+
+
 def run_guest(p, theme, width):
     tag = f"{width}_{theme}"
     browser, page, mobile, errors = context(p, theme, width, authed=False)
@@ -287,6 +318,8 @@ if __name__ == "__main__":
         run_lab(p, "light", 390)
         run_lab(p, "dark", 390)
         run_lab(p, "light", 1440, "en")
+        run_harness_error(p, "light", 1440)
+        run_harness_error(p, "dark", 390, "en")
         run_guest(p, "light", 1440)
         run_guest(p, "dark", 390)
         run_t191(p)
