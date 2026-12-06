@@ -3,6 +3,7 @@ import { Check, Clock } from "lucide-react";
 import { t } from "../../i18n/i18n";
 import { compact, fmt, plural, rub, type Forms } from "../../pricing/format";
 import type { PricingPlan } from "../../pricing/catalog";
+import { seatTokens } from "../../pricing/bureau";
 
 // Тарифы FREE / Старт / PRO (30 дней или год) / Бюро. Цены и лимиты — из mergePricing (сервер, иначе src/pricing/catalog.ts).
 
@@ -14,6 +15,7 @@ const PER_SEAT: Forms = ["{n} генерация на место за 30 дне�
 const SEATS: Forms = ["{n} место в команде", "{n} места в команде", "{n} мест в команде"];
 const PACK: Forms = ["Пакет {n} генерация — {price}", "Пакет {n} генерации — {price}", "Пакет {n} генераций — {price}"];
 const VALID_MONTHS: Forms = ["действует {n} месяц с даты оплаты", "действует {n} месяца с даты оплаты", "действует {n} месяцев с даты оплаты"];
+const SEAT_ADDON_TOKENS: Forms = ["Доп. место — {price} за {days} дней, +{n} генерация и +{tokens} токенов ИИ-инженера к квоте команды", "Доп. место — {price} за {days} дней, +{n} генерации и +{tokens} токенов ИИ-инженера к квоте команды", "Доп. место — {price} за {days} дней, +{n} генераций и +{tokens} токенов ИИ-инженера к квоте команды"];
 const SEAT_ADDON: Forms = ["Доп. место — {price} за {days} дней, +{n} генерация к квоте", "Доп. место — {price} за {days} дней, +{n} генерации к квоте", "Доп. место — {price} за {days} дней, +{n} генераций к квоте"];
 const YEAR_MONTHS: Forms = ["Год по цене {n} месяца", "Год по цене {n} месяцев", "Год по цене {n} месяцев"];
 
@@ -29,8 +31,17 @@ function rows(plan: PricingPlan): string[] {
     // «Бюро»: общая квота команды (п. 9.4 оферты); без team_quota — лимиты на место
     const perSeat = Boolean(plan.seats && !plan.team_quota);
     if (plan.generations) out.push(plural(plan.generations, plan.team_quota ? TEAM_QUOTA : perSeat ? PER_SEAT : PER_PERIOD));
-    if (plan.llm_tokens) out.push(t(perSeat ? "{n} токенов ИИ-инженера на место за 30 дней" : "{n} токенов ИИ-инженера за 30 дней", { n: compact(plan.llm_tokens) }));
-    if (plan.seat_addon) out.push(plural(plan.seat_addon.generations, SEAT_ADDON, { price: rub(plan.seat_addon.price_rub), days: String(plan.seat_addon.period_days) }));
+    if (plan.llm_tokens) {
+      const key = plan.team_quota ? "{n} токенов ИИ-инженера за 30 дней — общая квота команды" : perSeat ? "{n} токенов ИИ-инженера на место за 30 дней" : "{n} токенов ИИ-инженера за 30 дней";
+      out.push(t(key, { n: compact(plan.llm_tokens) }));
+    }
+    const seat = plan.seat_addon;
+    if (seat) {
+      const vars = { price: rub(seat.price_rub), days: String(seat.period_days) };
+      const tokens = seatTokens(seat);
+      out.push(tokens ? plural(seat.generations, SEAT_ADDON_TOKENS, { ...vars, tokens: compact(tokens) }) : plural(seat.generations, SEAT_ADDON, vars));
+      out.push(t("Доп. место в середине периода — {price} × оставшиеся дни / {days}, дальше по полной цене", vars));
+    }
   }
   if (plan.download_included) out.push(t("Скачивание STL/STEP включено"));
   else if (plan.download_price_rub) out.push(t("Скачивание STL/STEP — {price} за версию, повторно бесплатно", { price: rub(plan.download_price_rub) }));

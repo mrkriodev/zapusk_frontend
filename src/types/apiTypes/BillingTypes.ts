@@ -48,6 +48,8 @@ export type PlanAddon = {
   validity_months?: number | null;
   /** bureau_seat: срок места и предел количества */
   period_days?: number;
+  /** bureau_seat: токены ИИ-инженера, которые место добавляет к квоте команды */
+  llm_tokens?: number | null;
   max_quantity?: number;
   for_plans?: string[];
 };

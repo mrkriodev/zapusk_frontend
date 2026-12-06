@@ -10,6 +10,7 @@ import PricingSection from "../Plan/PricingSection";
 import JsonLd from "../../seo/JsonLd";
 import seo from "../../seo/pages.json";
 import { COMPANY } from "../../company/company";
+import { seatLdText } from "../../pricing/bureau";
 
 // /pricing — публичная страница тарифов. Цены и лимиты — только из каталога (src/pricing/catalog.ts),
 // как на /account/plan; здесь их не повторяем. Ставку вознаграждения Фабрики не называем.
@@ -50,7 +51,7 @@ function productLd(plans: PricingPlan[]) {
       ...plans.map((p) => offer(t(p.title), p.price_rub, p.business_only ? t("Только для организаций и ИП") : undefined)),
       // Пакет генераций и доп. место «Бюро» — отдельные позиции оферты (п. 7.2 и 9.4)
       ...(pack ? [offer(t("Пакет {n} генераций", { n: String(pack.generations) }), pack.price_rub, packLdText(plans, pack.validity_months))] : []),
-      ...(seat ? [offer(t("Доп. место «Бюро»"), seat.price_rub, t("+{n} генераций к общей квоте команды на {days} дней", { n: String(seat.generations), days: String(seat.period_days) }))] : []),
+      ...(seat ? [offer(t("Доп. место «Бюро»"), seat.price_rub, seatLdText(seat))] : []),
     ],
   };
 }
