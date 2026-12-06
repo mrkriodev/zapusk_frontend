@@ -17,7 +17,10 @@ SITE_E2E_URL_USER_FILES переопределяет адрес сборки с 
   150 МБ   — прогресс загрузки виден, поле ввода и кнопки чата доступны, пока файл грузится;
   ошибки   — 250 МБ → «больше 200 МБ» без запроса; .sldprt → подсказка про STEP; 5xx → «Повторить»;
   гость    — скрепка на пустом экране → окно «Зарегистрируйтесь или войдите», POST /user-files не уходит;
-  /knowledge — скрепка → файл читается → вопрос уходит с file_ids, подпись «Отвечаю по приложенным файлам: 1».
+  /knowledge — скрепка → файл читается → вопрос уходит с file_ids, подпись «Отвечаю по приложенным файлам: 1»;
+  старый сервер — /capabilities без features.chat_attach: скрепки нет в Лаборатории, /knowledge и у гостя, к /user-files ни одного запроса;
+  сирота   — пустой экран: .sldprt → объект не создаётся; 422 signature_mismatch и 422 валидации → объект удалён (DELETE), понятный
+             текст на пустом экране; 5xx → «Повторить» создаёт объект заново.
 """
 import copy
 import json
@@ -31,7 +34,7 @@ from urllib.parse import urlparse
 from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).parent))
-from site_confirm_card import CONV, CardMock, draft  # noqa: E402
+from site_confirm_card import CAPS, CONV, CardMock, draft  # noqa: E402
 from site_mock_api import USER, iso  # noqa: E402
 
 BASE = os.environ.get("SITE_E2E_URL_USER_FILES", "http://localhost:4174").rstrip("/")
@@ -91,7 +94,8 @@ class AttachMock(CardMock):
         self.to_lab = []
         self.rag = []
         self.mesh_gets = 0
-        self.fail_next = None  # (status, code)
+        self.fail_next = None  # (status, code[, message | detail])
+        self.features = {"chat_attach": True}  # None — старый сервер: поля features нет
         self.hold = False
         self.held = []
 
@@ -129,6 +133,8 @@ class AttachMock(CardMock):
         url = urlparse(req.url)
         path = re.sub(r"^/api", "", url.path)
         authed = req.headers.get("authorization", "").startswith("Bearer ")
+        if path == "/capabilities":
+            return self.ok(route, CAPS if self.features is None else {**CAPS, "features": self.features})
         if path.startswith("/user-files") and not authed:
             return self.err(route, 401, "auth_required")
         if path == "/user-files/formats":
@@ -141,9 +147,11 @@ class AttachMock(CardMock):
             cid = fields.get("conversation_id")
             self.uploads.append((cid, fields.get("project_id"), name))
             if self.fail_next:
-                status, code = self.fail_next
+                status, code, *rest = self.fail_next
                 self.fail_next = None
-                return self.err(route, status, code, "Сервис временно недоступен")
+                if code is None:  # ошибка валидации FastAPI: detail — массив
+                    return route.fulfill(status=status, content_type="application/json", body=json.dumps({"detail": rest[0]}, ensure_ascii=False))
+                return self.err(route, status, code, rest[0] if rest else "Сервис временно недоступен")
             if self.hold:
                 self.held.append(route)
                 return None
@@ -489,6 +497,136 @@ def run_knowledge(p, theme, width):
     browser.close()
 
 
+class EmptyMock(AttachMock):
+    """Аккаунт без объектов: POST /conversations создаёт объект под файл, DELETE удаляет его."""
+    def __init__(self):
+        super().__init__()
+        self.created = []
+        self.deleted = []
+
+    def convs(self):
+        return [{"id": cid, "user_id": USER["id"], "title": "Файл", "current_version": 0, "message_count": 0,
+                 "created_at": iso(datetime.now(timezone.utc)), "updated_at": iso(datetime.now(timezone.utc))} for cid in self.created]
+
+    def handle(self, route):
+        req = route.request
+        path = re.sub(r"^/api", "", urlparse(req.url).path)
+        if path == "/conversations" and req.method == "POST":
+            cid = f"c-new-{len(self.created) + len(self.deleted) + 1}"
+            self.created.append(cid)
+            return self.ok(route, self.convs()[-1], status=201)
+        m = re.fullmatch(r"/conversations/(c-new-\d+)(/attachments|/cad|/fem)?", path)
+        if m:
+            cid, sub = m.groups()
+            if req.method == "DELETE" and not sub:
+                self.deleted.append(cid)
+                self.created = [c for c in self.created if c != cid]
+                return self.ok(route, None)
+            if sub == "/attachments":
+                items = []
+                for f in (self.files[fid] for fid in self.order if self.files[fid].get("_conv") == cid):
+                    if f["status"] in ("queued", "reading"):
+                        self.advance(f)
+                    items.append(self.attachment_item(f))
+                return self.ok(route, {"conversation_id": cid, "items": items})
+            if sub == "/cad":
+                return self.ok(route, {"items": [], "current_version": 0})
+            if sub == "/fem":
+                return self.ok(route, {"items": []})
+            conv = next((c for c in self.convs() if c["id"] == cid), None)
+            if not conv:
+                return self.err(route, 404, "conversation_not_found")
+            return self.ok(route, {**conv, "messages": [m for m in self.messages if m["conversation_id"] == cid], "current_cad": None, "dialog_state": None})
+        return super().handle(route)
+
+
+def run_no_features(p, theme, width):
+    """Старый сервер (нет features.chat_attach): скрепки и перетаскивания нет, к /user-files ни одного запроса."""
+    mock = AttachMock()
+    mock.features = None
+    browser, ctx = context(p, theme, width)
+    page = ctx.new_page()
+    errors, files_requests = [], []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("request", lambda r: "/user-files" in r.url and files_requests.append(r.url))
+    mock.install(page)
+    page.goto(BASE + "/")
+    expect(page.locator("#lab-chat-input")).to_be_visible(timeout=15000)
+    page.wait_for_timeout(1500)
+    assert page.locator("[data-attach]").count() == 0, "скрепка в Лаборатории без поддержки сервера"
+    page.goto(BASE + "/knowledge")
+    expect(page.get_by_role("textbox", name="Поиск по ядру знаний")).to_be_visible(timeout=15000)
+    page.wait_for_timeout(1000)
+    assert page.locator("[data-attach]").count() == 0, "скрепка в /knowledge без поддержки сервера"
+    shot(page, f"no_features_knowledge_{width}_{theme}")
+    assert not files_requests, files_requests
+    browser.close()
+    # Гость на пустом экране — тоже без скрепки
+    browser, ctx = context(p, theme, width, authed=False)
+    page = ctx.new_page()
+    mock.install(page)
+    page.goto(BASE + "/")
+    expect(page.get_by_role("button", name="Новый объект").last).to_be_visible(timeout=15000)
+    page.wait_for_timeout(1000)
+    assert page.locator("[data-attach]").count() == 0, "скрепка у гостя без поддержки сервера"
+    shot(page, f"no_features_guest_{width}_{theme}")
+    assert not errors, errors
+    browser.close()
+
+
+def run_orphan(p, theme, width):
+    """Файл с пустого экрана не принят — объект-сирота не остаётся, понятная ошибка видна на пустом экране."""
+    mock = EmptyMock()
+    browser, ctx = context(p, theme, width)
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    mock.install(page)
+    page.goto(BASE + "/")
+    expect(page.locator("[data-attach]").first).to_contain_text("Приложить файл", timeout=15000)
+    empty = page.locator("[data-empty-uploads]")
+
+    # 1. Закрытый формат не пройдёт проверку — объект даже не создаётся
+    pick(page, ["Корпус.sldprt"])
+    expect(empty).to_contain_text("закрытый формат САПР")
+    assert not mock.created and not mock.deleted and not mock.uploads, (mock.created, mock.deleted, mock.uploads)
+    empty.get_by_role("button", name=re.compile("Убрать|Закрыть|Скрыть")).first.click()
+
+    # 2. 422 signature_mismatch: объект создан под файл, файл не принят → DELETE, ошибка на пустом экране
+    mock.fail_next = (422, "signature_mismatch", "Content does not match .docx")
+    pick(page, ["D01.docx"])
+    expect(empty).to_contain_text("Содержимое файла не совпадает с расширением", timeout=15000)
+    assert mock.deleted == ["c-new-1"] and not mock.created, (mock.created, mock.deleted)
+    assert mock.uploads[-1][0] == "c-new-1", mock.uploads
+    expect(page.get_by_role("button", name="Новый объект").last).to_be_visible()
+    if width < 600:
+        no_overflow(page)
+    shot(page, f"orphan_422_{width}_{theme}")
+    empty.get_by_role("button", name=re.compile("Убрать|Закрыть|Скрыть")).first.click()
+
+    # 3. 422 валидации FastAPI (detail — массив) — общий понятный текст, не «Ошибка: http_422»
+    mock.fail_next = (422, None, [{"loc": ["body", "file"], "msg": "field required", "type": "missing"}])
+    pick(page, ["X02.xlsx"])
+    expect(empty).to_contain_text("Сервер не принял файл. Проверьте, что он открывается", timeout=15000)
+    assert mock.deleted == ["c-new-1", "c-new-2"] and not mock.created, (mock.created, mock.deleted)
+
+    # 4. 5xx → «Повторить» создаёт объект заново, файл принят — объект остаётся
+    empty.get_by_role("button", name=re.compile("Убрать|Закрыть|Скрыть")).first.click()
+    mock.fail_next = (503, "unavailable")
+    pick(page, ["D01.docx"])
+    retry = empty.get_by_role("button", name="Повторить")
+    expect(retry).to_be_visible(timeout=15000)
+    assert mock.deleted[-1] == "c-new-3" and not mock.created, (mock.created, mock.deleted)
+    retry.click()
+    expect(bubble(page, "D01.docx").locator("[data-attach-status]")).to_contain_text(re.compile(r"Читается|Прочитан|В очереди"), timeout=15000)
+    assert mock.created == ["c-new-4"] and mock.uploads[-1][0] == "c-new-4", (mock.created, mock.uploads)
+    if width < 600:
+        no_overflow(page)
+    shot(page, f"orphan_retry_{width}_{theme}")
+    assert not errors, errors
+    browser.close()
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as p:
@@ -496,6 +634,8 @@ def main():
             run_lab(p, theme, width)
             run_guest(p, theme, width)
             run_knowledge(p, theme, width)
+            run_no_features(p, theme, width)
+            run_orphan(p, theme, width)
             print(f"ok {width} {theme}")
     print("site_chat_attach: ok")
 
