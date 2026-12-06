@@ -109,9 +109,21 @@ def run(p, theme, width):
     expect(page.get_by_test_id("plan-vat")).to_have_text("Цены указаны с НДС 22 %.")
     bureau = page.get_by_test_id("plan-card-bureau")
     expect(bureau).to_contain_text("750 генераций за 30 дней — общая квота команды")
-    expect(bureau).to_contain_text("Доп. место — 5 382 ₽ за 30 дней, +150 генераций к квоте")
+    # «Бюро» (решение Игоря 06.12): 25 млн токенов на команду, доп. место +150 генераций и +5 млн токенов
+    expect(bureau).to_contain_text("25 млн токенов ИИ-инженера за 30 дней — общая квота команды")
+    expect(bureau).to_contain_text("Доп. место — 5 382 ₽ за 30 дней, +150 генераций и +5 млн токенов ИИ-инженера к квоте команды")
+    expect(bureau).to_contain_text("Доп. место в середине периода — 5 382 ₽ × оставшиеся дни / 30, дальше по полной цене")
+    assert "750 генераций и 25 млн токенов за 30 дней на все места, расход всех мест суммируется" in faq_text, faq_text
+    assert "добавляет 150 генераций и 5 млн токенов ИИ-инженера к квоте команды" in faq_text, faq_text
+    assert "пропорционально оставшимся дням: 5 382 ₽ × дни / 30, дальше продлевается по полной цене" in faq_text, faq_text
+    seat_ld = re.sub(r"[\u00a0\u202f]", " ", product["offers"][6]["description"])
+    assert seat_ld.startswith("+150 генераций и +5 млн токенов ИИ-инженера к общей квоте команды на 30 дней") and "5 382 ₽ × дни / 30" in seat_ld, seat_ld
     expect(bureau.get_by_test_id("plan-business-only")).to_have_text("Только для организаций и ИП")
-    expect(page.get_by_test_id("plan-card-pro")).to_contain_text("Пакет 10 генераций — 290 ₽, действует 12 месяцев с даты оплаты")
+    for pid in ("start", "pro", "bureau"):
+        expect(page.get_by_test_id(f"plan-card-{pid}")).to_contain_text("Пакет 10 генераций — 290 ₽, действует 12 месяцев с даты оплаты")
+    assert "доступен на тарифах Старт, PRO, Бюро" in faq_text, faq_text
+    assert "Для тарифов Старт, PRO, Бюро" in product["offers"][5]["description"], product["offers"][5]
+    expect(page.get_by_test_id("pricing-help")).to_have_attribute("href", "/help/plan#stranitsa-tarify")
     page.get_by_test_id("pricing-start").click()
     expect(page.get_by_role("dialog").get_by_role("heading", name="Регистрация")).to_be_visible()
     page.keyboard.press("Escape")
