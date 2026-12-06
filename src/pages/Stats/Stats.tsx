@@ -384,8 +384,7 @@ export default function Stats() {
         <div className="mx-auto max-w-[1136px]">
           {/* Заголовок и вопрос ИИ-инженеру */}
           <section className="pb-12 pt-6 text-center sm:pt-10">
-            <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[40px]">{t("Инженерия, основанная на знаниях")}</h1>
-            <p className="mt-2 text-[15px] text-muted sm:text-lg">{t("Связанное ядро законов, материалов и инженерных знаний")}</p>
+            <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[40px]">{t("Инженерное ядро из физических законов, реальных материалов и математических формул")}</h1>
 
             <KnowledgeChat />
           </section>
