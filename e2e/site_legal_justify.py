@@ -13,6 +13,7 @@
    --shots-only PREFIX — только скриншоты (для «до» на сборке без правки).
 """
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -32,6 +33,8 @@ if "--shots-only" in args:
 OUT = Path(args[0] if args else "e2e/out")
 OUT.mkdir(parents=True, exist_ok=True)
 DOCS = ["terms", "license", "aup", "privacy", "consent", "offer", "refund"]
+# документы со строкой шапки «г. Москва Дата …»
+CITY_DOCS = {"terms", "license", "aup", "offer", "refund"}
 
 
 def new_page(browser, width=1440, height=900, dark=False, lang="ru"):
@@ -119,6 +122,13 @@ def main():
                     # шапка: «Редакция от …», «г. Москва …» — по левому краю
                     assert any(x["t"].startswith("г. Москва") for x in r["requisites"]), r["requisites"]
                     assert any(x["t"].startswith("Редакция от") for x in r["requisites"]), r["requisites"]
+                # шапка «г. Москва Дата …»: город и каждая дата — с новой строки (в DOCX там табуляция)
+                city = page.locator("article.legal-doc > p.legal-requisites").filter(has_text=re.compile(r"^\s*г\. Москва"))
+                if slug in CITY_DOCS:
+                    expect(city).to_have_count(1)
+                    lines = city.first.evaluate("(e) => e.innerText.split('\\n').map((s) => s.trim())")
+                    assert lines[0] == "г. Москва", (slug, lines)
+                    assert all(x.startswith("Дата ") for x in lines[1:]) and len(lines) >= 2, (slug, lines)
             # плашка «Проект документа» (если включена) — вне текста и не по ширине
             note = page.get_by_role("note").filter(has_text="Проект документа")
             if note.count():
@@ -142,7 +152,7 @@ def main():
         r = check_doc(page, "offer", 1440)
         assert any(x["t"] == body_city[:40] for x in r["body"]), "абзац «г. …» в тексте не выровнен по ширине"
         assert not any(x["t"] == body_city[:40] for x in r["requisites"]), r["requisites"]
-        assert any(x["t"].startswith("г. Москва Дата") for x in r["requisites"]), r["requisites"]
+        assert any(x["t"].startswith("г. МоскваДата") for x in r["requisites"]), r["requisites"]
         assert not errors, errors
         page.context.close()
 

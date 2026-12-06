@@ -15,10 +15,28 @@ type State = { slug: string; status: "ok" | "error"; html: string };
  * и реквизиты — абзацы после заголовка «Реквизиты».
  * Шапка — первые HEAD_PARAGRAPHS абзацев до первого раздела «1. …»; строка шапки короче HEAD_MAX_CHARS.
  * Абзац основного текста, начинающийся с «г. », остаётся по ширине.
+ * В исходных DOCX город и даты стоят в одной строке через табуляцию, pandoc превращает её в пробел —
+ * в строке шапки «г. Москва Дата размещения … Дата вступления …» ставим перенос перед каждым «Дата».
  */
 const HEAD_PARAGRAPHS = 5;
 const HEAD_MAX_CHARS = 160;
 const HEAD_LINE = /^\s*(г\.\s|Редакция от\s)/;
+const CITY_LINE = /^\s*г\.\s/;
+const DATE_BREAK = /\s+(?=Дата\s)/;
+
+/** Перенос строки перед каждым «Дата …» в строке шапки (только в тексте самого абзаца, не во вложенных тегах) */
+function breakCityLine(p: Element) {
+  for (const node of Array.from(p.childNodes)) {
+    if (node.nodeType !== 3 || !DATE_BREAK.test(node.textContent ?? "")) continue;
+    const parts = (node.textContent ?? "").split(DATE_BREAK);
+    const frag = p.ownerDocument.createDocumentFragment();
+    parts.forEach((part, i) => {
+      if (i > 0) frag.append(p.ownerDocument.createElement("br"));
+      if (part) frag.append(part);
+    });
+    node.replaceWith(frag);
+  }
+}
 
 function markLegalLayout(html: string): string {
   if (typeof DOMParser === "undefined") return html;
@@ -35,7 +53,11 @@ function markLegalLayout(html: string): string {
     if (heading) {
       p.classList.add("legal-heading");
       requisites = /реквизит/i.test(text);
-    } else if (requisites || (head && text.trim().length <= HEAD_MAX_CHARS && HEAD_LINE.test(text))) p.classList.add("legal-requisites");
+    } else if (requisites) p.classList.add("legal-requisites");
+    else if (head && text.trim().length <= HEAD_MAX_CHARS && HEAD_LINE.test(text)) {
+      p.classList.add("legal-requisites");
+      if (CITY_LINE.test(text)) breakCityLine(p);
+    }
   }
   return doc.body.innerHTML;
 }
