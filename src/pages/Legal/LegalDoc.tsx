@@ -9,6 +9,27 @@ import DraftNote from "./DraftNote";
 
 type State = { slug: string; status: "ok" | "error"; html: string };
 
+/**
+ * Текст документа выравнивается по ширине (index.css, .legal-doc). Помечаем то, что остаётся по левому краю:
+ * заголовки — абзац целиком из <strong> («1. Предмет», «ПУБЛИЧНАЯ ОФЕРТА»), строки шапки («Редакция от …», «г. Москва …»)
+ * и реквизиты — абзацы после заголовка «Реквизиты».
+ */
+function markLegalLayout(html: string): string {
+  if (typeof DOMParser === "undefined") return html;
+  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
+  let requisites = false;
+  for (const p of Array.from(doc.body.children)) {
+    if (p.tagName !== "P") continue;
+    const strong = p.children.length === 1 && p.firstElementChild?.tagName === "STRONG" ? p.firstElementChild : null;
+    const heading = Boolean(strong && strong.textContent?.trim() === p.textContent?.trim());
+    if (heading) {
+      p.classList.add("legal-heading");
+      requisites = /реквизит/i.test(p.textContent ?? "");
+    } else if (requisites || /^\s*(г\.\s|Редакция от\s)/.test(p.textContent ?? "")) p.classList.add("legal-requisites");
+  }
+  return doc.body.innerHTML;
+}
+
 export default function LegalDoc() {
   const { doc: slug = "" } = useParams();
   const doc = LEGAL_DOCS.find((d) => d.slug === slug);
@@ -22,7 +43,7 @@ export default function LegalDoc() {
         const html = await res.text();
         // Если файла нет, сервер отдаёт index.html приложения — это ошибка, а не документ
         if (!res.ok || /<!doctype html|<html[\s>]/i.test(html.slice(0, 500))) throw new Error("not found");
-        if (!cancelled) setLoaded({ slug: doc.slug, status: "ok", html });
+        if (!cancelled) setLoaded({ slug: doc.slug, status: "ok", html: markLegalLayout(html) });
       })
       .catch(() => { if (!cancelled) setLoaded({ slug: doc.slug, status: "error", html: "" }); });
     return () => { cancelled = true; };
@@ -56,7 +77,8 @@ export default function LegalDoc() {
             <p role="alert" className="mt-6 text-[15px] text-danger">{t("Не удалось загрузить документ. Попробуйте обновить страницу.")}</p>
           ) : (
             // HTML собран из DOCX нашим скриптом scripts/build-legal.sh и лежит в public/legal-docs — источник доверенный
-            <article lang="ru" className="legal-doc mt-6 rounded-2xl bg-card p-5 ring-1 ring-line/70 sm:p-8" dangerouslySetInnerHTML={{ __html: state.html }} />
+            // Тексты документов только на русском (на en/zh — RussianOnlyNote), поэтому lang="ru": по нему работают переносы
+            <article lang="ru" data-testid="legal-doc" className="legal-doc mt-6 rounded-2xl bg-card p-5 ring-1 ring-line/70 sm:p-8" dangerouslySetInnerHTML={{ __html: state.html }} />
           )}
         </div>
       </main>
