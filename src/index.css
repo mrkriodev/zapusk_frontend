@@ -202,6 +202,15 @@ summary { list-style-position: outside; }
 .legal-doc ul { list-style: disc; }
 .legal-doc ol { list-style: decimal; }
 .legal-doc li + li { margin-top: 0.3em; }
+/* Текст документа — по ширине листа, с переносами (lang="ru" у <article>), последняя строка абзаца — влево.
+   Заголовки (.legal-heading), шапка и реквизиты (.legal-requisites), таблицы и плашки вне .legal-doc остаются по левому краю. */
+.legal-doc > p, .legal-doc li {
+  text-align: justify;
+  text-align-last: left;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+}
+.legal-doc > p.legal-heading, .legal-doc > p.legal-requisites { text-align: left; hyphens: manual; -webkit-hyphens: manual; }
 .legal-doc mark {
   background: var(--color-accent-soft);
   color: inherit;

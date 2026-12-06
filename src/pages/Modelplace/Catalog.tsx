@@ -207,35 +207,38 @@ export default function Catalog() {
             </form>
           </section>
 
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[248px_minmax(0,1fr)]">
-            <aside className="hidden lg:block">
-              <div className="sticky top-0 rounded-2xl bg-panel p-4">
-                <Filters v={v} set={set} facets={data?.facets} labels={data?.facet_labels} />
+          {/* xl+: панель справа от сетки, сверху в ней число моделей и сортировка; верх панели — на линии первой плитки.
+              Уже xl (1024, телефон): та же шапка панели стоит над сеткой, фильтры — по кнопке «Фильтры». Один экземпляр в DOM, порядок — через order. */}
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_264px] xl:gap-6">
+            <aside aria-label={t("Параметры каталога")} data-testid="catalog-panel" className="xl:order-2">
+              <div className="xl:sticky xl:top-0 xl:rounded-2xl xl:bg-panel xl:p-4">
+                <div className="flex flex-wrap items-center gap-2 xl:mb-4 xl:border-b xl:border-line xl:pb-4">
+                  <h2 id="catalog-results" className="mr-auto w-full text-lg font-medium tracking-tight text-ink sm:w-auto sm:text-xl xl:w-full xl:text-lg">
+                    {data ? t("Моделей: {n}", { n: total.toLocaleString(getLocale()) }) : t("Каталог")}
+                  </h2>
+                  <button type="button" onClick={() => setFiltersOpen(true)} className="flex items-center gap-1.5 rounded-full bg-card px-3.5 py-2 text-sm font-medium text-ink ring-1 ring-line hover:bg-panel-2 xl:hidden">
+                    <SlidersHorizontal className="h-4 w-4" strokeWidth={1.8} />
+                    {t("Фильтры")}
+                    {activeFilters > 0 && <span className="rounded-full bg-accent-strong px-1.5 text-[11px] font-semibold text-white">{activeFilters}</span>}
+                  </button>
+                  <SelectBox variant="pill" aria-label={t("Сортировка")} value={v.sort || "new"} onChange={(e) => set({ sort: e.target.value === "new" ? "" : e.target.value, page: "" })}>
+                    {SORTS.map((s) => (
+                      <option key={s.value} value={s.value}>{t(s.label)}</option>
+                    ))}
+                  </SelectBox>
+                  {anyQuery && (
+                    <button type="button" onClick={() => setParams(new URLSearchParams(), { replace: true })} className="rounded-full px-3 py-2 text-sm text-accent-text hover:bg-accent-soft">
+                      {t("Сбросить")}
+                    </button>
+                  )}
+                </div>
+                <div className="hidden xl:block">
+                  <Filters v={v} set={set} facets={data?.facets} labels={data?.facet_labels} />
+                </div>
               </div>
             </aside>
 
-            <section aria-labelledby="catalog-results" className="min-w-0">
-              <div className="mb-4 flex flex-wrap items-center gap-2">
-                <h2 id="catalog-results" className="mr-auto text-lg font-medium tracking-tight text-ink sm:text-xl">
-                  {data ? t("Моделей: {n}", { n: total.toLocaleString(getLocale()) }) : t("Каталог")}
-                </h2>
-                <button type="button" onClick={() => setFiltersOpen(true)} className="flex items-center gap-1.5 rounded-full bg-card px-3.5 py-2 text-sm font-medium text-ink ring-1 ring-line hover:bg-panel-2 lg:hidden">
-                  <SlidersHorizontal className="h-4 w-4" strokeWidth={1.8} />
-                  {t("Фильтры")}
-                  {activeFilters > 0 && <span className="rounded-full bg-accent-strong px-1.5 text-[11px] font-semibold text-white">{activeFilters}</span>}
-                </button>
-                <SelectBox variant="pill" aria-label={t("Сортировка")} value={v.sort || "new"} onChange={(e) => set({ sort: e.target.value === "new" ? "" : e.target.value, page: "" })}>
-                  {SORTS.map((s) => (
-                    <option key={s.value} value={s.value}>{t(s.label)}</option>
-                  ))}
-                </SelectBox>
-                {anyQuery && (
-                  <button type="button" onClick={() => setParams(new URLSearchParams(), { replace: true })} className="rounded-full px-3 py-2 text-sm text-accent-text hover:bg-accent-soft">
-                    {t("Сбросить")}
-                  </button>
-                )}
-              </div>
-
+            <section aria-labelledby="catalog-results" data-testid="catalog-results" className="min-w-0 xl:order-1">
               {isError && (
                 <div role="alert" className="flex items-start gap-3 rounded-2xl bg-panel p-5 text-sm text-ink-2">
                   <ServerOff className="mt-0.5 h-5 w-5 shrink-0 text-accent" strokeWidth={1.7} />
@@ -295,7 +298,7 @@ export default function Catalog() {
       </main>
 
       {filtersOpen && (
-        <div className="fixed inset-0 z-[60] lg:hidden">
+        <div className="fixed inset-0 z-[60] xl:hidden">
           <div className="absolute inset-0 bg-black/35" onClick={() => setFiltersOpen(false)} />
           <div role="dialog" aria-modal="true" aria-labelledby="filters-title" className="thin-scroll absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-card p-5 shadow-[0_-12px_40px_rgb(0_0_0/0.18)]">
             <div className="mb-4 flex items-center justify-between">
