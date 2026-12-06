@@ -1,4 +1,4 @@
-import { Cookie } from "lucide-react";
+import { Cookie, Info } from "lucide-react";
 import { Link } from "react-router-dom";
 import { t } from "../i18n/i18n";
 import { useConsent, useCookieSettingsOpen } from "./consent";
@@ -23,13 +23,13 @@ export default function CookieBanner() {
         <span aria-hidden className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-text sm:flex">
           <Cookie className="h-5 w-5" strokeWidth={1.7} />
         </span>
-        <p className="min-w-0 flex-1 text-sm leading-relaxed text-ink-2">
-          {t("Мы используем необходимые cookie для работы сайта, а с вашего согласия — Яндекс Метрику, чтобы понимать, как улучшить платформу.")}{" "}
-          <Link to="/legal/privacy" className="font-medium text-accent-text underline-offset-2 hover:text-accent-text-hover hover:underline">
-            {t("Политика обработки персональных данных")}
-          </Link>
-        </p>
+        <p className="min-w-0 flex-1 text-sm leading-relaxed text-ink-2">{t("Мы используем cookie для работы сайта")}</p>
         <div className="flex shrink-0 flex-col-reverse gap-2 sm:flex-row">
+          {/* Ссылка на политику — отдельной кнопкой, не в тексте баннера */}
+          <Link to="/legal/privacy" data-testid="cookie-more" title={t("Политика обработки персональных данных")} className={`${btn} gap-1.5 text-accent-text hover:bg-panel-2 hover:text-accent-text-hover`}>
+            <Info className="h-4 w-4" strokeWidth={1.8} aria-hidden />
+            {t("Подробнее")}
+          </Link>
           <button type="button" data-testid="cookie-necessary" aria-pressed={consent === "necessary"} onClick={() => chooseConsent("necessary")} className={`${btn} bg-panel-2 text-ink hover:bg-panel-3`}>
             {t("Только необходимые")}
           </button>
