@@ -293,7 +293,7 @@ def main():
         expect(card(page, "bureau")).to_contain_text("750 генераций за 30 дней — общая квота команды")
         expect(card(page, "bureau")).to_contain_text("25 млн токенов ИИ-инженера за 30 дней — общая квота команды")
         expect(card(page, "bureau")).to_contain_text(f"Доп. место — 5{NB}382{NB}₽ за 30 дней, +150 генераций и +5 млн токенов ИИ-инженера к квоте команды")
-        expect(card(page, "bureau")).to_contain_text(f"Доп. место в середине периода — 5{NB}382{NB}₽ × оставшиеся дни / 30, дальше по полной цене")
+        expect(card(page, "bureau")).to_contain_text(f"Доп. место в середине периода — пропорционально оставшимся дням, включая день подключения: 5{NB}382{NB}₽ × дни / 30, дальше по полной цене")
         expect(card(page, "bureau").get_by_test_id("plan-business-only")).to_have_text("Только для организаций и ИП")
         expect(page.get_by_test_id("plan-vat")).to_have_text("Цены указаны с НДС 22 %.")
         expect(card(page, "bureau")).to_contain_text("Общие «Мои файлы» команды")
