@@ -40,7 +40,7 @@ function rows(plan: PricingPlan): string[] {
       const vars = { price: rub(seat.price_rub), days: String(seat.period_days) };
       const tokens = seatTokens(seat);
       out.push(tokens ? plural(seat.generations, SEAT_ADDON_TOKENS, { ...vars, tokens: compact(tokens) }) : plural(seat.generations, SEAT_ADDON, vars));
-      out.push(t("Доп. место в середине периода — {price} × оставшиеся дни / {days}, дальше по полной цене", vars));
+      out.push(t("Доп. место в середине периода — пропорционально оставшимся дням, включая день подключения: {price} × дни / {days}, дальше по полной цене", vars));
     }
   }
   if (plan.download_included) out.push(t("Скачивание STL/STEP включено"));
