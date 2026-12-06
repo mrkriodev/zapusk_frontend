@@ -4,7 +4,8 @@
 - цены и лимиты: что есть в GET /account/plans — с сервера, остальное — из src/pricing/catalog.ts;
 - полный каталог с сервера (будущий контракт): значения сервера главнее конфига;
 - PRO: переключатель «30 дней / Год», год 19 900 ₽ по цене 10 месяцев, без автопродления; пакет 10 генераций за 290 ₽;
-- «Бюро»: 5 мест, 150 генераций на место, общие «Мои файлы», приоритетная очередь;
+- «Бюро»: 5 мест, общая квота команды 750 генераций, доп. место 5 382 ₽ (+150), только для организаций и ИП, общие «Мои файлы», приоритетная очередь;
+- пакет 10 генераций за 290 ₽ действует 12 месяцев с даты оплаты; «Цены указаны с НДС 22 %» (оферта T179);
 - ставка комиссии Фабрики и учебный доступ нигде не показываются;
 - оплата — только у тарифа, который сервер умеет оплачивать (paid_plan), у остальных «Оплата скоро»;
 - ru/en/zh, светлая/тёмная, 1440 и 390 без обрезанного текста и горизонтальной прокрутки.
@@ -171,11 +172,14 @@ def check_v2(browser, base, billing):
         expect(card(page, pid)).to_have_attribute("data-source", "api")
     expect(card(page, "free")).to_contain_text("4 приветственные генерации при регистрации")
     expect(card(page, "free")).to_contain_text(f"Скачивание STL/STEP — 109{NB}₽ за версию")
-    expect(card(page, "start")).to_contain_text(f"Пакет 12 генераций — 300{NB}₽, без срока действия")
-    expect(card(page, "pro")).to_contain_text(f"Пакет 12 генераций — 300{NB}₽, без срока действия")
+    # Ответ до T179 не знает validity_months и team_quota: срок пакета и общая квота «Бюро» — из каталога (оферта)
+    expect(card(page, "start")).to_contain_text(f"Пакет 12 генераций — 300{NB}₽, действует 12 месяцев с даты оплаты")
+    expect(card(page, "pro")).to_contain_text(f"Пакет 12 генераций — 300{NB}₽, действует 12 месяцев с даты оплаты")
     expect(card(page, "bureau")).to_contain_text("6 мест в команде")
-    expect(card(page, "bureau")).to_contain_text("150 генераций на место за 30 дней")
-    expect(card(page, "bureau")).to_contain_text("5 млн токенов ИИ-инженера на место за 30 дней")
+    expect(card(page, "bureau")).to_contain_text("750 генераций за 30 дней — общая квота команды")
+    expect(card(page, "bureau")).to_contain_text("5 млн токенов ИИ-инженера за 30 дней")
+    expect(card(page, "bureau")).not_to_contain_text("на место")
+    expect(page.get_by_test_id("plan-compare")).not_to_contain_text("без срока")
     expect(card(page, "bureau")).to_contain_text("Общие «Мои файлы» команды — скоро")  # shared_files_available нет
     expect(page.get_by_test_id("plan-compare")).to_contain_text("годовой — 360 дней")
     expect(page.get_by_test_id("plan-bonus")).to_contain_text("приветственных генераций 2, из пакетов 12")
@@ -215,6 +219,37 @@ def check_v2(browser, base, billing):
     assert not errors, errors
 
 
+# Контракт T179 (backend PR #158): общая квота «Бюро», срок пакета, доп. место и НДС — с сервера.
+# Значения нарочно отличаются от каталога: квота 800, пакет 6 месяцев, место 5 000 ₽ / +100, НДС 20 %.
+T179_PLANS = {
+    **V2_PLANS,
+    "plans": [*V2_PLANS["plans"][:4],
+              v2_plan("bureau", "Бюро", 29_900, 800, 5_000_000, seats=5, team_quota=True, priority_queue=True, shared_files=True)],
+    "addons": [{**V2_PLANS["addons"][0], "expires": True, "validity_months": 6},
+               {"id": "bureau_seat", "title": "Доп. место «Бюро»", "price_rub": 5000, "currency": "RUB", "period_days": 30,
+                "generations": 100, "max_quantity": 50, "for_plans": ["bureau"]}],
+    "vat_pct": 20,
+}
+
+
+class T179Mock(V2Mock):
+    def handle(self, route):
+        path = re.sub(r"^/api", "", ps.urlparse(route.request.url).path)
+        if path == "/account/plans":
+            return self.ok(route, {**T179_PLANS, "billing_enabled": self.billing, "provider": None})
+        return super().handle(route)
+
+
+def check_t179(browser, base):
+    page, errors = ps.new_page(browser, T179Mock(billing=False), base)
+    ps.open_plan(page, base)
+    expect(card(page, "bureau")).to_contain_text("800 генераций за 30 дней — общая квота команды")
+    expect(card(page, "bureau")).to_contain_text(f"Доп. место — 5{NB}000{NB}₽ за 30 дней, +100 генераций к квоте")
+    expect(card(page, "pro")).to_contain_text(f"Пакет 12 генераций — 300{NB}₽, действует 6 месяцев с даты оплаты")
+    expect(page.get_by_test_id("plan-vat")).to_have_text("Цены указаны с НДС 20 %.")
+    assert not errors, errors
+
+
 def card(page, pid):
     return page.get_by_test_id(f"plan-card-{pid}")
 
@@ -247,10 +282,13 @@ def main():
         expect(card(page, "pro").get_by_test_id("plan-price")).to_have_text(f"1{NB}990{NB}₽")
         expect(card(page, "pro")).to_contain_text("300 генераций за 30 дней")  # значение сервера, не 150 из конфига
         expect(card(page, "pro")).to_contain_text("5 млн токенов ИИ-инженера за 30 дней")
-        expect(card(page, "pro")).to_contain_text(f"Пакет 10 генераций — 290{NB}₽, без срока действия")
+        expect(card(page, "pro")).to_contain_text(f"Пакет 10 генераций — 290{NB}₽, действует 12 месяцев с даты оплаты")
         expect(card(page, "bureau").get_by_test_id("plan-price")).to_have_text(f"29{NB}900{NB}₽")
         expect(card(page, "bureau")).to_contain_text("5 мест в команде")
-        expect(card(page, "bureau")).to_contain_text("150 генераций на место за 30 дней")
+        expect(card(page, "bureau")).to_contain_text("750 генераций за 30 дней — общая квота команды")
+        expect(card(page, "bureau")).to_contain_text(f"Доп. место — 5{NB}382{NB}₽ за 30 дней, +150 генераций к квоте")
+        expect(card(page, "bureau").get_by_test_id("plan-business-only")).to_have_text("Только для организаций и ИП")
+        expect(page.get_by_test_id("plan-vat")).to_have_text("Цены указаны с НДС 22 %.")
         expect(card(page, "bureau")).to_contain_text("Общие «Мои файлы» команды")
         expect(card(page, "bureau")).to_contain_text("Приоритетная очередь генерации")
         expect(card(page, "free")).to_have_attribute("aria-current", "true")
@@ -299,6 +337,7 @@ def main():
 
         # 2в. Контракт «тарифы v2»: всё с сервера
         check_v2(browser, ps.BASE, billing=False)
+        check_t179(browser, ps.BASE)
         page, errors = ps.new_page(browser, V2Mock(files_ready=True), ps.BASE)
         ps.open_plan(page, ps.BASE)
         expect(card(page, "bureau")).to_contain_text("Общие «Мои файлы» команды")
@@ -322,10 +361,10 @@ def main():
         # 4. en и zh: 1440 и 390
         texts = {
             "en": ("Start", "Bureau", "3 welcome generations on sign-up", "Then 1 generation per month", "STL/STEP download: ₽99 per version",
-                   "5 team seats", "150 generations per seat per 30 days", "Pack of 10 generations: ₽290, never expires", "Year",
+                   "5 team seats", "750 generations per 30 days, shared team quota", "Pack of 10 generations: ₽290, valid for 12 months from the payment date", "Year",
                    "A year for the price of 10 months", "No auto-renewal", "Shared team “My files” (soon)"),
             "zh": ("入门版", "团队版", "注册赠送 3 次生成", "之后每月 1 次生成", f"STL/STEP 下载：每个版本 99{NB}₽",
-                   "团队 5 个席位", "每席位每 30 天 150 次生成", f"10 次生成包：290{NB}₽，永久有效", "一年",
+                   "团队 5 个席位", "每 30 天 750 次生成，团队共享额度", f"10 次生成包：290{NB}₽，自付款之日起 12 个月内有效", "一年",
                    "一年只需 10 个月的价格", "不自动续费", "团队共享“我的文件”（即将推出）"),
         }
         for lang, dark in (("en", False), ("zh", True)):

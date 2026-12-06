@@ -38,7 +38,8 @@ export type PlanInfo = {
   /** T179: у тарифа можно включить автопродление (месячные); у годового и пакетов — нет */
   autorenew_available?: boolean;
   /** T179, «Бюро»: общая квота генераций команды за 30 дней (750 + 150 × доп. места) */
-  team_quota?: number | null;
+  /** T179 (backend PR #158): «Бюро» — limits.generations это общая квота команды; по контракту число (750), в старом ответе — true */
+  team_quota?: number | boolean | null;
 };
 
 export type PlanAddon = {
@@ -79,6 +80,8 @@ export type AccountPlans = {
   welcome_generations?: number;
   /** v2: разовая покупка скачивания на FREE */
   download_purchase?: DownloadPurchase | null;
+  /** T179: НДС в ценах, % */
+  vat_pct?: number | null;
   current: string;
   paid_plan: string;
   billing_enabled: boolean;
@@ -91,7 +94,6 @@ export type AccountPlans = {
   /** T179: автопродление в целом доступно (месячные тарифы) */
   autorenew_available?: boolean;
   methods?: string[];
-  vat_pct?: number | null;
 };
 
 export type LimitState = "ok" | "warn" | "stop";

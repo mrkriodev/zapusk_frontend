@@ -23,11 +23,12 @@ import notifications from "./notifications";
 import billing from "./billing";
 import analytics from "./analytics";
 import help from "./help";
+import marketing from "./marketing";
 
 type Dict = Record<string, string>;
 export type DictPart = { en: Dict; zh: Dict };
 
-const parts: DictPart[] = [core, shell, lab, cad, ideas, modelplace, knowledge, factory, legal, activity, studio, studioAccess, studioCompare, studioFields, cadCompare, access, plan, userFiles, notifications, analytics, help, billing];
+const parts: DictPart[] = [core, shell, lab, cad, ideas, modelplace, knowledge, factory, legal, activity, studio, studioAccess, studioCompare, studioFields, cadCompare, access, plan, userFiles, notifications, analytics, help, marketing, billing];
 // Тарифы v2: команда «Бюро» за флагом оплаты
 if (import.meta.env.VITE_BILLING_ENABLED === "1") parts.push(team);
 if (import.meta.env.VITE_ENABLE_KOMPAS_LAB === "1") parts.push(localDocs);

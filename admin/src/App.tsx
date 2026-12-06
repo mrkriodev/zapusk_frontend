@@ -47,6 +47,8 @@ const InfraLater = lazy(() => import("./pages/infra/Later"));
 const UpdatesRoutes = lazy(() => import("./pages/updates/Routes"));
 // Запуски исполнителей агентов (T147) — отдельный чанк
 const AgentRunners = lazy(() => import("./pages/agents/runners/Routes"));
+// Платежи СБП (T179) — отдельный чанк, за флагом billing_enabled
+const BillingRoutes = lazy(() => import("./pages/billing/Routes"));
 const INFRA_LATER = ["queues", "data", "security", "deploys", "incidents", "alert-rules"];
 
 function Guard({ section, children }: { section: Section; children: ReactNode }) {
@@ -103,6 +105,7 @@ export default function App() {
           <Route path="agents/review" element={<Guard section="agents"><AgentsReview /></Guard>} />
           <Route path="agents/runners/*" element={<Guard section="agents"><AgentRunners /></Guard>} />
           <Route path="agents/:key" element={<Guard section="agents"><AgentCard /></Guard>} />
+          <Route path="billing/*" element={<Guard section="billing"><BillingRoutes /></Guard>} />
           <Route path="updates/*" element={<Guard section="updates"><UpdatesRoutes /></Guard>} />
           <Route path="infra" element={<Guard section="infra"><InfraSummary /></Guard>} />
           <Route path="infra/servers" element={<Guard section="infra_details"><InfraServers /></Guard>} />

@@ -6,7 +6,7 @@ import { useAuth } from "../../auth/authStore";
 import { getLocale, t } from "../../i18n/i18n";
 import { useGetAccountPlansQuery, useGetAccountUsageQuery } from "../../api/repository/BillingApi";
 import type { AccountUsage, LimitState, UsageDay } from "../../types/apiTypes/BillingTypes";
-import { mergePricing, resolveCurrentPlanId } from "../../pricing/catalog";
+import { mergePricing, resolveCurrentPlanId, vatPct } from "../../pricing/catalog";
 import PricingSection, { PaySoon } from "./PricingSection";
 import PayButton from "../../billing/PayButton";
 import SubscriptionPanel from "./SubscriptionPanel";
@@ -210,7 +210,7 @@ export default function PlanPage() {
           {p && BILLING_FLAG && p.billing_enabled && token && <SubscriptionPanel plans={p} usage={u} currentId={currentId} />}
 
           {p && (
-            <PricingSection plans={pricing} currentId={currentId}
+            <PricingSection plans={pricing} currentId={currentId} vat={vatPct(p)}
               action={(plan) => plan.api ? <PayButton key={plan.id} plan={plan.id} /> : <PaySoon />} />
           )}
         </div>

@@ -76,12 +76,12 @@ export async function send(path: string, init: RequestInit & { auth?: boolean } 
   return response;
 }
 
-export async function api<T>(path: string, opts: { method?: string; body?: unknown; query?: Query; auth?: boolean } = {}): Promise<T> {
-  const { method = "GET", body, query, auth } = opts;
+export async function api<T>(path: string, opts: { method?: string; body?: unknown; query?: Query; auth?: boolean; headers?: Record<string, string> } = {}): Promise<T> {
+  const { method = "GET", body, query, auth, headers } = opts;
   const response = await send(buildPath(path, query), {
     method,
     auth,
-    headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+    headers: body !== undefined ? { "Content-Type": "application/json", ...headers } : headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   if (response.status === 204) return undefined as T;
