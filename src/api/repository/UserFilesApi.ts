@@ -119,7 +119,8 @@ export function uploadUserFile(
         if (xhr.status >= 200 && xhr.status < 300 && body) return resolve(body);
         const detail = body?.detail;
         const code = typeof detail === "object" && detail?.code ? detail.code : `http_${xhr.status}`;
-        const message = typeof detail === "object" ? detail?.message ?? "" : detail ?? "";
+        // detail FastAPI 422 при ошибке валидации — массив; показываем только строковое сообщение сервера
+        const message = typeof detail === "string" ? detail : typeof detail === "object" && !Array.isArray(detail) && typeof detail?.message === "string" ? detail.message : "";
         reject(new UploadError(xhr.status, code, message));
       };
       xhr.onerror = () => reject(new UploadError(0, "network", ""));

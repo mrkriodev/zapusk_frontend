@@ -453,8 +453,25 @@ export default function Creating() {
       }
     },
     onMessages: (conversationId) => { dispatch(baseApi.util.invalidateTags([{ type: "Conversations", id: conversationId }])); },
+    // Объект создан под файл, но файл не принят — удаляем, чтобы не оставалось пустой «сироты»
+    discardConversation: async (conversationId) => {
+      try {
+        await deleteConversation(conversationId).unwrap();
+      } catch (error) {
+        console.error("Ошибка удаления объекта после неудачной загрузки:", error);
+      }
+      setActiveChat((current) => (current === conversationId ? null : current));
+    },
   });
   const onAttachFiles = (files: File[]) => { void attachments.onFiles(files); };
+  const renderLocalUploads = (list: ReturnType<typeof attachments.localFor>) => list.map((upload) => (
+    <Suspense key={upload.uid} fallback={null}>
+      <ChatAttachment name={upload.name} size={upload.size} limit={attachments.limit} errorMessage={upload.message}
+        phase={upload.state === "error" ? { kind: "error", code: upload.code ?? "network" } : upload.state === "checking" ? { kind: "checking" }
+          : { kind: "uploading", percent: upload.size ? Math.min(99, Math.floor((upload.loaded / upload.size) * 100)) : 0 }}
+        onRetry={() => attachments.retry(upload.uid)} onDismiss={() => attachments.dismiss(upload.uid)} />
+    </Suspense>
+  ));
   const rawSpecDraft = conversationsIdData?.id === activeChat ? conversationsIdData?.dialog_state?.draft : undefined;
   // T151-15: подписи draft.summary приходят по-русски — показываем на языке сайта по ключу
   const specDraft = useMemo(() => rawSpecDraft && { ...rawSpecDraft, summary: localizeSummary(rawSpecDraft.summary, glossary, rawSpecDraft.product_id) ?? rawSpecDraft.summary },
@@ -747,6 +764,10 @@ export default function Creating() {
               className="mt-3 flex items-center gap-2 rounded-full bg-card px-5 py-2.5 text-sm font-medium text-ink ring-1 ring-line transition-colors hover:bg-panel focus-visible:outline-2 focus-visible:outline-accent" />
           )}
           {attachments.enabled && <p className="mt-2 max-w-md text-xs text-muted">{t("Расчётная записка, таблица, чертёж PDF или модель STEP — до 200 МБ")}</p>}
+          {/* Файл не принят — объект не создан (или удалён), ошибка видна здесь */}
+          {attachments.enabled && attachments.localFor(null).length > 0 && (
+            <div data-empty-uploads className="mt-4 w-full max-w-md text-left">{renderLocalUploads(attachments.localFor(null))}</div>
+          )}
         </DropZone>
       ) : (
         <>
@@ -803,14 +824,9 @@ export default function Creating() {
                 />
               </Suspense>
             )}
-            {attachments.localFor(activeChat).map((upload) => (
-              <Suspense key={upload.uid} fallback={null}>
-                <ChatAttachment name={upload.name} size={upload.size} limit={attachments.limit} errorMessage={upload.message}
-                  phase={upload.state === "error" ? { kind: "error", code: upload.code ?? "network" } : upload.state === "checking" ? { kind: "checking" }
-                    : { kind: "uploading", percent: upload.size ? Math.min(99, Math.floor((upload.loaded / upload.size) * 100)) : 0 }}
-                  onRetry={() => attachments.retry(upload.uid)} onDismiss={() => attachments.dismiss(upload.uid)} />
-              </Suspense>
-            ))}
+            {renderLocalUploads(attachments.localFor(activeChat))}
+            {/* Файлы, под которые объект не создан или удалён после ошибки */}
+            {activeChat && renderLocalUploads(attachments.localFor(null))}
             {optimisticMessage?.conversation_id === activeChat && (
               <MessageItem message={optimisticMessage} />
             )}

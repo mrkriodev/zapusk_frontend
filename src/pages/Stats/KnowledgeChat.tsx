@@ -14,7 +14,7 @@ import AttachButton, { DropZone } from '../../chatFiles/AttachButton';
 import { useChatUploads } from '../../chatFiles/useChatUploads';
 import { phaseOf } from '../../chatFiles/progress';
 import { useGetUserFileQuery } from '../../api/repository/UserFilesApi';
-import { USER_FILES_ENABLED } from '../../userFiles/formats';
+import { useChatAttachSupported } from '../../chatFiles/support';
 import { ATTACH_POLL_MS } from '../../chatFiles/useLabAttachments';
 
 // T184: сообщение-вложение и карточка «Как я понял» — отдельный чанк
@@ -196,8 +196,10 @@ export default function KnowledgeChat() {
   const onFileReady = useRef((fileId: string, ready: boolean) => {
     setReadyFiles((prev) => (ready ? (prev.includes(fileId) ? prev : [...prev, fileId]) : prev.filter((id) => id !== fileId)));
   }).current;
+  const attachOn = useChatAttachSupported();
   const uploads = useChatUploads({
     target: {},
+    enabled: attachOn,
     onUploaded: (result) => {
       setMessages((prev) => [...prev, { id: createUUID(), role: 'file', fileId: result.id, projectId: result.project_id, name: result.name, size: result.size, ext: result.ext }]);
     },
@@ -257,7 +259,7 @@ export default function KnowledgeChat() {
   const placeholder = useRotatingPlaceholder(examples.map((item) => t(item)), focused || question.length > 0);
 
   return (
-    <DropZone onFiles={uploads.start} disabled={!USER_FILES_ENABLED} className="mx-auto mt-10 max-w-[800px] text-left">
+    <DropZone onFiles={uploads.start} disabled={!attachOn} className="mx-auto mt-10 max-w-[800px] text-left">
       {hasChat ? (
         <div className="relative">
           <div ref={listRef} className="thin-scroll max-h-[min(440px,55vh)] min-h-[200px] space-y-5 overflow-y-auto pb-2 pr-2">
@@ -321,9 +323,9 @@ export default function KnowledgeChat() {
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit} className={`${PAGE_SEARCH_WIDTH} mt-6 flex items-center gap-1 rounded-full bg-card py-1.5 ${USER_FILES_ENABLED ? 'pl-1.5' : 'pl-5'} pr-1.5 ring-1 ring-line focus-within:ring-accent`}>
-        {USER_FILES_ENABLED && <AttachButton accept={uploads.accept} onFiles={uploads.start} />}
-        <div className={`relative min-w-0 flex-1 ${USER_FILES_ENABLED ? 'pl-1' : ''}`}>
+      <form onSubmit={handleSubmit} className={`${PAGE_SEARCH_WIDTH} mt-6 flex items-center gap-1 rounded-full bg-card py-1.5 ${attachOn ? 'pl-1.5' : 'pl-5'} pr-1.5 ring-1 ring-line focus-within:ring-accent`}>
+        {attachOn && <AttachButton accept={uploads.accept} onFiles={uploads.start} />}
+        <div className={`relative min-w-0 flex-1 ${attachOn ? 'pl-1' : ''}`}>
           {/* Пример вопроса — свой слой над полем: у ::placeholder нет плавного перехода. Сам placeholder тот же текст, но прозрачный */}
           {!question && (
             <span aria-hidden="true" data-placeholder

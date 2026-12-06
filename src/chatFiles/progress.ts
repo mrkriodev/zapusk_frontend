@@ -63,10 +63,28 @@ export function attachErrorText(code: string, limit?: number | null, message?: s
     case "file_too_large":
     case "too_big":
       return t("Файл больше {size}. Сожмите его или разделите на части", { size: formatSize(limit ?? 200 * 1024 * 1024) });
-    case "empty": return t("Файл пустой");
+    case "empty":
+    case "empty_file":
+      return t("Файл пустой — в нём нет данных. Проверьте, что сохранили его до конца");
     case "unsupported":
     case "invalid_extension":
       return t("Этот формат пока не читается. Подойдут PDF, DOCX, XLSX, CSV, STEP, STL, 3MF, OBJ");
+    case "signature_mismatch": return t("Содержимое файла не совпадает с расширением. Сохраните файл заново в нужном формате и приложите ещё раз");
+    case "macro_not_allowed": return t("В файле есть макросы — такие файлы не принимаются. Сохраните его без макросов (например, XLSX вместо XLSM)");
+    case "encrypted": return t("Файл защищён паролем. Снимите защиту и приложите ещё раз");
+    case "iges_unsupported": return t("IGES пока не читается. Сохраните модель в STEP и приложите её");
+    case "quota_exceeded": return t("Место для файлов закончилось. Удалите ненужные файлы в разделе «Мои файлы»");
+    case "project_not_found": return t("Проект для файла не найден — обновите страницу и приложите файл ещё раз");
+    case "feature_disabled":
+    case "http_404":
+      return t("Сервер пока не принимает файлы в чате");
+    case "forbidden":
+    case "http_403":
+      return t("Нет прав прикладывать файлы сюда");
+    case "http_415": return t("Этот формат пока не читается. Подойдут PDF, DOCX, XLSX, CSV, STEP, STL, 3MF, OBJ");
+    case "http_400":
+    case "http_422":
+      return message ? t("Сервер не принял файл: {reason}", { reason: message }) : t("Сервер не принял файл. Проверьте, что он открывается, и приложите ещё раз");
     case "closed": return t("Это закрытый формат САПР. Сохраните модель в STEP, а чертёж — в PDF, и приложите их");
     case "zip_limit":
     case "unzip_limit":
@@ -78,9 +96,13 @@ export function attachErrorText(code: string, limit?: number | null, message?: s
     case "aborted": return t("Загрузка отменена");
     case "network": return t("Связь прервалась во время загрузки. Проверьте подключение и попробуйте ещё раз");
     case "http_413": return t("Файл больше {size}. Сожмите его или разделите на части", { size: formatSize(limit ?? 200 * 1024 * 1024) });
-    case "http_429": return t("Слишком много загрузок подряд. Попробуйте через минуту");
+    case "http_429":
+    case "rate_limited":
+      return t("Слишком много загрузок подряд. Попробуйте через минуту");
     default:
       if (/^http_5\d\d$/.test(code)) return t("Сервер не принял файл. Попробуйте ещё раз чуть позже");
-      return fileErrorText(code, message);
+      // Неизвестный код от сервера — его сообщение, иначе общий понятный текст (не «Ошибка: код»)
+      if (/^http_\d+$/.test(code)) return message ? t("Сервер не принял файл: {reason}", { reason: message }) : t("Не удалось загрузить файл. Попробуйте ещё раз");
+      return fileErrorText(code, message || t("Сервер не принял файл. Проверьте, что он открывается, и приложите ещё раз"));
   }
 }
