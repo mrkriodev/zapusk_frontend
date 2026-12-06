@@ -123,9 +123,16 @@ with sync_playwright() as p:
     assert reqs.count("/admin/agents") == 1 and reqs.count("/admin/agents/runners") == 1, reqs
 
     # 2. Детали по раскрытию: паспорт, токены, ошибки по разметке, флаг, ссылки — без перехода
-    lab.get_by_role("button", name="Подробнее: ИИ-инженер Лаборатории").click()
+    more = lab.get_by_role("button", name="Подробнее: ИИ-инженер Лаборатории")
+    # aria-controls — только когда раскрытая панель есть в DOM
+    expect(more).to_have_attribute("aria-expanded", "false")
+    assert more.get_attribute("aria-controls") is None
+    more.click()
     det = page.get_by_test_id("agent-details-lab_engineer")
     expect(det).to_be_visible()
+    expect(more).to_have_attribute("aria-controls", "agent-details-lab_engineer")
+    assert page.locator("#agent-details-lab_engineer").count() == 1
+    expect(det).to_contain_text("agent:lab_engineer")
     expect(det).to_contain_text("Флаг выключен")
     expect(det).to_contain_text("Токен агента не задан")
     expect(det.get_by_role("link", name="История запусков")).to_be_visible()

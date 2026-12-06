@@ -1,5 +1,6 @@
 """T170: /knowledge — «Последние источники» обновляются в открытой вкладке, до загрузки — заглушка,
-при пререндере (window.__PRERENDER__) живые данные в HTML не попадают. Мок-API.
+при пререндере (window.__PRERENDER__) живые данные в HTML не попадают — ни статистика, ни граф кластеров
+(запроса /knowledge/graph нет, вместо среза и чисел — нейтральная заглушка). Мок-API.
 
     npm run build && npx vite preview --port 4193 --strictPort &
     python3 e2e/site_knowledge_refresh.py [OUT_DIR] [BASE]
@@ -77,6 +78,10 @@ def stats_calls(mock):
     return sum(1 for _, path, _, _ in mock.log if path == "/knowledge/stats")
 
 
+def graph_calls(mock):
+    return sum(1 for _, path, _, _ in mock.log if path == "/knowledge/graph")
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch(args=ARGS)
     mock = SiteMock(STL)
@@ -98,6 +103,12 @@ with sync_playwright() as p:
     growth(page).scroll_into_view_if_needed()
     growth(page).screenshot(path=str(OUT / "01_loading_placeholder.png"))
     print("saved", OUT / "01_loading_placeholder.png")
+    # Контроль для проверки пререндера ниже: в обычном режиме граф запрашивается
+    for _ in range(50):
+        if graph_calls(mock):
+            break
+        page.wait_for_timeout(100)
+    assert graph_calls(mock) > 0, mock.log
     page.unroute(STATS)
     for r in held:
         r.fallback()
@@ -146,8 +157,17 @@ with sync_playwright() as p:
     expect(page.get_by_text("Загружаем статистику…")).to_have_count(0)
     expect(page.locator("[aria-busy=true]")).to_have_count(0)
     expect(page.get_by_text("Сервер статистики", exact=False)).to_have_count(0)
+    # Граф кластеров (T173): тоже без запроса — ни среза, ни чисел, ни имён узлов, только нейтральная заглушка
+    graph = page.locator("section[aria-labelledby=concept-graph]")
+    expect(graph.get_by_text("Граф кластеров строится по ночному срезу", exact=False)).to_be_visible()
+    expect(graph.locator("g[data-id]")).to_have_count(0)
+    expect(graph.get_by_text("Срез ядра", exact=False)).to_have_count(0)
+    expect(graph.get_by_text("Загружаем граф кластеров…")).to_have_count(0)
+    for label in ("Кластеров", "Связей", "Покрытие"):
+        expect(graph.locator("dt", has_text=label).locator("xpath=following-sibling::dd[1]")).to_have_text("—")
     page.wait_for_timeout(500)
     assert stats_calls(mock) == 0, mock.log
+    assert graph_calls(mock) == 0, mock.log
     shot(page, "04_prerender_neutral")
     assert not errors, errors
     print("ok")

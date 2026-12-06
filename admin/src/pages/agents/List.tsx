@@ -92,6 +92,7 @@ function Details({ a, r, control, onOp, onRun }: { a: Agent; r?: RunnerOut; cont
             <Dt label="Последнее действие">{a.last_action_at ? fmtDateTime(a.last_action_at) : "—"}</Dt>
             <Dt label="Владелец">{a.owner_email ?? "—"}</Dt>
             <Dt label="Уровень риска">{a.risk} из 4</Dt>
+            <Dt label="Роль в API"><code className="font-mono text-xs [overflow-wrap:anywhere]">{a.role}</code></Dt>
           </dl>
         </section>
         <section aria-label="Исполнитель">
@@ -223,7 +224,7 @@ export default function AgentsList() {
                         <button
                           type="button"
                           aria-expanded={isOpen}
-                          aria-controls={`agent-details-${a.key}`}
+                          aria-controls={isOpen ? `agent-details-${a.key}` : undefined}
                           aria-label={`Подробнее: ${a.name}`}
                           onClick={() => toggle(a.key)}
                           className="inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-2 hover:bg-panel-2"
