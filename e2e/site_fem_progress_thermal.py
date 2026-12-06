@@ -209,6 +209,9 @@ def run_en(p):
     box.get_by_role("button", name="Run with the thermal analysis profile (IN-01)").click()
     expect(card(page).locator("[data-fem-eta]")).to_have_text("an estimate will appear after the first runs", timeout=10000)
     shot(page, "T187-fem_progress_en_1440_light.png")
+    # просроченная ETA: свой перевод, а не «после первых прогонов»
+    mock.runs = [{**mock.runs[0], "progress": {**PROGRESS_NEW, "eta_note": "расчёт идёт дольше обычного, оценка уточняется"}}]
+    expect(card(page).locator("[data-fem-eta]")).to_have_text("taking longer than usual, refining the estimate", timeout=15000)
     assert not errors, errors
     browser.close()
 
