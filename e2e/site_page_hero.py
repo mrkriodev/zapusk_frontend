@@ -3,7 +3,7 @@
     python3 e2e/site_page_hero.py [OUT_DIR]   # BASE=http://localhost:4173
 
 Лаборатория без чатов и с открытым чатом, Моделплейс, Фабрика, Ядро знаний, Инструкция, Тарифы, О компании;
-1440, 1024, 390; светлая и тёмная тема; гость и вошедший пользователь. getBoundingClientRect().top у h1 совпадает ±2 px.
+1440, 1024, 390; светлая и тёмная тема; гость и вошедший пользователь (у гостя открытого чата нет, T183 — только Лаборатория без чатов). getBoundingClientRect().top у h1 совпадает ±2 px.
 Исключение: открытый чат Лаборатории на телефоне — над h1 вкладки «Диалог / Спецификация»; там тот же отступ
 отсчитывается от низа вкладок. На Фабрике нет плитки-иконки над заголовком.
 """
@@ -45,7 +45,8 @@ def measure(browser, width, height, theme, user):
     page.on("pageerror", lambda e: errors.append(str(e)))
     SiteMock(STL).install(page)
     tops = {}
-    for name, path in PAGES:
+    # T183: у гостя нет «Недавних проектов» и открытого чата — для гостя меряем только lab_empty
+    for name, path in (PAGES if user else [x for x in PAGES if x[0] != "lab_chat"]):
         if name == "lab_empty":
             page.route(CONV, no_chats)
         elif name == "lab_chat":
@@ -80,10 +81,10 @@ if __name__ == "__main__":
                 for user in (False, True):
                     tops = measure(browser, width, height, theme, user)
                     base = tops["modelplace"]
-                    names = [n for n, _ in PAGES if n != "lab_chat" or tops["tabs_bottom"] is None]
+                    names = [n for n, _ in PAGES if n in tops and (n != "lab_chat" or tops.get("tabs_bottom") is None)]
                     bad = {n: tops[n] for n in names if abs(tops[n] - base) > 2}
                     assert not bad, (width, theme, user, base, bad)
-                    if tops["tabs_bottom"] is not None:
+                    if tops.get("tabs_bottom") is not None:
                         # Телефон, открытый чат: тот же отступ, но от вкладок «Диалог / Спецификация»
                         header_bottom = 64
                         gap = tops["lab_chat"] - tops["tabs_bottom"]
