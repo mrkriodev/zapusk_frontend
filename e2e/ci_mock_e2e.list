@@ -2,6 +2,7 @@
 site_confirm_card.py
 site_confirm_card_dedup.py
 site_fem_profile.py
+site_fem_progress_thermal.py
 site_chat_slow.py
 site_pair_check.py
 site_lab_clarify_options.py

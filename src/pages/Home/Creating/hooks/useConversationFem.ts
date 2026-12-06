@@ -27,6 +27,10 @@ function apiError(error: unknown, fallback: string) {
 const profileRequired = (error: unknown) => (error as { status?: unknown; data?: { detail?: { code?: unknown } } } | null)?.status === 409
   && (error as { data?: { detail?: { code?: unknown } } }).data?.detail?.code === 'material_profile_required';
 
+/** T187: 409 material_profile_mismatch — профиль FEM не совпал с профилем теплового расчёта версии */
+const profileMismatch = (error: unknown) => (error as { status?: unknown } | null)?.status === 409
+  && (error as { data?: { detail?: { code?: unknown } } }).data?.detail?.code === 'material_profile_mismatch';
+
 export function canReviseFem(run: FemRun) {
   if (run.status !== 'ok' || !run.model_params_new || !run.next_action) return false;
   const expected = `/api/conversations/${run.conversation_id}/cad/${run.version}/revise`;
@@ -87,7 +91,7 @@ export function useConversationFem(
       acceptedJobs.current[id] = result;
       setChoice(null);
     } catch (error) {
-      if (profileRequired(error)) setChoice({ conversationId: id, version, detail: (error as { data: { detail: unknown } }).data.detail });
+      if (profileRequired(error) || profileMismatch(error)) setChoice({ conversationId: id, version, detail: (error as { data: { detail: unknown } }).data.detail });
       else setError(id, apiError(error, t('Не удалось подтвердить запуск FEM. Обновите историю, чтобы проверить, был ли расчёт принят.')));
     } finally { requestLock.current = false; }
   };
