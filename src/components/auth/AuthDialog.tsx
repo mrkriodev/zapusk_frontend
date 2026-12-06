@@ -5,6 +5,8 @@ import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import { AccessSlot } from "../../access/lazy";
 import { t } from "../../i18n/i18n";
 import { authStore, useAuth } from "../../auth/authStore";
+import { returnPath } from "../../auth/guard";
+import { useLocation, useNavigate } from "react-router-dom";
 import { baseApi } from "../../api/baseApi";
 import { useGetMeQuery, useLoginMutation, useRegisterMutation } from "../../api/repository/AuthApi";
 import { store } from "../../store/store";
@@ -127,10 +129,6 @@ function AuthForm({ mode }: { mode: "login" | "register" }) {
         )}
       </div>
 
-      <p className="rounded-xl bg-panel px-3 py-2.5 text-xs leading-relaxed text-muted ring-1 ring-line/70">
-        {t("Объекты и диалоги, созданные в этом браузере до входа, перейдут в аккаунт и будут доступны с любого устройства.")}
-      </p>
-
       {mode === "register" && (
         <div className={`space-y-3 ${LEGAL_CONSENT_REQUIRED ? "" : "opacity-50"}`}>
           <label className="flex items-start gap-2.5 text-[13px] leading-relaxed text-ink-2">
@@ -193,8 +191,20 @@ function MeRefresher() {
   return null;
 }
 
+/** T180: после входа — на страницу, где гость начал действие; продолжает его сам компонент (takeIntent) */
+function IntentReturn() {
+  const navigate = useNavigate();
+  const { pathname, search } = useLocation();
+  useEffect(() => {
+    const path = returnPath();
+    if (path && path !== pathname + search) navigate(path);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- только в момент входа
+  }, []);
+  return null;
+}
+
 export default function AuthDialog() {
-  const { dialog, token, gate, notice } = useAuth();
+  const { dialog, token, gate, notice, reason } = useAuth();
 
   useEffect(() => {
     if (!dialog) return;
@@ -206,6 +216,7 @@ export default function AuthDialog() {
   return (
     <>
       {token && <MeRefresher />}
+      {token && <IntentReturn />}
       {/* T132: экран-ограничение пробного режима или тарифа и сообщение «История перенесена» — ленивый чанк */}
       {(gate || notice) && <AccessSlot ui="host" />}
       {dialog && (
@@ -214,8 +225,8 @@ export default function AuthDialog() {
           <div role="dialog" aria-modal="true" aria-labelledby="auth-title" className="thin-scroll relative max-h-full w-full max-w-md overflow-y-auto rounded-2xl bg-card shadow-[0_24px_64px_rgb(0_0_0/0.22)] ring-1 ring-line/70">
             <div className="flex items-start justify-between gap-3 px-6 pb-4 pt-6">
               <div>
-                <h2 id="auth-title" className="text-xl font-medium tracking-tight text-ink">{dialog === "login" ? t("Вход в аккаунт") : t("Регистрация")}</h2>
-                <p className="mt-1 text-sm text-muted">{dialog === "login" ? t("Войдите по почте и паролю.") : t("Создайте аккаунт по почте и паролю.")}</p>
+                <h2 id="auth-title" className="text-xl font-medium tracking-tight text-ink">{reason ? t("Зарегистрируйтесь или войдите") : dialog === "login" ? t("Вход в аккаунт") : t("Регистрация")}</h2>
+                <p className="mt-1 text-sm text-muted">{reason === "profile" ? t("Профиль, объекты и настройки доступны в аккаунте. Регистрация бесплатная.") : reason ? t("Создавать объекты можно только в аккаунте. Это бесплатно; введённое сохранится, после входа вы вернётесь к действию.") : dialog === "login" ? t("Войдите по почте и паролю.") : t("Создайте аккаунт по почте и паролю.")}</p>
               </div>
               <button type="button" onClick={authStore.closeDialog} aria-label={t("Закрыть")} className="rounded-lg p-1.5 text-ink-2 hover:bg-panel-2">
                 <X className="h-5 w-5" strokeWidth={1.7} />
