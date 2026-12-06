@@ -53,6 +53,10 @@ SUMMARY = {"verdict": "fail", "counts": {"fail": 2, "info": 0, "pass": 1, "warn"
 CAD = {"id": "cad-1", "conversation_id": CONV, "message_id": None, "version": 1, "base_version": None, "params": PARAMS, "physics": None,
        "generation_report": {"warnings": [], "requested_params": PARAMS, "applied_params": PARAMS, "checks": CHECKS, "checks_summary": SUMMARY},
        "files": {"stl": "v1.stl", "step": None, "model_params": None}, "created_at": ago(hours=3)}
+# Харнесс упал целиком (api/generation_report.py): checks пустые, verdict error — зелёной «Модель создана» быть не должно
+CAD_HARNESS_ERROR = {**CAD, "generation_report": {**CAD["generation_report"], "checks": [],
+                                                  "checks_summary": {"verdict": "error", "error": "harness crashed: KeyError 'Twg'"}}}
+STATE = {"cad": CAD}
 RAW_EN = re.compile(r"\b(Kerosene|LOX|Ethanol|LH2|Methane)\b")  # марки материалов (Inconel718) — коды, их не переводим
 
 
@@ -69,7 +73,7 @@ class Mock(SiteMock):
         if path == "/settings":
             return self.ok(route, {"skip_confirm_card": False})
         if path == f"/conversations/{CONV}/cad":
-            return self.ok(route, {"items": [CAD], "current_version": 1})
+            return self.ok(route, {"items": [STATE["cad"]], "current_version": 1})
         if re.fullmatch(r"/conversations/[^/]+/fem", path):
             return self.ok(route, {"items": []})
         m = re.fullmatch(r"/conversations/([^/]+)", path)
@@ -78,7 +82,7 @@ class Mock(SiteMock):
             if conv is None:
                 return self.err(route, 404, "conversation_not_found")
             if conv["id"] == CONV:
-                return self.ok(route, {**conv, "current_version": 1, "messages": [], "current_cad": CAD,
+                return self.ok(route, {**conv, "current_version": 1, "messages": [], "current_cad": STATE["cad"],
                                        "dialog_state": {"draft": DRAFT, "generation": {"launched_draft_revision": 3}}})
             return self.ok(route, {**conv, "messages": [], "current_cad": None, "dialog_state": None})
         if re.fullmatch(r"/conversations/[^/]+/cad", path):
@@ -191,6 +195,33 @@ def run_lab(p, theme, width, lang="ru"):
     print("ok lab", tag, flush=True)
 
 
+def run_harness_error(p, theme, width, lang="ru"):
+    STATE["cad"] = CAD_HARNESS_ERROR
+    try:
+        browser, page, mobile, errors = context(p, theme, width, lang)
+        page.goto(BASE + "/")
+        badge = page.locator("[data-cad-status]").first
+        expect(badge).to_be_visible(timeout=20000)
+        expect(badge).to_have_attribute("data-cad-status", "unchecked")
+        note = page.locator('[data-cad-verdict="unchecked"]').first
+        expect(note).to_be_visible()
+        expect(note).to_have_attribute("role", "alert")
+        expect(note).to_contain_text("harness crashed")
+        if lang == "ru":
+            expect(badge).to_have_text("Создана, проверки не выполнены")
+            expect(note).to_contain_text("Инженерные проверки не выполнены из-за ошибки")
+        else:
+            expect(badge).to_have_text("Created, checks not run")
+        assert page.get_by_text("Модель создана", exact=True).count() == 0
+        no_overflow(page)
+        shot(page, f"harness_error_{width}_{theme}_{lang}.png")
+        assert not errors, errors
+        browser.close()
+        print("ok harness_error", width, theme, lang, flush=True)
+    finally:
+        STATE["cad"] = CAD
+
+
 def run_guest(p, theme, width):
     tag = f"{width}_{theme}"
     browser, page, mobile, errors = context(p, theme, width, authed=False)
@@ -218,6 +249,8 @@ if __name__ == "__main__":
         run_lab(p, "light", 390)
         run_lab(p, "dark", 390)
         run_lab(p, "light", 1440, "en")
+        run_harness_error(p, "light", 1440)
+        run_harness_error(p, "dark", 390, "en")
         run_guest(p, "light", 1440)
         run_guest(p, "dark", 390)
     print("OK site_lab_p2")

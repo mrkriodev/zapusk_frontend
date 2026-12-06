@@ -125,7 +125,9 @@ export interface EngineeringCheck {
 }
 /** Итог проверок: verdict fail — модель построена, но не проходит хотя бы одну проверку */
 export interface ChecksSummary {
-  verdict?: "pass" | "warn" | "fail" | string;
+  verdict?: "pass" | "warn" | "fail" | "error" | string;
+  /** При verdict error: харнесс упал, checks пустые */
+  error?: string;
   counts?: Partial<Record<"pass" | "warn" | "fail" | "error" | "info" | "not_run", number>>;
   fails?: string[];
   errors?: string[];
