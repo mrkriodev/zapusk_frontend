@@ -137,6 +137,7 @@ let failed = false;
 try {
   // Статьи «Инструкции» — как публичные страницы: заголовок вкладки из frontmatter (scripts/help-articles.mjs)
   const help = await helpSeoPages(seo.brand);
+  // Страницы, скрытые флагом (например, /open-source), пререндерим всё равно: по прямой ссылке — 200, в sitemap их нет, robots=noindex
   const jobs = [...seo.pages, ...help].map((p) => [p.path, p.title]).concat([[NOT_FOUND, NOT_FOUND_TITLE]]);
   for (const [route, expected] of jobs) {
     try {

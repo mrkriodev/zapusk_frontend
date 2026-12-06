@@ -5,11 +5,14 @@
 
 Сценарии:
 1. Ссылка «Открытое ПО» внизу меню (рядом с «Документы») ведёт на /open-source; гость, без входа.
+   Раздел временно скрыт флагом SHOW_OPEN_SOURCE (src/config/features.json): ссылки в меню нет,
+   страница /open-source по прямой ссылке работает (уведомления о лицензиях).
 2. Данные с сервера: строки юриста дословно (lines.occt, lines.picogk), счётчик лицензий, группы
    «Используются» / «Подключаются», примечания, ссылка на /open-source/notices; на странице нет картинок (логотипов).
 3. Ручка недоступна (500) — запасной список: OCCT и PicoGK, те же строки.
 4. en и zh, тёмная тема, телефон 390 (ссылка из выдвижного меню) — скриншоты, без обрезанного текста.
 """
+import json
 import os
 import re
 import sys
@@ -18,6 +21,7 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).parent))
+SHOW = json.loads((Path(__file__).parent.parent / "src/config/features.json").read_text(encoding="utf-8"))["SHOW_OPEN_SOURCE"]
 from site_mock_api import SiteMock  # noqa: E402
 
 STL = os.environ.get("STL", str(Path(__file__).parent / "fixtures" / "test_chamber.stl"))
@@ -125,14 +129,24 @@ def main():
         page, errors = new_page(browser, mock)
         page.goto(BASE + "/legal")
         link = page.locator("[data-testid=footer-open-source]:visible")
-        expect(link).to_be_visible(timeout=15000)
-        expect(link).to_have_text("Открытое ПО")
-        expect(page.get_by_role("link", name="Документы", exact=True)).to_be_visible()
-        link.click()
+        expect(page.get_by_role("link", name="Документы", exact=True)).to_be_visible(timeout=15000)
+        if SHOW:
+            expect(link).to_have_text("Открытое ПО")
+            link.click()
+        else:
+            expect(page.locator("[data-testid=footer-open-source]")).to_have_count(0)
+            # Прямая ссылка: пререндеренная страница с кодом 200 (на prod nginx отдаёт /open-source/index.html), не в индексе
+            resp = page.goto(BASE + "/open-source")
+            assert resp is not None and resp.status == 200, f"/open-source: HTTP {resp and resp.status}"
+            # vite preview отдаёт на /open-source SPA-оболочку, поэтому файл пререндера проверяем напрямую
+            pre = page.request.get(BASE + "/open-source/index.html")
+            assert pre.status == 200 and "<title>Открытое ПО | ZAPUSK</title>" in pre.text(), "/open-source не пререндерен"
+            expect(page.locator('meta[name="robots"]')).to_have_attribute("content", re.compile("noindex"))
         expect(page).to_have_url(re.compile(r"/open-source$"))
         expect(page.get_by_role("heading", level=1)).to_have_text("Открытое ПО")
-        expect(link).to_have_class(re.compile("font-medium"))
-        print("OK 1: ссылка в подвале меню")
+        if SHOW:
+            expect(link).to_have_class(re.compile("font-medium"))
+        print("OK 1: ссылка в подвале меню" if SHOW else "OK 1: ссылки нет (SHOW_OPEN_SOURCE=false), страница по прямой ссылке")
 
         # 2. Данные с сервера
         body = page.get_by_test_id("oss-body")
@@ -201,8 +215,13 @@ def main():
             page.goto(BASE + "/")
             page.get_by_role("button", name="Открыть панель").click()
             link = page.locator("[data-testid=footer-open-source]:visible")
-            expect(link).to_be_visible(timeout=15000)
-            link.click()
+            if SHOW:
+                expect(link).to_be_visible(timeout=15000)
+                link.click()
+            else:
+                expect(page.get_by_test_id("footer-help").locator("visible=true")).to_be_visible(timeout=15000)
+                expect(page.locator("[data-testid=footer-open-source]")).to_have_count(0)
+                page.goto(BASE + "/open-source")
             expect(page).to_have_url(re.compile(r"/open-source$"))
             expect(page.get_by_test_id("oss-body")).to_be_visible(timeout=15000)
             shot(page, f"opensource-ru-390-{'dark' if dark else 'light'}")

@@ -11,7 +11,7 @@
             вход → окно создания снова открыто с тем же названием, «Создать» → POST /conversations с Bearer;
   prompt  — текст в диалоге → Enter: окно входа, /chat не уходит; после входа текст в поле ввода;
   idea    — «Лампочка»: идея → «Отправить»: окно входа; после входа панель открыта с той же идеей;
-  profile — иконка профиля: окно (профиль), адрес не меняется; прямой заход на /profile — то же, после входа — профиль;
+  profile — блока профиля в меню у гостя нет; прямой заход на /profile — окно (профиль), после входа — профиль;
   server  — мутация без клиентской проверки (удаление чата) → 401 auth_required → то же окно;
 Пароль (аккаунт): неверный текущий, слабый, несовпадение, 429, успех; has_password=false — «Установить пароль» без текущего.
 Скриншоты: 1440 светлая и тёмная, 390 тёмная (и светлая); en и zh — подписи окна и блока «Пароль».
@@ -227,12 +227,9 @@ def run_profile(p, theme, width):
     if mobile:
         page.get_by_role("button", name="Открыть панель").first.click()
         page.wait_for_timeout(500)
-    page.get_by_role("link", name="Профиль").first.click()
-    expect_gate(page, profile=True)
-    assert page.url.endswith("/modelplace"), page.url
-    page.locator("#auth-title").locator("xpath=../..").get_by_role("button", name="Закрыть").click()
-    expect(page.locator("#auth-title")).to_have_count(0)
-    assert intent(page) is None
+    # Блока профиля в меню у гостя нет (вход — в шапке), см. site_guest_sidebar.py
+    expect(page.get_by_test_id("footer-help").locator("visible=true")).to_be_visible(timeout=10000)
+    expect(page.get_by_role("link", name="Профиль")).to_have_count(0)
     # Прямой заход
     page.goto(BASE + "/profile")
     expect(page.get_by_test_id("profile-guest")).to_be_visible(timeout=15000)
