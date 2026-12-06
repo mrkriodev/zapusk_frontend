@@ -64,3 +64,4 @@ site_guest_sidebar.py
 site_kb_search.py
 site_page_hero.py
 site_spravochnik.py
+site_help_toc.py
