@@ -1,0 +1,148 @@
+/** Яндекс Метрика.
+ *  Номер счётчика — VITE_YM_ID при сборке. Пусто — счётчик не грузится вообще, reachGoal/hitPage ничего не делают, баннер cookie не показывается.
+ *  Счётчик грузится только после согласия «Принять» (consent.ts) и не грузится для ботов (utils/isBot.ts)
+ *  и при пререндере (scripts/prerender.mjs ставит window.__PRERENDER__), чтобы не попасть в статический HTML.
+ *  Скрипт подключается из модуля, без inline-кода: работает при CSP script-src 'self' https://mc.yandex.ru …
+ *  (шаблон политики — docs/nginx/csp-yandex-metrica.conf). */
+import { isBot } from "../utils/isBot";
+import { closeCookieSettings, getConsent, setConsent, subscribeConsent, type Consent } from "./consent";
+
+/** Цели. С такими же идентификаторами их нужно завести в интерфейсе счётчика (тип «JavaScript-событие»). */
+export type Goal = "signup_start" | "signup_done" | "login_done" | "generation_start" | "factory_join_click" | "factory_order_start";
+
+type Ym = ((id: number, method: string, ...args: unknown[]) => void) & { a?: unknown[][]; l?: number };
+
+declare global {
+  interface Window {
+    ym?: Ym;
+    __PRERENDER__?: boolean;
+  }
+}
+
+export const TAG_URL = "https://mc.yandex.ru/metrika/tag.js";
+const ID = Number(import.meta.env.VITE_YM_ID || 0);
+
+/** Разделы с личными данными: Вебвизор не записывает содержимое полей ввода (класс ym-disable-keys) */
+export const PRIVATE_PATH = /^\/(account(\/|$)|profile(\/|$)|factory\/(vendor|join)(\/|$))/;
+
+let started = false;
+let lastUrl = "";
+
+/** Счётчик вообще может работать в этой сборке и в этом браузере (без учёта согласия) */
+export function metrikaAvailable(): boolean {
+  if (!Number.isInteger(ID) || ID <= 0 || typeof window === "undefined") return false;
+  if (window.__PRERENDER__) return false;
+  return !isBot();
+}
+
+const enabled = () => started && typeof window.ym === "function";
+
+function initMetrika() {
+  if (started || !metrikaAvailable() || getConsent() !== "all") return;
+  started = true;
+  installFieldGuard();
+  // ecommerce: "dataLayer" — как в официальном коде счётчика
+  const w = window as Window & { dataLayer?: unknown[] };
+  w.dataLayer = w.dataLayer || [];
+  // Очередь вызовов до загрузки tag.js — как в официальном сниппете
+  if (typeof window.ym !== "function") {
+    const ym: Ym = (...args: unknown[]) => { (ym.a = ym.a || []).push(args); };
+    ym.l = Date.now();
+    window.ym = ym;
+  }
+  // Тег — один на страницу: повторный вызов и уже вставленный tag.js не дублируются
+  if (!document.querySelector(`script[src^="${TAG_URL}"]`)) {
+    const script = document.createElement("script");
+    script.async = true;
+    script.src = `${TAG_URL}?id=${ID}`;
+    document.head.appendChild(script);
+  }
+  lastUrl = location.href;
+  // Параметры — из официального кода счётчика. Первый просмотр init отправляет сам (url, referrer),
+  // дальше просмотры шлёт MetrikaRouteTracker при смене маршрута react-router.
+  window.ym!(ID, "init", {
+    ssr: true,
+    webvisor: true,
+    clickmap: true,
+    ecommerce: "dataLayer",
+    referrer: document.referrer,
+    url: lastUrl,
+    accurateTrackBounce: true,
+    trackLinks: true,
+  });
+}
+
+/** Вызывается один раз при старте приложения: грузит счётчик сразу, если согласие уже дано, иначе — в момент «Принять» */
+export function startMetrika() {
+  if (!metrikaAvailable()) return;
+  initMetrika();
+  if (!started) subscribeConsent(initMetrika);
+}
+
+/** Просмотр страницы при переходе внутри SPA */
+export function hitPage(url: string = location.href) {
+  if (!enabled() || url === lastUrl) return;
+  const referer = lastUrl;
+  lastUrl = url;
+  markPrivateFields();
+  window.ym!(ID, "hit", url, { title: document.title, referer });
+}
+
+/** Цель Метрики. Без согласия или без счётчика — ничего не делает. */
+export function reachGoal(goal: Goal, params?: Record<string, unknown>) {
+  if (!enabled()) return;
+  window.ym!(ID, "reachGoal", goal, params);
+}
+
+/** Цель, которая засчитывается не чаще раза за визит (вкладку): например, первый запрос в Лаборатории */
+export function reachGoalOnce(goal: Goal, params?: Record<string, unknown>) {
+  if (!enabled()) return;
+  const key = `zapusk.ymGoal.${goal}`;
+  try {
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+  } catch {
+    /* sessionStorage недоступен — засчитываем */
+  }
+  reachGoal(goal, params);
+}
+
+// На приватных страницах все поля ввода получают ym-disable-keys: Вебвизор заменяет их содержимое звёздочками.
+// Поля появляются и пропадают вместе с React-деревом, поэтому проверяем DOM при каждом изменении.
+const FIELDS = "input, textarea, select, [contenteditable]:not([contenteditable='false'])";
+
+function markPrivateFields(root: ParentNode = document) {
+  if (!PRIVATE_PATH.test(location.pathname)) return;
+  root.querySelectorAll<HTMLElement>(FIELDS).forEach((el) => {
+    if (!el.classList.contains("ym-disable-keys")) el.classList.add("ym-disable-keys");
+  });
+}
+
+function installFieldGuard() {
+  if (typeof MutationObserver === "undefined") return;
+  markPrivateFields();
+  new MutationObserver(() => markPrivateFields()).observe(document.body, { childList: true, subtree: true });
+}
+
+/** Отзыв согласия: убрать cookie и данные Метрики (_ym*) и перезагрузить страницу — уже загруженный tag.js иначе не выгрузить */
+export function withdrawMetrika() {
+  const host = location.hostname;
+  const domains = ["", host, `.${host}`, `.${host.split(".").slice(-2).join(".")}`];
+  document.cookie.split(";").map((c) => c.split("=")[0].trim()).filter((n) => n.startsWith("_ym")).forEach((name) => {
+    domains.forEach((d) => { document.cookie = `${name}=; Max-Age=0; path=/${d ? `; domain=${d}` : ""}`; });
+  });
+  try {
+    Object.keys(localStorage).filter((k) => k.startsWith("_ym")).forEach((k) => localStorage.removeItem(k));
+  } catch {
+    /* ignore */
+  }
+  if (started) location.reload();
+}
+
+/** Выбор в баннере или в Настройках: сохранить, закрыть баннер; «Только необходимые» после «Принять» — отзыв согласия */
+export function chooseConsent(value: Consent) {
+  const before = getConsent();
+  setConsent(value);
+  closeCookieSettings();
+  if (value === "necessary" && before !== "necessary") withdrawMetrika();
+}

@@ -64,6 +64,7 @@ jobs:
         run: |
           npm run build
           VITE_USER_FILES_ENABLED=1 npx vite build --outDir dist-user-files
+          VITE_YM_ID=114907777 npx vite build --outDir dist-ym
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
