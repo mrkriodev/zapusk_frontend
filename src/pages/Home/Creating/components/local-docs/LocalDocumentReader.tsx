@@ -282,13 +282,14 @@ export default function LocalDocumentReader() {
           </button>
         </div>
 
-        <aside className="mb-4 flex gap-2.5 rounded-xl border border-warning/25 bg-warning-soft px-3 py-2.5 text-sm text-ink">
+        {/* T177: предупреждение про HTTP — только там, где сайт открыт по HTTP (test.zapusk.io); на zapusk.io (HTTPS) не нужно */}
+        {window.location.protocol === 'http:' && <aside className="mb-4 flex gap-2.5 rounded-xl border border-warning/25 bg-warning-soft px-3 py-2.5 text-sm text-ink">
           <Info aria-hidden="true" size={17} className="mt-0.5 shrink-0 text-warning" />
           <div>
             <p className="font-semibold">{t('Только открытые или учебные файлы: тестовый сайт работает по HTTP.')}</p>
             <p className="mt-0.5 text-ink-2">{t('Не выбирайте конфиденциальные документы.')}</p>
           </div>
-        </aside>
+        </aside>}
         {open && <div className="grid items-start gap-3 sm:grid-cols-2"><DocumentSlot pdf={false} /><DocumentSlot pdf /></div>}
       </dialog>
     </>

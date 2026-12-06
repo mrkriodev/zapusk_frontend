@@ -36,6 +36,9 @@ const CancelAutorenewPage = lazy(() => import("../pages/Billing/CancelAutorenewP
 const LegalIndex = lazy(() => import("../pages/Legal/LegalIndex"));
 const LegalDoc = lazy(() => import("../pages/Legal/LegalDoc"));
 const OpenSourcePage = lazy(() => import("../pages/OpenSource/OpenSourcePage"));
+// «Инструкция»: статьи из src/help/content/*.md
+const HelpIndex = lazy(() => import("../pages/Help/HelpIndex"));
+const HelpArticle = lazy(() => import("../pages/Help/HelpArticle"));
 
 
 /** /statistics → /knowledge с сохранением query и hash */
@@ -85,6 +88,8 @@ export default function AppRouter(){
                     <Route path="/legal" element={<LegalIndex />} />
                     <Route path="/legal/:doc" element={<LegalDoc />} />
                     <Route path="/open-source" element={<OpenSourcePage />} />
+                    <Route path="/help" element={<HelpIndex />} />
+                    <Route path="/help/:slug" element={<HelpArticle />} />
                     <Route path="*" element={<NotFound />} />
                 </Routes>
                 </Suspense>

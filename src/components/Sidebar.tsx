@@ -119,6 +119,10 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
           </span>
         </NavLink>
         <div className="mt-1 flex flex-wrap gap-x-3 px-2">
+          <NavLink to="/help" onClick={onNavigate} data-testid="footer-help"
+            className={({ isActive }) => `block text-[12px] transition-colors ${isActive ? "font-medium text-ink" : "text-muted hover:text-ink-2"}`}>
+            {t("Инструкция")}
+          </NavLink>
           <NavLink to="/legal" onClick={onNavigate}
             className={({ isActive }) => `block text-[12px] transition-colors ${isActive ? "font-medium text-ink" : "text-muted hover:text-ink-2"}`}>
             {t("Документы")}
