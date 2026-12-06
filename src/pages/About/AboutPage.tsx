@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { skipToken } from "@reduxjs/toolkit/query/react";
 import {
-  ArrowRight, Atom, Brain, Building2, Check, Copy, Factory, FileText, Globe, Mail, Store, UserRound, type LucideIcon,
+  ArrowRight, Atom, Brain, Check, Copy, Factory, FileText, Globe, Mail, Store, UserRound, type LucideIcon,
 } from "lucide-react";
 import Layout from "../../components/Layout";
+import { PAGE_HERO_TOP } from "../../components/pageLayout";
 import { getLang, getLocale, t } from "../../i18n/i18n";
 import { useGetKnowledgeStatsQuery } from "../../api/repository/KnowledgeApi";
 import JsonLd from "../../seo/JsonLd";
@@ -73,11 +74,8 @@ export default function AboutPage() {
     <Layout>
       <JsonLd id="organization" data={organizationLd()} />
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-6">
-        <div data-testid="about-page" className="mx-auto max-w-5xl pt-6 sm:pt-10">
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-accent-soft text-accent-text">
-            <Building2 className="h-[22px] w-[22px]" strokeWidth={1.7} />
-          </span>
-          <h1 className="mt-4 text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[36px]">{t("О компании")}</h1>
+        <div data-testid="about-page" className={`mx-auto max-w-5xl ${PAGE_HERO_TOP}`}>
+          <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[36px]">{t("О компании")}</h1>
           <p className="mt-3 max-w-3xl text-[17px] leading-relaxed text-ink sm:text-lg">
             {t("{company} — «Инженерная ИИ платформа».", { company: COMPANY.legalName })}{" "}
             {t("ИИ-инженер ведёт от запроса в чате до CAD-модели, расчёта и производства.")}
