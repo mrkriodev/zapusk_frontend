@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { BookText, Bot, Boxes, Factory, Gauge, Inbox, LayoutGrid, Library, Lightbulb, ListChecks, Megaphone, MessageSquareText, ScrollText, Server, ShieldCheck, ShoppingBag, SpellCheck, Store, Users } from "lucide-react";
+import { BookText, Bot, Boxes, CreditCard, Factory, Gauge, Inbox, LayoutGrid, Library, Lightbulb, ListChecks, Megaphone, MessageSquareText, ScrollText, Server, ShieldCheck, ShoppingBag, SpellCheck, Store, Users } from "lucide-react";
 import { t } from "./i18n";
 import { canAccess, type Section } from "./roles";
 
@@ -30,6 +30,7 @@ export const ENTRIES: Entry[] = [
     ],
   },
   { to: "/factory", label: t("nav.factory"), icon: Factory, section: "factory" },
+  { to: "/billing", label: t("nav.billing"), icon: CreditCard, section: "billing" },
   {
     id: "ideas",
     label: t("nav.ideas"),

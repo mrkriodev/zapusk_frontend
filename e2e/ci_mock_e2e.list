@@ -28,6 +28,7 @@ admin/e2e/updates_notify_screens.py
 admin/e2e/runners_screens.py
 admin/e2e/agents_screens.py
 admin/e2e/agents_ui_screens.py
+admin/e2e/billing_screens.py
 site_user_files.py
 site_user_files_scroll.py
 site_user_files_formats.py

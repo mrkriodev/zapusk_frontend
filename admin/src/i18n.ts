@@ -22,6 +22,7 @@ const DICT = {
   "nav.knowledge": { ru: "Ядро знаний", en: "Knowledge core", zh: "知识核心" },
   "nav.infra": { ru: "Инфраструктура", en: "Infrastructure", zh: "基础设施" },
   "nav.agents": { ru: "Агенты", en: "Agents", zh: "智能体" },
+  "nav.billing": { ru: "Платежи", en: "Payments", zh: "支付" },
   "nav.updates": { ru: "Обновления платформы", en: "Platform updates", zh: "平台更新" },
   "nav.members": { ru: "Администраторы", en: "Administrators", zh: "管理员" },
   "nav.audit": { ru: "Журнал", en: "Audit log", zh: "日志" },

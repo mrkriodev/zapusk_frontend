@@ -15,7 +15,7 @@ export const ROLES: { id: Role; label: string }[] = [
 
 export const roleLabel = (r: string) => ROLES.find((x) => x.id === r)?.label ?? r;
 
-export type Section = "dashboard" | "users" | "objects" | "jobs" | "members" | "audit" | "moderation" | "reasons" | "terms" | "ideas" | "idea_templates" | "knowledge" | "modelplace" | "factory" | "infra" | "infra_details" | "agents" | "analyst_report" | "updates";
+export type Section = "dashboard" | "users" | "objects" | "jobs" | "members" | "audit" | "moderation" | "reasons" | "terms" | "ideas" | "idea_templates" | "knowledge" | "modelplace" | "factory" | "infra" | "infra_details" | "agents" | "analyst_report" | "updates" | "billing";
 
 /** Права этапа 1 — по контракту API. */
 const ACCESS: Record<Section, Role[] | "any"> = {
@@ -49,6 +49,8 @@ const ACCESS: Record<Section, Role[] | "any"> = {
   analyst_report: ["superadmin", "core_engineer", "knowledge_trainer"],
   // Обновления платформы (T145): читают все роли админки; черновики, правка и публикация — в updates.ts
   updates: "any",
+  // Платежи СБП (T179): чтение и заявления на возврат — поддержка; расчёт, подтверждение и начисление — по can из /admin/billing/status
+  billing: ["superadmin", "finance", "support"],
 };
 
 /** Снять модель с публикации / сменить статус запроса — moderator и superadmin */
