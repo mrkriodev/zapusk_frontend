@@ -136,6 +136,9 @@ class SbpMock(ps.PlanMock):
                 return self.ok(route, self.sub)
             if path == "/billing/payments" and req.method == "POST":
                 self.bodies.append(body)
+                # п. 9.5 оферты: в льготные дни (past_due) доп. место не подключается
+                if body.get("product") == "addon" and self.sub.get("status") == "past_due":
+                    return self.err(route, 409, "plan_term_ended", "Тариф не продлён")
                 return self.ok(route, self.payment(body), status=201)
             if path == "/billing/payments" and req.method == "GET":
                 assert q.get("refundable") == ["1"], q
@@ -386,6 +389,15 @@ def check_account(browser, width=1440):
     expect(panel.get_by_test_id("sub-past-due")).to_have_count(0 if width > 500 else 1)
     if width < 500:
         expect(panel.get_by_test_id("sub-past-due")).to_contain_text("Доступ сохранится до")
+        # 409 plan_term_ended — место докупается только после продления
+        panel.get_by_test_id("sub-buy-seat").get_by_role("button").first.click()
+        dlg = page.get_by_test_id("checkout")
+        dlg.get_by_test_id("checkout-offer").check()
+        dlg.get_by_test_id("checkout-inn").fill("7707083893")
+        dlg.get_by_test_id("checkout-submit").click()
+        expect(dlg).to_contain_text("Докупить место можно после продления тарифа.")
+        ps.shot(page, "t179_checkout_seat_term_ended_390", full=False)
+        dlg.get_by_role("button", name="Закрыть").click()
     expect(panel.get_by_test_id("sub-autorenew-on")).to_contain_text(f"37{NB}674{NB}₽")
     seats = panel.get_by_test_id("sub-seats")
     expect(seats).to_contain_text("Дополнительные места: 2")

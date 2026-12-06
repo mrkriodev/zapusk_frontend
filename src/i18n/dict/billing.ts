@@ -3,6 +3,7 @@ import type { DictPart } from ".";
 // T179: оплата тарифов через СБП — окно оформления, экран оплаты, подписка, автопродление, возврат, /legal/offer и /legal/refund.
 const billing: DictPart = {
   en: {
+    "Докупить место можно после продления тарифа.": "You can add a seat once your plan is renewed.",
     "Если место подключается не в первый день периода «Бюро», плата считается пропорционально оставшимся дням (п. 9.5 оферты). Точную сумму покажет экран оплаты.": "If a seat is added after the first day of the Bureau period, it's charged pro rata for the remaining days (clause 9.5 of the offer). The payment screen shows the exact amount.",
     "Расход токенов ИИ-инженера в расчёт возврата не входит (п. 2.3 Правил возврата).": "AI engineer token usage isn't included in the refund calculation (clause 2.3 of the Refund Rules).",
     "осталось {n}": "{n} left",
@@ -177,6 +178,7 @@ const billing: DictPart = {
     "Как рассчитывается и оформляется возврат за тарифы и пакеты.": "How refunds for plans and packs are calculated and requested.",
   },
   zh: {
+    "Докупить место можно после продления тарифа.": "续订套餐后即可加购席位。",
     "Если место подключается не в первый день периода «Бюро», плата считается пропорционально оставшимся дням (п. 9.5 оферты). Точную сумму покажет экран оплаты.": "若席位不在 Bureau 周期首日添加，费用按剩余天数比例计算（要约第 9.5 条）。准确金额将在支付页面显示。",
     "Расход токенов ИИ-инженера в расчёт возврата не входит (п. 2.3 Правил возврата).": "AI 工程师的 token 用量不计入退款计算（退款规则第 2.3 条）。",
     "осталось {n}": "剩余 {n}",

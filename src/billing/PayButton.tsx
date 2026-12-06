@@ -153,6 +153,7 @@ export function CheckoutDialog({ item, plans, onClose }: { item: Purchase; plans
       else if (code === "autorenew_not_available") setError(t("Для этой покупки автопродление недоступно. Снимите галочку и попробуйте ещё раз."));
       else if (code === "business_payer_required") setError(t("«Бюро» и дополнительные места оплачиваются только от организации или ИП. Укажите ИНН."));
       else if (code === "invalid_inn" || code === "inn_required") setError(t("Проверьте ИНН: 10 цифр для организации или 12 для ИП."));
+      else if (code === "plan_term_ended") setError(t("Докупить место можно после продления тарифа."));
       else if (code === "plan_required") setError(t("Дополнительные места можно купить только при действующем тарифе «Бюро»."));
       else if (code === "team_owner_only" || status === 403) setError(t("Места докупает владелец команды."));
       else if (code === "billing_disabled" || status === 404) setError(t("Оплата сейчас недоступна. Попробуйте позже."));
