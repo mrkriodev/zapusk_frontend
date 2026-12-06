@@ -21,7 +21,10 @@ function metaFor(pathname: string): Meta {
   if (path.startsWith("/modelplace/")) return { name: "Моделплейс", title: `Модель — Моделплейс | ${BRAND}`, description: "Карточка инженерной 3D-модели на Моделплейсе ZAPUSK: характеристики, лицензия и 3D-просмотр." };
   // Статья ставит свой <Seo> (src/pages/Help/HelpArticle.tsx); без статьи адрес не индексируется
   if (path.startsWith("/help/")) return { name: "Инструкция", title: `Инструкция | ${BRAND}`, description: HOME.description, noindex: true };
+  // Справочник: точные title, description и robots ставит сама страница (<Seo>); до её загрузки — noindex
+  if (path === "/spravochnik" || path.startsWith("/spravochnik/")) return { name: "Справочник", title: `Инженерный справочник | ${BRAND}`, description: "Инженерный справочник ZAPUSK: расчёты, свойства материалов, формулы и марки сталей.", noindex: true };
   if (path.startsWith("/factory/vendor")) return { name: "Фабрика", title: `Кабинет фабриканта | ${BRAND}`, description: HOME.description, noindex: true };
+  if (path.startsWith("/billing/")) return { name: "Оплата", title: `Оплата | ${BRAND}`, description: HOME.description, noindex: true };
   if (isAccountPath(path)) return { name: "Личный кабинет", title: `Личный кабинет | ${BRAND}`, description: HOME.description, noindex: true };
   return { name: "Страница не найдена", title: `Страница не найдена | ${BRAND}`, description: HOME.description, noindex: true };
 }

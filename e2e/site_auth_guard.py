@@ -9,10 +9,10 @@
 Сценарии (гость):
   create  — «Новый объект» → название → «Создать»: окно «Зарегистрируйтесь или войдите», POST /conversations не уходит;
             вход → окно создания снова открыто с тем же названием, «Создать» → POST /conversations с Bearer;
-  prompt  — текст в диалоге → Enter: окно входа, /chat не уходит; после входа текст в поле ввода;
+  prompt  — у гостя нет открытого проекта и поля чата (T183); после входа сообщение уходит в /chat;
   idea    — «Лампочка»: идея → «Отправить»: окно входа; после входа панель открыта с той же идеей;
   profile — блока профиля в меню у гостя нет; прямой заход на /profile — окно (профиль), после входа — профиль;
-  server  — мутация без клиентской проверки (удаление чата) → 401 auth_required → то же окно;
+  server  — у гостя нет списка проектов и кнопок удаления чатов (T183), GET /conversations не уходит;
 Пароль (аккаунт): неверный текущий, слабый, несовпадение, 429, успех; has_password=false — «Установить пароль» без текущего.
 Скриншоты: 1440 светлая и тёмная, 390 тёмная (и светлая); en и zh — подписи окна и блока «Пароль».
 """
@@ -170,15 +170,15 @@ def run_prompt(p, theme, width):
     mock.install(page)
     page.goto(BASE + "/")
     box = page.locator("#lab-chat-input")
+    # T183: у гостя нет «Недавних проектов» и открытого проекта — поля чата нет, начать можно только с «Новый объект»
+    expect(page.get_by_role("button", name="Войти").first).to_be_visible(timeout=15000)
+    page.wait_for_load_state("networkidle")
+    expect(box).to_have_count(0)
+    assert not mock.chats, mock.chats
+    page.get_by_role("button", name="Войти").locator("visible=true").first.click()
+    login(page)
     expect(box).to_be_enabled(timeout=15000)
     box.fill("Толщина днища 7 мм")
-    box.press("Enter")
-    expect_gate(page)
-    assert not mock.chats, mock.chats
-    login(page)
-    expect(box).to_have_value("Толщина днища 7 мм", timeout=10000)
-    assert not mock.chats
-    expect(box).to_be_enabled(timeout=10000)
     box.press("Enter")
     for _ in range(50):
         if mock.chats:
@@ -199,16 +199,14 @@ def run_idea(p, theme, width):
     page.wait_for_load_state("networkidle")  # Layout перемонтируется после загрузки каталога
     page.locator("header button:has(.lamp-bulb)").click()
     panel = page.get_by_role("dialog", name="Предложить идею")
-    panel.locator("#idea-title").fill("Экспорт в STEP AP242")
-    panel.locator("#idea-description").fill("Нужен экспорт с PMI для передачи на производство.")
+    panel.locator("#idea-description").fill("Экспорт в STEP AP242\nНужен экспорт с PMI для передачи на производство.")
     panel.get_by_role("button", name="Отправить идею").click()
     expect_gate(page)
     assert not any(e[1].startswith("/ideas") and e[0] == "POST" for e in mock.log)
     shot(page, f"guard_{tag}_idea.png")
     login(page)
     panel = page.get_by_role("dialog", name="Предложить идею")
-    expect(panel.locator("#idea-title")).to_have_value("Экспорт в STEP AP242", timeout=10000)
-    expect(panel.locator("#idea-description")).to_have_value("Нужен экспорт с PMI для передачи на производство.")
+    expect(panel.locator("#idea-description")).to_have_value("Экспорт в STEP AP242\nНужен экспорт с PMI для передачи на производство.", timeout=10000)
     panel.get_by_role("button", name="Отправить идею").click()
     page.wait_for_timeout(800)
     assert mock.idea_posts, "идея не отправлена после входа"
@@ -246,19 +244,23 @@ def run_profile(p, theme, width):
 
 
 def run_server(p):
+    """T183: у гостя нет списка проектов, поэтому мутаций без клиентской проверки (удаление чата) в интерфейсе гостя не осталось.
+    Проверяем, что их не видно и что список проектов гость не запрашивает. Страховка baseApi (401 auth_required → окно входа) в коде остаётся."""
     browser, page, _, errors = context(p, "light", 1440)
     mock = GuardMock()
     mock.install(page)
+    convs = []
+    page.on("request", lambda r: convs.append(r.url) if r.method == "GET" and r.url.split("?")[0].rstrip("/").endswith("/conversations") else None)
     page.goto(BASE + "/")
-    item = page.locator("li[title]").filter(has_text="Сопло Лаваля").first
-    item.hover()  # кнопки чата видны при наведении
-    item.get_by_role("button", name="Удалить чат").click()
-    page.get_by_role("button", name="Удалить", exact=True).click()
-    expect_gate(page)
-    assert any(e[0] == "DELETE" and not e[3] for e in mock.log), mock.log
+    expect(page.get_by_role("button", name="Войти").first).to_be_visible(timeout=15000)
+    page.wait_for_load_state("networkidle")
+    expect(page.locator("li[title]").filter(has_text="Сопло Лаваля")).to_have_count(0)
+    expect(page.get_by_role("button", name="Удалить чат")).to_have_count(0)
+    assert not convs, convs
+    assert not any(e[0] == "DELETE" for e in mock.log), mock.log
     assert not errors, errors
     browser.close()
-    print("ok server 401")
+    print("ok server: у гостя нет списка проектов и удаления чатов")
 
 
 def open_password(page, name="Сменить пароль"):

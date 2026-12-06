@@ -1,13 +1,12 @@
 import type { ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
 import { Clock } from "lucide-react";
 import Layout from "../../components/Layout";
+import { PAGE_HERO_TOP } from "../../components/pageLayout";
 import { t } from "../../i18n/i18n";
 
 export type ComingSoonProps = {
   /** Заголовок в шапке страницы */
   title: string;
-  icon: LucideIcon;
   heading: string;
   subtitle?: string;
   /** Что появится в разделе после подключения API */
@@ -18,16 +17,13 @@ export type ComingSoonProps = {
   notice?: { title: string; text: string };
 };
 
-export default function ComingSoon({ title, icon: Icon, heading, subtitle, features, intro, notice }: ComingSoonProps) {
+export default function ComingSoon({ title, heading, subtitle, features, intro, notice }: ComingSoonProps) {
   return (
     // T137: если h1 раздела совпадает с названием (Заказы, Тарифный план), в шапке его не повторяем
     <Layout title={t(title) === t(heading) ? undefined : t(title)}>
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-10 sm:px-6">
         <div className="mx-auto max-w-4xl">
-          <div className="pb-8 pt-6 text-center sm:pt-10">
-            <span className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-panel-2 text-ink">
-              <Icon className="h-6 w-6" strokeWidth={1.6} />
-            </span>
+          <div className={`pb-8 ${PAGE_HERO_TOP} text-center`}>
             <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[44px]">{t(heading)}</h1>
             {subtitle && <p className="mx-auto mt-2 max-w-xl text-[15px] text-muted sm:text-lg">{t(subtitle)}</p>}
           </div>

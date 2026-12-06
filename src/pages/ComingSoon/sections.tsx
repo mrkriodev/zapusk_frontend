@@ -1,4 +1,3 @@
-import { Factory, Library } from "lucide-react";
 import ComingSoon from "./ComingSoon";
 import FactoryOrderObject from "./FactoryOrderObject";
 import VendorEntry from "../Factory/VendorEntry";
@@ -8,7 +7,6 @@ import VendorEntry from "../Factory/VendorEntry";
 export const FactoryPage = () => (
   <ComingSoon
     title="Фабрика"
-    icon={Factory}
     intro={<><FactoryOrderObject /><VendorEntry /></>}
     notice={{
       title: "Заказы на производство — на следующем шаге",
@@ -27,7 +25,6 @@ export const FactoryPage = () => (
 export const PersonalCorePage = () => (
   <ComingSoon
     title="Личное ядро знаний"
-    icon={Library}
     heading="Сделайте знания своими"
     subtitle="Добавьте документы, заметки и немного о своей работе, чтобы дать ИИ-инженеру личный контекст"
     features={[

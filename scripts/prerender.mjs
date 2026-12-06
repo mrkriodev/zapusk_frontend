@@ -23,6 +23,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
 const seo = JSON.parse(await readFile(path.join(root, "src/seo/pages.json"), "utf8"));
 const NOT_FOUND = "/__prerender-404__";
+// Справочник: все страницы из src/spravochnik/content (и проверенные инженером, и reviewed: false — те с noindex)
+const { spravochnikPages } = await import("./spravochnik-pages.mjs");
+const sprav = await spravochnikPages();
 const NOT_FOUND_TITLE = `Страница не найдена | ${seo.brand}`;
 
 if (process.env.PRERENDER === "0") {
@@ -138,7 +141,7 @@ try {
   // Статьи «Инструкции» — как публичные страницы: заголовок вкладки из frontmatter (scripts/help-articles.mjs)
   const help = await helpSeoPages(seo.brand);
   // Страницы, скрытые флагом (например, /open-source), пререндерим всё равно: по прямой ссылке — 200, в sitemap их нет, robots=noindex
-  const jobs = [...seo.pages, ...help].map((p) => [p.path, p.title]).concat([[NOT_FOUND, NOT_FOUND_TITLE]]);
+  const jobs = [...seo.pages, ...help, ...sprav].map((p) => [p.path, p.title]).concat([[NOT_FOUND, NOT_FOUND_TITLE]]);
   for (const [route, expected] of jobs) {
     try {
       results.push({ route, expected, ...(await render(route, expected)) });

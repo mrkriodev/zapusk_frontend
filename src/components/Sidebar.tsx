@@ -101,10 +101,11 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
         ))}
       </nav>
 
-      <div className={`mt-5 flex flex-1 flex-col px-2 ${chatsSection && chatsOpen ? "min-h-40" : "min-h-0"}`}>
-        {chatsSection && (
+      <div className={`mt-5 flex flex-1 flex-col px-2 ${token && chatsSection && chatsOpen ? "min-h-40" : "min-h-0"}`}>
+        {/* «Недавние проекты» — только после входа (T183) */}
+        {token && chatsSection && (
           <>
-            <SectionTitle open={chatsOpen} onToggle={() => setChatsOpen((value) => !value)}>{t("Недавние проекты")}</SectionTitle>
+            <div data-testid="sidebar-recent"><SectionTitle open={chatsOpen} onToggle={() => setChatsOpen((value) => !value)}>{t("Недавние проекты")}</SectionTitle></div>
             {chatsOpen && <div className="thin-scroll fade-bottom min-h-0 flex-1 overflow-y-auto pb-6">{chatsSection}</div>}
           </>
         )}
@@ -146,6 +147,10 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
               {t("Открытое ПО")}
             </NavLink>
           )}
+          <NavLink to="/spravochnik" onClick={onNavigate} data-testid="footer-spravochnik"
+            className={({ isActive }) => `block text-[12px] transition-colors ${isActive ? "font-medium text-ink" : "text-muted hover:text-ink-2"}`}>
+            {t("Справочник")}
+          </NavLink>
           {/* Снова открывает баннер cookie — только если в сборке есть счётчик Метрики */}
           {metrikaAvailable() && (
             <button type="button" data-testid="footer-cookie-settings" onClick={() => { openCookieSettings(); onNavigate?.(); }}

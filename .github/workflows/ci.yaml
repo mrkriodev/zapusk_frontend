@@ -42,7 +42,7 @@ jobs:
         run: VITE_USER_FILES_ENABLED=1 npx vite build --outDir dist-user-files
       - name: math checks (node, без браузера)
         run: |
-          for f in math_parse_check measure_math_check section_math_check props_math_check; do
+          for f in math_parse_check measure_math_check section_math_check props_math_check spravochnik_calc_check; do
             echo "== $f"; npx --yes jiti@2 e2e/$f.mts e2e/fixtures/test_chamber.stl
           done
 
@@ -68,6 +68,7 @@ jobs:
           npm run build
           VITE_USER_FILES_ENABLED=1 npx vite build --outDir dist-user-files
           VITE_YM_ID=114907777 npx vite build --outDir dist-ym
+          VITE_BILLING_ENABLED=1 npx vite build --outDir dist-billing
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
