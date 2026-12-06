@@ -95,7 +95,9 @@ export function mergePricing(api: AccountPlans | undefined, catalog: CatalogPlan
         price_rub: server.price_rub,
         period_days: server.paid ? server.total_days ?? server.period_days ?? plan.period_days : null,
         // Старый ответ (до T179) считает генерации «Бюро» на место; квоту команды тогда берём из каталога (оферта, п. 9.4)
-        generations: plan.team_quota && server.team_quota === undefined ? plan.generations : server.limits?.generations ?? plan.generations,
+        // T179: по контракту у «Бюро» team_quota — число (750), это и есть общая квота команды
+        generations: typeof server.team_quota === "number" ? server.team_quota
+          : plan.team_quota && server.team_quota === undefined ? plan.generations : server.limits?.generations ?? plan.generations,
         llm_tokens: server.limits?.llm_tokens ?? plan.llm_tokens,
         download_included: server.download ?? plan.download_included,
         from_api: true,

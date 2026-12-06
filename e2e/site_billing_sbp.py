@@ -214,6 +214,51 @@ def check_server_off(browser):
     page.context.close()
 
 
+def check_pricing_page(browser):
+    """/pricing: оплата только с флагом, вошедшему и при billing_enabled; плашка «Оплата подключается…» остаётся."""
+    def open_pricing(page):
+        page.goto(BASE_ON + "/pricing")
+        expect(page.get_by_test_id("pricing-page")).to_be_visible(timeout=15000)
+        expect(page.get_by_test_id("pricing-notice")).to_contain_text("Оплата подключается")
+        expect(page.get_by_test_id("plan-compare")).to_be_visible()
+
+    # гость — как раньше, без запроса тарифов
+    mock = SbpMock()
+    page, errors = ps.new_page(browser, mock, BASE_ON, authenticated=False)
+    open_pricing(page)
+    expect(page.get_by_test_id("plan-pay")).to_have_count(0)
+    expect(card(page, "pro").get_by_role("button", name="Начать бесплатно")).to_be_visible()
+    assert not [c for c in mock.calls if c[1] == "/account/plans"], mock.calls
+    assert not errors, errors
+    page.context.close()
+
+    # сервер выключил оплату — тоже как раньше
+    mock = SbpMock(server_billing=False)
+    page, errors = ps.new_page(browser, mock, BASE_ON)
+    open_pricing(page)
+    expect(page.get_by_test_id("plan-pay")).to_have_count(0)
+    expect(card(page, "pro").get_by_role("link", name="Мой тариф")).to_be_visible()
+    assert not errors, errors
+    page.context.close()
+
+    # вошёл, оплата включена — кнопки оплаты и окно оформления
+    mock = SbpMock()
+    page, errors = ps.new_page(browser, mock, BASE_ON)
+    open_pricing(page)
+    for pid in ("start", "pro", "bureau"):
+        expect(card(page, pid).get_by_test_id("plan-pay")).to_be_visible()
+    expect(card(page, "free").get_by_test_id("plan-pay")).to_have_count(0)
+    # team_quota: 750 от сервера — общая квота «Бюро», а не limits.generations (150)
+    expect(card(page, "bureau")).to_contain_text("750 генераций")
+    ps.shot(page, "t179_pricing_pay_1440")
+    dlg = open_checkout(page, "pro")
+    expect(dlg.get_by_test_id("checkout-offer")).not_to_be_checked()
+    expect(dlg.get_by_test_id("checkout-autorenew")).not_to_be_checked()
+    dlg.get_by_role("button", name="Закрыть").click()
+    assert not errors, errors
+    page.context.close()
+
+
 def check_checkout_and_pay(browser):
     mock = SbpMock()
     page, errors = ps.new_page(browser, mock, BASE_ON)
@@ -528,6 +573,7 @@ def main():
         check_legal(browser, BASE)
         if BASE_ON:
             check_server_off(browser)
+            check_pricing_page(browser)
             check_checkout_and_pay(browser)
             check_mobile(browser)
             check_account(browser, 1440)
