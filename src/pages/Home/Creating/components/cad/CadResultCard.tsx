@@ -68,7 +68,7 @@ function VerdictNote({ verdict }: { verdict: CadVerdict }) {
 function UncheckedNote({ error }: { error: string | null }) {
   return <div role="alert" data-cad-verdict="unchecked" className="mt-3 rounded-lg border border-warning/30 bg-warning-soft p-2.5 text-warning">
     <p className="font-medium">{t('Инженерные проверки не выполнены из-за ошибки — пригодность модели не подтверждена.')}</p>
-    {error && <p className="mt-0.5 break-words text-xs">{error}</p>}
+    {error && <details className="mt-1 text-xs"><summary className="cursor-pointer">{t('Подробности ошибки')}</summary><p className="mt-0.5 break-words font-mono">{error}</p></details>}
   </div>;
 }
 export default function CadResultCard({ presentation, products, detailsOpen = false, onView, conversationId }: {
