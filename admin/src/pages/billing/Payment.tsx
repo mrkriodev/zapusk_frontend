@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useApi } from "../../useApi";
 import { fmtDate, fmtDateTime } from "../../format";
-import { EVENT, METHOD, PROVIDER, OPEN_REFUND, PAY_STATUS, PRODUCT, RECEIPT_STATUS, billingErrorText, productLine, kop, type Consent, type PaymentDetail } from "../../billing";
+import { EVENT, EVENT_ALERT, METHOD, PROVIDER, OPEN_REFUND, PAY_STATUS, PRODUCT, RECEIPT_STATUS, billingErrorText, productLine, kop, type Consent, type PaymentDetail } from "../../billing";
 import BackLink from "../../components/BackLink";
 import { Button, Card, Empty, ErrorBox, KV, PageHeader, Spinner } from "../../components/ui";
 import { PayBadge } from "./common";
@@ -44,6 +44,14 @@ export default function PaymentCard() {
         }
       />
       {can.refund_request && why && <p className="-mt-2 mb-4 text-sm text-muted">{why}</p>}
+      {[...new Set(p.events.map((e) => e.kind))].map((k) => {
+        const a = EVENT_ALERT[k];
+        return a ? (
+          <p key={k} role="alert" className={`mb-4 rounded-xl px-3 py-2 text-sm ${a[1] === "danger" ? "bg-danger-soft text-danger" : "bg-warning-soft text-warning"}`}>
+            {a[0]}
+          </p>
+        ) : null;
+      })}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="min-w-0 space-y-4">
           <Card title="Платёж">
@@ -101,7 +109,7 @@ export default function PaymentCard() {
           ) : (
             <ol className="space-y-3">
               {p.events.map((e, i) => (
-                <li key={i} className="border-l-2 border-line-strong pl-3 text-sm">
+                <li key={i} className={`border-l-2 pl-3 text-sm ${EVENT_ALERT[e.kind] ? (EVENT_ALERT[e.kind]![1] === "danger" ? "border-danger" : "border-warning") : "border-line-strong"}`}>
                   <div className="flex flex-wrap items-center gap-x-2">
                     <span className="font-medium text-ink">{EVENT[e.kind] ?? e.kind}</span>
                     {e.status && <span className="text-ink-2">{PAY_STATUS[e.status as keyof typeof PAY_STATUS]?.[0] ?? e.status}</span>}

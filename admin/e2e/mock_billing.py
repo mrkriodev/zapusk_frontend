@@ -139,6 +139,8 @@ def detail(state, p):
     if p["paid_at"]:
         ev.append({"at": p["paid_at"], "kind": "webhook", "status": "succeeded", "actor_email": None, "note": "Уведомление ГПБ: оплата прошла"})
         ev.append({"at": p["paid_at"], "kind": "receipt", "status": None, "actor_email": None, "note": "Чек прихода (заглушка ОФД)"})
+    if p["id"] == "pay_0009":
+        ev.append({"at": p["paid_at"], "kind": "amount_mismatch", "status": None, "actor_email": None, "note": "Банк: 5 890 ₽, заказ: 5 980 ₽"})
     if p["status"] in ("failed", "expired", "canceled"):
         ev.append({"at": ago(days=1), "kind": "status", "status": p["status"], "actor_email": None, "note": p.get("failure_reason")})
     for r in d["refunds"]:

@@ -185,6 +185,9 @@ with sync_playwright() as p:
     expect(page.get_by_text("По платежу уже есть открытый возврат")).to_be_visible()
     post = [x for x in st["posts"] if x[0].endswith("/refunds")][-1]
     assert post[1] == {"source": "support", "statement": "Не подошёл тариф, прошу вернуть", "reason": "Обращение №4901: ошибочная покупка"}, post
+    # расхождение суммы с банком — выделено в карточке
+    page.goto(BASE + "/billing/payments/pay_0009")
+    expect(page.get_by_role("alert")).to_contain_text("ждёт ручного разбора")
     # неоплаченный платёж вернуть нельзя — кнопка выключена с объяснением
     page.goto(BASE + "/billing/payments/pay_0002")
     expect(page.get_by_role("button", name="Оформить возврат")).to_be_disabled()

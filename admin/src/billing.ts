@@ -61,7 +61,7 @@ export type Payment = {
   receipt_status?: string | null;
 };
 
-export type PaymentEvent = { at: string; kind: "created" | "status" | "webhook" | "refund" | "grant" | "receipt"; status: string | null; actor_email: string | null; note: string | null };
+export type PaymentEvent = { at: string; kind: "created" | "status" | "webhook" | "refund" | "grant" | "receipt" | "late_success" | "amount_mismatch"; status: string | null; actor_email: string | null; note: string | null };
 export type Receipt = { id: string; type: "income" | "income_return" | string; provider?: string; amount_kopecks: number; status: string; fiscal_id: string | null; created_at: string; error: string | null };
 
 export type RefundCalc = {
@@ -76,6 +76,7 @@ export type RefundCalc = {
   retained_kopecks?: number;
   refund_kopecks: number;
   refund_rub?: number;
+  price_per_generation_kopecks?: number | null;
   rule: string;
   rule_text?: string;
   lines: { label: string; amount_kopecks: number; amount_rub?: number }[];
@@ -202,6 +203,13 @@ export const EVENT: Record<PaymentEvent["kind"], string> = {
   refund: "Возврат",
   grant: "Ручное начисление",
   receipt: "Чек",
+  late_success: "Оплата после истечения QR",
+  amount_mismatch: "Сумма банка не совпала",
+};
+/** События, которые требуют внимания: подсвечиваем в карточке платежа */
+export const EVENT_ALERT: Partial<Record<PaymentEvent["kind"], [string, "warning" | "danger"]>> = {
+  late_success: ["Оплата пришла после истечения QR-кода и засчитана — проверьте, что тариф выдан", "warning"],
+  amount_mismatch: ["Сумма от банка не совпала с заказом — платёж ждёт ручного разбора", "danger"],
 };
 export const GRANT_KIND: Record<GrantKind, string> = { plan: "Тариф", generation_pack: "Пакет генераций", addon: "Доп. место «Бюро»" };
 export const GRANT_STATUS: Record<GrantStatus, [string, Tone]> = { pending: ["Ждёт второго ключа", "warning"], confirmed: ["Действует", "success"], rejected: ["Отклонено", "neutral"] };
@@ -268,6 +276,8 @@ export const billingErrorText = (e: unknown) => {
       bad_status: "Статус возврата уже изменился — обновите страницу",
       user_not_found: "Пользователь не найден",
       plan_not_found: "Тариф не найден",
+      business_payer_required: "«Бюро» и места — только для организации или ИП",
+      pack_expired: "Срок пакета генераций истёк",
       provider_unavailable: "Провайдер СБП недоступен — попробуйте позже",
       forbidden: "Нет прав на это действие",
       forbidden_role: "Нет прав на это действие",
