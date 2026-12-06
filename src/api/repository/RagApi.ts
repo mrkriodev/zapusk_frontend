@@ -13,10 +13,11 @@ export const RAG_SLOW_NOTICE_S = 25;
 export const ragApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     askRag: builder.mutation<RagAskResponse, RagAskRequest>({
-      query: ({ query, domain }) => ({
+      query: ({ query, domain, file_ids }) => ({
         url: '/rag/ask',
         method: 'POST',
-        body: domain && domain !== 'all' ? { query, domain } : { query },
+        // T184: file_ids — поиск по приложенным файлам; без них запрос прежний
+        body: { query, ...(domain && domain !== 'all' ? { domain } : {}), ...(file_ids?.length ? { file_ids } : {}) },
         timeout: RAG_TIMEOUT_MS,
       }),
     }),

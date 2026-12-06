@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { UploadError, uploadUserFile, useGetUserFileFormatsQuery, type UploadTarget } from "../api/repository/UserFilesApi";
 import type { ChatUploadResult } from "../types/apiTypes/UserFilesTypes";
-import { CLOSED_EXTENSIONS, acceptedNow, checkFile } from "../userFiles/formats";
+import { CLOSED_EXTENSIONS, USER_FILES_ENABLED, acceptedNow, checkFile } from "../userFiles/formats";
 import { createUUID } from "../utils/uuid";
 import { useAuth } from "../auth/authStore";
 
@@ -31,7 +31,7 @@ type Options = {
 /** Скрепка и drag-n-drop: проверка до загрузки, XHR с прогрессом, повтор и отмена. Диалог при этом не блокируется. */
 export function useChatUploads({ target, onUploaded }: Options) {
   const { token } = useAuth();
-  const formats = useGetUserFileFormatsQuery(undefined, { skip: !token });
+  const formats = useGetUserFileFormatsQuery(undefined, { skip: !token || !USER_FILES_ENABLED }); // без флага — ни одного запроса к /user-files
   const enabled = useMemo(() => new Set((formats.data?.items ?? []).filter((f) => f.enabled).map((f) => f.ext)), [formats.data]);
   const limit = formats.data?.max_bytes ?? CHAT_MAX_BYTES;
   // В выборе файла — и закрытые форматы САПР: на них покажем, как сохранить в STEP и PDF
@@ -59,7 +59,9 @@ export function useChatUploads({ target, onUploaded }: Options) {
     }, (error: unknown) => {
       aborts.current.delete(upload.uid);
       const e = error instanceof UploadError ? error : new UploadError(0, "network", "");
-      patch(upload.uid, { state: "error", code: e.code, message: e.message });
+      // 5xx и 429 — временные: показываем «Повторить» независимо от кода в теле ответа
+      const code = e.status >= 500 || e.status === 429 ? `http_${e.status}` : e.code;
+      patch(upload.uid, { state: "error", code, message: e.message });
     });
   }, [patch]);
 

@@ -112,6 +112,8 @@ export function uploadUserFile(
       for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value);
       xhr.responseType = "json";
       xhr.upload.onprogress = (event) => onProgress(event.loaded, event.lengthComputable ? event.total : file.size);
+      // Все байты ушли — дальше сервер проверяет файл («Проверка»); последний progress браузер может не прислать
+      xhr.upload.onload = () => onProgress(file.size, file.size);
       xhr.onload = () => {
         const body = xhr.response as (ChatUploadResult & { detail?: { code?: string; message?: string } | string }) | null;
         if (xhr.status >= 200 && xhr.status < 300 && body) return resolve(body);
