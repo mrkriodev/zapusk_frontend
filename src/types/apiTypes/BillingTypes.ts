@@ -201,6 +201,8 @@ export type RefundBreakdown = {
   by_days_kopecks?: number | null;
   by_generations_kopecks?: number | null;
   retained_kopecks: number;
+  /** Цена одной генерации для удержания по генерациям (у PRO 1327 — 13,27 ₽; у пакета 2900) */
+  price_per_generation_kopecks?: number | null;
   refund_kopecks: number;
   refund_rub?: number;
   /** Применённое правило: удержание по дням, по генерациям, пакет (29 ₽ × u) и др. */

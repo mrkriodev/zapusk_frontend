@@ -99,9 +99,12 @@ export function CheckoutDialog({ item, plans, onClose }: { item: Purchase; plans
   const [create, { isLoading }] = useCreatePaymentMutation();
   const [offer, setOffer] = useState(false);
   const [autorenew, setAutorenew] = useState(false);
-  const [legal, setLegal] = useState(false);
-  const [inn, setInn] = useState("");
   const seat = item.kind === "addon" && item.addon.id === SEAT_ADDON;
+  // «Бюро» и доп. места — только от организации или ИП (п. 4.3 оферты): отметка включена и не снимается, ИНН обязателен
+  const businessOnly = seat || (item.kind === "plan" && item.plan.id === "bureau");
+  const [legalPick, setLegal] = useState(false);
+  const legal = businessOnly || legalPick;
+  const [inn, setInn] = useState("");
   const maxQty = item.kind === "addon" ? item.addon.max_quantity ?? 20 : 1;
   const [qty, setQty] = useState(1);
   const [error, setError] = useState<string | null>(null);
@@ -147,6 +150,7 @@ export function CheckoutDialog({ item, plans, onClose }: { item: Purchase; plans
       else if (code === "offer_not_accepted") setError(t("Чтобы оплатить, примите условия оферты."));
       else if (code === "autorenew_consent_required") setError(t("Условия автопродления обновились. Обновите страницу и отметьте согласие ещё раз."));
       else if (code === "autorenew_not_available") setError(t("Для этой покупки автопродление недоступно. Снимите галочку и попробуйте ещё раз."));
+      else if (code === "business_payer_required") setError(t("«Бюро» и дополнительные места оплачиваются только от организации или ИП. Укажите ИНН."));
       else if (code === "invalid_inn" || code === "inn_required") setError(t("Проверьте ИНН: 10 цифр для организации или 12 для ИП."));
       else if (code === "plan_required") setError(t("Дополнительные места можно купить только при действующем тарифе «Бюро»."));
       else if (code === "team_owner_only" || status === 403) setError(t("Места докупает владелец команды."));
@@ -212,8 +216,11 @@ export function CheckoutDialog({ item, plans, onClose }: { item: Purchase; plans
           </label>
         )}
         <label className="mb-3 flex items-start gap-2.5 text-sm text-ink-2">
-          <input type="checkbox" data-testid="checkout-legal" checked={legal} onChange={(e) => setLegal(e.target.checked)} className={box} />
-          <span>{t("Оплата от организации или ИП")}</span>
+          <input type="checkbox" data-testid="checkout-legal" checked={legal} disabled={businessOnly} onChange={(e) => setLegal(e.target.checked)} className={box} />
+          <span>
+            {t("Оплата от организации или ИП")}
+            {businessOnly && <span data-testid="checkout-business-only" className="mt-0.5 block text-xs text-muted">{t("«Бюро» и дополнительные места оплачиваются только от организации или ИП (п. 4.3 оферты).")}</span>}
+          </span>
         </label>
         {legal && (
           <div className="mb-3 pl-6">
@@ -226,7 +233,7 @@ export function CheckoutDialog({ item, plans, onClose }: { item: Purchase; plans
 
         {error && <p role="alert" className="mb-3 text-sm text-danger">{error}</p>}
 
-        <button type="submit" data-testid="checkout-submit" disabled={!offer || isLoading}
+        <button type="submit" data-testid="checkout-submit" disabled={!offer || isLoading || (businessOnly && !INN_RE.test(inn))}
           className={`${btn} mt-2 bg-accent-strong text-white enabled:hover:bg-accent-strong-hover disabled:cursor-not-allowed disabled:opacity-50`}>
           <ShieldCheck className="h-4 w-4" strokeWidth={1.8} />{isLoading ? t("Создаём платёж…") : t("Перейти к оплате {sum}", { sum: rub(total) })}
         </button>

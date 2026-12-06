@@ -138,7 +138,9 @@ function RefundCalc({ q }: { q: RefundQuote }) {
       {hasGens && (
         <Row id="refund-calc-gens" applied={appliedGens}
           label={<>{Q != null ? t("Израсходовано генераций: {u} из {q}", { u: fmt(u ?? 0), q: fmt(Q) }) : t("Израсходовано генераций: {u}", { u: fmt(u ?? 0) })}
-            <span className="block text-xs">{pack ? t("удержание: 29 ₽ × {u}", { u: fmt(u ?? 0) }) : t("удержание по генерациям")}</span></>}
+            <span className="block text-xs">{b.price_per_generation_kopecks
+              ? t("удержание: {price} × {u}", { price: rub(kop(b.price_per_generation_kopecks)), u: fmt(u ?? 0) })
+              : pack ? t("удержание: 29 ₽ × {u}", { u: fmt(u ?? 0) }) : t("удержание по генерациям")}</span></>}
           value={kop(b.by_generations_kopecks)} />
       )}
       <Row id="refund-calc-retained" strong value={kop(b.retained_kopecks)}
@@ -162,7 +164,9 @@ function RefundForm() {
   const q = quote.data && quote.data.payment_id === pid ? quote.data : null;
   const refund = q ? rubles(q.refund_kopecks, q.refund_rub) : 0;
   // Несогласие с расчётом не требует подтверждения суммы — заявление уходит на ручной разбор
-  const ready = Boolean(q && (agree || disagree) && reason.trim().length >= 5 && !sending.isLoading);
+  // К возврату 0 ₽ — подать можно только с несогласием (иначе сервер ответит not_refundable)
+  const zero = Boolean(q && q.refund_kopecks <= 0);
+  const ready = Boolean(q && (disagree || (agree && !zero)) && reason.trim().length >= 5 && !sending.isLoading);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -181,7 +185,7 @@ function RefundForm() {
       if (code === "quote_expired") { setAgree(false); quote.refetch(); setMsg({ kind: "err", text: t("Расчёт устарел — сумма пересчитана. Проверьте её и подтвердите ещё раз.") }); }
       else if (code === "refund_open") setMsg({ kind: "err", text: t("По этому платежу уже есть заявление на возврат.") });
       else if (code === "not_refundable") setMsg({ kind: "err", text: t("По этому платежу возврат недоступен.") });
-      else if (code === "reason_required") setMsg({ kind: "err", text: t("Опишите, с чем вы не согласны в расчёте.") });
+      else if (code === "reason_required") setMsg({ kind: "err", text: disagree ? t("Опишите, с чем вы не согласны в расчёте.") : t("Укажите причину возврата.") });
       else if (code === "confirm_required") setMsg({ kind: "err", text: t("Подтвердите сумму возврата галочкой.") });
       else setMsg({ kind: "err", text: t("Не удалось отправить заявление. Попробуйте ещё раз.") });
     }
@@ -210,7 +214,7 @@ function RefundForm() {
       {pid && quote.isFetching && !q && <p className="mt-3 text-sm text-muted">{t("Считаем сумму возврата…")}</p>}
       {pid && quote.isError && (
         <p role="alert" className="mt-3 text-sm text-danger">
-          {quoteErr === "refund_open" ? t("По этому платежу уже есть заявление на возврат.") : quoteErr === "not_refundable" ? t("По этому платежу возврат недоступен.") : t("Не удалось посчитать сумму возврата.")}
+          {quoteErr === "pack_expired" ? t("Срок действия пакета истёк — возврат по нему не предусмотрен.") : quoteErr === "refund_open" ? t("По этому платежу уже есть заявление на возврат.") : quoteErr === "not_refundable" ? t("По этому платежу возврат недоступен.") : t("Не удалось посчитать сумму возврата.")}
         </p>
       )}
       {q && (
@@ -234,7 +238,10 @@ function RefundForm() {
             <input type="checkbox" data-testid="refund-disagree" checked={disagree} onChange={(e) => { setDisagree(e.target.checked); if (e.target.checked) setAgree(false); }} className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-accent-strong)]" />
             <span>{t("Не согласен с расчётом — прошу проверить вручную")}</span>
           </label>
-          {!disagree && (
+          {zero && !disagree && (
+            <p data-testid="refund-zero" className="mt-2 rounded-xl bg-warning-soft px-3 py-2 text-xs text-ink">{t("По расчёту к возврату 0 ₽. Если вы не согласны с расчётом, отметьте «Не согласен с расчётом» и опишите почему — заявление проверят вручную.")}</p>
+          )}
+          {!disagree && !zero && (
             <label className="mt-2 flex items-start gap-2.5 text-sm text-ink-2">
               <input type="checkbox" data-testid="refund-confirm" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-accent-strong)]" />
               <span>{t("Подтверждаю сумму возврата {sum}. Деньги вернутся на счёт, с которого была оплата, после проверки заявления.", { sum: rub(refund) })}</span>

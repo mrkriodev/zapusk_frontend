@@ -76,6 +76,7 @@ class SbpMock(ps.PlanMock):
         self.refund_bodies = []
         self.refunds = []
         self.token_calls = []
+        self.zero = False  # расчёт «к возврату 0 ₽»
 
     def plans(self):
         return {"plans": plans(self.bureau_hold), "addons": ADDONS, "welcome_generations": 3, "current": self.current, "paid_plan": "pro",
@@ -149,12 +150,12 @@ class SbpMock(ps.PlanMock):
                 assert q.get("payment_id") == ["pay-old"], q
                 bd = {"paid_kopecks": 199_000, "already_refunded_kopecks": 0, "total_days": 30, "used_days": 12,
                       "total_generations": 150, "used_generations": 90, "by_days_kopecks": 79_600, "by_generations_kopecks": 119_400,
-                      "retained_kopecks": 119_400, "rule": "generations",
+                      "retained_kopecks": 199_000 if self.zero else 119_400, "rule": "generations", "price_per_generation_kopecks": 1327,
                       "rule_text": "Удерживается больший из двух размеров: по истёкшим дням или по израсходованным генерациям.",
-                      "refund_kopecks": 79_600,
+                      "refund_kopecks": 0 if self.zero else 79_600,
                       "lines": [{"label": "Оплачено", "amount_kopecks": 199_000, "amount_rub": 1990},
                                 {"label": "Удержание", "amount_kopecks": -119_400, "amount_rub": -1194}]}
-                return self.ok(route, {"quote_id": "q-1", "payment_id": "pay-old", "valid_until": iso(minutes=15), "refund_kopecks": 79_600,
+                return self.ok(route, {"quote_id": "q-1", "payment_id": "pay-old", "valid_until": iso(minutes=15), "refund_kopecks": 0 if self.zero else 79_600,
                                        "refund_rub": 796, "breakdown": bd, "used_days": 12, "total_days": 30, "used_generations": 90})
             if path == "/billing/refunds" and req.method == "POST":
                 self.refund_bodies.append(body)
@@ -335,12 +336,19 @@ def check_account(browser, width=1440):
         dlg.get_by_role("button", name="Больше").click()
         expect(dlg.get_by_test_id("checkout-total")).to_contain_text(f"10{NB}764{NB}₽")
         dlg.get_by_test_id("checkout-offer").check()
+        # места «Бюро» — только от организации или ИП: отметка включена и не снимается, без ИНН платёж не создаётся
+        expect(dlg.get_by_test_id("checkout-legal")).to_be_checked()
+        expect(dlg.get_by_test_id("checkout-legal")).to_be_disabled()
+        expect(dlg.get_by_test_id("checkout-business-only")).to_contain_text("п. 4.3 оферты")
+        expect(dlg.get_by_test_id("checkout-submit")).to_be_disabled()
+        dlg.get_by_test_id("checkout-inn").fill("7707083893")
+        expect(dlg.get_by_test_id("checkout-submit")).to_be_enabled()
         ps.shot(page, "t179_checkout_seats_1440", full=False)
         dlg.get_by_test_id("checkout-submit").click()
         page.wait_for_url("**/billing/pay/pay-1")
         b = mock.bodies[-1]
-        assert {k: b.get(k) for k in ("product", "addon", "quantity", "accept_offer")} == \
-            {"product": "addon", "addon": "bureau_seat", "quantity": 2, "accept_offer": True}, b
+        assert {k: b.get(k) for k in ("product", "addon", "quantity", "accept_offer", "payer_type", "payer_inn")} == \
+            {"product": "addon", "addon": "bureau_seat", "quantity": 2, "accept_offer": True, "payer_type": "legal", "payer_inn": "7707083893"}, b
         ps.open_plan(page, BASE_ON)
         panel = page.get_by_test_id("plan-subscription")
 
@@ -361,6 +369,7 @@ def check_account(browser, width=1440):
     expect(calc.get_by_test_id("refund-calc-days")).to_contain_text(f"796{NB}₽")
     expect(calc.get_by_test_id("refund-calc-gens")).to_contain_text("Израсходовано генераций: 90 из 150")
     expect(calc.get_by_test_id("refund-calc-gens")).to_have_attribute("data-applied", "1")
+    expect(calc.get_by_test_id("refund-calc-gens")).to_contain_text(f"удержание: 13,27{NB}₽ × 90")
     expect(calc.get_by_test_id("refund-calc-days")).not_to_have_attribute("data-applied", "1")
     expect(calc.get_by_test_id("refund-calc-retained")).to_contain_text("больший размер, по генерациям")
     expect(calc.get_by_test_id("refund-calc-retained")).to_contain_text(f"1{NB}194{NB}₽")
@@ -394,6 +403,22 @@ def check_account(browser, width=1440):
                                           "confirm": False, "disagree": True}, mock.refund_bodies
         expect(form.get_by_test_id("refund-item").nth(1)).to_contain_text("Расчёт оспорен")
         ps.shot(page, "t179_refund_sent_1440")
+
+        # к возврату 0 ₽: подтвердить нечего, подать можно только с несогласием
+        mock.zero = True
+        page.reload()
+        ps.open_plan(page, BASE_ON)
+        page.get_by_test_id("refund-open").click()
+        form = page.get_by_test_id("refund-form")
+        form.get_by_role("radio").first.check()
+        expect(form.get_by_test_id("refund-amount")).to_have_text(f"0{NB}₽")
+        expect(form.get_by_test_id("refund-zero")).to_be_visible()
+        expect(form.get_by_test_id("refund-confirm")).to_have_count(0)
+        form.get_by_test_id("refund-reason").fill("Не пользовался тарифом, генерации не мои")
+        expect(form.get_by_test_id("refund-submit")).to_be_disabled()
+        form.get_by_test_id("refund-disagree").check()
+        expect(form.get_by_test_id("refund-submit")).to_be_enabled()
+        ps.shot(page, "t179_refund_zero_1440")
     assert not errors, errors
     page.context.close()
 
