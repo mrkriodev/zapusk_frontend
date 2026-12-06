@@ -7,7 +7,7 @@
 Все запросы к mc.yandex.ru перехватываются (наружу ничего не уходит), tag.js подменяется пустым скриптом —
 очередь window.ym.a остаётся, по ней проверяются init, hit и цели. navigator.webdriver скрыт, иначе isBot() отключил бы Метрику.
 Проверки:
-  — сборка со счётчиком, выбора нет: баннер виден, tag.js не запрашивается, window.ym нет;
+  — сборка со счётчиком, выбора нет: баннер виден, текст — одна фраза (ru/en/zh), политика — кнопка «Подробнее»; tag.js не запрашивается, window.ym нет;
   — «Только необходимые»: баннер скрыт, tag.js не запрашивается и после перезагрузки;
   — «Принять»: tag.js?id=114907777 запрошен ровно один раз, один <script>, init с параметрами официального кода,
     hit при смене маршрута react-router, цель signup_start, поля входа с ym-disable-keys; после перезагрузки — сразу, без баннера;
@@ -121,6 +121,11 @@ def main():
         banner = page.get_by_test_id("cookie-banner")
         expect(banner).to_be_visible()
         check(page.locator("[data-testid=cookie-banner] a[href='/legal/privacy']").count() == 1, "ссылка баннера ведёт на /legal/privacy")
+        # Текст баннера — одна фраза; ссылка на политику — кнопка «Подробнее», не в тексте
+        check(banner.locator("p").inner_text().strip() == "Мы используем cookie для работы сайта", f"текст баннера: {banner.locator('p').inner_text()!r}")
+        check(banner.locator("p a").count() == 0, "в тексте баннера нет ссылки")
+        more = page.get_by_test_id("cookie-more")
+        check(more.get_attribute("href") == "/legal/privacy" and more.inner_text().strip() == "Подробнее", "кнопка «Подробнее» ведёт на /legal/privacy")
         check(not tags, f"без согласия tag.js не запрашивается ({tags})")
         check(page.evaluate("() => typeof window.ym") == "undefined", "без согласия window.ym нет")
         # 2. «Только необходимые»
@@ -317,6 +322,8 @@ def main():
                 open_home(page)
                 b = page.get_by_test_id("cookie-banner")
                 expect(b).to_be_visible()
+                phrase = {"ru": "Мы используем cookie для работы сайта", "en": "We use cookies to run the site", "zh": "我们使用 Cookie 以保障网站运行"}[lang]
+                check(b.locator("p").inner_text().strip() == phrase, f"текст баннера {lang}: {b.locator('p').inner_text()!r}")
                 box = b.locator("> div").bounding_box()
                 check(box is not None and box["x"] >= 0 and box["x"] + box["width"] <= VIEWPORTS[vp]["width"] + 0.5, f"баннер в пределах экрана {vp} {lang} {theme}")
                 path = OUT / f"banner-{vp}-{lang}-{theme}.png"
