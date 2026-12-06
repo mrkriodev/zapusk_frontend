@@ -116,6 +116,8 @@ export default function DualCompare({ cad, conversationId, title }: { cad: CadSt
   const shown = items.filter((v) => v.status === "ready" || v.status === "building");
   const failed = items.filter((v) => v.status === "failed" || v.status === "expired");
   const selectedId = compare.selected_variant_id ?? null;
+  // После перезагрузки номер новой версии — из compare.selected_version (сервер T175)
+  const newVersion = created ?? (compare.selected_version != null && compare.selected_version !== version ? compare.selected_version : null);
   const canChoose = !selectedId && shown.length > 1;
   const [a, b] = shown;
   const bothReady = shown.length === 2 && a.status === "ready" && b.status === "ready";
@@ -132,7 +134,7 @@ export default function DualCompare({ cad, conversationId, title }: { cad: CadSt
     }
   };
   return <section data-cad-compare className="mt-3" aria-label={t("Сравнение моделей CadQuery и PicoGK")}>
-    {(shown.length > 1 || selectedId) && <p className="text-xs text-muted">{created != null ? t("Вариант выбран: создана версия v{version}.", { version: created }) : selectedId ? t("Вариант выбран и стал версией модели.") : shown.length > 1 ? t("Модель построена двумя ядрами. Сравните варианты и выберите один — он станет версией модели.")  : ""}</p>}
+    {(shown.length > 1 || selectedId) && <p className="text-xs text-muted">{newVersion != null ? t("Вариант выбран: создана версия v{version}.", { version: newVersion }) : selectedId ? t("Вариант выбран и стал версией модели.") : shown.length > 1 ? t("Модель построена двумя ядрами. Сравните варианты и выберите один — он станет версией модели.")  : ""}</p>}
     {failed.map((v) => <div key={v.id} role="note" data-variant-failed={v.engine} className="mt-2 flex gap-2 rounded-lg border border-warning/30 bg-warning-soft p-2 text-xs text-warning">
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.8} />
       <div className="min-w-0"><p><strong>{t("Вариант {engine} не построен.", { engine: engineLabel(v.engine) })}</strong> {v.status === "expired" && selectedId ? t("Выбран другой вариант, файлы этого удалены.") : failureReason(v)}{shown[0] ? ` ${t("Показана модель {engine}.", { engine: engineLabel(shown[0].engine) })}` : ""}</p>

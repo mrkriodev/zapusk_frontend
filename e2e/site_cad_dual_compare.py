@@ -95,6 +95,7 @@ class Mock(SiteMock):
                 return self.err(route, 409, "already_selected")
             vid = m.group(1)
             self.compare["selected_variant_id"] = vid
+            self.compare["selected_version"] = 2 if vid == "pg-1" else 1
             if vid == "pg-1":
                 v2 = cad(2, None, {"stl": "v2.stl", "step": None, "preview_mesh": "v2.mesh", "model_params": None},
                          {"geometry": {"engine": "picogk", "from_version": 1, "voxel_mm": 0.2}})
@@ -182,8 +183,11 @@ def scenario_compare(browser, lang, theme, viewport, tag, select=True):
         shot(page, card, f"t175-building-{lang}-1440-{theme}")
     # второй опрос — PicoGK готов
     expect(pg).to_have_attribute("data-status", "ready", timeout=15000)
-    expect(cq.locator("img")).to_be_visible(timeout=20000)
-    expect(pg.locator("img")).to_be_visible(timeout=20000)
+    # миниатюры строятся при появлении на экране (IntersectionObserver) — на телефоне докручиваем до каждой
+    cq.scroll_into_view_if_needed()
+    expect(cq.locator("img")).to_be_visible(timeout=30000)
+    pg.scroll_into_view_if_needed()
+    expect(pg.locator("img")).to_be_visible(timeout=30000)
     text = box.inner_text()
     print(lang, tag, "compare:", text.replace("\n", " | ")[:400])
     if ru:
@@ -232,6 +236,9 @@ def scenario_compare(browser, lang, theme, viewport, tag, select=True):
         assert not full and mesh, (full, mesh)
         if tag == "desktop":
             shot(page, card, f"t175-selected-{lang}-1440-{theme}")
+        # после перезагрузки «создана версия v2» — из compare.selected_version
+        page.reload()
+        expect(card_of(page).locator("[data-cad-compare]")).to_contain_text("создана версия v2" if ru else "version v2 was created", timeout=20000)
     assert not errors, errors
     ctx.close()
     print(lang, tag, "compare OK")
