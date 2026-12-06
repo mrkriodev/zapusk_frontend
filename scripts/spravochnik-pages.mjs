@@ -1,0 +1,50 @@
+// Страницы справочника для пререндера и sitemap: читаем frontmatter src/spravochnik/content/<раздел>/<slug>.md.
+// Разбор frontmatter — тот же, что в src/spravochnik/frontmatter.ts; заголовок — как у <Seo> на странице.
+// Главная справочника и разделы считаются проверенными, когда проверена хотя бы одна их страница.
+import { readdir, readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const contentDir = path.join(root, "src/spravochnik/content");
+const BRAND = "ZAPUSK";
+// Совпадает с src/spravochnik/sections.ts
+const SECTIONS = { raschety: "Расчёты и калькуляторы", svoystva: "Свойства и параметры", formuly: "Законы и формулы", materialy: "Материалы" };
+
+function frontmatter(raw) {
+  const m = /^---\n([\s\S]*?)\n---\n?/.exec(raw);
+  const data = {};
+  if (!m) return data;
+  for (const line of m[1].split("\n")) {
+    if (!line.trim() || line.trimStart().startsWith("#")) continue;
+    const i = line.indexOf(":");
+    if (i < 0) continue;
+    const value = line.slice(i + 1).trim();
+    data[line.slice(0, i).trim()] = value.startsWith('"') ? JSON.parse(value) : value;
+  }
+  return data;
+}
+
+export const hubTitle = `Инженерный справочник: расчёты, свойства, формулы, материалы | ${BRAND}`;
+export const sectionTitle = (name) => `${name} — инженерный справочник | ${BRAND}`;
+
+/** [{ path, title, reviewed, updated, indexable }] — главная, разделы и все страницы */
+export async function spravochnikPages() {
+  const pages = [];
+  for (const section of Object.keys(SECTIONS)) {
+    const files = (await readdir(path.join(contentDir, section)).catch(() => [])).filter((f) => f.endsWith(".md")).sort();
+    for (const f of files) {
+      const data = frontmatter(await readFile(path.join(contentDir, section, f), "utf8"));
+      const slug = f.replace(/\.md$/, "");
+      pages.push({ path: `/spravochnik/${section}/${slug}`, section, title: `${data.title} | ${BRAND}`, reviewed: data.reviewed === "true", updated: data.updated || "", indexable: true });
+    }
+  }
+  const latest = (list) => list.filter((p) => p.reviewed).map((p) => p.updated).sort().pop() || "";
+  const hub = { path: "/spravochnik", title: hubTitle, reviewed: pages.some((p) => p.reviewed), updated: latest(pages), indexable: true };
+  // Разделы — служебные списки (хлебные крошки), в sitemap не идут: на главной справочника те же ссылки
+  const sections = Object.entries(SECTIONS).map(([id, name]) => {
+    const own = pages.filter((p) => p.section === id);
+    return { path: `/spravochnik/${id}`, title: sectionTitle(name), reviewed: own.some((p) => p.reviewed), updated: latest(own), indexable: false };
+  });
+  return [hub, ...sections, ...pages];
+}

@@ -106,7 +106,8 @@ export function mergePricing(api: AccountPlans | undefined, catalog: CatalogPlan
         llm_tokens: plan.team_quota && server.team_quota === undefined ? plan.llm_tokens : server.limits?.llm_tokens ?? plan.llm_tokens,
         download_included: server.download ?? plan.download_included,
         from_api: true,
-        payable: Boolean(server.paid && !plan.pay_hold && (v2 || api?.paid_plan === server.id)),
+        // T179: закрыта ли оплата — решает сервер (pay_hold); нет поля — запасной вариант из конфига
+        payable: Boolean(server.paid && !(server.pay_hold ?? plan.pay_hold) && (v2 || api?.paid_plan === server.id)),
         api: server,
       };
       if (server.seats !== undefined) out.seats = server.seats ?? undefined;

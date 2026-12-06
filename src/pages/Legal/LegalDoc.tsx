@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import Layout from "../../components/Layout";
 import { t } from "../../i18n/i18n";
@@ -29,6 +29,12 @@ export default function LegalDoc() {
   }, [doc]);
 
   const state = loaded && loaded.slug === slug ? loaded : null;
+  // Якорь (/legal/offer#autorenewal): текст подгружается после рендера — прокручиваем, когда он на месте
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (state?.status !== "ok" || !hash) return;
+    document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ block: "start" });
+  }, [state, hash]);
 
   return (
     <Layout title={doc ? t(doc.title) : t("Документы")}>
@@ -40,7 +46,7 @@ export default function LegalDoc() {
           </Link>
           {/* Название документа уже стоит в шапке и первой строкой текста; <h1> нужен поисковикам и скринридерам (SEO этап 1) */}
           <h1 className="sr-only">{doc ? t(doc.title) : t("Документы")}</h1>
-          {doc && <DraftNote className="mt-4" />}
+          {doc && !doc.final && <DraftNote className="mt-4" />}
           <RussianOnlyNote className="mt-4" />
           {!doc ? (
             <p className="mt-6 text-[15px] text-muted">{t("Такого документа нет.")}</p>

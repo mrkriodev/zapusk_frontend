@@ -8,10 +8,13 @@ import { useSubmitIdeaMutation } from "../../api/repository/IdeasApi";
 import type { IdeaSection, IdeaType } from "../../types/apiTypes/IdeaTypes";
 import { IDEA_SECTIONS, IDEA_TYPES, ideasUi, useIdeasUi } from "./ideasUi";
 import { clearIntent, requireAuth, takeIntent } from "../../auth/guard";
+import { ideaTitleFrom } from "./ideaTitle";
 
-type IdeaDraft = { title: string; description: string; section: IdeaSection; type: IdeaType; shareContext: boolean; contactAllowed: boolean };
+// title — только у черновиков до входа, сохранённых до объединения полей
+type IdeaDraft = { title?: string; description: string; section: IdeaSection; type: IdeaType; shareContext: boolean; contactAllowed: boolean };
 
-const TITLE_MAX = 120;
+// Одно поле «Описание идеи»: минимум — как у прежней «Сути» (1 символ), максимум — как у описания (сервер: DESCRIPTION_MAX)
+const DESCRIPTION_MIN = 1;
 const DESCRIPTION_MAX = 3000;
 const FILE_MAX = 10 * 1024 * 1024;
 
@@ -42,8 +45,8 @@ function IdeaForm() {
   const [submitIdea, { isLoading }] = useSubmitIdeaMutation();
   // T180: идея, начатая до входа, — поля из sessionStorage (вложение не сохраняется)
   const [saved] = useState(() => takeIntent<IdeaDraft>("idea")?.data);
-  const [title, setTitle] = useState(saved?.title ?? "");
-  const [description, setDescription] = useState(saved?.description ?? "");
+  const [description, setDescription] = useState(() =>
+    saved?.title && !saved.description.startsWith(saved.title) ? `${saved.title}\n\n${saved.description}`.trim() : (saved?.description ?? ""));
   const [section, setSection] = useState<IdeaSection>(() => saved?.section ?? sectionByPath(location.pathname));
   const [type, setType] = useState<IdeaType>(saved?.type ?? "feature");
   const [file, setFile] = useState<File | null>(null);
@@ -51,7 +54,7 @@ function IdeaForm() {
   const [contactAllowed, setContactAllowed] = useState(saved?.contactAllowed ?? false);
   const [error, setError] = useState<string | null>(null);
 
-  const canSubmit = title.trim().length > 0 && description.trim().length > 0 && !isLoading;
+  const canSubmit = description.trim().length >= DESCRIPTION_MIN && !isLoading;
 
   const handleFile = (next: File | null) => {
     setError(null);
@@ -66,11 +69,12 @@ function IdeaForm() {
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (!canSubmit) return;
-    if (!requireAuth("idea", { title, description, section, type, shareContext, contactAllowed } satisfies IdeaDraft)) return;
+    if (!requireAuth("idea", { description, section, type, shareContext, contactAllowed } satisfies IdeaDraft)) return;
     setError(null);
     try {
       const idea = await submitIdea({
-        title: title.trim(),
+        // Сервер требует «суть» — берём первую строку описания (до 120 символов, по слову)
+        title: ideaTitleFrom(description),
         description: description.trim(),
         section,
         type,
@@ -96,15 +100,12 @@ function IdeaForm() {
     <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
       <div className="thin-scroll min-h-0 flex-1 space-y-4 overflow-y-auto px-5 pb-4">
         <div>
-          <label htmlFor="idea-title" className={label}>{t("Суть идеи")}</label>
-          <input id="idea-title" value={title} maxLength={TITLE_MAX} onChange={(e) => setTitle(e.target.value)} placeholder={t("Коротко: что улучшить")} className={field} required />
-          <p className="mt-1 text-right text-xs text-muted">{title.length} / {TITLE_MAX}</p>
-        </div>
-
-        <div>
-          <label htmlFor="idea-description" className={label}>{t("Описание")}</label>
-          <textarea id="idea-description" value={description} maxLength={DESCRIPTION_MAX} onChange={(e) => setDescription(e.target.value)} rows={6} placeholder={t("Какая задача, как сейчас, как было бы лучше")} className={`${field} resize-y`} required />
-          <p className="mt-1 text-right text-xs text-muted">{description.length} / {DESCRIPTION_MAX}</p>
+          <label htmlFor="idea-description" className={label}>{t("Описание идеи")}</label>
+          <textarea id="idea-description" value={description} maxLength={DESCRIPTION_MAX} onChange={(e) => setDescription(e.target.value)} rows={8} placeholder={t("Что улучшить: какая задача, как сейчас, как было бы лучше")} className={`${field} resize-y`} required />
+          <p className="mt-1 flex justify-between gap-3 text-xs text-muted">
+            <span>{t("Первая строка станет заголовком идеи.")}</span>
+            <span className="shrink-0">{description.length} / {DESCRIPTION_MAX}</span>
+          </p>
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

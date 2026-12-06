@@ -167,8 +167,8 @@ with sync_playwright() as p:
     pg.locator("header button:has(.lamp-bulb)").click()
     dialog = pg.get_by_role("dialog")
     title = f"Экспорт расчёта камеры сгорания по сечениям {RUN}"
-    dialog.locator("#idea-title").fill(title)
-    dialog.locator("#idea-description").fill("Добавьте выгрузку теплового потока: камера сгорания ЖРД. #classify")
+    # Одно поле «Описание идеи»: первая строка — заголовок идеи
+    dialog.locator("#idea-description").fill(title + "\nДобавьте выгрузку теплового потока: камера сгорания ЖРД. #classify")
     dialog.locator("button[type=submit]").click()
     expect(pg.get_by_role("status").filter(has_text="Идея отправлена")).to_be_visible()
     shot(pg, "r01_site_sent", full=False)

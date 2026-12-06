@@ -107,14 +107,15 @@ with sync_playwright() as p:
     dlg = page.get_by_role("dialog", name="Предложить идею")
     expect(dlg).to_be_visible()
     expect(dlg.get_by_label("Раздел платформы")).to_have_value("lab")
-    dlg.get_by_label("Суть идеи").fill("Пресеты сетки для камер сгорания")
-    dlg.get_by_label("Описание").fill("Хочу сохранять настройки сетки для типовых камер и применять их в один клик.")
+    # Одно поле «Описание идеи»: первая строка уходит на сервер как title
+    dlg.get_by_label("Описание идеи").fill("Пресеты сетки для камер сгорания\nХочу сохранять настройки сетки для типовых камер и применять их в один клик.")
     shot(page, "s01_lamp_form", full=False)
     dlg.get_by_role("button", name="Отправить идею").click()
     expect(page.get_by_role("status").filter(has_text="Идея отправлена. Спасибо")).to_be_visible()
     expect(page.get_by_role("button", name="Идеи и предложения: идея отправлена")).to_be_visible()
     post = mock.idea_posts[-1]
     assert post["lang"] == "ru" and post["section"] == "lab" and post["title"] == "Пресеты сетки для камер сгорания", post
+    assert post["description"].replace("\r\n", "\n").startswith("Пресеты сетки для камер сгорания\nХочу сохранять"), post
     shot(page, "s02_lamp_sent", full=False)
 
     # 2. Лимит 10 идей в сутки — 429 ideas_daily_limit
@@ -122,8 +123,7 @@ with sync_playwright() as p:
     page.wait_for_timeout(5200)  # всплывашка «Идея отправлена» гаснет
     lamp(page).click()
     dlg = page.get_by_role("dialog", name="Предложить идею")
-    dlg.get_by_label("Суть идеи").fill("Ещё одна идея")
-    dlg.get_by_label("Описание").fill("Проверка лимита отправки идей.")
+    dlg.get_by_label("Описание идеи").fill("Ещё одна идея: проверка лимита отправки идей.")
     dlg.get_by_role("button", name="Отправить идею").click()
     expect(dlg.get_by_role("alert")).to_have_text("Лимит — 10 идей в сутки. Попробуйте завтра.")
     shot(page, "s03_limit_429", full=False)
@@ -222,11 +222,11 @@ with sync_playwright() as p:
     mock.ideas_today = 0
     lamp(page).click()
     dlg = page.get_by_role("dialog")
-    dlg.locator("#idea-title").fill("Export mesh presets")
-    dlg.locator("#idea-description").fill("Share mesh presets between projects.")
+    expect(dlg.get_by_label("Idea description")).to_be_visible()
+    dlg.locator("#idea-description").fill("Export mesh presets\nShare mesh presets between projects.")
     dlg.locator("button[type=submit]").click()
     expect(page.get_by_role("status")).to_be_visible()
-    assert mock.idea_posts[-1]["lang"] == "en", mock.idea_posts[-1]
+    assert mock.idea_posts[-1]["lang"] == "en" and mock.idea_posts[-1]["title"] == "Export mesh presets", mock.idea_posts[-1]
     assert not errors, errors
     page.context.close()
 
