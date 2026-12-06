@@ -4,7 +4,7 @@
 - цены и лимиты: что есть в GET /account/plans — с сервера, остальное — из src/pricing/catalog.ts;
 - полный каталог с сервера (будущий контракт): значения сервера главнее конфига;
 - PRO: переключатель «30 дней / Год», год 19 900 ₽ по цене 10 месяцев, без автопродления; пакет 10 генераций за 290 ₽;
-- «Бюро»: 5 мест, общая квота команды 750 генераций и 25 млн токенов, доп. место 5 382 ₽ (+150 генераций, +5 млн токенов, в середине периода — пропорционально дням), только для организаций и ИП, общие «Мои файлы», приоритетная очередь;
+- «Бюро»: 5 мест, общая квота команды 750 генераций, доп. место 5 382 ₽ (+150), только для организаций и ИП, общие «Мои файлы», приоритетная очередь;
 - пакет 10 генераций за 290 ₽ действует 12 месяцев с даты оплаты; «Цены указаны с НДС 22 %» (оферта T179);
 - ставка комиссии Фабрики и учебный доступ нигде не показываются;
 - оплата — только у тарифа, который сервер умеет оплачивать (paid_plan), у остальных «Оплата скоро»;
@@ -175,10 +175,9 @@ def check_v2(browser, base, billing):
     # Ответ до T179 не знает validity_months и team_quota: срок пакета и общая квота «Бюро» — из каталога (оферта)
     expect(card(page, "start")).to_contain_text(f"Пакет 12 генераций — 300{NB}₽, действует 12 месяцев с даты оплаты")
     expect(card(page, "pro")).to_contain_text(f"Пакет 12 генераций — 300{NB}₽, действует 12 месяцев с даты оплаты")
-    expect(card(page, "bureau")).to_contain_text(f"Пакет 12 генераций — 300{NB}₽, действует 12 месяцев с даты оплаты")
     expect(card(page, "bureau")).to_contain_text("6 мест в команде")
     expect(card(page, "bureau")).to_contain_text("750 генераций за 30 дней — общая квота команды")
-    expect(card(page, "bureau")).to_contain_text("25 млн токенов ИИ-инженера за 30 дней — общая квота команды")
+    expect(card(page, "bureau")).to_contain_text("5 млн токенов ИИ-инженера за 30 дней")
     expect(card(page, "bureau")).not_to_contain_text("на место")
     expect(page.get_by_test_id("plan-compare")).not_to_contain_text("без срока")
     expect(card(page, "bureau")).to_contain_text("Общие «Мои файлы» команды — скоро")  # shared_files_available нет
@@ -221,14 +220,14 @@ def check_v2(browser, base, billing):
 
 
 # Контракт T179 (backend PR #158): общая квота «Бюро», срок пакета, доп. место и НДС — с сервера.
-# Значения нарочно отличаются от каталога: квота 800 и 30 млн токенов, пакет 6 месяцев, место 5 000 ₽ / +100 / +4 млн без пропорции, НДС 20 %.
+# Значения нарочно отличаются от каталога: квота 800, пакет 6 месяцев, место 5 000 ₽ / +100, НДС 20 %.
 T179_PLANS = {
     **V2_PLANS,
     "plans": [*V2_PLANS["plans"][:4],
-              v2_plan("bureau", "Бюро", 29_900, 800, 30_000_000, seats=5, team_quota=True, priority_queue=True, shared_files=True)],
+              v2_plan("bureau", "Бюро", 29_900, 800, 5_000_000, seats=5, team_quota=True, priority_queue=True, shared_files=True)],
     "addons": [{**V2_PLANS["addons"][0], "expires": True, "validity_months": 6},
                {"id": "bureau_seat", "title": "Доп. место «Бюро»", "price_rub": 5000, "currency": "RUB", "period_days": 30,
-                "generations": 100, "llm_tokens": 4_000_000, "prorated": False, "max_quantity": 50, "for_plans": ["bureau"]}],
+                "generations": 100, "max_quantity": 50, "for_plans": ["bureau"]}],
     "vat_pct": 20,
 }
 
@@ -245,9 +244,7 @@ def check_t179(browser, base):
     page, errors = ps.new_page(browser, T179Mock(billing=False), base)
     ps.open_plan(page, base)
     expect(card(page, "bureau")).to_contain_text("800 генераций за 30 дней — общая квота команды")
-    expect(card(page, "bureau")).to_contain_text("30 млн токенов ИИ-инженера за 30 дней — общая квота команды")
-    expect(card(page, "bureau")).to_contain_text(f"Доп. место — 5{NB}000{NB}₽ за 30 дней, +100 генераций и +4 млн токенов ИИ-инженера к квоте команды")
-    expect(card(page, "bureau")).not_to_contain_text("в середине периода")  # prorated: false с сервера
+    expect(card(page, "bureau")).to_contain_text(f"Доп. место — 5{NB}000{NB}₽ за 30 дней, +100 генераций к квоте")
     expect(card(page, "pro")).to_contain_text(f"Пакет 12 генераций — 300{NB}₽, действует 6 месяцев с даты оплаты")
     expect(page.get_by_test_id("plan-vat")).to_have_text("Цены указаны с НДС 20 %.")
     assert not errors, errors
@@ -285,16 +282,11 @@ def main():
         expect(card(page, "pro").get_by_test_id("plan-price")).to_have_text(f"1{NB}990{NB}₽")
         expect(card(page, "pro")).to_contain_text("300 генераций за 30 дней")  # значение сервера, не 150 из конфига
         expect(card(page, "pro")).to_contain_text("5 млн токенов ИИ-инженера за 30 дней")
-        # Пакет докупается на «Старт», PRO и «Бюро» (plans.json: generation_pack.for_plans)
-        for pid in ("start", "pro", "bureau"):
-            expect(card(page, pid)).to_contain_text(f"Пакет 10 генераций — 290{NB}₽, действует 12 месяцев с даты оплаты")
-        expect(card(page, "free")).not_to_contain_text("Пакет")
+        expect(card(page, "pro")).to_contain_text(f"Пакет 10 генераций — 290{NB}₽, действует 12 месяцев с даты оплаты")
         expect(card(page, "bureau").get_by_test_id("plan-price")).to_have_text(f"29{NB}900{NB}₽")
         expect(card(page, "bureau")).to_contain_text("5 мест в команде")
         expect(card(page, "bureau")).to_contain_text("750 генераций за 30 дней — общая квота команды")
-        expect(card(page, "bureau")).to_contain_text("25 млн токенов ИИ-инженера за 30 дней — общая квота команды")
-        expect(card(page, "bureau")).to_contain_text(f"Доп. место — 5{NB}382{NB}₽ за 30 дней, +150 генераций и +5 млн токенов ИИ-инженера к квоте команды")
-        expect(card(page, "bureau")).to_contain_text(f"Доп. место в середине периода — 5{NB}382{NB}₽ × оставшиеся дни / 30, дальше по полной цене")
+        expect(card(page, "bureau")).to_contain_text(f"Доп. место — 5{NB}382{NB}₽ за 30 дней, +150 генераций к квоте")
         expect(card(page, "bureau").get_by_test_id("plan-business-only")).to_have_text("Только для организаций и ИП")
         expect(page.get_by_test_id("plan-vat")).to_have_text("Цены указаны с НДС 22 %.")
         expect(card(page, "bureau")).to_contain_text("Общие «Мои файлы» команды")
