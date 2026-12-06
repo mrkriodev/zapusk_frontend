@@ -100,9 +100,9 @@ const marketing: DictPart = {
     "+{n} генераций к общей квоте команды на {days} дней": "+{n} generations to the shared team quota for {days} days",
     "Генерации и токены ИИ-инженера — общая квота команды: {gens} и {tokens} токенов за 30 дней на все места, расход всех мест суммируется.": "Generations and AI engineer tokens are a shared team quota: {gens} and {tokens} tokens per 30 days for all seats; usage of all seats is added up.",
     "Дополнительное место — {price} за {days} дней, оно добавляет {gens} и {tokens} токенов ИИ-инженера к квоте команды.": "An extra seat costs {price} per {days} days and adds {gens} and {tokens} AI engineer tokens to the team quota.",
-    "Место, купленное в середине периода, оплачивается пропорционально оставшимся дням: {price} × дни / {days}, дальше продлевается по полной цене.": "A seat bought mid-period is charged in proportion to the remaining days: {price} × days / {days}; after that it renews at the full price.",
+    "Место, купленное в середине периода, оплачивается пропорционально оставшимся дням, включая день подключения: {price} × дни / {days}, дальше продлевается по полной цене.": "A seat bought mid-period is charged in proportion to the remaining days, including the day it is added: {price} × days / {days}; after that it renews at the full price.",
     "+{n} генераций и +{tokens} токенов ИИ-инженера к общей квоте команды на {days} дней": "+{n} generations and +{tokens} AI engineer tokens to the shared team quota for {days} days",
-    "В середине периода — пропорционально оставшимся дням: {price} × дни / {days}, дальше по полной цене": "Mid-period: in proportion to the remaining days, {price} × days / {days}, then full price",
+    "В середине периода — пропорционально оставшимся дням, включая день подключения: {price} × дни / {days}, дальше по полной цене": "Mid-period: in proportion to the remaining days, including the day it is added: {price} × days / {days}, then full price",
   },
   zh: {
     "Тарифы": "价格",
@@ -202,9 +202,9 @@ const marketing: DictPart = {
     "+{n} генераций к общей квоте команды на {days} дней": "{days} 天内团队共享额度增加 {n} 次生成",
     "Генерации и токены ИИ-инженера — общая квота команды: {gens} и {tokens} токенов за 30 дней на все места, расход всех мест суммируется.": "生成和 AI 工程师令牌为团队共享额度：所有席位每 30 天共 {gens} 和 {tokens} 个令牌，所有席位的用量合并计算。",
     "Дополнительное место — {price} за {days} дней, оно добавляет {gens} и {tokens} токенов ИИ-инженера к квоте команды.": "额外席位每 {days} 天 {price}，团队额度增加 {gens} 和 {tokens} 个 AI 工程师令牌。",
-    "Место, купленное в середине периода, оплачивается пропорционально оставшимся дням: {price} × дни / {days}, дальше продлевается по полной цене.": "周期中途购买的席位按剩余天数比例付费：{price} × 天数 / {days}，之后按全价续费。",
+    "Место, купленное в середине периода, оплачивается пропорционально оставшимся дням, включая день подключения: {price} × дни / {days}, дальше продлевается по полной цене.": "周期中途购买的席位按剩余天数（含添加当天）比例付费：{price} × 天数 / {days}，之后按全价续费。",
     "+{n} генераций и +{tokens} токенов ИИ-инженера к общей квоте команды на {days} дней": "{days} 天内团队共享额度增加 {n} 次生成和 {tokens} 个 AI 工程师令牌",
-    "В середине периода — пропорционально оставшимся дням: {price} × дни / {days}, дальше по полной цене": "周期中途：按剩余天数比例，{price} × 天数 / {days}，之后按全价",
+    "В середине периода — пропорционально оставшимся дням, включая день подключения: {price} × дни / {days}, дальше по полной цене": "周期中途：按剩余天数（含添加当天）比例，{price} × 天数 / {days}，之后按全价",
   },
 };
 
