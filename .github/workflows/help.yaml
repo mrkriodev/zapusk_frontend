@@ -1,12 +1,11 @@
 name: help
 
-# «Инструкция» (src/help): npm run help:check на каждом PR. Отдельно от ci.yaml, чтобы метка no-docs
-# (labeled / unlabeled) перезапускала только эту короткую проверку, а не сборку и e2e.
-# Падает, если PR меняет src/pages/** или маршруты AppRouter.tsx и не трогает src/help/** (обход — метка no-docs).
+# «Инструкция» (src/help): npm run help:check на каждом PR, с проверкой диффа против базовой ветки.
+# Если PR меняет src/pages/** или маршруты AppRouter.tsx и не трогает src/help/**, выводится предупреждение
+# (::warning), PR не блокируется. Ошибки в самих статьях ловит ci.yaml (help:check --no-diff).
 on:
   pull_request:
     branches: [test, main]
-    types: [opened, synchronize, reopened, labeled, unlabeled]
 
 concurrency:
   group: help-${{ github.ref }}
@@ -20,6 +19,8 @@ jobs:
     name: help:check
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # Только предупреждение: не блокирует PR, required check из неё не делать
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
         with:

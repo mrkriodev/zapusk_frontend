@@ -6,9 +6,9 @@
 // 2. Статьи и «Что нового»: обязательные поля frontmatter, длина заголовка вкладки и описания для поиска,
 //    ссылки на статьи и разделы (#якорь) существуют, ссылки на страницы платформы ведут на настоящие маршруты.
 //    Ссылки проверяются для каждого набора флагов: статья без флага не может ссылаться на статью, скрытую флагом.
-// 3. В PR: если меняются src/pages/** или маршруты (AppRouter.tsx), а src/help/** — нет, проверка падает.
-//    Обойти — только меткой no-docs на PR. База — GITHUB_BASE_REF (Actions) или HELP_BASE (локально,
-//    например HELP_BASE=origin/test). Без базы шаг пропускается. --no-diff — пропустить шаг явно.
+// 3. В PR: если меняются src/pages/** или маршруты (AppRouter.tsx), а src/help/** — нет, выводится
+//    предупреждение (в Actions — ::warning). PR это не блокирует. База — GITHUB_BASE_REF (Actions) или
+//    HELP_BASE (локально, например HELP_BASE=origin/test). Без базы шаг пропускается. --no-diff — пропустить шаг явно.
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -130,21 +130,11 @@ if (skipDiff) {
   }
   const ui = changed.filter((f) => f.startsWith("src/pages/") || f === "src/navigation/AppRouter.tsx");
   const docs = changed.filter((f) => f.startsWith("src/help/"));
-  let labels = [];
-  if (process.env.GITHUB_EVENT_PATH) {
-    try {
-      const event = JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH, "utf8"));
-      labels = (event.pull_request?.labels ?? []).map((l) => l.name);
-    } catch { /* событие не PR */ }
-  }
-  if (process.env.HELP_LABELS) labels.push(...process.env.HELP_LABELS.split(","));
   console.log(`[help:check] PR против ${base}: файлов ${changed.length}, страниц/маршрутов ${ui.length}, инструкции ${docs.length}`);
   if (ui.length && !docs.length) {
-    if (labels.includes("no-docs")) {
-      console.log("[help:check] метка no-docs: изменения страниц без правки инструкции разрешены");
-    } else {
-      err(`PR меняет страницы или маршруты, но не трогает src/help/**:\n    ${ui.join("\n    ")}\n  Обновите статью (и поле updated) или запись в src/help/changelog. Если пользователю ничего не видно — метка no-docs на PR.`);
-    }
+    const msg = `PR меняет страницы или маршруты, но не трогает src/help/**: ${ui.join(", ")}. Если пользователь увидит изменения, обновите статью (и поле updated) или добавьте запись в src/help/changelog.`;
+    warnings.push(msg);
+    if (process.env.GITHUB_ACTIONS) console.log(`::warning title=Инструкция не обновлена::${msg}`);
   }
 }
 

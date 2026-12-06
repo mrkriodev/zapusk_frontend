@@ -33,7 +33,7 @@ jobs:
           npx tsc --noEmit -p admin/tsconfig.node.json
       - name: eslint
         run: npm run lint
-      # Статьи «Инструкции» и покрытие маршрутов; правка src/help при изменении страниц — в workflow help.yaml (метка no-docs)
+      # Статьи «Инструкции» и покрытие маршрутов; правка src/help при изменении страниц — предупреждение в workflow help.yaml
       - name: help:check (статьи и маршруты)
         run: npm run help:check -- --no-diff
       - name: build
