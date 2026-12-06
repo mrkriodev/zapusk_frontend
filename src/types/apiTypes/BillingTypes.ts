@@ -175,9 +175,16 @@ export type CreatePaymentBody = {
 /** T179: GET /account/subscription; без подписки — {active: false} */
 export type Subscription = {
   active: boolean;
+  id?: string | null;
+  /** Тариф, который продлевается (может отличаться от текущего plan) */
+  subscription_plan?: string | null;
+  /** Сколько раз автосписание не прошло (past_due) */
+  failed_attempts?: number | null;
+  canceled_via?: string | null;
+  autorenew_terms?: { version: string; url: string } | null;
   plan?: string | null;
   plan_title?: string | null;
-  status?: string | null;
+  status?: "pending" | "active" | "past_due" | "canceled" | string | null;
   period_start?: string | null;
   period_end?: string | null;
   next_charge_at?: string | null;

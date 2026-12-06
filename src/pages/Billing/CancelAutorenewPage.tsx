@@ -21,7 +21,7 @@ export default function CancelAutorenewPage() {
 
   const errText = !error ? null
     : code === "billing_disabled" ? t("Управление подпиской сейчас недоступно. Попробуйте позже.")
-      : status === 404 || status === 410 || code === "invalid_token" || code === "token_expired" ? t("Ссылка недействительна или устарела. Отключите автопродление в кабинете.")
+      : status === 404 || status === 410 || code === "bad_token" || code === "invalid_token" || code === "token_expired" || status === 400 ? t("Ссылка недействительна или устарела. Отключите автопродление в кабинете.")
         : t("Не удалось отключить автопродление. Попробуйте ещё раз или отключите его в кабинете.");
 
   return (
@@ -32,7 +32,7 @@ export default function CancelAutorenewPage() {
             {data?.canceled ? (
               <div role="status">
                 <CheckCircle2 className="mx-auto h-12 w-12 text-success" strokeWidth={1.6} />
-                <h1 className="mt-3 text-lg font-medium text-ink">{t("Автопродление отключено")}</h1>
+                <h1 className="mt-3 text-lg font-medium text-ink">{data.already ? t("Автопродление уже было отключено") : t("Автопродление отключено")}</h1>
                 <p className="mt-1 text-sm text-muted">
                   {data.period_end ? t("Тариф {plan} действует до {date}. Больше списаний не будет.", { plan: data.plan_title ?? (data.plan ?? "").toUpperCase(), date: date(data.period_end) })
                     : t("Больше списаний не будет.")}

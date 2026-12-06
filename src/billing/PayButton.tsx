@@ -149,6 +149,7 @@ export function CheckoutDialog({ item, plans, onClose }: { item: Purchase; plans
       else if (code === "offer_version_mismatch") setError(t("Условия оферты обновились. Обновите страницу и примите новую редакцию."));
       else if (code === "offer_not_accepted") setError(t("Чтобы оплатить, примите условия оферты."));
       else if (code === "autorenew_consent_required") setError(t("Условия автопродления обновились. Обновите страницу и отметьте согласие ещё раз."));
+      else if (code === "autorenew_active") setError(t("Автопродление уже включено для текущей подписки. Снимите галочку и попробуйте ещё раз."));
       else if (code === "autorenew_not_available") setError(t("Для этой покупки автопродление недоступно. Снимите галочку и попробуйте ещё раз."));
       else if (code === "business_payer_required") setError(t("«Бюро» и дополнительные места оплачиваются только от организации или ИП. Укажите ИНН."));
       else if (code === "invalid_inn" || code === "inn_required") setError(t("Проверьте ИНН: 10 цифр для организации или 12 для ИП."));

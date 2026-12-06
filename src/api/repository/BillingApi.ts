@@ -37,7 +37,7 @@ const billingApi = baseApi.injectEndpoints({
       invalidatesTags: ["Subscription"],
     }),
     /** Ссылка из письма за 3 дня до списания: без входа, по одноразовому токену */
-    cancelAutorenewByToken: builder.mutation<{ canceled: boolean; plan?: string; plan_title?: string; period_end?: string | null }, string>({
+    cancelAutorenewByToken: builder.mutation<{ canceled: boolean; already?: boolean; plan?: string; plan_title?: string; period_end?: string | null }, string>({
       query: (token) => ({ url: "/account/subscription/cancel-by-token", method: "POST", body: { token } }),
     }),
     /** Платежи, по которым можно подать заявление на возврат */

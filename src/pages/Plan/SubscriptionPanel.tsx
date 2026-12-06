@@ -31,19 +31,26 @@ const REFUND_STATUS: Record<string, string> = {
 };
 
 function AutorenewBlock({ endIso }: { endIso: string | null }) {
-  const { data: sub, isLoading, isError } = useGetSubscriptionQuery();
+  const { data: sub, isLoading, isError, refetch } = useGetSubscriptionQuery();
   const [disable, disabling] = useDisableAutorenewMutation();
   const [confirm, setConfirm] = useState(false);
   if (isLoading) return <p className="text-sm text-muted">{t("Загрузка…")}</p>;
   if (isError || !sub) return <p role="alert" className="text-sm text-danger">{t("Не удалось загрузить подписку.")}</p>;
-  if (!sub.active) return <p data-testid="sub-none" className="text-sm text-muted">{t("Платной подписки нет.")}</p>;
   const end = sub.period_end ?? endIso;
+  // Без подписки сервер всё равно отдаёт текущий тариф и срок (PRO год, автопродление не включали)
+  const paidNoSub = !sub.active && Boolean(sub.plan && sub.plan !== "free" && end);
+  if (!sub.active && !paidNoSub) return <p data-testid="sub-none" className="text-sm text-muted">{t("Платной подписки нет.")}</p>;
   const amount = rubles(sub.amount_kopecks, sub.amount_rub);
   return (
     <div data-testid="sub-active">
       <p className="text-[15px] font-medium text-ink">{t("Тариф {plan}", { plan: sub.plan_title ?? (sub.plan ?? "").toUpperCase() })}</p>
       {end && <p data-testid="sub-period-end" className="mt-0.5 text-sm text-muted">{t("Оплачено до {date}", { date: day(end) })}</p>}
-      {sub.autorenew ? (
+      {sub.status === "past_due" && (
+        <p data-testid="sub-past-due" role="alert" className="mt-3 rounded-xl bg-warning-soft px-3 py-2 text-sm text-ink">
+          {t("Автосписание не прошло. Повторим попытку в течение 3 дней; если оплата не поступит, тариф сменится на FREE.")}
+        </p>
+      )}
+      {sub.active && sub.autorenew ? (
         <div data-testid="sub-autorenew-on" className="mt-3">
           <p className="flex items-start gap-2 text-sm text-ink-2">
             <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-accent" strokeWidth={1.8} />
@@ -58,11 +65,16 @@ function AutorenewBlock({ endIso }: { endIso: string | null }) {
               <p className="text-sm text-ink">{t("Отключить автопродление? Тариф продолжит действовать до конца оплаченного периода. Включить снова можно только новой оплатой.")}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" data-testid="sub-autorenew-confirm" disabled={disabling.isLoading}
-                  onClick={async () => { try { await disable().unwrap(); setConfirm(false); } catch { /* текст ошибки ниже */ } }}
+                  onClick={async () => {
+                    try { await disable().unwrap(); setConfirm(false); } catch (e) {
+                      // уже отключено (письмо, другая вкладка) — просто показываем актуальное состояние
+                      if (errorCode(e) === "already_canceled") { setConfirm(false); refetch(); }
+                    }
+                  }}
                   className={`${btn} bg-accent-strong text-white enabled:hover:bg-accent-strong-hover`}>{t("Отключить")}</button>
                 <button type="button" onClick={() => setConfirm(false)} className={`${btn} bg-panel-2 text-ink hover:bg-panel-3`}>{t("Отмена")}</button>
               </div>
-              {disabling.isError && <p role="alert" className="mt-2 text-xs text-danger">{t("Не удалось отключить автопродление. Попробуйте ещё раз.")}</p>}
+              {disabling.isError && errorCode(disabling.error) !== "already_canceled" && <p role="alert" className="mt-2 text-xs text-danger">{t("Не удалось отключить автопродление. Попробуйте ещё раз.")}</p>}
             </div>
           )}
         </div>

@@ -3,6 +3,9 @@ import type { DictPart } from ".";
 // T179: оплата тарифов через СБП — окно оформления, экран оплаты, подписка, автопродление, возврат, /legal/offer и /legal/refund.
 const billing: DictPart = {
   en: {
+    "Автосписание не прошло. Повторим попытку в течение 3 дней; если оплата не поступит, тариф сменится на FREE.": "The automatic charge failed. We'll retry within 3 days; if payment doesn't go through, your plan will switch to FREE.",
+    "Автопродление уже включено для текущей подписки. Снимите галочку и попробуйте ещё раз.": "Auto-renewal is already on for your current subscription. Clear the checkbox and try again.",
+    "Автопродление уже было отключено": "Auto-renewal was already turned off",
     "«Бюро» и дополнительные места оплачиваются только от организации или ИП (п. 4.3 оферты).": "Bureau and extra seats can only be paid by a company or sole proprietor (clause 4.3 of the offer).",
     "«Бюро» и дополнительные места оплачиваются только от организации или ИП. Укажите ИНН.": "Bureau and extra seats can only be paid by a company or sole proprietor. Enter the tax ID (INN).",
     "удержание: {price} × {u}": "deduction: {price} × {u}",
@@ -163,6 +166,9 @@ const billing: DictPart = {
     "Отправляем…": "Sending…",
   },
   zh: {
+    "Автосписание не прошло. Повторим попытку в течение 3 дней; если оплата не поступит, тариф сменится на FREE.": "自动扣款失败。我们将在 3 天内重试；如仍未付款，套餐将切换为 FREE。",
+    "Автопродление уже включено для текущей подписки. Снимите галочку и попробуйте ещё раз.": "当前订阅已开启自动续费。请取消勾选后重试。",
+    "Автопродление уже было отключено": "自动续费此前已关闭",
     "«Бюро» и дополнительные места оплачиваются только от организации или ИП (п. 4.3 оферты).": "Bureau 套餐和额外席位只能由企业或个体经营者付款（要约第 4.3 条）。",
     "«Бюро» и дополнительные места оплачиваются только от организации или ИП. Укажите ИНН.": "Bureau 套餐和额外席位只能由企业或个体经营者付款。请填写税号（INN）。",
     "удержание: {price} × {u}": "扣除：{price} × {u}",

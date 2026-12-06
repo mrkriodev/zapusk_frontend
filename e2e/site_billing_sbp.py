@@ -119,6 +119,8 @@ class SbpMock(ps.PlanMock):
                 return self.err(route, 404, "billing_disabled")
             if path == "/account/subscription/cancel-by-token" and req.method == "POST":
                 self.token_calls.append(body)
+                if body.get("token") == "bad":
+                    return self.err(route, 400, "bad_token")
                 return self.ok(route, {"canceled": True, "plan": "pro", "plan_title": "PRO", "period_end": iso(days=17)})
             if path == "/account/subscription" and req.method == "GET":
                 return self.ok(route, self.sub)
@@ -314,6 +316,8 @@ def check_account(browser, width=1440):
     sub = {"active": True, "plan": "bureau", "plan_title": "Бюро", "status": "active", "period_start": iso(days=-12), "period_end": iso(days=18),
            "next_charge_at": iso(days=18), "amount_kopecks": 2_691_000, "amount_rub": 26_910, "autorenew": True, "canceled_at": None,
            "consent": {"version": "2026-12-06", "accepted_at": iso(days=-12)}}
+    if width < 500:
+        sub = {**sub, "status": "past_due", "failed_attempts": 1}
     mock = SbpMock(current="bureau", sub=sub)
     page, errors = ps.new_page(browser, mock, BASE_ON, width=width, height=900 if width > 500 else 844)
     ps.open_plan(page, BASE_ON)
@@ -325,6 +329,7 @@ def check_account(browser, width=1440):
     expect(panel.get_by_test_id("sub-buy-pack")).to_be_visible()
     expect(panel.get_by_test_id("sub-buy-seat")).to_be_visible()
     sfx = "1440" if width > 500 else "390"
+    expect(panel.get_by_test_id("sub-past-due")).to_have_count(0 if width > 500 else 1)
     ps.shot(page, f"t179_account_subscription_{sfx}")
 
     if width > 500:
@@ -426,6 +431,10 @@ def check_account(browser, width=1440):
 def check_cancel_link(browser):
     mock = SbpMock()
     page, errors = ps.new_page(browser, mock, BASE_ON, authenticated=False)
+    page.goto(BASE_ON + "/billing/cancel?token=bad")
+    page.get_by_test_id("cancel-autorenew-submit").click(timeout=15000)
+    expect(page.get_by_test_id("cancel-autorenew")).to_contain_text("Ссылка недействительна или устарела")
+    mock.token_calls.clear()
     page.goto(BASE_ON + "/billing/cancel?token=tok-123")
     expect(page.get_by_test_id("cancel-autorenew")).to_be_visible(timeout=15000)
     page.wait_for_timeout(500)
