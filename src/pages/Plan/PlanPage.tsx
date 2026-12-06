@@ -8,7 +8,7 @@ import {
   useCompleteMockPaymentMutation, useCreatePaymentMutation, useGetAccountPlansQuery, useGetAccountUsageQuery,
 } from "../../api/repository/BillingApi";
 import type { AccountUsage, LimitState, Payment, PlanInfo, UsageDay } from "../../types/apiTypes/BillingTypes";
-import { mergePricing, resolveCurrentPlanId } from "../../pricing/catalog";
+import { mergePricing, resolveCurrentPlanId, vatPct } from "../../pricing/catalog";
 import PricingSection, { PaySoon } from "./PricingSection";
 import { compact, fmt, rub } from "../../pricing/format";
 
@@ -270,7 +270,7 @@ export default function PlanPage() {
           )}
 
           {p && (
-            <PricingSection plans={pricing} currentId={currentId}
+            <PricingSection plans={pricing} currentId={currentId} vat={vatPct(p)}
               action={(plan) => plan.api ? (
                 <PayAction key={plan.id} plan={plan.api} serverEnabled={p.billing_enabled} provider={p.provider} v2={p.addons !== undefined}
                   onPaid={() => { usage.refetch(); plans.refetch(); }} />
