@@ -17,7 +17,7 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { helpSeoPages, visibleSeoPages } from "./help-articles.mjs";
+import { helpSeoPages } from "./help-articles.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
@@ -137,7 +137,8 @@ let failed = false;
 try {
   // Статьи «Инструкции» — как публичные страницы: заголовок вкладки из frontmatter (scripts/help-articles.mjs)
   const help = await helpSeoPages(seo.brand);
-  const jobs = [...visibleSeoPages(seo.pages), ...help].map((p) => [p.path, p.title]).concat([[NOT_FOUND, NOT_FOUND_TITLE]]);
+  // Страницы, скрытые флагом (например, /open-source), пререндерим всё равно: по прямой ссылке — 200, в sitemap их нет, robots=noindex
+  const jobs = [...seo.pages, ...help].map((p) => [p.path, p.title]).concat([[NOT_FOUND, NOT_FOUND_TITLE]]);
   for (const [route, expected] of jobs) {
     try {
       results.push({ route, expected, ...(await render(route, expected)) });
