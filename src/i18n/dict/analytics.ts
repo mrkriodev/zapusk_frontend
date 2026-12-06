@@ -4,8 +4,8 @@ import type { DictPart } from ".";
 const analytics: DictPart = {
   en: {
     "Cookie на сайте": "Cookies on this site",
-    "Мы используем необходимые cookie для работы сайта, а с вашего согласия — Яндекс Метрику, чтобы понимать, как улучшить платформу.":
-      "We use essential cookies to run the site and, with your consent, Yandex Metrica to understand how to improve the platform.",
+    "Мы используем cookie для работы сайта": "We use cookies to run the site",
+    "Подробнее": "Learn more",
     "Принять": "Accept",
     "Настройки cookie": "Cookie settings",
     "Только необходимые": "Essential only",
@@ -16,8 +16,8 @@ const analytics: DictPart = {
   },
   zh: {
     "Cookie на сайте": "本网站的 Cookie",
-    "Мы используем необходимые cookie для работы сайта, а с вашего согласия — Яндекс Метрику, чтобы понимать, как улучшить платформу.":
-      "我们使用网站运行所必需的 Cookie；在您同意后，还会使用 Yandex Metrica 来了解如何改进平台。",
+    "Мы используем cookie для работы сайта": "我们使用 Cookie 以保障网站运行",
+    "Подробнее": "了解更多",
     "Принять": "接受",
     "Настройки cookie": "Cookie 设置",
     "Только необходимые": "仅必要",
