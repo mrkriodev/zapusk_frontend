@@ -4,94 +4,18 @@ import { AlertTriangle, ArrowRight, Box, FlaskConical } from "lucide-react";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import { ConfirmRow } from "../pages/Home/Creating/components/chat/ConfirmCard";
 import { useGetConversationsQuery, useCreateConversationMutation, useDeleteConversationMutation } from "../api/repository/ConversationsApi";
-import { propellantLabel } from "../pages/Home/Creating/components/chat/clarifyOptionsData";
 import {
   useConfirmUserFileValuesMutation, useGetUserFileDocumentQuery, useGetUserFileValuesQuery, useSendFileToLabMutation,
 } from "../api/repository/UserFilesApi";
 import { glossaryEntry, useParamGlossary } from "../glossary/paramGlossary";
 import { t } from "../i18n/i18n";
 import type { ConfirmCardField } from "../types/apiTypes/DialogTypes";
-import type { DocRef, EngineeringDocument, UserFile } from "../types/apiTypes/UserFilesTypes";
+import type { EngineeringDocument, UserFile } from "../types/apiTypes/UserFilesTypes";
 import { refText } from "./refText";
-import { CONFIDENCE_CONFIRM, errorText, formatNumber, percent, toLabErrorText } from "./texts";
+import { collect, httpStatus } from "./docItems";
+import { errorText, formatNumber, percent, toLabErrorText } from "./texts";
 
-/** Значение документа в виде строки карточки */
-type Item = {
-  id: string;
-  key: string | null;
-  label: string;
-  raw: string | null;
-  display: string;
-  /** Код перечисления (Kerosene, LOX) и исходный текст файла — для подсказки */
-  code?: string | null;
-  valueRaw?: string | null;
-  unit: string | null;
-  si: number | null;
-  ref: DocRef;
-  confidence: number;
-  needsConfirm: boolean;
-};
-
-const fmt = (value: number | string | boolean, unit?: string | null) => {
-  const text = typeof value === "number" ? formatNumber(value) : typeof value === "boolean" ? (value ? t("да") : t("нет")) : value;
-  return unit ? `${text} ${unit}` : text;
-};
-
-const TITLE_FIELDS = [
-  ["designation", "Обозначение"], ["name", "Наименование"], ["material", "Материал"],
-  ["mass_kg", "Масса"], ["scale", "Масштаб"], ["sheet", "Лист"],
-] as const;
-
-const GEOM_LABEL: Record<string, string> = {
-  volume_mm3: "Объём", area_mm2: "Площадь поверхности", mass_kg: "Масса", min_wall_mm: "Минимальная стенка",
-  overhang_area_mm2: "Площадь нависаний",
-};
-
-/** Перечисления Лаборатории с подписью из её словаря (T151): fuel/oxidizer — Kerosene → «керосин» */
-const ENUM_KEYS = new Set(["fuel", "oxidizer"]);
-const enumDisplay = (key: string | null, value: number | string | boolean) =>
-  key && ENUM_KEYS.has(key) && typeof value === "string" ? propellantLabel(value) : null;
-
-/** Все значения документа с value_id: params, dimensions, основная надпись, geometry.values */
-function collect(doc: EngineeringDocument, label: (key: string | null, raw: string) => string): Item[] {
-  const items: Item[] = [];
-  const need = (v: { needs_confirm?: boolean; confidence: number }) => v.needs_confirm ?? v.confidence < CONFIDENCE_CONFIRM;
-  doc.params.forEach((p, i) => items.push({
-    id: p.value_id ?? `params/${i}`, key: p.key, label: label(p.key, p.label_raw), raw: p.label_raw,
-    display: enumDisplay(p.key, p.value) ?? fmt(p.value, p.unit), unit: p.unit,
-    code: enumDisplay(p.key, p.value) != null ? String(p.value) : null, valueRaw: p.value_raw ?? null, si: p.si_value ?? null, ref: p.ref, confidence: p.confidence, needsConfirm: need(p),
-  }));
-  doc.dimensions.forEach((d, i) => {
-    const tol = d.fit ? ` ${d.fit}` : d.tol_plus != null || d.tol_minus != null
-      ? ` (${d.tol_plus != null ? `+${formatNumber(d.tol_plus)}` : ""}${d.tol_minus != null ? ` ${formatNumber(d.tol_minus)}` : ""})` : "";
-    items.push({
-      id: d.value_id ?? `dimensions/${i}`, key: null, label: t("Размер"), raw: null, display: `${fmt(d.value, d.unit)}${tol}`,
-      unit: d.unit, si: null, ref: d.ref, confidence: d.confidence, needsConfirm: need(d),
-    });
-  });
-  const tb = doc.title_block;
-  if (tb) {
-    for (const [field, name] of TITLE_FIELDS) {
-      const value = tb[field];
-      if (value == null || value === "") continue;
-      items.push({
-        id: `title_block/${field}`, key: field === "material" ? "material" : null, label: t(name), raw: null,
-        display: field === "mass_kg" ? fmt(value, t("кг")) : String(value), unit: null, si: null, ref: tb.ref,
-        confidence: tb.confidence, needsConfirm: need(tb),
-      });
-    }
-  }
-  for (const [key, g] of Object.entries(doc.geometry?.values ?? {})) {
-    items.push({
-      // Единицы геометрии ставит читатель (мм, мм², мм³), не файл — переводим
-      id: g.value_id ?? `geometry/${key}`, key: null, label: t(GEOM_LABEL[key] ?? key), raw: null, display: fmt(g.value, t(g.unit)),
-      unit: g.unit, si: null, ref: g.ref, confidence: g.confidence, needsConfirm: need(g),
-    });
-  }
-  return items;
-}
-
-function GeometrySummary({ doc }: { doc: EngineeringDocument }) {
+export function GeometrySummary({ doc }: { doc: EngineeringDocument }) {
   const g = doc.geometry;
   if (!g) return null;
   const rows: [string, string][] = [];
@@ -122,13 +46,6 @@ const NEED_CONFIRM = "Сначала подтвердите хотя бы одн
 
 /** Карточка «Как я понял» для файла (T146): строки общей карточки, у каждой — место в файле и уверенность;
  *  низкую уверенность подтверждают вручную; подтверждённые значения с ключом словаря переносятся в Лабораторию. */
-/** HTTP-статус ошибки RTK Query; для PARSING_ERROR (HTML от nginx на 502/504) — исходный статус ответа. */
-function httpStatus(e: unknown): FetchBaseQueryError["status"] | undefined {
-  const err = e as FetchBaseQueryError | undefined;
-  if (err?.status === "PARSING_ERROR") return err.originalStatus;
-  return err?.status;
-}
-
 export default function FileCard({ file, canEdit }: Props) {
   const navigate = useNavigate();
   const titleId = useId();

@@ -21,6 +21,8 @@ export interface RagSource {
 export interface RagAskRequest {
   query: string;
   domain?: RagDomain;
+  /** T184: прочитанные вложения чата — поиск только по ним (до 20) */
+  file_ids?: string[];
 }
 
 export interface RagAskResponse {

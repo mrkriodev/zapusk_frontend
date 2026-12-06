@@ -18,6 +18,7 @@ import cadCompare from "./cadCompare";
 import access from "./access";
 import plan from "./plan";
 import userFiles from "./userFiles";
+import chatFiles from "./chatFiles";
 import team from "./team";
 import notifications from "./notifications";
 import billing from "./billing";
@@ -29,7 +30,7 @@ import spravochnik from "./spravochnik";
 type Dict = Record<string, string>;
 export type DictPart = { en: Dict; zh: Dict };
 
-const parts: DictPart[] = [core, shell, lab, cad, ideas, modelplace, knowledge, factory, legal, activity, studio, studioAccess, studioCompare, studioFields, cadCompare, access, plan, userFiles, notifications, analytics, help, marketing, billing, spravochnik];
+const parts: DictPart[] = [core, shell, lab, cad, ideas, modelplace, knowledge, factory, legal, activity, studio, studioAccess, studioCompare, studioFields, cadCompare, access, plan, userFiles, chatFiles, notifications, analytics, help, marketing, billing, spravochnik];
 // Тарифы v2: команда «Бюро» за флагом оплаты
 if (import.meta.env.VITE_BILLING_ENABLED === "1") parts.push(team);
 if (import.meta.env.VITE_ENABLE_KOMPAS_LAB === "1") parts.push(localDocs);

@@ -27,6 +27,39 @@ export interface UserFile {
   uploaded_by?: string;
   created_at: string;
   read_at?: string | null;
+  /** T184: ход чтения с оценкой процента (≤ 95 до конца, 100 — прочитан) */
+  progress?: ReadProgress | null;
+}
+
+/** T184: {stage, percent, eta_s, overdue} — оценка по размеру и формату, не по страницам */
+export interface ReadProgress {
+  stage: UserFileStatus;
+  percent: number;
+  eta_s: number;
+  /** Читается дольше оценки — «Ещё читаю…» на 95 % */
+  overdue: boolean;
+}
+
+/** T184: связь файла с сообщением диалога (POST /user-files с conversation_id, POST /user-files/{id}/attach) */
+export interface ChatAttachmentLink {
+  conversation_id: string;
+  message_id: string | null;
+}
+
+export type ChatUploadResult = UserFile & { attachment?: ChatAttachmentLink | null; created?: boolean };
+
+/** T184: GET /conversations/{id}/attachments */
+export interface ConversationAttachment {
+  file: UserFile;
+  message_id: string | null;
+  attached_at: string;
+  progress: ReadProgress;
+  summary: { kind: DocKind | null; values_total: number; values_confirm: number; error_code: string | null };
+}
+
+export interface ConversationAttachmentList {
+  conversation_id: string;
+  items: ConversationAttachment[];
 }
 
 export interface UserFileList {
@@ -211,4 +244,5 @@ export interface LabTransfer {
   applied: string[];
   skipped: { value_id: string; reason: string; message?: string }[];
   draft?: unknown;
+  draft_revision?: number;
 }
