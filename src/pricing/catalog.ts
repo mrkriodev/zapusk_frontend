@@ -52,14 +52,16 @@ export type CatalogPlan = {
 export const PRICING: CatalogPlan[] = [
   { id: "free", title: "FREE", price_rub: 0, period_days: null, generations: 1, llm_tokens: null, download_included: false,
     welcome_generations: 3, download_price_rub: 99 },
-  { id: "start", title: "Старт", price_rub: 690, period_days: 30, generations: 30, llm_tokens: 1_000_000, download_included: true },
+  // Пакет генераций докупается на «Старт», PRO и «Бюро» (plans.json бэкенда: addons.generation_pack.for_plans)
+  { id: "start", title: "Старт", price_rub: 690, period_days: 30, generations: 30, llm_tokens: 1_000_000, download_included: true,
+    pack: { generations: 10, price_rub: 290, validity_months: 12 } },
   { id: "pro", title: "PRO", price_rub: 1990, period_days: 30, generations: 150, llm_tokens: 5_000_000, download_included: true,
     pack: { generations: 10, price_rub: 290, validity_months: 12 } },
   { id: "pro_year", title: "PRO год", price_rub: 19_900, period_days: 360, generations: 150, llm_tokens: 5_000_000, download_included: true,
     year_months_price: 10, auto_renew: false, variant_of: "pro" },
   { id: "bureau", title: "Бюро", price_rub: 29_900, period_days: 30, generations: 750, llm_tokens: 5_000_000, download_included: true,
     seats: 5, team_quota: true, seat_addon: { price_rub: 5382, period_days: 30, generations: 150 }, business_only: true,
-    team_files: true, priority_queue: true, pay_hold: true },
+    pack: { generations: 10, price_rub: 290, validity_months: 12 }, team_files: true, priority_queue: true, pay_hold: true },
 ];
 
 /** НДС в ценах, % (п. 3.1 и Приложение № 1 оферты); сервер отдаёт vat_pct в GET /account/plans (backend PR #158) */

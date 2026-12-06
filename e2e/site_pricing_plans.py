@@ -175,6 +175,7 @@ def check_v2(browser, base, billing):
     # Ответ до T179 не знает validity_months и team_quota: срок пакета и общая квота «Бюро» — из каталога (оферта)
     expect(card(page, "start")).to_contain_text(f"Пакет 12 генераций — 300{NB}₽, действует 12 месяцев с даты оплаты")
     expect(card(page, "pro")).to_contain_text(f"Пакет 12 генераций — 300{NB}₽, действует 12 месяцев с даты оплаты")
+    expect(card(page, "bureau")).to_contain_text(f"Пакет 12 генераций — 300{NB}₽, действует 12 месяцев с даты оплаты")
     expect(card(page, "bureau")).to_contain_text("6 мест в команде")
     expect(card(page, "bureau")).to_contain_text("750 генераций за 30 дней — общая квота команды")
     expect(card(page, "bureau")).to_contain_text("5 млн токенов ИИ-инженера за 30 дней")
@@ -272,7 +273,10 @@ def main():
         expect(card(page, "pro").get_by_test_id("plan-price")).to_have_text(f"1{NB}990{NB}₽")
         expect(card(page, "pro")).to_contain_text("300 генераций за 30 дней")  # значение сервера, не 150 из конфига
         expect(card(page, "pro")).to_contain_text("5 млн токенов ИИ-инженера за 30 дней")
-        expect(card(page, "pro")).to_contain_text(f"Пакет 10 генераций — 290{NB}₽, действует 12 месяцев с даты оплаты")
+        # Пакет докупается на «Старт», PRO и «Бюро» (plans.json: generation_pack.for_plans)
+        for pid in ("start", "pro", "bureau"):
+            expect(card(page, pid)).to_contain_text(f"Пакет 10 генераций — 290{NB}₽, действует 12 месяцев с даты оплаты")
+        expect(card(page, "free")).not_to_contain_text("Пакет")
         expect(card(page, "bureau").get_by_test_id("plan-price")).to_have_text(f"29{NB}900{NB}₽")
         expect(card(page, "bureau")).to_contain_text("5 мест в команде")
         expect(card(page, "bureau")).to_contain_text("750 генераций за 30 дней — общая квота команды")

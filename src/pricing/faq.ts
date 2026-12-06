@@ -58,11 +58,13 @@ export function pricingFaq(plans: PricingPlan[]): FaqItem[] {
 
   const pack = plans.find((p) => p.pack)?.pack;
   if (pack) {
-    const owners = plans.filter((p) => p.pack && !p.variant_of).map((p) => t(p.title)).join(", ");
+    const ownerTitles = plans.filter((p) => p.pack && !p.variant_of).map((p) => t(p.title));
+    const ownerCount = ownerTitles.length;
+    const owners = ownerTitles.join(", ");
     out.push({
       id: "pack",
       q: t("Что такое пакет генераций?"),
-      a: `${t("Пакет — {gens} за {price} сверх лимита тарифа, доступен на тарифе {plans}.", { gens: plural(pack.generations, GEN), price: rub(pack.price_rub), plans: owners })}${pack.validity_months ? ` ${t("Пакет действует {months} с даты оплаты.", { months: plural(pack.validity_months, MONTHS_NOM) })}` : ""}`,
+      a: `${t(ownerCount > 1 ? "Пакет — {gens} за {price} сверх лимита тарифа, доступен на тарифах {plans}." : "Пакет — {gens} за {price} сверх лимита тарифа, доступен на тарифе {plans}.", { gens: plural(pack.generations, GEN), price: rub(pack.price_rub), plans: owners })}${pack.validity_months ? ` ${t("Пакет действует {months} с даты оплаты.", { months: plural(pack.validity_months, MONTHS_NOM) })}` : ""}`,
     });
   }
 

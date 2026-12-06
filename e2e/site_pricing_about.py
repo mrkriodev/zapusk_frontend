@@ -111,7 +111,11 @@ def run(p, theme, width):
     expect(bureau).to_contain_text("750 генераций за 30 дней — общая квота команды")
     expect(bureau).to_contain_text("Доп. место — 5 382 ₽ за 30 дней, +150 генераций к квоте")
     expect(bureau.get_by_test_id("plan-business-only")).to_have_text("Только для организаций и ИП")
-    expect(page.get_by_test_id("plan-card-pro")).to_contain_text("Пакет 10 генераций — 290 ₽, действует 12 месяцев с даты оплаты")
+    for pid in ("start", "pro", "bureau"):
+        expect(page.get_by_test_id(f"plan-card-{pid}")).to_contain_text("Пакет 10 генераций — 290 ₽, действует 12 месяцев с даты оплаты")
+    assert "доступен на тарифах Старт, PRO, Бюро" in faq_text, faq_text
+    assert "Для тарифов Старт, PRO, Бюро" in product["offers"][5]["description"], product["offers"][5]
+    expect(page.get_by_test_id("pricing-help")).to_have_attribute("href", "/help/plan#stranitsa-tarify")
     page.get_by_test_id("pricing-start").click()
     expect(page.get_by_role("dialog").get_by_role("heading", name="Регистрация")).to_be_visible()
     page.keyboard.press("Escape")
