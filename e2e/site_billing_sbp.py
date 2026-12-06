@@ -49,16 +49,17 @@ def plans(bureau_hold=False):
         k(v2_plan("pro", "PRO", 1990, 150, 5_000_000), autorenew=True, pay_hold=False),
         k(v2_plan("pro_year", "PRO год", 19_900, 150, 5_000_000, user_plan="pro", periods=12, total_days=360), autorenew=False, pay_hold=False),
         # #160: limits «Бюро» — общая квота команды (750 генераций, 25 млн токенов), team_quota — флаг
-        k(v2_plan("bureau", "Бюро", 26_910, 750, 25_000_000, seats=5, limits_per_seat=False, priority_queue=True, shared_files=True),
+        k(v2_plan("bureau", "Бюро", 29_900, 750, 25_000_000, seats=5, limits_per_seat=False, priority_queue=True, shared_files=True),
           autorenew=True, pay_hold=bureau_hold, team_quota=True),
     ]
 
 
+# Цены и состав — как в plans.json бэкенда (a553cd2): «Бюро» 29 900 ₽, пакет 10 генераций за 290 ₽, место 5 382 ₽
 ADDONS = [
-    {"id": "generation_pack", "title": "Пакет", "generations": 100, "price_rub": 2900, "price_kopecks": 290_000, "currency": "RUB",
+    {"id": "generation_pack", "title": "Пакет", "generations": 10, "price_rub": 290, "price_kopecks": 29_000, "currency": "RUB",
      "expires": True, "validity_months": 12, "price_per_generation_kopecks": 2900, "for_plans": ["start", "pro", "bureau"]},
     {"id": "bureau_seat", "title": "Место в «Бюро»", "generations": 150, "price_rub": 5382, "price_kopecks": 538_200, "currency": "RUB",
-     "period_days": 30, "for_plans": ["bureau"], "max_quantity": 20, "llm_tokens": 5_000_000, "prorated": True},
+     "period_days": 30, "for_plans": ["bureau"], "max_quantity": 50, "llm_tokens": 5_000_000, "prorated": True},
 ]
 
 TITLES = {"start": "Старт, 30 дней", "pro": "PRO, 30 дней", "pro_year": "PRO, 360 дней", "bureau": "Бюро, 30 дней"}
@@ -98,7 +99,7 @@ class SbpMock(ps.PlanMock):
                                          "prorated": True, "quantity": q, "unit_kopecks": 322_920, "amount_kopecks": kop,
                                          "rounding": "half_up", "formula": f"5382 ₽ × {q} × 18 / 30"}}
         elif body.get("product") == "generation_pack":
-            kop, title = 290_000, "Пакет 100 генераций"
+            kop, title = 29_000, "Пакет 10 генераций"
         else:
             plan = next(p for p in plans() if p["id"] == body["plan"])
             kop, title = plan["price_kopecks"], TITLES[plan["id"]]
@@ -143,7 +144,9 @@ class SbpMock(ps.PlanMock):
             if path == "/account/subscription/seats" and req.method == "POST":
                 self.seat_bodies.append(body)
                 n = body["renew_seats"]
-                self.sub = {**self.sub, "renew_seats": n, "next_amount_kopecks": 2_691_000 + 538_200 * n}
+                self.sub = {**self.sub, "renew_seats": n, "next_amount_kopecks": 2_990_000 + 538_200 * n,
+                            "next_amount_breakdown": {"plan_kopecks": 2_990_000, "seats": n, "seat_kopecks": 538_200,
+                                                      "seats_kopecks": 538_200 * n, "total_kopecks": 2_990_000 + 538_200 * n}}
                 return self.ok(route, self.sub)
             if path == "/account/subscription/autorenew" and req.method == "POST":
                 assert body == {"enabled": False}, body
@@ -391,10 +394,10 @@ def check_mobile(browser):
 
 def check_account(browser, width=1440):
     sub = {"active": True, "plan": "bureau", "plan_title": "Бюро", "status": "active", "period_start": iso(days=-12), "period_end": iso(days=18),
-           "next_charge_at": iso(days=18), "amount_kopecks": 2_691_000, "amount_rub": 26_910, "autorenew": True, "canceled_at": None,
+           "next_charge_at": iso(days=18), "amount_kopecks": 2_990_000, "amount_rub": 29_900, "autorenew": True, "canceled_at": None,
            "consent": {"version": "2026-12-06", "accepted_at": iso(days=-12)},
-           "extra_seats": 2, "renew_seats": 2, "next_amount_kopecks": 3_767_400, "next_amount_rub": 37_674, "grace_until": None,
-           "next_amount_breakdown": {"plan_kopecks": 2_691_000, "seats": 2, "seat_kopecks": 538_200, "seats_kopecks": 1_076_400, "total_kopecks": 3_767_400}}
+           "extra_seats": 2, "renew_seats": 2, "next_amount_kopecks": 4_066_400, "next_amount_rub": 40_664, "grace_until": None,
+           "next_amount_breakdown": {"plan_kopecks": 2_990_000, "seats": 2, "seat_kopecks": 538_200, "seats_kopecks": 1_076_400, "total_kopecks": 4_066_400}}
     if width < 500:
         sub = {**sub, "status": "past_due", "failed_attempts": 1, "grace_until": iso(days=3)}
     mock = SbpMock(current="bureau", sub=sub)
@@ -410,7 +413,7 @@ def check_account(browser, width=1440):
     expect(page.get_by_test_id("plan-meter-tokens-note")).to_contain_text("Общие для команды")
     expect(page.get_by_test_id("plan-meter-generations-left")).to_contain_text("осталось 838")
     expect(page.get_by_test_id("plan-ai-unavailable")).to_have_count(0)
-    expect(panel.get_by_test_id("sub-seats-next")).to_contain_text(f"мест 2 × 5{NB}382{NB}₽ = 37{NB}674{NB}₽")
+    expect(panel.get_by_test_id("sub-seats-next")).to_contain_text(f"мест 2 × 5{NB}382{NB}₽ = 40{NB}664{NB}₽")
     expect(panel.get_by_test_id("sub-period-end")).to_be_visible()
     expect(panel.get_by_test_id("sub-autorenew-on")).to_be_visible()
     expect(panel.get_by_test_id("sub-buy-pack")).to_be_visible()
@@ -428,7 +431,7 @@ def check_account(browser, width=1440):
         expect(dlg).to_contain_text("Докупить место можно после продления тарифа.")
         ps.shot(page, "t179_checkout_seat_term_ended_390", full=False)
         dlg.get_by_role("button", name="Закрыть").click()
-    expect(panel.get_by_test_id("sub-autorenew-on")).to_contain_text(f"37{NB}674{NB}₽")
+    expect(panel.get_by_test_id("sub-autorenew-on")).to_contain_text(f"40{NB}664{NB}₽")
     seats = panel.get_by_test_id("sub-seats")
     expect(seats).to_contain_text("Дополнительные места: 2")
     expect(seats).to_contain_text("плата за текущий не возвращается")
@@ -478,7 +481,8 @@ def check_account(browser, width=1440):
         seats.get_by_test_id("sub-seats-save").click()
         expect(seats).to_contain_text("продлится мест: 1")
         assert mock.seat_bodies == [{"renew_seats": 1}], mock.seat_bodies
-        expect(panel.get_by_test_id("sub-autorenew-on")).to_contain_text(f"32{NB}292{NB}₽")
+        expect(panel.get_by_test_id("sub-autorenew-on")).to_contain_text(f"35{NB}282{NB}₽")
+        expect(panel.get_by_test_id("sub-seats-next")).to_contain_text(f"мест 1 × 5{NB}382{NB}₽ = 35{NB}282{NB}₽")
 
         # отключить автопродление — с подтверждением
         panel.get_by_test_id("sub-autorenew-off").click()
