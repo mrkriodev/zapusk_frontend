@@ -4,6 +4,7 @@ import logoMark from "../assets/logo-mark.png";
 import UserAvatar from "./UserAvatar";
 import RailTooltip from "./RailTooltip";
 import { guardProfile } from "../auth/guard";
+import { useAuth } from "../auth/authStore";
 import { accountSections, isAccountPath, navItems } from "./navConfig";
 import { brandName, t } from "../i18n/i18n";
 
@@ -15,6 +16,7 @@ const railNav = ({ isActive }: { isActive: boolean }) =>
 export default function SidebarRail({ onExpand, onNewChat }: { onExpand: () => void; onNewChat?: () => void }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const { token } = useAuth();
   const accountMode = isAccountPath(pathname);
   const handleNewObject = onNewChat ?? (() => navigate("/", { state: { openCreate: true } }));
   const homeLabel = t("{brand} — на главную", { brand: brandName() });
@@ -58,13 +60,16 @@ export default function SidebarRail({ onExpand, onNewChat }: { onExpand: () => v
         ))}
       </nav>
 
-      <div className="pt-2">
-        <RailTooltip label={t("Профиль")}>
-          <NavLink to="/profile" onClick={guardProfile} aria-label={t("Профиль")} className={`flex h-11 w-11 items-center justify-center rounded-xl transition-colors ${accountMode ? "bg-sidebar-active" : "hover:bg-panel-3"}`}>
-            <UserAvatar />
-          </NavLink>
-        </RailTooltip>
-      </div>
+      {/* Профиль — только после входа, как в развёрнутом меню */}
+      {token && (
+        <div className="pt-2">
+          <RailTooltip label={t("Профиль")}>
+            <NavLink to="/profile" onClick={guardProfile} aria-label={t("Профиль")} data-testid="rail-profile" className={`flex h-11 w-11 items-center justify-center rounded-xl transition-colors ${accountMode ? "bg-sidebar-active" : "hover:bg-panel-3"}`}>
+              <UserAvatar />
+            </NavLink>
+          </RailTooltip>
+        </div>
+      )}
     </div>
   );
 }

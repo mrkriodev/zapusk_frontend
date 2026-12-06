@@ -6,13 +6,22 @@ import path from "node:path";
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const HELP_DIR = path.join(root, "src/help");
+/** Флаги разделов (src/config/features.json): SHOW_OPEN_SOURCE и т. п. */
+export const FEATURES = JSON.parse(await readFile(path.join(root, "src/config/features.json"), "utf8"));
 
 /** Флаги сборки, как в src/help/articles.ts */
 export const helpFlags = (env = process.env) => ({
   USER_FILES: env.VITE_USER_FILES_ENABLED === "1",
   BILLING: env.VITE_BILLING_ENABLED === "1",
+  OPEN_SOURCE: FEATURES.SHOW_OPEN_SOURCE === true,
 });
-export const KNOWN_FLAGS = ["USER_FILES", "BILLING"];
+export const KNOWN_FLAGS = ["USER_FILES", "BILLING", "OPEN_SOURCE"];
+
+/** Публичные страницы src/seo/pages.json, видимые в этой сборке (поле flag — как у статей) */
+export const visibleSeoPages = (pages, env = process.env) => {
+  const flags = helpFlags(env);
+  return pages.filter((p) => !p.flag || flags[p.flag] === true);
+};
 
 export function parseFrontmatter(source) {
   const text = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");

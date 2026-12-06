@@ -3,7 +3,7 @@ title: Открытое ПО
 description: Какие компоненты с открытым исходным кодом использует платформа и где тексты их лицензий.
 order: 140
 route: /open-source
-flag:
+flag: OPEN_SOURCE
 icon: opensource
 updated: 2026-12-06
 ---

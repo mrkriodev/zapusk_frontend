@@ -1,3 +1,4 @@
+import { SHOW_OPEN_SOURCE } from "../config/features";
 import { blockText, parseFrontmatter, parseMarkdown, type Block } from "./markdown";
 
 // Статьи «Инструкции» — markdown-файлы src/help/content/*.md, «Что нового» — src/help/changelog/*.md.
@@ -7,6 +8,7 @@ import { blockText, parseFrontmatter, parseMarkdown, type Block } from "./markdo
 export const HELP_FLAGS: Record<string, boolean> = {
   USER_FILES: import.meta.env.VITE_USER_FILES_ENABLED === "1",
   BILLING: import.meta.env.VITE_BILLING_ENABLED === "1",
+  OPEN_SOURCE: SHOW_OPEN_SOURCE,
 };
 
 const flagOn = (flag: string | undefined) => !flag || HELP_FLAGS[flag] === true;
