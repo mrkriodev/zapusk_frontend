@@ -9,7 +9,7 @@
   login  — вход из шапки: раздел и список проектов появляются без перезагрузки (1440 и 390);
            выход в профиле → возврат на главную по ссылке в меню: раздела нет, перезагрузки не было,
            новых GET /conversations после выхода нет.
-  extra  — /lab → / (в SPA; на prod — 301 из nginx.conf, проверяется по конфигу); карточка «Начало работы» на /help —
+  extra  — /lab → / (в SPA — Navigate; на prod — статический dist/lab/index.html с meta refresh, canonical / и noindex); карточка «Начало работы» на /help —
            текст для гостя без пробного режима (GUEST_TRIAL=0).
 Скриншоты: recent_{guest|user}_{1440|390}_{light|dark}.png, recent_guest_1440_*_rail.png.
 """
@@ -133,6 +133,18 @@ def run_extra(p):
     page.goto(BASE + "/lab")
     expect(page).to_have_url(BASE + "/", timeout=15000)
     nginx = (Path(__file__).parent.parent / "nginx.conf").read_text(encoding="utf-8")
+    # prod: статический dist/lab/index.html — 200 и сразу переход на /
+    lab = Path(__file__).parent.parent / "dist/lab/index.html"
+    assert lab.is_file(), "нет dist/lab/index.html"
+    html = lab.read_text(encoding="utf-8")
+    assert '<meta http-equiv="refresh" content="0;url=/">' in html, "dist/lab: нет meta refresh на /"
+    assert '<link rel="canonical" href="https://zapusk.io/">' in html and '<meta name="robots" content="noindex">' in html, "dist/lab: canonical / и noindex"
+    resp = page.request.get(BASE + "/lab/index.html")
+    assert resp.status == 200 and "0;url=/" in resp.text(), resp.status
+    raw = page.context.new_page()
+    raw.goto(BASE + "/lab/index.html")
+    expect(raw).to_have_url(BASE + "/", timeout=15000)
+    raw.close()
     assert re.search(r"location = /lab \{\s*return 301 /\$is_args\$args;", nginx), "nginx.conf: нет 301 /lab → /"
     page.goto(BASE + "/help")
     card = page.get_by_role("link").filter(has_text="Начало работы").first
