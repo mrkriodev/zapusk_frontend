@@ -122,7 +122,7 @@ with sync_playwright() as p:
         expect(field).to_be_visible(timeout=15000)
         field.fill("Как рассчитать охлаждение камеры ЖРД?")
         field.press("Enter")
-        status = page.get_by_role("status")
+        status = page.locator("[role=status][aria-live=polite]")  # у блока «Развитие ядра» свой role=status без aria-live
         expect(status).to_be_visible()
         page.clock.run_for(20_000)
         expect(page.get_by_test_id("rag-slow-notice")).to_have_count(0)
