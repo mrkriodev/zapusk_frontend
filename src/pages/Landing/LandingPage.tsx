@@ -1,9 +1,6 @@
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import {
-  ArrowRight, Atom, Bot, Brain, Building2, Factory, GraduationCap, Microscope,
-  PackageCheck, Printer, Rocket, Store, Timer, Wallet, type LucideIcon,
-} from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import Layout from "../../components/Layout";
 import { PAGE_HERO_TOP } from "../../components/pageLayout";
 import { authStore, useAuth } from "../../auth/authStore";
@@ -14,18 +11,18 @@ import JsonLd from "../../seo/JsonLd";
 import seo from "../../seo/pages.json";
 import { COMPANY, organizationLd } from "../../company/company";
 import { saveLead } from "../Factory/lead";
-import { HeroArt, OrbitArt, SlmArt, StepGlyph } from "./art";
 import "./landing.css";
 
 // «/» — лендинг платформы (решение Игоря 07.12). Лаборатория переехала на /lab.
-// Тексты — marketing-bd/drafts/growth/zapusk_home_landing_ru.md, дословно. Цен, сроков Фабрики и ставки вознаграждения здесь нет:
-// тарифы — ссылкой на /pricing. Редизайн 07.12: вместо кадров интерфейса — собственная графика (art.tsx), кадр Лаборатории один. Вошедший пользователь видит ту же страницу, меняется только главная кнопка.
+// Тексты — marketing-bd/drafts/growth/zapusk_home_landing_ru.md, сокращены до сути: блок = заголовок, одна фраза, действие.
+// Цен, сроков Фабрики и ставки вознаграждения здесь нет: тарифы — ссылкой на /pricing; Фабрика — «Ранний доступ».
+// Редизайн 07.12 (вечер): графика — сгенерированные медные ЖРД и решётка (public/landing/engine-*, lattice-*), кадров интерфейса нет.
+// Вошедший пользователь видит ту же страницу, меняется только главная кнопка.
 
 const HOME = seo.pages.find((p) => p.path === "/")!;
 const primary = "inline-flex items-center justify-center gap-1.5 rounded-full bg-accent-strong px-5 py-2.5 text-[15px] font-medium text-white transition-colors hover:bg-accent-strong-hover active:bg-accent-strong-active";
 const secondary = "inline-flex items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-[15px] font-medium text-ink ring-1 ring-line-strong transition-colors hover:bg-panel-3";
-const card = "rounded-2xl bg-panel p-5 ring-1 ring-line/70 sm:p-6";
-const h2 = "text-balance text-[26px] font-medium leading-tight tracking-[-0.015em] text-ink sm:text-[34px]";
+const h2 = "text-balance text-[32px] font-medium leading-[1.08] tracking-[-0.025em] text-ink sm:text-[48px]";
 
 /** Гость: окно регистрации (цель signup_start ставит authStore.openDialog), после входа — в Лабораторию. Вошедший: сразу в /lab */
 function StartButton({ testId }: { testId: string }) {
@@ -50,15 +47,16 @@ function StartButton({ testId }: { testId: string }) {
 
 const factoryClick = (from: string) => () => reachGoal("factory_join_click", { from });
 
-/** Единственный снимок интерфейса на странице — Лаборатория в блоке «Как это работает». Показывается вариант под тему
- *  сайта (data-theme на <html>); оба с loading="lazy": скрытый браузер не загружает, а первый экран — текст и SVG. */
-function LabShot() {
-  const alt = t("Лаборатория ZAPUSK: диалог с ИИ-инженером, CAD-модель детали с проверками и спецификация");
+/** Иллюстрации — собственные сгенерированные изображения (public/landing, AVIF + WebP, прозрачный фон у двигателя).
+ *  Двигатель — главный кадр первого экрана: загружается сразу и с высоким приоритетом, остальное — лениво. */
+function EngineArt() {
   return (
-    <div data-testid="landing-shot" className="overflow-hidden rounded-2xl bg-panel ring-1 ring-line/70 shadow-[0_24px_64px_rgb(0_0_0/0.14)]">
-      <img src="/landing/lab-light.webp" width={1600} height={1000} alt={alt} loading="lazy" decoding="async" className="block h-auto w-full [[data-theme=dark]_&]:hidden" />
-      <img src="/landing/lab-dark.webp" width={1600} height={1000} alt={alt} loading="lazy" decoding="async" className="hidden h-auto w-full [[data-theme=dark]_&]:block" />
-    </div>
+    <picture>
+      <source type="image/avif" srcSet="/landing/engine-360.avif 360w, /landing/engine-700.avif 700w" sizes="(min-width: 1024px) 300px, 180px" />
+      <img src="/landing/engine-700.webp" srcSet="/landing/engine-360.webp 360w, /landing/engine-700.webp 700w" sizes="(min-width: 1024px) 300px, 180px"
+        width={700} height={1532} alt={t("Иллюстрация: медный ЖРД с каналами охлаждения и решёткой")} loading="eager" fetchPriority="high" decoding="async"
+        className="relative mx-auto block h-[300px] w-auto sm:h-[420px] lg:h-[min(72vh,660px)]" />
+    </picture>
   );
 }
 
@@ -161,37 +159,16 @@ function VendorForm() {
   );
 }
 
-type Item = { icon: LucideIcon; title: string; text: string };
+const STEPS = ["Опишите", "Уточните", "Получите", "Изготовьте"];
 
-const BENEFITS: Item[] = [
-  { icon: Timer, title: "Быстрее, чем с нуля в CAD", text: "Описание задачи вместо недель эскизов. Платформа предлагает геометрию и параметры, вы правите и уточняете." },
-  { icon: Microscope, title: "Инженерная основа, а не картинка", text: "Решения опираются на ядро знаний: стандарты, марки материалов, расчётные методики. Источники видны." },
-  { icon: Wallet, title: "Без лицензий и штатного расчётчика", text: "Всё работает в браузере. Подходит небольшому бюро, стартапу и студенту." },
-  { icon: PackageCheck, title: "От модели к изготовлению", text: "Готовую модель можно скачать в STL/STEP, а через Фабрику — передать производителю металлической печати. Фабрика в раннем доступе." },
+const MODULES: { path: string; title: string; text: string }[] = [
+  { path: "/lab", title: "Лаборатория", text: "генерация технического решения" },
+  { path: "/knowledge", title: "Ядро знаний", text: "инженерный справочник и база стандартов" },
+  { path: "/modelplace", title: "Моделплейс", text: "готовые модели" },
+  { path: "/factory", title: "Фабрика", text: "изготовление и доставка деталей (ранний доступ)" },
 ];
 
-// Шаги — со своими SVG-значками (art.tsx); кадр интерфейса один, рядом со списком
-const STEPS: { title: string; text: string }[] = [
-  { title: "Опишите", text: "деталь, условия работы, ограничения по габаритам и материалу." },
-  { title: "Уточните", text: "Лаборатория задаёт вопросы и собирает спецификацию." },
-  { title: "Получите", text: "3D-модель, параметры и проверочный расчёт; просмотр в Студии." },
-  { title: "Изготовьте", text: "скачайте STL/STEP или отправьте заявку на Фабрику." },
-];
-
-const AUDIENCE: (Item & { join?: boolean })[] = [
-  { icon: Building2, title: "Инженерам-конструкторам предприятий", text: "Быстрые варианты конструкции и проверка идей до загрузки CAD-отдела. Командный доступ на тарифе «Бюро»." },
-  { icon: Printer, title: "Аддитивным бюро", text: "Готовые к печати модели и заказы, которые приходят с технологией, материалом и габаритом.", join: true },
-  { icon: Rocket, title: "Аэрокосмическим стартапам", text: "Сложная геометрия под SLM: каналы охлаждения, теплообменники, узлы двигателей." },
-  { icon: GraduationCap, title: "Студентам технических вузов", text: "Учебные и конкурсные проекты: от идеи до модели с расчётом, бесплатно для старта." },
-  { icon: Bot, title: "Разработчикам ИИ-агентов", text: "Инженерные инструменты платформы доступны агентам через MCP." },
-];
-
-const MODULES: (Item & { path: string })[] = [
-  { path: "/lab", icon: Atom, title: "Лаборатория", text: "генерация технического решения" },
-  { path: "/knowledge", icon: Brain, title: "Ядро знаний", text: "инженерный справочник и база стандартов" },
-  { path: "/modelplace", icon: Store, title: "Моделплейс", text: "готовые модели" },
-  { path: "/factory", icon: Factory, title: "Фабрика", text: "изготовление и доставка деталей (ранний доступ)" },
-];
+const AUDIENCE = ["Инженерам-конструкторам предприятий", "Аддитивным бюро", "Аэрокосмическим стартапам", "Студентам технических вузов", "Разработчикам ИИ-агентов"];
 
 // link: фраза ответа становится ссылкой (ищется в переводе ответа; если не нашлась — ссылка ставится после ответа).
 // «Оставьте заявку» ведёт на /factory — там заявку оставляет заказчик; форма производителя на лендинге — другое.
@@ -229,25 +206,21 @@ function softwareLd() {
   };
 }
 
-function Section({ id, title, children, testId, kicker }: { id: string; title: string; children: ReactNode; testId: string; kicker?: string }) {
+const eyebrow = "mb-4 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-accent-text sm:text-[12px] sm:tracking-[0.14em]";
+const lead = "mt-4 max-w-[40rem] text-pretty text-[17px] leading-relaxed text-ink-2 sm:text-[19px]";
+const more = "inline-flex items-center gap-1.5 text-[15px] font-medium text-accent-text hover:underline";
+
+/** Блок лендинга: крупный заголовок, одна фраза, одно действие. Без карточек и рамок — ритм задают отступы и тонкая линия */
+function Section({ id, title, text, action, children, testId }: { id: string; title: string; text?: string; action?: ReactNode; children?: ReactNode; testId: string }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} data-testid={testId} className="mt-20 scroll-mt-20 sm:mt-28">
-      {kicker && <p className={eyebrow}>{kicker}</p>}
+    <section id={id} aria-labelledby={`${id}-title`} data-testid={testId} className="mt-28 scroll-mt-20 border-t border-line pt-12 sm:mt-40 sm:pt-16">
       <h2 id={`${id}-title`} className={h2}>{title}</h2>
+      {text && <p className={lead}>{text}</p>}
       {children}
+      {action && <div className="mt-8">{action}</div>}
     </section>
   );
 }
-
-function IconBox({ icon: Icon }: { icon: LucideIcon }) {
-  return (
-    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-text">
-      <Icon className="h-5 w-5" strokeWidth={1.7} />
-    </span>
-  );
-}
-
-const eyebrow = "mb-3 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-accent-text sm:text-[12px] sm:tracking-[0.14em]";
 
 export default function LandingPage() {
   const { token } = useAuth();
@@ -255,18 +228,16 @@ export default function LandingPage() {
     <Layout>
       <JsonLd id="organization" data={organizationLd()} />
       <JsonLd id="software" data={softwareLd()} />
-      <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-6">
+      <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-5 pb-16 sm:px-8">
         <div data-testid="landing-page" className={`mx-auto max-w-6xl ${PAGE_HERO_TOP}`}>
-          {/* 1. Первый экран: предложение, поле «Опишите деталь» и иллюстрация сопла (SVG, без растров) */}
-          <section data-testid="landing-hero" className="grid items-center gap-8 pt-2 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:gap-12 lg:pt-8">
+          {/* 1. Первый экран: предложение, «Опишите деталь» и двигатель */}
+          <section data-testid="landing-hero" className="grid items-center gap-6 pt-2 lg:min-h-[min(78vh,720px)] lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] lg:gap-10 lg:pt-6">
             <div className="min-w-0">
               <p className={eyebrow}>{t("Инженерная платформа для людей и ИИ-агентов")}</p>
-              <h1 className="text-balance text-[34px] font-medium leading-[1.06] tracking-[-0.02em] text-ink sm:text-[48px] xl:text-[56px]">
+              <h1 className="text-balance text-[38px] font-medium leading-[1.04] tracking-[-0.025em] text-ink sm:text-[56px] xl:text-[68px]">
                 {t("Опишите деталь — получите инженерное решение")}
               </h1>
-              <p className="mt-5 max-w-[34rem] text-[16px] leading-relaxed text-ink-2 sm:text-[18px]">
-                {t("Лаборатория ZAPUSK превращает задачу, сформулированную словами, в геометрию STL/STEP, параметры и расчёт. Опора — ядро инженерных знаний: ГОСТы, материалы, справочные данные.")}
-              </p>
+              <p className={lead}>{t("Лаборатория ZAPUSK превращает задачу, сформулированную словами, в геометрию, параметры и расчёт.")}</p>
               <PromptForm />
               <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
                 {!token && (
@@ -277,126 +248,93 @@ export default function LandingPage() {
                 <span className="text-muted">{t("Бесплатный тариф — без карты.")}</span>
               </div>
             </div>
-            <div data-testid="landing-hero-art" className="lp-panel relative mx-auto w-full max-w-[560px] overflow-hidden rounded-3xl ring-1 ring-line/70">
-              <HeroArt />
+            <div data-testid="landing-hero-art" className="lp-glow relative order-first -mx-5 py-2 sm:mx-0 lg:order-none lg:py-0">
+              <EngineArt />
             </div>
           </section>
 
-          {/* 2. Что вы получаете */}
-          <Section id="benefits" title={t("Что вы получаете")} testId="landing-benefits">
-            <ul className="mt-8 grid gap-x-8 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
-              {BENEFITS.map((b, i) => (
-                <li key={b.title} className="min-w-0 border-t border-line-strong pt-5">
-                  <div className="flex items-center justify-between">
-                    <IconBox icon={b.icon} />
-                    <span className="font-mono text-xs tabular-nums text-muted">0{i + 1}</span>
-                  </div>
-                  <h3 className="mt-5 text-[17px] font-semibold leading-snug tracking-tight text-ink">{t(b.title)}</h3>
-                  <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{t(b.text)}</p>
+          {/* 2. Как это работает: четыре шага крупным словом */}
+          <Section id="how" title={t("Как это работает")} testId="landing-how"
+            text={t("Платформа предлагает геометрию и параметры, вы правите и уточняете.")}
+            action={<Link to="/help" className={more}>{t("Инструкция")}<ArrowRight className="h-4 w-4" strokeWidth={1.8} /></Link>}>
+            <ol className="mt-10 grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-4">
+              {STEPS.map((s, i) => (
+                <li key={s} className="min-w-0">
+                  <span className="font-mono text-xs tabular-nums text-muted">0{i + 1}</span>
+                  <p className="mt-2 text-[26px] font-medium leading-tight tracking-[-0.02em] text-ink sm:text-[34px]">{t(s)}</p>
                 </li>
               ))}
-            </ul>
+            </ol>
           </Section>
 
-          {/* 3. Как это работает: шаги + один кадр Лаборатории */}
-          <Section id="how" title={t("Как это работает")} testId="landing-how">
-            <div className="mt-8 grid items-center gap-10 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)]">
-              <ol className="relative grid gap-6">
-                <span aria-hidden="true" className="lp-step-line absolute bottom-6 left-6 top-6 w-px" />
-                {STEPS.map((s, i) => (
-                  <li key={s.title} className="relative flex items-start gap-4">
-                    <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-surface text-accent-text ring-1 ring-line-strong">
-                      <StepGlyph step={i} />
-                    </span>
-                    <p className="min-w-0 pt-1 text-[15px] leading-relaxed text-ink-2">
-                      <span className="mr-2 font-mono text-xs tabular-nums text-muted">{i + 1}</span>
-                      <span className="font-semibold text-ink">{t(s.title)}</span> — {t(s.text)}
-                    </p>
-                  </li>
-                ))}
-              </ol>
-              <LabShot />
+          {/* 3. Инженерная основа: тёмная полоса с макро-кадром решётки (тёмная в обеих темах) */}
+          <section id="benefits" aria-labelledby="benefits-title" data-testid="landing-benefits"
+            className="lp-dark relative mt-28 scroll-mt-20 overflow-hidden rounded-[28px] sm:mt-40">
+            <picture>
+              <source type="image/avif" srcSet="/landing/lattice-720.avif 720w, /landing/lattice-1440.avif 1440w" sizes="(min-width: 1024px) 1100px, 100vw" />
+              <img src="/landing/lattice-1440.webp" srcSet="/landing/lattice-720.webp 720w, /landing/lattice-1440.webp 1440w" sizes="(min-width: 1024px) 1100px, 100vw"
+                width={1440} height={810} alt={t("Иллюстрация: решётка и каналы охлаждения на стенке медной камеры")} loading="lazy" decoding="async"
+                className="block aspect-[16/9] h-auto w-full object-cover object-right lg:absolute lg:inset-0 lg:aspect-auto lg:h-full" />
+            </picture>
+            <div className="relative px-6 pb-10 pt-2 sm:px-10 sm:pb-14 lg:max-w-[46%] lg:px-14 lg:py-28">
+              <h2 id="benefits-title" className={`${h2} text-white`}>{t("Инженерная основа, а не картинка")}</h2>
+              <p className="mt-4 text-pretty text-[17px] leading-relaxed text-white/80 sm:text-[19px]">{t("Решения опираются на ядро знаний: стандарты, марки материалов, расчётные методики.")}</p>
+              <Link to="/knowledge" className="mt-8 inline-flex items-center gap-1.5 text-[15px] font-medium text-white underline-offset-4 hover:underline">
+                {t("Ядро знаний")}<ArrowRight className="h-4 w-4" strokeWidth={1.8} />
+              </Link>
             </div>
-          </Section>
+          </section>
 
-          {/* 4. Для кого */}
-          <Section id="audience" title={t("Для кого")} testId="landing-audience">
-            <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {AUDIENCE.map((a) => (
-                <li key={a.title} className={`${card} flex items-start gap-4`}>
-                  <IconBox icon={a.icon} />
-                  <div className="min-w-0">
-                    <h3 className="text-[16px] font-semibold leading-snug tracking-tight text-ink">{t(a.title)}</h3>
-                    <p className="mt-1.5 text-[15px] leading-relaxed text-ink-2">{t(a.text)}</p>
-                    {a.join && (
-                      <Link to="/factory/join" data-testid="landing-join-audience" onClick={factoryClick("landing_audience")}
-                        className="mt-2 inline-flex items-center gap-1 text-[15px] font-medium text-accent-text hover:underline">
-                        {t("Станьте фабрикантом")}<ArrowRight className="h-4 w-4" strokeWidth={1.8} />
-                      </Link>
-                    )}
-                  </div>
-                </li>
-              ))}
-              {/* Шестая ячейка сетки — переход в Лабораторию с графикой, чтобы ряд не обрывался на 1440 */}
-              <li className="hidden lg:block">
-                <Link to="/lab" data-testid="landing-audience-lab"
-                  className="lp-panel group flex h-full flex-col justify-between gap-6 rounded-2xl p-5 ring-1 ring-line/70 transition-shadow hover:ring-accent sm:p-6">
-                  <span className="flex gap-2" aria-hidden="true">{[0, 1, 2, 3].map((i) => <StepGlyph key={i} step={i} />)}</span>
-                  <span className="inline-flex items-center gap-1 text-[15px] font-medium text-accent-text group-hover:underline">
-                    {token ? t("Перейти в Лабораторию") : t("Открыть Лабораторию")}<ArrowRight className="h-4 w-4" strokeWidth={1.8} />
-                  </span>
-                </Link>
-              </li>
-            </ul>
-          </Section>
-
-          {/* 5. Из чего состоит платформа */}
+          {/* 4. Из чего состоит платформа: строки с крупным названием, без карточек */}
           <Section id="modules" title={t("Из чего состоит платформа")} testId="landing-modules">
-            <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {MODULES.map((m, i) => (
+            <ul className="mt-8 divide-y divide-line">
+              {MODULES.map((m) => (
                 <li key={m.path}>
-                  <Link to={m.path} className="lp-panel group flex h-full flex-col rounded-2xl p-5 ring-1 ring-line/70 transition-shadow hover:ring-accent focus-visible:ring-2 focus-visible:ring-accent sm:p-6">
-                    <span className="flex items-center justify-between">
-                      <m.icon className="h-7 w-7" strokeWidth={1.4} aria-hidden="true" />
-                      <span className="font-mono text-xs tabular-nums text-muted">0{i + 1}</span>
-                    </span>
-                    <span className="mt-5 flex items-center gap-1.5 text-[17px] sm:mt-8 font-semibold tracking-tight text-ink">
+                  <Link to={m.path} className="group flex flex-col gap-1 py-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:flex-row sm:items-baseline sm:gap-8 sm:py-6">
+                    <span className="flex items-center gap-2 text-[22px] font-medium tracking-[-0.015em] text-ink sm:w-72 sm:shrink-0 sm:text-[28px]">
                       {t(m.title)}
-                      <ArrowRight className="h-4 w-4 text-subtle transition-transform group-hover:translate-x-0.5 group-hover:text-accent" />
+                      <ArrowRight className="h-5 w-5 text-subtle transition-transform group-hover:translate-x-1 group-hover:text-accent" strokeWidth={1.6} />
                     </span>
-                    <span className="mt-1 text-[15px] leading-snug text-ink-2">{t(m.text)}</span>
+                    <span className="text-[16px] leading-snug text-ink-2 sm:text-[17px]">{t(m.text)}</span>
                   </Link>
                 </li>
               ))}
             </ul>
           </Section>
 
-          {/* 6. Производителям: иллюстрация SLM + форма; 7. Тарифы — отдельной строкой (не тянется по высоте формы) */}
-          <section aria-labelledby="landing-vendors-title" data-testid="landing-vendors"
-            className="mt-20 grid gap-8 rounded-3xl bg-panel p-5 ring-1 ring-line/70 sm:mt-28 sm:p-8 lg:grid-cols-2 lg:gap-12 lg:p-10">
+          {/* 5. Для кого — одной строкой крупным текстом */}
+          <Section id="audience" title={t("Для кого")} testId="landing-audience"
+            action={
+              <Link to="/factory/join" data-testid="landing-join-audience" onClick={factoryClick("landing_audience")} className={more}>
+                {t("Станьте фабрикантом")}<ArrowRight className="h-4 w-4" strokeWidth={1.8} />
+              </Link>
+            }>
+            <ul className="mt-8 flex flex-wrap gap-x-3 gap-y-2 text-[22px] font-medium leading-snug tracking-[-0.015em] text-ink-2 sm:text-[30px]">
+              {AUDIENCE.map((a, i) => (
+                <li key={a} className="min-w-0">{t(a)}{i < AUDIENCE.length - 1 && <span aria-hidden="true" className="ml-3 text-subtle">/</span>}</li>
+              ))}
+            </ul>
+          </Section>
+
+          {/* 6. Производителям (ранний доступ) */}
+          <section id="vendors" aria-labelledby="landing-vendors-title" data-testid="landing-vendors"
+            className="mt-28 grid scroll-mt-20 gap-10 border-t border-line pt-12 sm:mt-40 sm:pt-16 lg:grid-cols-2 lg:gap-16">
             <div className="min-w-0">
               <p className={eyebrow}>
                 {t("Производителям")} <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 normal-case tracking-normal">{t("Ранний доступ")}</span>
               </p>
               <h2 id="landing-vendors-title" className={h2}>{t("Заказы без затрат на поиск клиентов")}</h2>
-              <p className="mt-3 text-[15px] leading-relaxed text-ink-2 sm:text-[16px]">
-                {t("Подключите производство металлической 3D-печати или ЧПУ. Заказ приходит в личный кабинет с технологией, материалом и габаритом.")}
-              </p>
-              <VendorForm />
+              <p className={lead}>{t("Подключите производство металлической 3D-печати или ЧПУ.")}</p>
             </div>
-            <div className="lp-panel hidden items-center justify-center overflow-hidden rounded-2xl p-8 ring-1 ring-line/70 lg:flex">
-              <SlmArt />
-            </div>
+            <VendorForm />
           </section>
 
+          {/* 7. Тарифы — одна строка со ссылкой, без цен */}
           <section aria-labelledby="landing-pricing-title" data-testid="landing-pricing"
-            className="mt-3 flex flex-col items-start gap-4 self-start rounded-2xl bg-panel p-5 ring-1 ring-line/70 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-            <div className="flex min-w-0 items-start gap-4">
-              <IconBox icon={Wallet} />
-              <div className="min-w-0">
-                <h2 id="landing-pricing-title" className="text-[17px] font-semibold tracking-tight text-ink">{t("Тарифы")}</h2>
-                <p className="mt-1 text-[15px] leading-relaxed text-ink-2">{t("Начните бесплатно. Для регулярной работы — тарифы «Старт», PRO и «Бюро» для команд.")}</p>
-              </div>
+            className="mt-28 flex flex-col items-start gap-5 self-start border-t border-line pt-12 sm:mt-40 sm:flex-row sm:items-end sm:justify-between sm:pt-16">
+            <div className="min-w-0">
+              <h2 id="landing-pricing-title" className={h2}>{t("Тарифы")}</h2>
+              <p className={lead}>{t("Начните бесплатно.")}</p>
             </div>
             <Link to="/pricing" data-testid="landing-pricing-link" className={`${secondary} shrink-0`}>
               {t("Посмотреть тарифы")}<ArrowRight className="h-4 w-4" strokeWidth={1.8} />
@@ -407,33 +345,26 @@ export default function LandingPage() {
           <Section id="faq" title={t("Частые вопросы")} testId="landing-faq">
             <dl className="mt-8 grid gap-x-12 md:grid-cols-2">
               {FAQ.map((f) => (
-                <div key={f.q} className="min-w-0 border-t border-line-strong py-5">
-                  <dt className="text-[16px] font-semibold tracking-tight text-ink">{t(f.q)}</dt>
-                  <dd className="mt-1.5 text-[15px] leading-relaxed text-ink-2"><FaqAnswer {...f} /></dd>
+                <div key={f.q} className="min-w-0 py-5">
+                  <dt className="text-[18px] font-medium tracking-tight text-ink">{t(f.q)}</dt>
+                  <dd className="mt-1.5 text-[16px] leading-relaxed text-ink-2"><FaqAnswer {...f} /></dd>
                 </div>
               ))}
             </dl>
           </Section>
 
-          {/* 9. Финальный призыв: тёмный в обеих темах, орбитальная графика SVG; логотип — marketing-bd/brand */}
+          {/* 9. Финальный призыв: тёмный в обеих темах; логотип — marketing-bd/brand */}
           <section aria-labelledby="landing-final-title" data-testid="landing-final"
-            className="lp-final relative mt-20 overflow-hidden rounded-3xl px-5 py-14 text-center sm:mt-28 sm:px-8 sm:py-20">
-            <OrbitArt />
-            <div className="relative">
-              <img src="/landing/logo-circle-white.webp" alt="" width={56} height={56} loading="lazy" className="mx-auto h-14 w-14" />
-              <h2 id="landing-final-title" className="mt-5 text-balance text-[26px] font-medium tracking-tight text-white sm:text-[36px]">{t("Начните с описания детали")}</h2>
-              <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-                <StartButton testId="landing-start-final" />
-                {!token && (
-                  <Link to="/lab" className="inline-flex items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-[15px] font-medium text-white ring-1 ring-white/40 transition-colors hover:bg-white/10">
-                    {t("Открыть Лабораторию")}
-                  </Link>
-                )}
-              </div>
-              <p className="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-1 text-[15px]">
-                <Link to="/help" className="text-white/85 underline-offset-2 hover:text-white hover:underline">{t("Инструкция")}</Link>
-                <Link to="/about" className="text-white/85 underline-offset-2 hover:text-white hover:underline">{t("О компании")}</Link>
-              </p>
+            className="lp-dark lp-final relative mt-28 overflow-hidden rounded-[28px] px-6 py-16 text-center sm:mt-40 sm:px-8 sm:py-24">
+            <img src="/landing/logo-circle-white.webp" alt="" width={56} height={56} loading="lazy" className="mx-auto h-14 w-14" />
+            <h2 id="landing-final-title" className="mt-6 text-balance text-[30px] font-medium tracking-[-0.02em] text-white sm:text-[44px]">{t("Начните с описания детали")}</h2>
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              <StartButton testId="landing-start-final" />
+              {!token && (
+                <Link to="/lab" className="inline-flex items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-[15px] font-medium text-white ring-1 ring-white/40 transition-colors hover:bg-white/10">
+                  {t("Открыть Лабораторию")}
+                </Link>
+              )}
             </div>
           </section>
         </div>
