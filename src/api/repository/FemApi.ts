@@ -3,14 +3,16 @@ import { authHeaders } from '../authHeaders';
 import type { FemCancel, FemJobAccepted, FemRun } from '../../types/apiTypes/FemTypes';
 import type { Capabilities } from '../../types/apiTypes/CapabilityTypes';
 import type { DownloadCadFileResult } from '../../types/apiTypes/CadTypes';
-import { t } from "../../i18n/i18n";
+import { getLang, t } from "../../i18n/i18n";
 
 export const isFemPending = (status: string) => status === 'queued' || status === 'running';
 
 export const femApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getCapabilities: builder.query<Capabilities, void>({
-      query: () => '/capabilities',
+      // T191: unit_label и option_labels — на языке ?lang (без него сервер отдаёт ru); при смене языка — перезапрос (store.ts)
+      query: () => ({ url: '/capabilities', params: { lang: getLang() } }),
+      providesTags: ['Capabilities'],
     }),
     getFemRuns: builder.query<{ items: FemRun[] }, string>({
       query: (id) => `/conversations/${id}/fem`,

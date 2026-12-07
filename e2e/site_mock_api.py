@@ -201,6 +201,7 @@ class SiteMock:
         self.notifications = initial_notifications() if notifications is None else notifications
         self.log = []
         self.unmatched = []
+        self.progress_polls = []  # T186: GET …/chat/{request_id}/progress
         self.langs = []  # (path, lang) для GET /listings и /notifications
         self.lang = "ru"
         self.ideas = [] if ideas is None else ideas
@@ -279,6 +280,11 @@ class SiteMock:
                 self.lang = (q.get("lang") or [None])[0]
                 self.langs.append((path, self.lang))
             return self.listings_api(route, req.method, path, body)
+
+        # T186: этап ответа ИИ — как сервер при промахе воркера: «working», подпись прежняя («Генерируем ответ...»)
+        if re.fullmatch(r"/conversations/[^/]+/chat/[^/]+/progress", path) and req.method == "GET":
+            self.progress_polls.append(path)
+            return self.ok(route, {"stage": "working", "elapsed_s": None, "stages": [], "known": False})
 
         self.unmatched.append((req.method, path))
         return self.err(route, 404, "not_found")

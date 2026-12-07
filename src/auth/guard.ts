@@ -3,7 +3,7 @@ import { authStore, getAuthToken, INTENT_KEY as KEY } from "./authStore";
 // T180. Без аккаунта объекты не создаются: генерация и модели в Лаборатории и Студии, «Мои файлы», Моделплейс,
 // Фабрика, идея в «Лампочке». Гость видит окно «Зарегистрируйтесь или войдите»; действие и введённые данные
 // лежат в sessionStorage, после входа он возвращается на ту же страницу и компонент продолжает действие сам.
-export type IntentKind = "lab_create" | "lab_prompt" | "studio" | "files" | "publish" | "factory" | "purchase" | "idea" | "profile";
+export type IntentKind = "lab_create" | "lab_prompt" | "studio" | "files" | "publish" | "factory" | "purchase" | "idea" | "profile" | "chat_attach";
 export type AuthIntent = { kind: IntentKind; path: string; data?: unknown; at: number; back?: boolean };
 
 const TTL = 60 * 60 * 1000;

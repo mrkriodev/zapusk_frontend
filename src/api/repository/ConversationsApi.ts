@@ -10,7 +10,8 @@ import type {
     SendMessageArgs,
 } from "../../types/apiTypes/MessageTypes";
 import { baseApi } from "../baseApi";
-import type { DialogChatArgs, DialogChatOut } from "../../types/apiTypes/DialogTypes";
+import { getLang } from "../../i18n/i18n";
+import type { DialogChatArgs, DialogChatOut, DialogProgressOut } from "../../types/apiTypes/DialogTypes";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 
 // T151-7: диалог на бэкенде ждёт свободный слот LLM до LLM_DIALOG_WAIT_S = 200 с (api/llm_gate.py),
@@ -68,12 +69,19 @@ export const conversationApi = baseApi.injectEndpoints({
         }),
 
         getConservationById: builder.query<ConversationDetail, string>({
-            query: (conservationId) => `/conversations/${conservationId}`,
+            // T191: current_cad.generation_report (checks[].title, unit_label) и draft.summary — на языке ?lang
+            query: (conservationId) => ({ url: `/conversations/${conservationId}`, params: { lang: getLang() } }),
             providesTags: (_result, _error, conversationId) => [
                 { type: "Conversations", id: conversationId },
                 { type: "Messages", id: conversationId },
                 { type: "Cad", id: conversationId },
             ]
+        }),
+
+        // T186: этап ответа ИИ для индикатора ожидания; промах воркера — {stage: "working"}
+        getChatProgress: builder.query<DialogProgressOut, { conversationId: string; requestId: string }>({
+            query: ({ conversationId, requestId }) => `/conversations/${conversationId}/chat/${requestId}/progress`,
+            keepUnusedDataFor: 0,
         }),
 
         createConversation: builder.mutation<Conversation, CreateConversationRequest>({
@@ -156,5 +164,6 @@ export const {
     useDeleteConversationMutation,
     useSendMessageMutation,
     useChatMutation,
-    useLazyGetConservationByIdQuery
+    useLazyGetConservationByIdQuery,
+    useGetChatProgressQuery
 } = conversationApi

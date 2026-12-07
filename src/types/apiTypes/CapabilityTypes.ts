@@ -9,6 +9,10 @@ export interface CapabilityField {
   /** Единица как пришла с бэкенда (мм, шт…), когда `unit` переведена на язык сайта (T151-15) */
   unit_raw?: string | null;
   options?: string[] | null;
+  /** T191: единица на языке запроса (?lang) — «мм» / «mm»; `unit` остаётся кодом. Старый бэкенд не присылает. */
+  unit_label?: string | null;
+  /** T191: подписи вариантов на языке запроса: {"Kerosene": "керосин"}; `options` остаются кодами. */
+  option_labels?: Record<string, string> | null;
   minimum?: number | null;
   maximum?: number | null;
 }
@@ -22,4 +26,7 @@ export interface ProductCapability {
 }
 /** Допустимые пары топливо + окислитель (коды, как в options полей fuel/oxidizer). */
 export interface PropellantPair { fuel: string; oxidizer: string }
-export interface Capabilities { products: ProductCapability[]; propellant_pairs?: PropellantPair[] }
+/** T184: возможности сервера; старый сервер поля не отдаёт */
+export interface CapabilityFeatures { chat_attach?: boolean }
+
+export interface Capabilities { products: ProductCapability[]; propellant_pairs?: PropellantPair[]; features?: CapabilityFeatures }

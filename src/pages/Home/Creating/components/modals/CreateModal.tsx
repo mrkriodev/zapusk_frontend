@@ -2,7 +2,7 @@ import { X } from "lucide-react";
 import type { CreateModalProps } from "../../../../../types/UITypes/creatingTypes";
 import { t } from "../../../../../i18n/i18n";
 
-export default function CreateModal({value, onChange, onCancel, onConfirm}: CreateModalProps){
+export default function CreateModal({value, onChange, onCancel, onConfirm, guest}: CreateModalProps){
     return(
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
           <div
@@ -23,8 +23,11 @@ export default function CreateModal({value, onChange, onCancel, onConfirm}: Crea
               onChange={(e) => onChange(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && onConfirm()}
               placeholder={t("Введите название...")}
+              aria-describedby={guest ? "create-chat-guest" : undefined}
               className="mb-6 w-full rounded-2xl bg-card px-4 py-3 text-[15px] text-ink ring-1 ring-line placeholder:text-subtle focus:outline-none focus:ring-accent/60"
             />
+
+            {guest && <p id="create-chat-guest" data-guest-create-note className="-mt-3 mb-6 text-sm text-muted">{t("Создавать объекты можно после входа — это бесплатно. Название сохранится, и создание продолжится после входа.")}</p>}
 
             <div className="flex gap-2">
               <button

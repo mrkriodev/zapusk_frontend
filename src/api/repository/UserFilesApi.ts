@@ -1,7 +1,7 @@
 import { API_BASE_URL, baseApi } from "../baseApi";
 import { authHeaders } from "../authHeaders";
 import type {
-  ConfirmValuesRequest, ConfirmedValueList, EngineeringDocument, LabTransfer, Project, ProjectList, UserFile, UserFileFormats, UserFileList,
+  ChatUploadResult, ConfirmValuesRequest, ConfirmedValueList, ConversationAttachmentList, EngineeringDocument, LabTransfer, Project, ProjectList, UserFile, UserFileFormats, UserFileList,
 } from "../../types/apiTypes/UserFilesTypes";
 
 // T146: «Мои файлы» — личное ядро знаний. Контракт T146-A (api/openapi.yaml, тег user-files), только аккаунт по Bearer.
@@ -55,9 +55,22 @@ export const userFilesApi = baseApi.injectEndpoints({
       ]),
     }),
     /** Подтверждённые значения с ключом словаря → confirmed_fields черновика Лаборатории */
-    sendFileToLab: builder.mutation<LabTransfer, { id: string; conversation_id: string; expected_draft_revision?: number }>({
+    /** value_ids (T184) — только отмеченные в карточке «Как я понял» значения документа */
+    sendFileToLab: builder.mutation<LabTransfer, { id: string; conversation_id: string; expected_draft_revision?: number; value_ids?: string[] }>({
       query: ({ id, ...body }) => ({ url: `/user-files/${encodeURIComponent(id)}/to-lab`, method: "POST", body }),
       invalidatesTags: (r) => (r ? [{ type: "Conversations", id: r.conversation_id }, "Conversations"] : []),
+    }),
+    /** T184: вложения диалога со статусом чтения; фронт опрашивает раз в 2 с, пока что-то читается */
+    getConversationAttachments: builder.query<ConversationAttachmentList, string>({
+      query: (conversationId) => `/conversations/${encodeURIComponent(conversationId)}/attachments`,
+      providesTags: (_r, _e, id) => [{ type: "UserFiles", id: `attachments-${id}` }],
+    }),
+    /** T184: приложить уже загруженный файл к диалогу (идемпотентно: created=false — связь уже была) */
+    attachUserFile: builder.mutation<ChatUploadResult, { id: string; conversation_id: string }>({
+      query: ({ id, conversation_id }) => ({ url: `/user-files/${encodeURIComponent(id)}/attach`, method: "POST", body: { conversation_id } }),
+      invalidatesTags: (_r, error, { conversation_id }) => (error ? [] : [
+        { type: "UserFiles", id: `attachments-${conversation_id}` }, { type: "Conversations", id: conversation_id },
+      ]),
     }),
   }),
 });
@@ -65,11 +78,16 @@ export const userFilesApi = baseApi.injectEndpoints({
 export const {
   useGetProjectsQuery, useCreateProjectMutation, useGetUserFilesQuery, useGetUserFileDocumentQuery,
   useGetUserFileValuesQuery, useConfirmUserFileValuesMutation, useDeleteUserFileMutation, useSendFileToLabMutation,
-  useRereadUserFileMutation, useGetUserFileFormatsQuery,
+  useRereadUserFileMutation, useGetUserFileFormatsQuery, useGetConversationAttachmentsQuery, useAttachUserFileMutation,
+  useGetUserFileQuery,
 } = userFilesApi;
 export const invalidateUserFiles = () => userFilesApi.util.invalidateTags([{ type: "UserFiles", id: "list" }]);
 
-export type UploadHandle = { promise: Promise<UserFile>; abort: () => void };
+export type UploadHandle<T = UserFile> = { promise: Promise<T>; abort: () => void };
+
+/** T184: куда загружать. Без projectId сервер кладёт файл в проект «Файлы из чатов»; с conversationId —
+ *  создаёт сообщение-вложение и ответ «Читаю файл…» в этом диалоге. */
+export type UploadTarget = { projectId?: string | null; conversationId?: string | null };
 
 export class UploadError extends Error {
   status: number;
@@ -83,28 +101,33 @@ export class UploadError extends Error {
 
 /** Загрузка с прогрессом (fetch не сообщает о прогрессе отправки — XMLHttpRequest). Ответ 202 — UserFile со status=queued. */
 export function uploadUserFile(
-  file: File, projectId: string, onProgress: (loaded: number, total: number) => void, material?: string | null,
-): UploadHandle {
+  file: File, target: string | UploadTarget, onProgress: (loaded: number, total: number) => void, material?: string | null,
+): UploadHandle<ChatUploadResult> {
+  const { projectId, conversationId } = typeof target === "string" ? { projectId: target, conversationId: null } : target;
   const xhr = new XMLHttpRequest();
   const promise = (async () => {
     const headers = await authHeaders();
-    return new Promise<UserFile>((resolve, reject) => {
+    return new Promise<ChatUploadResult>((resolve, reject) => {
       xhr.open("POST", `${API_BASE_URL}/user-files`);
       for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value);
       xhr.responseType = "json";
       xhr.upload.onprogress = (event) => onProgress(event.loaded, event.lengthComputable ? event.total : file.size);
+      // Все байты ушли — дальше сервер проверяет файл («Проверка»); последний progress браузер может не прислать
+      xhr.upload.onload = () => onProgress(file.size, file.size);
       xhr.onload = () => {
-        const body = xhr.response as (UserFile & { detail?: { code?: string; message?: string } | string }) | null;
+        const body = xhr.response as (ChatUploadResult & { detail?: { code?: string; message?: string } | string }) | null;
         if (xhr.status >= 200 && xhr.status < 300 && body) return resolve(body);
         const detail = body?.detail;
         const code = typeof detail === "object" && detail?.code ? detail.code : `http_${xhr.status}`;
-        const message = typeof detail === "object" ? detail?.message ?? "" : detail ?? "";
+        // detail FastAPI 422 при ошибке валидации — массив; показываем только строковое сообщение сервера
+        const message = typeof detail === "string" ? detail : typeof detail === "object" && !Array.isArray(detail) && typeof detail?.message === "string" ? detail.message : "";
         reject(new UploadError(xhr.status, code, message));
       };
       xhr.onerror = () => reject(new UploadError(0, "network", ""));
       xhr.onabort = () => reject(new UploadError(0, "aborted", ""));
       const body = new FormData();
-      body.append("project_id", projectId);
+      if (projectId) body.append("project_id", projectId);
+      if (conversationId) body.append("conversation_id", conversationId);
       if (material) body.append("material", material);
       body.append("file", file, file.name);
       xhr.send(body);

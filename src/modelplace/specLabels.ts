@@ -23,7 +23,8 @@ const FALLBACK: Record<string, [label: string, unit: string | null]> = {
 };
 
 /** Латинские единицы бэкенда → единицы словаря интерфейса (t() переводит обратно на en/zh). */
-const UNITS: Record<string, string> = { N: "Н", kN: "кН", MPa: "МПа", kPa: "кПа", mm: "мм", g: "г", kg: "кг", s: "с" };
+// T189: K, cm, m, Pa — сервер присылает их латиницей в проверках и параметрах модели
+const UNITS: Record<string, string> = { N: "Н", kN: "кН", MPa: "МПа", kPa: "кПа", Pa: "Па", mm: "мм", cm: "см", m: "м", g: "г", kg: "кг", s: "с", K: "К" };
 
 export function specKey(s: SpecItem): string | null {
   if (s.key) return s.key;

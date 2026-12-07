@@ -1,4 +1,4 @@
-import type { CadState, JsonValue } from '../../../../../types/apiTypes/CadTypes';
+import type { CadState, EngineeringCheck, JsonValue } from '../../../../../types/apiTypes/CadTypes';
 import type { DialogDraft } from '../../../../../types/apiTypes/DialogTypes';
 import { getLang, getLocale, t } from '../../../../../i18n/i18n';
 
@@ -66,4 +66,38 @@ export function leafEntries(value: unknown, prefix = ''): [string, JsonValue][] 
     if (item && typeof item === 'object' && !Array.isArray(item)) return leafEntries(item, path);
     return [[path, item as JsonValue]];
   });
+}
+
+/** T189: итог проверок модели для статуса карточки. Раньше «Модель создана» горела зелёным и при fail. */
+/** unchecked — харнесс упал целиком (checks_summary.verdict error, checks пустые): зелёным не показываем */
+export type CadVerdictKind = 'ok' | 'warn' | 'fail' | 'unchecked';
+export interface CadVerdict {
+  kind: CadVerdictKind;
+  /** Сколько проверок не пройдено и сколько с предупреждением (по checks_summary или списку checks) */
+  failed: number;
+  warned: number;
+  /** Главная причина — первая непройденная проверка (или первое предупреждение) */
+  main: EngineeringCheck | null;
+  /** Текст ошибки харнесса из checks_summary.error (не переводится) */
+  error: string | null;
+}
+const FAIL = new Set(['fail', 'error']);
+export function cadVerdict(presentation: CadPresentation): CadVerdict {
+  const report = presentation.cad.generation_report;
+  const summary = report?.checks_summary ?? null;
+  const checks = (report?.checks ?? []).filter((check): check is EngineeringCheck => Boolean(check && typeof check === 'object'));
+  const failedChecks = checks.filter((check) => FAIL.has(String(check.verdict)));
+  const warnedChecks = checks.filter((check) => check.verdict === 'warn');
+  const counts = summary?.counts ?? {};
+  const failed = Math.max((counts.fail ?? 0) + (counts.error ?? 0), summary?.fails?.length ?? 0, failedChecks.length);
+  const warned = Math.max(counts.warn ?? 0, warnedChecks.length);
+  // Сначала проверки из списка fails сводки, в его порядке: это главные причины отказа
+  const byId = new Map(checks.map((check) => [check.check, check]));
+  const main = summary?.fails?.map((id) => byId.get(id)).find(Boolean) ?? failedChecks[0] ?? warnedChecks[0] ?? null;
+  const verdict = String(summary?.verdict ?? '');
+  const error = typeof summary?.error === 'string' && summary.error.trim() ? summary.error.trim() : null;
+  const kind: CadVerdictKind = verdict === 'fail' || failed > 0 ? 'fail'
+    : verdict === 'error' ? 'unchecked'
+      : verdict === 'warn' || warned > 0 ? 'warn' : 'ok';
+  return { kind, failed, warned, main, error };
 }

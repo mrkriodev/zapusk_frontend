@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { BookOpen, Download } from "lucide-react";
+import { BookOpen, Download, RotateCcw } from "lucide-react";
 import type { DialogChatOut, KnowledgeSource } from "../../../../../types/apiTypes/DialogTypes";
 import type { Message } from "../../../../../types/apiTypes/MessageTypes";
 import { t } from "../../../../../i18n/i18n";
@@ -30,13 +30,16 @@ type MessageItemProps = {
   message: Message;
   onDownloadCadFile?: (message: Message) => void;
   isDownloading?: boolean;
-  knowledge?: { status: DialogChatOut["knowledge_status"]; sources: KnowledgeSource[] };
+  knowledge?: { status: DialogChatOut["knowledge_status"]; sources: KnowledgeSource[]; retry?: boolean };
   clarify?: ClarifyParams;
+  /** T185/T186: повторить последний вопрос в Ядро знаний; undefined — кнопки нет */
+  onRetryKnowledge?: () => void;
+  retryDisabled?: boolean;
 };
 
 const knowledgeNotes: Partial<Record<DialogChatOut["knowledge_status"], string>> = {
   no_evidence: "В ядре знаний не нашлось подтверждения для этого ответа.",
-  unavailable: "Ядро знаний сейчас недоступна, ответ без источников.",
+  unavailable: "Ядро знаний сейчас недоступно, ответ без источников.",
 };
 
 export default function MessageItem({
@@ -45,6 +48,8 @@ export default function MessageItem({
     isDownloading = false,
     knowledge,
     clarify,
+    onRetryKnowledge,
+    retryDisabled = false,
 } : MessageItemProps){
 
     const isUser = message.role === "user"
@@ -108,6 +113,13 @@ export default function MessageItem({
         )}
         {knowledge && knowledgeNotes[knowledge.status] && (
             <p className="mt-2 text-xs text-muted">{t(knowledgeNotes[knowledge.status] ?? "")}</p>
+        )}
+        {knowledge?.retry && onRetryKnowledge && (
+            <button type="button" data-testid="knowledge-retry" disabled={retryDisabled} onClick={onRetryKnowledge}
+                className="mt-3 inline-flex items-center gap-2 rounded-full bg-card px-4 py-1.5 text-sm text-ink ring-1 ring-line transition-colors enabled:hover:bg-panel disabled:cursor-not-allowed disabled:opacity-40">
+                <RotateCcw className="h-4 w-4" strokeWidth={1.7} />
+                {t("Повторить")}
+            </button>
         )}
         </div>
     </li>

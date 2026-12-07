@@ -111,6 +111,30 @@ export interface GenerationConformance {
   base_version?: number | null;
   [key: string]: unknown;
 }
+/** Проверка инженерного харнесса (harness/checks.py): уровень 1a/1b/2, значение против предела */
+export interface EngineeringCheck {
+  check: string;
+  title?: string;
+  verdict?: "pass" | "warn" | "fail" | "error" | "info" | "not_run" | string;
+  value?: number | null;
+  limit?: number | null;
+  unit?: string | null;
+  /** T191: единица на языке запроса (?lang); `unit` — код (K, mm). title тоже приходит на языке запроса. */
+  unit_label?: string | null;
+  limit_kind?: "min" | "max" | string | null;
+  message?: string;
+  [key: string]: unknown;
+}
+/** Итог проверок: verdict fail — модель построена, но не проходит хотя бы одну проверку */
+export interface ChecksSummary {
+  verdict?: "pass" | "warn" | "fail" | "error" | string;
+  /** При verdict error: харнесс упал, checks пустые */
+  error?: string;
+  counts?: Partial<Record<"pass" | "warn" | "fail" | "error" | "info" | "not_run", number>>;
+  fails?: string[];
+  errors?: string[];
+  [key: string]: unknown;
+}
 export interface GenerationReport {
   requested_params: JsonObject;
   applied_params?: JsonObject | null;
@@ -125,6 +149,9 @@ export interface GenerationReport {
   feature_plan?: JsonObject | null;
   /** T175: версия из выбранного варианта PicoGK */
   geometry?: { engine?: string; from_version?: number; voxel_mm?: number | null } | null;
+  /** T189: проверки и их итог — по ним цвет и текст статуса карточки */
+  checks?: EngineeringCheck[] | null;
+  checks_summary?: ChecksSummary | null;
 }
 
 export interface CadState {
