@@ -5,9 +5,9 @@
 Проверки:
   1. «/» — лендинг гостю и пользователю: один H1, title / description / canonical из src/seo/pages.json, JSON-LD Organization
      и SoftwareApplication; гостю «Попробовать бесплатно», после входа — «Перейти в Лабораторию»; 375/768/1440, светлая и
-     тёмная тема, без горизонтальной прокрутки; графика — сгенерированный ЖРД на первом экране (AVIF/WebP, eager,
+     тёмная тема, без горизонтальной прокрутки; графика — сгенерированный ЖРД из Inconel 718 на первом экране (AVIF/WebP, eager,
      fetchpriority=high, до 120 КБ) и макро решётки (lazy), у обеих alt, кадров интерфейса нет; «Открыть Лабораторию» → /lab;
-     «Тарифы» не тянутся по высоте формы;
+     «Тарифы» не тянутся по высоте формы; финальный блок без тёмной плашки;
      баннер cookie один (общий CookieBanner);
   2. редиректы: /?conversation=…&version=…#h → /lab с теми же query и hash; /?lang=en и /?utm_source=… остаются на «/»;
      /lab гостю — Лаборатория с окном входа по действию (T180), без перехода на «/»;
@@ -118,7 +118,7 @@ def page_checks(page, width, theme):
     check(page.get_by_test_id("landing-start").inner_text().strip() == "Попробовать бесплатно", f"{tag}: гостю «Попробовать бесплатно»")
     lab = page.get_by_test_id("landing-open-lab")
     check(lab.count() == 1 and lab.get_attribute("href") == "/lab", f"{tag}: «Открыть Лабораторию» → /lab")
-    # Редизайн 07.12 (вечер): кадров интерфейса нет; графика — сгенерированный медный ЖРД (первый экран) и макро решётки,
+    # Редизайн 07.12 (вечер): кадров интерфейса нет; графика — сгенерированный ЖРД из Inconel 718 (первый экран) и макро решётки,
     # AVIF + WebP через <picture>, одна версия на обе темы (у двигателя прозрачный фон)
     imgs = page.evaluate("""() => [...document.querySelectorAll('[data-testid=landing-page] img')]
         .map((i) => ({ src: i.getAttribute('src'), cur: i.currentSrc, alt: i.getAttribute('alt'), loading: i.getAttribute('loading'),
@@ -143,6 +143,9 @@ def page_checks(page, width, theme):
             return { h1: r('[data-testid=landing-hero] h1').top, form: r('[data-testid=landing-prompt-form]').bottom,
                      art: r('[data-testid=landing-hero-art]').top }; }""")
         check(pos["h1"] < 200 and pos["art"] >= pos["form"], f"{tag}: H1 первым, двигатель под формой ({pos})")
+    # Финальный блок — без тёмной плашки: фон прозрачный, в тон странице в обеих темах
+    fin = page.get_by_test_id("landing-final").evaluate("(e) => getComputedStyle(e).backgroundColor + ' ' + getComputedStyle(e).backgroundImage")
+    check(fin.startswith("rgba(0, 0, 0, 0)") and fin.endswith("none"), f"{tag}: финальный блок без плашки ({fin})")
     if width >= 768:
         ph = page.get_by_test_id("landing-pricing").bounding_box()["height"]
         check(ph < 240, f"{tag}: «Тарифы» не растягиваются по высоте формы ({ph:.0f}px)")

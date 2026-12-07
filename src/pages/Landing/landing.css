@@ -1,19 +1,18 @@
 /* Лендинг «/»: подложки под сгенерированную графику. Только CSS, без inline-стилей — CSP не меняется. */
 
-/* Мягкое свечение за двигателем: нейтральное в светлой теме, тёплое медное в тёмной */
+/* Мягкое свечение за двигателем: холодное нейтральное, под серебристый Inconel */
 .lp-glow::before {
   content: "";
   position: absolute;
   inset: 4% -10%;
-  background: radial-gradient(closest-side, rgb(184 115 72 / 0.14), rgb(184 115 72 / 0.05) 55%, transparent);
+  background: radial-gradient(closest-side, rgb(120 132 150 / 0.16), rgb(120 132 150 / 0.05) 55%, transparent);
   pointer-events: none;
 }
 :root[data-theme="dark"] .lp-glow::before {
-  background: radial-gradient(closest-side, rgb(214 128 74 / 0.22), rgb(214 128 74 / 0.06) 55%, transparent);
+  background: radial-gradient(closest-side, rgb(150 165 185 / 0.16), rgb(150 165 185 / 0.05) 55%, transparent);
 }
 
-/* Тёмные полосы (инженерная основа, финальный призыв) — тёмные в обеих темах, под фон кадра решётки */
+/* Тёмная полоса «Инженерная основа» — тёмная в обеих темах, под фон кадра решётки. Финальный блок — без плашки, в тон странице */
 .lp-dark { background: #0b0d10; }
-.lp-final { background: radial-gradient(90% 120% at 50% 120%, #3a2418, #14100e 55%, #0b0d10); }
 
 /* Анимаций нет: двигатель — главный кадр первого экрана (LCP), он показывается сразу. */
