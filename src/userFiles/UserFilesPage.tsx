@@ -10,14 +10,16 @@ import Layout from "../components/Layout";
 import { authStore, useAuth } from "../auth/authStore";
 import { t } from "../i18n/i18n";
 import {
-  invalidateUserFiles, uploadUserFile, UploadError, useCreateProjectMutation, useDeleteUserFileMutation, useGetProjectsQuery,
+  invalidateUserFiles, uploadUserFile, UploadError, useCreateProjectMutation, useDeleteProjectMutation, useDeleteUserFileMutation, useGetProjectsQuery,
   useGetUserFileFormatsQuery, useGetUserFilesQuery, useRereadUserFileMutation,
 } from "../api/repository/UserFilesApi";
-import type { UserFile } from "../types/apiTypes/UserFilesTypes";
+import type { Project, UserFile } from "../types/apiTypes/UserFilesTypes";
 import { acceptedNow, ACCEPTED, checkFile, CLOSED_EXTENSIONS, extOf, MAX_FILE_BYTES, OPTIONAL_ACCEPTED, type CadSystem } from "./formats";
 import ClosedFormatHint from "./ClosedFormatHint";
 import FileCard from "./FileCard";
 import RereadFileModal from "./RereadFileModal";
+import DeleteProjectModal from "./DeleteProjectModal";
+import { projectDeleteError, projectDeleteErrorText, useProjectDeleteSupported } from "./projectDelete";
 import { errorText, formatDate, formatSize, STATUS_LABEL } from "./texts";
 
 type Upload = {
@@ -200,7 +202,10 @@ export default function UserFilesPage() {
   };
   const [createProject] = useCreateProjectMutation();
   const [projectId, setProjectId] = useState<string | null>(null);
-  const project = projects.data?.items.find((p) => p.id === projectId) ?? defaultProject(projects.data?.items ?? []);
+  // Удалённые проекты (zapusk #174) скрыты сразу, не дожидаясь нового списка: иначе по старому кэшу выбрался бы удалённый
+  const [gone, setGone] = useState<string[]>([]);
+  const projectItems = useMemo(() => (projects.data?.items ?? []).filter((p) => !gone.includes(p.id)), [projects.data, gone]);
+  const project = projectItems.find((p) => p.id === projectId) ?? defaultProject(projectItems);
   // Пока список проектов не пришёл, загрузка заблокирована: иначе ensureProject создал бы второй «Мои файлы»
   const projectsReady = projects.isSuccess;
   const activeId = project?.id ?? null;
@@ -282,6 +287,38 @@ export default function UserFilesPage() {
       return text;
     }
   };
+  // Удаление проекта (zapusk #174): DELETE → пустой удалён; 409 project_not_empty → окно «В проекте N файлов…» → ?cascade=files
+  const canDeleteProject = useProjectDeleteSupported() && isOwner;
+  const [deleteProject, deleteProjectState] = useDeleteProjectMutation();
+  const [projectAsk, setProjectAsk] = useState<{ project: Project; files: number } | null>(null);
+  const [projectError, setProjectError] = useState<string | null>(null);
+  const [projectDeleted, setProjectDeleted] = useState<string | null>(null);
+  const projectGone = (p: Project) => {
+    setGone((prev) => [...prev, p.id]);
+    setProjectAsk(null);
+    setProjectId(null);
+    setOpenId(null);
+    setProjectDeleted(p.title);
+  };
+  const removeProject = async (p: Project, cascade = false): Promise<string | null> => {
+    setProjectError(null);
+    setProjectDeleted(null);
+    try {
+      await deleteProject({ id: p.id, cascade }).unwrap();
+      projectGone(p);
+      return null;
+    } catch (e) {
+      const err = projectDeleteError(e);
+      if (err.status === 404) { projectGone(p); return null; }  // уже удалён (другая вкладка)
+      if (!cascade && err.code === "project_not_empty") {
+        setProjectAsk({ project: p, files: err.files ?? p.files_count ?? items.length });
+        return null;
+      }
+      const text = projectDeleteErrorText(err);
+      if (!cascade) setProjectError(text);
+      return text;
+    }
+  };
   const inputRef = useRef<HTMLInputElement>(null);
   const aborts = useRef(new Set<() => void>());
   useEffect(() => () => aborts.current.forEach((abort) => abort()), []);
@@ -294,7 +331,7 @@ export default function UserFilesPage() {
     // Второй вызов во время создания ждёт тот же проект, а не создаёт ещё один
     if (!creating.current) {
       creating.current = (async () => {
-        const fresh = (await projects.refetch().unwrap()).items;
+        const fresh = (await projects.refetch().unwrap()).items.filter((p) => !gone.includes(p.id));
         const existing = defaultProject(fresh);
         const id = existing?.id ?? (await createProject({ title: t("Мои файлы") }).unwrap()).id;
         setProjectId(id);
@@ -302,7 +339,7 @@ export default function UserFilesPage() {
       })().finally(() => { creating.current = null; });
     }
     return creating.current;
-  }, [activeId, createProject, projects]);
+  }, [activeId, createProject, projects, gone]);
 
   const addFiles = async (list: FileList | File[]) => {
     const accepted: { file: File; uid: string }[] = [];
@@ -363,16 +400,37 @@ export default function UserFilesPage() {
         </p>
         {guest ? <GuestState /> : (
           <>
-            {((projects.data?.items.length ?? 0) > 1 || (!project && (projects.data?.items.length ?? 0) > 0)) && (
-              <label className="mt-4 flex max-w-xs flex-col gap-1 text-xs text-muted">
-                {t("Проект")}
-                <select value={activeId ?? ""} onChange={(event) => { setProjectId(event.target.value); setOpenId(null); }}
-                  className="rounded-xl bg-panel-2 px-3 py-2 text-sm text-ink ring-1 ring-line focus-visible:outline-2 focus-visible:outline-accent">
-                  {!project && <option value="">{t("Мои файлы")}</option>}
-                  {projects.data?.items.map((p) => <option key={p.id} value={p.id}>{p.role === "owner" ? p.title : t("{title} — общий доступ", { title: p.title })}</option>)}
-                </select>
-              </label>
+            {(projectItems.length > 1 || (!project && projectItems.length > 0) || (canDeleteProject && project)) && (
+              <div data-project-bar className="mt-4 flex flex-wrap items-end gap-2">
+                {projectItems.length > 1 || !project ? (
+                  <label className="flex min-w-0 max-w-xs flex-1 flex-col gap-1 text-xs text-muted sm:flex-none sm:basis-80">
+                    {t("Проект")}
+                    <select value={activeId ?? ""} onChange={(event) => { setProjectId(event.target.value); setOpenId(null); setProjectError(null); }}
+                      className="rounded-xl bg-panel-2 px-3 py-2 text-sm text-ink ring-1 ring-line focus-visible:outline-2 focus-visible:outline-accent">
+                      {!project && <option value="">{t("Мои файлы")}</option>}
+                      {projectItems.map((p) => <option key={p.id} value={p.id}>{p.role === "owner" ? p.title : t("{title} — общий доступ", { title: p.title })}</option>)}
+                    </select>
+                  </label>
+                ) : (
+                  <p className="flex min-w-0 flex-col gap-1 text-xs text-muted">
+                    {t("Проект")}
+                    <span data-project-title className="py-2 text-sm font-medium text-ink [overflow-wrap:anywhere]">{project.title}</span>
+                  </p>
+                )}
+                {canDeleteProject && project && (
+                  <button type="button" data-delete-project onClick={() => void removeProject(project)}
+                    disabled={deleteProjectState.isLoading || uploads.some((u) => u.state === "uploading")}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium text-danger ring-1 ring-line transition-colors hover:bg-danger-soft focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50">
+                    {deleteProjectState.isLoading && !projectAsk
+                      ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+                      : <Trash2 aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />}
+                    {t("Удалить проект")}
+                  </button>
+                )}
+              </div>
             )}
+            {projectError && <p role="alert" data-delete-project-error className="mt-2 text-sm text-danger">{projectError}</p>}
+            {projectDeleted && <p role="status" data-project-deleted className="mt-2 text-sm text-muted [overflow-wrap:anywhere]">{t("Проект «{title}» удалён", { title: projectDeleted })}</p>}
             {project && project.role !== "owner" && canEdit && (
               <p data-foreign-project role="note" className="mt-3 flex items-start gap-2 rounded-2xl bg-warning-soft px-4 py-3 text-sm text-ink ring-1 ring-warning/40">
                 <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
@@ -463,6 +521,8 @@ export default function UserFilesPage() {
       </main>
       {rereadAsk && <RereadFileModal file={rereadAsk.file} confirmed={rereadAsk.confirmed} onCancel={() => setRereadAsk(null)}
         onConfirm={() => reread(rereadAsk.file, true)} />}
+      {projectAsk && <DeleteProjectModal project={projectAsk.project} files={projectAsk.files} onCancel={() => setProjectAsk(null)}
+        onConfirm={() => removeProject(projectAsk.project, true)} />}
       {deleting && <DeleteFileModal file={deleting} onCancel={() => setDeleting(null)} onDone={() => { if (openId === deleting.id) setOpenId(null); setDeleting(null); }} />}
     </Layout>
   );

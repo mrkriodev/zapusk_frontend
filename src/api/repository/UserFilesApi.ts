@@ -16,6 +16,15 @@ export const userFilesApi = baseApi.injectEndpoints({
       query: (body) => ({ url: "/projects", method: "POST", body }),
       invalidatesTags: [{ type: "UserFiles", id: "projects" }],
     }),
+    /** Удаление проекта владельцем (zapusk #174). Без cascade пустой проект удаляется, с файлами — 409 project_not_empty
+     *  с их числом (detail.files); cascade=true — вместе с файлами, их фрагментами и значениями. 409 project_busy — файлы
+     *  ещё читаются или индексируются; 503 delete_failed — сервер не смог убрать фрагменты из поиска, ничего не удалено. */
+    deleteProject: builder.mutation<void, { id: string; cascade?: boolean }>({
+      query: ({ id, cascade }) => ({ url: `/projects/${encodeURIComponent(id)}${cascade ? "?cascade=files" : ""}`, method: "DELETE" }),
+      invalidatesTags: (_r, error) => (error && (error as { status?: unknown }).status !== 404 ? [] : [
+        { type: "UserFiles", id: "projects" }, { type: "UserFiles", id: "list" },
+      ]),
+    }),
     /** T177: какие форматы сервер читает сейчас (флаги чтения CDW/SPW/DXF/DWG и др.); 404 — «Мои файлы» выключены на сервере */
     getUserFileFormats: builder.query<UserFileFormats, void>({
       query: () => "/user-files/formats",
@@ -79,7 +88,7 @@ export const {
   useGetProjectsQuery, useCreateProjectMutation, useGetUserFilesQuery, useGetUserFileDocumentQuery,
   useGetUserFileValuesQuery, useConfirmUserFileValuesMutation, useDeleteUserFileMutation, useSendFileToLabMutation,
   useRereadUserFileMutation, useGetUserFileFormatsQuery, useGetConversationAttachmentsQuery, useAttachUserFileMutation,
-  useGetUserFileQuery,
+  useGetUserFileQuery, useDeleteProjectMutation,
 } = userFilesApi;
 export const invalidateUserFiles = () => userFilesApi.util.invalidateTags([{ type: "UserFiles", id: "list" }]);
 
