@@ -137,6 +137,12 @@ def page_checks(page, width, theme):
     weight = page.evaluate("""() => performance.getEntriesByType('resource').filter((r) => r.name.includes('/landing/engine'))
         .map((r) => [r.name.split('/').pop(), r.encodedBodySize || r.transferSize])""")
     check(weight and all(w < 120_000 for _, w in weight), f"{tag}: вес двигателя до 120 КБ ({weight})")
+    if width < 600:
+        # Телефон: H1 первым у верха экрана, двигатель — под формой «Опишите деталь»
+        pos = page.evaluate("""() => { const r = (q) => document.querySelector(q).getBoundingClientRect();
+            return { h1: r('[data-testid=landing-hero] h1').top, form: r('[data-testid=landing-prompt-form]').bottom,
+                     art: r('[data-testid=landing-hero-art]').top }; }""")
+        check(pos["h1"] < 200 and pos["art"] >= pos["form"], f"{tag}: H1 первым, двигатель под формой ({pos})")
     if width >= 768:
         ph = page.get_by_test_id("landing-pricing").bounding_box()["height"]
         check(ph < 240, f"{tag}: «Тарифы» не растягиваются по высоте формы ({ph:.0f}px)")

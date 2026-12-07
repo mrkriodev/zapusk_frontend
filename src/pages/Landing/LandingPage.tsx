@@ -55,7 +55,7 @@ function EngineArt() {
       <source type="image/avif" srcSet="/landing/engine-360.avif 360w, /landing/engine-700.avif 700w" sizes="(min-width: 1024px) 300px, 180px" />
       <img src="/landing/engine-700.webp" srcSet="/landing/engine-360.webp 360w, /landing/engine-700.webp 700w" sizes="(min-width: 1024px) 300px, 180px"
         width={700} height={1532} alt={t("Иллюстрация: медный ЖРД с каналами охлаждения и решёткой")} loading="eager" fetchPriority="high" decoding="async"
-        className="relative mx-auto block h-[300px] w-auto sm:h-[420px] lg:h-[min(72vh,660px)]" />
+        className="relative mx-auto block h-[260px] w-auto sm:h-[400px] lg:h-[min(72vh,660px)]" />
     </picture>
   );
 }
@@ -248,7 +248,7 @@ export default function LandingPage() {
                 <span className="text-muted">{t("Бесплатный тариф — без карты.")}</span>
               </div>
             </div>
-            <div data-testid="landing-hero-art" className="lp-glow relative order-first -mx-5 py-2 sm:mx-0 lg:order-none lg:py-0">
+            <div data-testid="landing-hero-art" className="lp-glow relative py-2 lg:py-0">
               <EngineArt />
             </div>
           </section>
