@@ -84,12 +84,19 @@ const INFO_TEXTS: Record<string, string> = {
   hidden_sheet: "В файле есть скрытый лист",
 };
 
+/** Коды, которые всегда предупреждение, даже при status=ok: часть данных файла не выдана (усечение, лимиты) */
+const ALWAYS_WARN_CODES = new Set(["values_truncated", "streams_truncated", "no_supported_records"]);
+export function isAlwaysWarning(code: string): boolean {
+  return ALWAYS_WARN_CODES.has(code) || code.endsWith("_limit");
+}
+
 /** Замечания документа: warnings — оранжевые предупреждения, notes — серые примечания.
- *  Примечание — код из INFO_CODES или любой код при status=ok: читатель сам счёл замечание некритичным. */
+ *  Примечание — код из INFO_CODES или любой код при status=ok: читатель сам счёл замечание некритичным.
+ *  Коды усечения и лимитов (isAlwaysWarning) — всегда предупреждение. */
 export function splitDocErrors<T extends { code: string; message?: string | null }>(doc: { status?: string | null; errors: readonly T[] }): { warnings: T[]; notes: T[] } {
   const warnings: T[] = [];
   const notes: T[] = [];
-  for (const err of visibleDocErrors(doc.errors)) (INFO_CODES.has(err.code) || doc.status === "ok" ? notes : warnings).push(err);
+  for (const err of visibleDocErrors(doc.errors)) (!isAlwaysWarning(err.code) && (INFO_CODES.has(err.code) || doc.status === "ok") ? notes : warnings).push(err);
   return { warnings, notes };
 }
 
