@@ -503,6 +503,12 @@ class EmptyMock(AttachMock):
         super().__init__()
         self.created = []
         self.deleted = []
+        self.hold_delete = False  # DELETE получен, ответ задержан до release_deletes()
+        self.held = []
+
+    def release_deletes(self):
+        while self.held:
+            self.ok(self.held.pop(0), None)
 
     def convs(self):
         return [{"id": cid, "user_id": USER["id"], "title": "Файл", "current_version": 0, "message_count": 0,
@@ -521,6 +527,9 @@ class EmptyMock(AttachMock):
             if req.method == "DELETE" and not sub:
                 self.deleted.append(cid)
                 self.created = [c for c in self.created if c != cid]
+                if self.hold_delete:
+                    self.held.append(route)
+                    return None
                 return self.ok(route, None)
             if sub == "/attachments":
                 items = []
@@ -643,6 +652,33 @@ def run_orphan(p, theme, width):
     browser.close()
 
 
+def run_orphan_race(p, theme, width):
+    """Следующий файл выбран, пока DELETE сироты ещё без ответа, — он уходит в новый объект, не в удаляемый."""
+    mock = EmptyMock()
+    mock.hold_delete = True
+    browser, ctx = context(p, theme, width)
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    mock.install(page)
+    page.goto(BASE + "/")
+    expect(page.locator("[data-attach]").first).to_contain_text("Приложить файл", timeout=15000)
+    empty = page.locator("[data-empty-uploads]")
+    mock.fail_next = (422, "signature_mismatch", "Content does not match .docx")
+    pick(page, ["D01.docx"])
+    expect(empty).to_contain_text("Содержимое файла не совпадает с расширением", timeout=15000)
+    until(page, lambda: mock.deleted == ["c-new-1"], lambda: mock.deleted)
+    empty.get_by_role("button", name=re.compile("Убрать|Закрыть|Скрыть")).first.click()
+    pick(page, ["X02.xlsx"])  # ответа на DELETE ещё нет
+    until(page, lambda: len(mock.uploads) == 2, lambda: mock.uploads)
+    assert mock.uploads[-1][0] == "c-new-2" and mock.created == ["c-new-2"], (mock.uploads, mock.created)
+    mock.release_deletes()
+    expect(bubble(page, "X02.xlsx").locator("[data-attach-status]")).to_contain_text(re.compile(r"Читается|Прочитан|В очереди"), timeout=15000)
+    shot(page, f"orphan_race_{width}_{theme}")
+    assert not errors, errors
+    browser.close()
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as p:
@@ -652,6 +688,7 @@ def main():
             run_knowledge(p, theme, width)
             run_no_features(p, theme, width)
             run_orphan(p, theme, width)
+            run_orphan_race(p, theme, width)
             print(f"ok {width} {theme}")
     print("site_chat_attach: ok")
 
