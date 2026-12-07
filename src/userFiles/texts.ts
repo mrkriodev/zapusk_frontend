@@ -106,6 +106,16 @@ export function errorText(code: string | null | undefined, message?: string | nu
   return message || t("Ошибка: {code}", { code });
 }
 
+/** «Ещё N значений — проверьте» с правильной формой «значение / значения / значений» (en — по n = 1) */
+export function foldedLabel(n: number): string {
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  const one = getLang() === "ru" ? mod10 === 1 && mod100 !== 11 : n === 1;
+  if (one) return t("Ещё {n} значение — проверьте", { n });
+  if (getLang() === "ru" && mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return t("Ещё {n} значения — проверьте", { n });
+  return t("Ещё {n} значений — проверьте", { n });
+}
+
 export function formatSize(bytes: number): string {
   const locale = getLocale();
   if (bytes < 1024) return t("{n} Б", { n: bytes });
