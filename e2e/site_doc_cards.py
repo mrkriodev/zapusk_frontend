@@ -85,7 +85,7 @@ def run_chat(p, theme, width, lang):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     mock.install(page)
-    page.goto(attach.BASE + "/")
+    page.goto(attach.BASE + "/lab")
     expect(page.locator("#lab-chat-input")).to_be_visible(timeout=15000)
     attach.pick(page, ["K01.pdf"])
     card = page.locator("[data-understood]").filter(has_text="K01.pdf")
