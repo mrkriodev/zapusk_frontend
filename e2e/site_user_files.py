@@ -391,7 +391,7 @@ def run_ru(p, theme, width, lab=True):
     expect(card(page).locator("[data-to-lab]")).to_have_text(re.compile(r"\(5\)"))
     card(page).get_by_role("combobox").select_option(CONV)
     card(page).locator("[data-to-lab]").click()
-    page.wait_for_url(re.compile(r"/$"), timeout=10000)
+    page.wait_for_url(re.compile(r"/lab$"), timeout=10000)
     assert mock.value_posts == [{"values": [{"value_id": f"params/{i}"} for i in range(5)]}], mock.value_posts
     assert mock.to_lab == [{"conversation_id": CONV}], mock.to_lab
 

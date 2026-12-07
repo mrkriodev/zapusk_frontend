@@ -118,7 +118,7 @@ with sync_playwright() as p:
         mock.install(page)
         page.route("**/rag/ask**", lambda route: held.append(route))   # ответа нет — ждём таймаута фронта
         page.goto(BASE + "/knowledge")
-        field = page.locator("main form input")
+        field = page.locator("main form input[aria-label]")  # vite preview сначала отдаёт пререндер «/» (лендинг) — у его полей нет aria-label
         expect(field).to_be_visible(timeout=15000)
         field.fill("Как рассчитать охлаждение камеры ЖРД?")
         field.press("Enter")

@@ -267,6 +267,10 @@ def run(p):
         expect(page.get_by_role("dialog").locator("#auth-email")).to_be_visible(timeout=5000)
         check(goals().count("signup_start") == before + 1, f"«Попробовать бесплатно» → signup_start ({goals()})")
         check("generation_start" not in goals(), "на лендинге нет generation_start")
+        page.keyboard.press("Escape")
+        bare = page.evaluate("""() => [...document.querySelectorAll('[data-testid=landing-page] input, [data-testid=landing-page] textarea, [data-testid=landing-page] select')]
+            .filter((e) => !e.classList.contains('ym-disable-keys')).map((e) => e.outerHTML.slice(0, 80))""")
+        check(not bare, f"поля лендинга не пишутся Вебвизором (ym-disable-keys): {bare[:2]}")
         ctx.close()
     else:
         print("skip цели Метрики: нет SITE_E2E_URL_YM")

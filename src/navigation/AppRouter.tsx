@@ -2,15 +2,15 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import NotFound from '../pages/NotFound/NotFound';
 import LandingPage from '../pages/Landing/LandingPage';
+// Лаборатория (с 07.12 на /lab) — в главном чанке, как и раньше на «/»: открывается сразу, без подмены шапки заглушкой загрузки
+import Creating from '../pages/Home/Creating/Creating';
 import PageMeta from '../seo/PageMeta';
 import MetrikaRouteTracker from '../analytics/MetrikaRouteTracker';
 import CookieBanner from '../analytics/CookieBanner';
 import RouteFallback from './RouteFallback';
 
 // S17: редко открываемые разделы грузятся по требованию, отдельными чанками.
-// Кабинет и разделы-заглушки — отдельными чанками (T75): в главном остаётся только лендинг «/» и 404.
-// Лаборатория («Создание») с 07.12 живёт на /lab — отдельным чанком, лендингу её код не нужен
-const Creating = lazy(() => import('../pages/Home/Creating/Creating'));
+// Кабинет и разделы-заглушки — отдельными чанками (T75): в главном остаются лендинг «/», Лаборатория и 404.
 const Profile = lazy(() => import("../pages/Profile/Profile"));
 const Activity = lazy(() => import("../pages/Activity/Activity"));
 const MyIdeas = lazy(() => import("../pages/Ideas/MyIdeas"));

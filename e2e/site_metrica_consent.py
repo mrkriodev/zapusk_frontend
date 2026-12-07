@@ -105,8 +105,8 @@ def fields_ok(page, where, min_total=1):
     return r
 
 
-def open_home(page):
-    page.goto("/", wait_until="domcontentloaded")
+def open_home(page, path="/"):
+    page.goto(path, wait_until="domcontentloaded")
     page.wait_for_selector("#root *", timeout=20000)
     page.wait_for_timeout(1500)
 
@@ -218,13 +218,13 @@ def main():
             check(page.get_by_test_id("cookie-banner").count() == 0, "после отзыва баннер закрыт")
         ctx.close()
 
-        # 3б. Глобальная защита полей (п. 3.3 Политики): после «Принять» — на /, в Лаборатории, в панели идей и в окне покупки
+        # 3б. Глобальная защита полей (п. 3.3 Политики): после «Принять» — в Лаборатории (/lab), в панели идей и в окне покупки
         ctx, page, tags, other = new_page(browser, BASE_YM, authed=True)
-        open_home(page)
+        open_home(page, "/lab")
         page.get_by_test_id("cookie-accept").click()
         page.wait_for_function("() => window.__ymTagLoaded === 1", timeout=10000)
         page.wait_for_timeout(500)
-        fields_ok(page, "/ (Лаборатория) сразу после «Принять»")
+        fields_ok(page, "/lab (Лаборатория) сразу после «Принять»")
         lab = page.locator("#lab-chat-input")
         check(lab.count() == 1, "в Лаборатории есть поле запроса (#lab-chat-input)")
         if lab.count():
@@ -276,7 +276,7 @@ def main():
 
         chat = ChatMock()
         ctx, page, tags, other = new_page(browser, BASE_YM, authed=True, consent="all", mock=chat)
-        open_home(page)
+        open_home(page, "/lab")
         page.wait_for_function("() => window.__ymTagLoaded === 1", timeout=10000)
         box = page.locator("#lab-chat-input")
         expect(box).to_be_enabled(timeout=15000)

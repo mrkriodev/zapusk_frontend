@@ -661,7 +661,7 @@ def run_orphan_race(p, theme, width):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     mock.install(page)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     expect(page.locator("[data-attach]").first).to_contain_text("Приложить файл", timeout=15000)
     empty = page.locator("[data-empty-uploads]")
     mock.fail_next = (422, "signature_mismatch", "Content does not match .docx")
