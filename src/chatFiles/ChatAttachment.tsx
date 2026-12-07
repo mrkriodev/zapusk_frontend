@@ -11,7 +11,7 @@ import type { LabTransfer } from "../types/apiTypes/UserFilesTypes";
 import { GeometrySummary } from "../userFiles/FileCard";
 import { collect, httpStatus } from "../userFiles/docItems";
 import { refText } from "../userFiles/refText";
-import { errorText, formatSize, percent, toLabErrorText } from "../userFiles/texts";
+import { errorText, formatSize, percent, toLabErrorText, visibleDocErrors } from "../userFiles/texts";
 import { attachErrorText, isActive, phaseBar, phaseLabel, type AttachPhase } from "./progress";
 
 const UserFileStudio = lazy(() => import("./UserFileStudio"));
@@ -148,6 +148,7 @@ function Understood({ fileId, projectId, conversationId, ext, name, draftRevisio
   const kindLabel: Record<string, string> = {
     model3d: "3D-модель", drawing: "Чертёж", note: "Записка", table: "Таблица", fields: "Поля расчёта",
   };
+  const warnings = visibleDocErrors(data.errors);  // без служебных параметров чтения (csv_dialect)
   const btn = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50";
 
   return (
@@ -161,9 +162,9 @@ function Understood({ fileId, projectId, conversationId, ext, name, draftRevisio
       <p className="mt-1 text-[13px] text-ink-2" data-doc-kind={data.kind}>
         {t(kindLabel[data.kind] ?? "Документ")} · <span className="[overflow-wrap:anywhere]">{name}</span>
       </p>
-      {data.errors.length > 0 && (
+      {warnings.length > 0 && (
         <ul className="mt-2 space-y-1 text-[13px] text-warning">
-          {data.errors.slice(0, 3).map((err, i) => (
+          {warnings.slice(0, 3).map((err, i) => (
             <li key={i} className="flex items-start gap-1.5">
               <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
               <span className="min-w-0">{errorText(err.code, err.message)}{err.ref && refText(err.ref) ? ` · ${refText(err.ref)}` : ""}</span>

@@ -61,6 +61,17 @@ export function toLabErrorText(detail: { code?: string; message?: string; skippe
   return t("{text}: {reasons}", { text: base, reasons: reasons.map((r) => (SKIP_REASONS[r] ? t(SKIP_REASONS[r]) : r)).join(getLang() === "zh" ? "、" : ", ") });
 }
 
+/** Служебные строки читателя (параметры чтения, не предупреждения): пользователю не показываем.
+ *  csv_dialect — «encoding=utf-8; delimiter=,; decimal=.» (api/user_files_readers/table.py). */
+const READER_SERVICE_CODES = new Set(["csv_dialect"]);
+/** Сообщение вида «ключ=значение; ключ=значение» без кода из словаря — тоже техническая строка чтения */
+const KEY_VALUE_LINE = /^\s*[a-z_]+=[^;=]*(?:;\s*[a-z_]+=[^;=]*)*;?\s*$/i;
+
+/** Предупреждения документа для карточки «Как я понял» — без служебных параметров чтения */
+export function visibleDocErrors<T extends { code: string; message?: string | null }>(errors: readonly T[]): T[] {
+  return errors.filter((err) => !READER_SERVICE_CODES.has(err.code) && !(!ERRORS[err.code] && err.message && KEY_VALUE_LINE.test(err.message)));
+}
+
 export function errorText(code: string | null | undefined, message?: string | null): string {
   if (!code) return message || t("Не удалось прочитать файл");
   const known = ERRORS[code];
