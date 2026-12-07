@@ -196,8 +196,8 @@ def main():
 
         # 4. Языки, темы, телефон
         texts = {
-            "en": ("The product uses Open CASCADE Technology.", "Zapusk uses the open-source PicoGK kernel (Apache-2.0).", "Open source"),
-            "zh": ("本产品使用 Open CASCADE Technology。", "Zapusk 使用开源内核 PicoGK（Apache-2.0）。", "开源软件"),
+            "en": ("The product uses Open CASCADE Technology.", "ZAPUSK uses the open-source PicoGK kernel (Apache-2.0).", "Open source"),
+            "zh": ("本产品使用 Open CASCADE Technology。", "ZAPUSK 使用开源内核 PicoGK（Apache-2.0）。", "开源软件"),
         }
         for lang, (occt_t, pico_t, title) in texts.items():
             for width, dark in ((1440, True), (390, False)):

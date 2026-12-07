@@ -14,6 +14,7 @@
      вошедшему — сразу /lab с текстом;
   4. форма «Производителям»: без компании, с неверной почтой и без согласия — ошибки; заполненная → окно регистрации, после
      входа /factory/join с подставленными компанией, почтой и технологией; на сервер до заявки ничего не уходит;
+  4а. FAQ: «оставьте заявку» — ссылка на /factory (ru/en/zh); бренд в сайдбаре на en/zh — ZAPUSK;
   5. цели Метрики (сборка с VITE_YM_ID, :4175): «Попробовать бесплатно» → signup_start; форма и ссылка «Станьте фабрикантом» →
      factory_join_click.
 Скриншоты: OUT_DIR/landing-<width>-<theme>.png (полная страница), lab-guest-1440.png, factory-join-prefill.png.
@@ -161,6 +162,26 @@ def run(p):
             page_checks(page, width, theme)
             check(not page.errors, f"{width} {theme}: без ошибок JS ({page.errors[:2]})")
             ctx.close()
+
+    # FAQ «Можно ли заказать изготовление?»: «оставьте заявку» — ссылка на /factory (заявка заказчика) на всех языках;
+    # бренд в сайдбаре на en/zh — ZAPUSK, как в текстах
+    for lang, label in (("ru", "оставьте заявку"), ("en", "leave a request"), ("zh", "提交申请")):
+        ctx, page = new_page(browser, lang=lang)
+        page.goto("/")
+        expect(page.get_by_test_id("landing-page")).to_be_visible(timeout=20000)
+        link = page.get_by_test_id("landing-faq-factory")
+        check(link.count() == 1 and link.get_attribute("href") == "/factory" and link.inner_text().strip() == label,
+              f"{lang}: FAQ «{label}» → /factory ({link.count() and link.get_attribute('href')})")
+        check(link.evaluate("(a) => a.closest('[data-testid=landing-faq] dd') !== null"), f"{lang}: ссылка внутри ответа FAQ")
+        logo = page.locator("a[href='/'] > span")
+        brand = logo.first.inner_text().strip() if logo.count() else ""
+        want = "Запуск" if lang == "ru" else "ZAPUSK"
+        check(brand == want, f"{lang}: бренд в сайдбаре «{want}» ({brand!r})")
+        if lang == "en":
+            link.click()
+            page.wait_for_url(re.compile(r"/factory$"), timeout=10000)
+            check(True, "en: клик по ссылке FAQ ведёт на /factory")
+        ctx.close()
 
     # prefers-reduced-motion: анимации графики выключены, бегущие штрихи потока данных скрыты
     ctx = browser.new_context(viewport={"width": 1440, "height": 900}, base_url=BASE, reduced_motion="reduce")

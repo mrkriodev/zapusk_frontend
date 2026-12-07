@@ -3,6 +3,7 @@ import type { DictPart } from ".";
 // Лендинг «/» (src/pages/Landing/LandingPage.tsx) и SEO-описания «/» и /lab из src/seo/pages.json
 const landing: DictPart = {
   en: {
+    "оставьте заявку": "leave a request",
     "Ранний доступ": "Early access",
     "Подключите производство металлической 3D-печати или ЧПУ. Заказ приходит в личный кабинет с технологией, материалом и габаритом.": "Connect your metal 3D printing or CNC production. An order arrives in your dashboard with the technology, material and dimensions.",
     "Опишите деталь": "Describe the part",
@@ -73,6 +74,7 @@ const landing: DictPart = {
     "Из ядра знаний ZAPUSK: стандарты, справочники, научно-технические источники.": "From the ZAPUSK knowledge core: standards, handbooks, scientific and technical sources.",
   },
   zh: {
+    "оставьте заявку": "提交申请",
     "Ранний доступ": "早期体验",
     "Подключите производство металлической 3D-печати или ЧПУ. Заказ приходит в личный кабинет с технологией, материалом и габаритом.": "接入您的金属 3D 打印或 CNC 生产。订单会带着工艺、材料和尺寸进入您的个人中心。",
     "Опишите деталь": "描述零件",

@@ -193,12 +193,27 @@ const MODULES: (Item & { path: string })[] = [
   { path: "/factory", icon: Factory, title: "Фабрика", text: "изготовление и доставка деталей (ранний доступ)" },
 ];
 
-const FAQ: { q: string; a: string }[] = [
+// link: фраза ответа становится ссылкой (ищется в переводе ответа; если не нашлась — ссылка ставится после ответа).
+// «Оставьте заявку» ведёт на /factory — там заявку оставляет заказчик; форма производителя на лендинге — другое.
+const FAQ: { q: string; a: string; link?: { to: string; text: string; testId: string } }[] = [
   { q: "Нужен ли CAD, чтобы начать?", a: "Нет. Достаточно описать задачу словами; модель можно скачать и доработать в своём CAD." },
   { q: "В каких форматах модель?", a: "STL и STEP." },
-  { q: "Можно ли заказать изготовление?", a: "Фабрика в раннем доступе: оставьте заявку, и мы свяжемся, когда она будет принимать заказы." },
+  { q: "Можно ли заказать изготовление?", a: "Фабрика в раннем доступе: оставьте заявку, и мы свяжемся, когда она будет принимать заказы.",
+    link: { to: "/factory", text: "оставьте заявку", testId: "landing-faq-factory" } },
   { q: "Откуда берутся инженерные данные?", a: "Из ядра знаний ZAPUSK: стандарты, справочники, научно-технические источники." },
 ];
+
+function FaqAnswer({ a, link }: { a: string; link?: { to: string; text: string; testId: string } }) {
+  const text = t(a);
+  if (!link) return <>{text}</>;
+  const label = t(link.text);
+  const at = text.indexOf(label);
+  const anchor = (children: string) => (
+    <Link to={link.to} data-testid={link.testId} className="font-medium text-accent-text underline underline-offset-2 hover:text-accent-text-hover">{children}</Link>
+  );
+  if (at < 0) return <>{text} {anchor(label)}</>;
+  return <>{text.slice(0, at)}{anchor(text.slice(at, at + label.length))}{text.slice(at + label.length)}</>;
+}
 
 function softwareLd() {
   return {
@@ -394,7 +409,7 @@ export default function LandingPage() {
               {FAQ.map((f) => (
                 <div key={f.q} className="min-w-0 border-t border-line-strong py-5">
                   <dt className="text-[16px] font-semibold tracking-tight text-ink">{t(f.q)}</dt>
-                  <dd className="mt-1.5 text-[15px] leading-relaxed text-ink-2">{t(f.a)}</dd>
+                  <dd className="mt-1.5 text-[15px] leading-relaxed text-ink-2"><FaqAnswer {...f} /></dd>
                 </div>
               ))}
             </dl>

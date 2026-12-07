@@ -138,7 +138,7 @@ with sync_playwright() as p:
     ctx, page, errors = open_page(browser, "/", locale="en-US")
     s = state(page)
     print("en-US", s)
-    check(s["lang"] == "en" and s["title"].startswith("Zapusk") and s["storedLang"] is None, s)
+    check(s["lang"] == "en" and s["title"].startswith("ZAPUSK") and s["storedLang"] is None, s)
     check(s["first"] == {"theme": "light", "lang": "en"}, s)
     check(not re.search("[А-Яа-яЁё]{4}", ui_text(page)), ui_text(page)[:400])
     shot(page, "browser-lang_home-en-1440")
