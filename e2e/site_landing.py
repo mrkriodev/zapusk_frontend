@@ -5,8 +5,9 @@
 Проверки:
   1. «/» — лендинг гостю и пользователю: один H1, title / description / canonical из src/seo/pages.json, JSON-LD Organization
      и SoftwareApplication; гостю «Попробовать бесплатно», после входа — «Перейти в Лабораторию»; 375/768/1440, светлая и
-     тёмная тема, без горизонтальной прокрутки; первый экран — текст и SVG без растров, «Открыть Лабораторию» → /lab;
-     кадр интерфейса один (Лаборатория, webp, loading=lazy, alt, вариант под тему); «Тарифы» не тянутся по высоте формы;
+     тёмная тема, без горизонтальной прокрутки; графика — сгенерированный ЖРД на первом экране (AVIF/WebP, eager,
+     fetchpriority=high, до 120 КБ) и макро решётки (lazy), у обеих alt, кадров интерфейса нет; «Открыть Лабораторию» → /lab;
+     «Тарифы» не тянутся по высоте формы;
      баннер cookie один (общий CookieBanner);
   2. редиректы: /?conversation=…&version=…#h → /lab с теми же query и hash; /?lang=en и /?utm_source=… остаются на «/»;
      /lab гостю — Лаборатория с окном входа по действию (T180), без перехода на «/»;
@@ -111,26 +112,31 @@ def page_checks(page, width, theme):
     types = page.evaluate("""() => [...document.querySelectorAll('script[type="application/ld+json"]')]
         .flatMap((s) => { try { const j = JSON.parse(s.textContent); return (Array.isArray(j) ? j : j['@graph'] || [j]).map((x) => x['@type']); } catch { return []; } })""")
     check("Organization" in types and "SoftwareApplication" in types, f"{tag}: JSON-LD Organization и SoftwareApplication ({types})")
-    for tid in ("landing-hero", "landing-hero-art", "landing-shot", "landing-benefits", "landing-how", "landing-audience",
+    for tid in ("landing-hero", "landing-hero-art", "landing-benefits", "landing-how", "landing-audience",
                 "landing-modules", "landing-vendors", "landing-pricing", "landing-faq", "landing-final"):
         check(page.get_by_test_id(tid).count() == 1, f"{tag}: секция {tid}")
     check(page.get_by_test_id("landing-start").inner_text().strip() == "Попробовать бесплатно", f"{tag}: гостю «Попробовать бесплатно»")
     lab = page.get_by_test_id("landing-open-lab")
     check(lab.count() == 1 and lab.get_attribute("href") == "/lab", f"{tag}: «Открыть Лабораторию» → /lab")
-    # Редизайн 07.12: один кадр интерфейса (Лаборатория, светлый и тёмный вариант), остальное — собственные SVG
+    # Редизайн 07.12 (вечер): кадров интерфейса нет; графика — сгенерированный медный ЖРД (первый экран) и макро решётки,
+    # AVIF + WebP через <picture>, одна версия на обе темы (у двигателя прозрачный фон)
     imgs = page.evaluate("""() => [...document.querySelectorAll('[data-testid=landing-page] img')]
-        .map((i) => ({ src: i.getAttribute('src'), alt: i.getAttribute('alt'), loading: i.getAttribute('loading') }))""")
-    shots = [i for i in imgs if "logo" not in (i["src"] or "")]
-    check(sorted(i["src"] for i in shots) == ["/landing/lab-dark.webp", "/landing/lab-light.webp"], f"{tag}: один кадр интерфейса ({[i['src'] for i in shots]})")
-    check(all((i["alt"] or "").strip() for i in shots), f"{tag}: у кадра есть alt")
-    check(all(i["loading"] == "lazy" for i in imgs), f"{tag}: изображения загружаются лениво")
+        .map((i) => ({ src: i.getAttribute('src'), cur: i.currentSrc, alt: i.getAttribute('alt'), loading: i.getAttribute('loading'),
+                       prio: i.getAttribute('fetchpriority'), avif: !!i.parentElement.querySelector('source[type="image/avif"]') }))""")
+    art = [i for i in imgs if "logo" not in (i["src"] or "")]
+    check(sorted(i["src"] for i in art) == ["/landing/engine-700.webp", "/landing/lattice-1440.webp"], f"{tag}: графика — двигатель и решётка ({[i['src'] for i in art]})")
+    check(all((i["alt"] or "").strip() for i in art), f"{tag}: у иллюстраций есть alt")
+    check(all(i["avif"] for i in art), f"{tag}: у иллюстраций есть AVIF")
+    check(all("/landing/screens" not in (i["src"] or "") and "lab-" not in (i["src"] or "") for i in imgs), f"{tag}: кадров интерфейса нет")
     check(all((i["src"] or "").startswith("/") for i in imgs), f"{tag}: изображения только со своего домена")
-    hero = page.evaluate("""() => { const h = document.querySelector('[data-testid=landing-hero]');
-        return { img: h.querySelectorAll('img').length, svg: h.querySelectorAll('svg[aria-hidden=true]').length }; }""")
-    check(hero["img"] == 0 and hero["svg"] >= 1, f"{tag}: первый экран — текст и SVG без растров ({hero})")
-    visible = page.evaluate("""() => [...document.querySelectorAll('[data-testid=landing-shot] img')]
-        .filter((i) => getComputedStyle(i).display !== 'none').map((i) => i.getAttribute('src'))""")
-    check(visible == [f"/landing/lab-{theme}.webp"], f"{tag}: в теме видна своя версия кадра ({visible})")
+    hero = page.evaluate("""() => [...document.querySelectorAll('[data-testid=landing-hero] img')].map((i) => i.getAttribute('src'))""")
+    check(hero == ["/landing/engine-700.webp"], f"{tag}: на первом экране — только двигатель ({hero})")
+    eng = next((i for i in art if "engine" in i["src"]), {})
+    check(eng.get("loading") == "eager" and eng.get("prio") == "high", f"{tag}: двигатель грузится сразу, fetchpriority=high")
+    check(all(i["loading"] == "lazy" for i in imgs if "engine" not in (i["src"] or "")), f"{tag}: остальные изображения — лениво")
+    weight = page.evaluate("""() => performance.getEntriesByType('resource').filter((r) => r.name.includes('/landing/engine'))
+        .map((r) => [r.name.split('/').pop(), r.encodedBodySize || r.transferSize])""")
+    check(weight and all(w < 120_000 for _, w in weight), f"{tag}: вес двигателя до 120 КБ ({weight})")
     if width >= 768:
         ph = page.get_by_test_id("landing-pricing").bounding_box()["height"]
         check(ph < 240, f"{tag}: «Тарифы» не растягиваются по высоте формы ({ph:.0f}px)")
@@ -183,15 +189,14 @@ def run(p):
             check(True, "en: клик по ссылке FAQ ведёт на /factory")
         ctx.close()
 
-    # prefers-reduced-motion: анимации графики выключены, бегущие штрихи потока данных скрыты
+    # prefers-reduced-motion: на лендинге нет анимаций (графика статичная)
     ctx = browser.new_context(viewport={"width": 1440, "height": 900}, base_url=BASE, reduced_motion="reduce")
     page = ctx.new_page()
     SiteMock(stl_path=STL).install(page)
     page.goto("/")
     expect(page.get_by_test_id("landing-hero-art")).to_be_visible(timeout=20000)
-    rm = page.evaluate("""() => ({ dash: [...document.querySelectorAll('.lp-dash')].every((e) => getComputedStyle(e).display === 'none'),
-        anim: [...document.querySelectorAll('[data-testid=landing-page] svg *')].filter((e) => getComputedStyle(e).animationName !== 'none').length })""")
-    check(rm["dash"] and rm["anim"] == 0, f"prefers-reduced-motion: графика без анимаций ({rm})")
+    anim = page.evaluate("""() => [...document.querySelectorAll('[data-testid=landing-page] *')].filter((e) => getComputedStyle(e).animationName !== 'none').length""")
+    check(anim == 0, f"prefers-reduced-motion: без анимаций ({anim})")
     ctx.close()
 
     # Вошедшему — тот же лендинг, кнопки ведут в Лабораторию
