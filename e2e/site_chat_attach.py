@@ -574,6 +574,22 @@ def run_no_features(p, theme, width):
     browser.close()
 
 
+def until(page, check, what, timeout=10000):
+    """Ждём состояния мока: DELETE объекта-сироты уходит асинхронно, после показа ошибки."""
+    deadline = datetime.now() + timedelta(milliseconds=timeout)
+    while not check():
+        if datetime.now() > deadline:
+            raise AssertionError(what())
+        page.wait_for_timeout(100)
+
+
+def close_empty_error(page, empty):
+    """Закрыть ошибку на пустом экране и дождаться, что она ушла и сеть затихла, — только потом следующий файл."""
+    empty.get_by_role("button", name=re.compile("Убрать|Закрыть|Скрыть")).first.click()
+    expect(empty.get_by_role("button", name=re.compile("Убрать|Закрыть|Скрыть"))).to_have_count(0, timeout=10000)
+    page.wait_for_load_state("networkidle")
+
+
 def run_orphan(p, theme, width):
     """Файл с пустого экрана не принят — объект-сирота не остаётся, понятная ошибка видна на пустом экране."""
     mock = EmptyMock()
@@ -590,33 +606,33 @@ def run_orphan(p, theme, width):
     pick(page, ["Корпус.sldprt"])
     expect(empty).to_contain_text("закрытый формат САПР")
     assert not mock.created and not mock.deleted and not mock.uploads, (mock.created, mock.deleted, mock.uploads)
-    empty.get_by_role("button", name=re.compile("Убрать|Закрыть|Скрыть")).first.click()
+    close_empty_error(page, empty)
 
     # 2. 422 signature_mismatch: объект создан под файл, файл не принят → DELETE, ошибка на пустом экране
     mock.fail_next = (422, "signature_mismatch", "Content does not match .docx")
     pick(page, ["D01.docx"])
     expect(empty).to_contain_text("Содержимое файла не совпадает с расширением", timeout=15000)
-    assert mock.deleted == ["c-new-1"] and not mock.created, (mock.created, mock.deleted)
+    until(page, lambda: mock.deleted == ["c-new-1"] and not mock.created, lambda: (mock.created, mock.deleted))
     assert mock.uploads[-1][0] == "c-new-1", mock.uploads
     expect(page.get_by_role("button", name="Новый объект").last).to_be_visible()
     if width < 600:
         no_overflow(page)
     shot(page, f"orphan_422_{width}_{theme}")
-    empty.get_by_role("button", name=re.compile("Убрать|Закрыть|Скрыть")).first.click()
+    close_empty_error(page, empty)
 
     # 3. 422 валидации FastAPI (detail — массив) — общий понятный текст, не «Ошибка: http_422»
     mock.fail_next = (422, None, [{"loc": ["body", "file"], "msg": "field required", "type": "missing"}])
     pick(page, ["X02.xlsx"])
     expect(empty).to_contain_text("Сервер не принял файл. Проверьте, что он открывается", timeout=15000)
-    assert mock.deleted == ["c-new-1", "c-new-2"] and not mock.created, (mock.created, mock.deleted)
+    until(page, lambda: mock.deleted == ["c-new-1", "c-new-2"] and not mock.created, lambda: (mock.created, mock.deleted))
 
     # 4. 5xx → «Повторить» создаёт объект заново, файл принят — объект остаётся
-    empty.get_by_role("button", name=re.compile("Убрать|Закрыть|Скрыть")).first.click()
+    close_empty_error(page, empty)
     mock.fail_next = (503, "unavailable")
     pick(page, ["D01.docx"])
     retry = empty.get_by_role("button", name="Повторить")
     expect(retry).to_be_visible(timeout=15000)
-    assert mock.deleted[-1] == "c-new-3" and not mock.created, (mock.created, mock.deleted)
+    until(page, lambda: mock.deleted[-1:] == ["c-new-3"] and not mock.created, lambda: (mock.created, mock.deleted))
     retry.click()
     expect(bubble(page, "D01.docx").locator("[data-attach-status]")).to_contain_text(re.compile(r"Читается|Прочитан|В очереди"), timeout=15000)
     assert mock.created == ["c-new-4"] and mock.uploads[-1][0] == "c-new-4", (mock.created, mock.uploads)
