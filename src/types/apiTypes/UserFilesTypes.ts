@@ -123,6 +123,9 @@ interface ServerValue {
   value_id?: string;
   /** confidence < 0,8 */
   needs_confirm?: boolean;
+  /** T194 (zapusk #176): main — основная карточка «Как я понял», folded — под строкой «ещё N значений — проверьте».
+   *  Нет поля — старый сервер: все значения основные. */
+  card?: "main" | "folded";
 }
 
 export interface DocError {
@@ -208,6 +211,8 @@ export interface EngineeringDocument {
   reader: { name: string; version: string };
   status: "ok" | "partial" | "error";
   errors: DocError[];
+  /** T194: число основных и свёрнутых карточек (только в ответе GET /document) */
+  cards?: { main: number; folded: number };
   geometry?: DocGeometry | null;
   title_block?: DocTitleBlock | null;
   dimensions: DocDimension[];

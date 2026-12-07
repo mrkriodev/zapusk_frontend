@@ -21,6 +21,8 @@ export type DocItem = {
   ref: DocRef;
   confidence: number;
   needsConfirm: boolean;
+  /** T194: card=folded — не основная карточка, показывается по «Ещё N значений — проверьте» */
+  folded: boolean;
 };
 
 const fmt = (value: number | string | boolean, unit?: string | null) => {
@@ -50,14 +52,14 @@ export function collect(doc: EngineeringDocument, label: (key: string | null, ra
   doc.params.forEach((p, i) => items.push({
     id: p.value_id ?? `params/${i}`, key: p.key, label: label(p.key, p.label_raw), raw: p.label_raw,
     display: enumDisplay(p.key, p.value) ?? fmt(p.value, p.unit), unit: p.unit,
-    code: enumDisplay(p.key, p.value) != null ? String(p.value) : null, valueRaw: p.value_raw ?? null, si: p.si_value ?? null, ref: p.ref, confidence: p.confidence, needsConfirm: need(p),
+    code: enumDisplay(p.key, p.value) != null ? String(p.value) : null, valueRaw: p.value_raw ?? null, si: p.si_value ?? null, ref: p.ref, confidence: p.confidence, needsConfirm: need(p), folded: p.card === "folded",
   }));
   doc.dimensions.forEach((d, i) => {
     const tol = d.fit ? ` ${d.fit}` : d.tol_plus != null || d.tol_minus != null
       ? ` (${d.tol_plus != null ? `+${formatNumber(d.tol_plus)}` : ""}${d.tol_minus != null ? ` ${formatNumber(d.tol_minus)}` : ""})` : "";
     items.push({
       id: d.value_id ?? `dimensions/${i}`, key: null, label: t("Размер"), raw: null, display: `${fmt(d.value, d.unit)}${tol}`,
-      unit: d.unit, si: null, ref: d.ref, confidence: d.confidence, needsConfirm: need(d),
+      unit: d.unit, si: null, ref: d.ref, confidence: d.confidence, needsConfirm: need(d), folded: d.card === "folded",
     });
   });
   const tb = doc.title_block;
@@ -68,7 +70,7 @@ export function collect(doc: EngineeringDocument, label: (key: string | null, ra
       items.push({
         id: `title_block/${field}`, key: field === "material" ? "material" : null, label: t(name), raw: null,
         display: field === "mass_kg" ? fmt(value, t("кг")) : String(value), unit: null, si: null, ref: tb.ref,
-        confidence: tb.confidence, needsConfirm: need(tb),
+        confidence: tb.confidence, needsConfirm: need(tb), folded: false,
       });
     }
   }
@@ -76,7 +78,7 @@ export function collect(doc: EngineeringDocument, label: (key: string | null, ra
     items.push({
       // Единицы геометрии ставит читатель (мм, мм², мм³), не файл — переводим
       id: g.value_id ?? `geometry/${key}`, key: null, label: t(GEOM_LABEL[key] ?? key), raw: null, display: fmt(g.value, t(g.unit)),
-      unit: g.unit, si: null, ref: g.ref, confidence: g.confidence, needsConfirm: need(g),
+      unit: g.unit, si: null, ref: g.ref, confidence: g.confidence, needsConfirm: need(g), folded: g.card === "folded",
     });
   }
   return items;

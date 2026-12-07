@@ -7,7 +7,8 @@
   N01.xlsx (status=partial) — macro_ignored, formula_computed, hidden_sheet (_INFO в api/user_files_readers/table.py)
            серыми примечаниями с текстом на языке сайта, cols_limit — по-прежнему оранжевым предупреждением;
   N02.csv  (status=ok) — неизвестный код замечания тоже серым примечанием (при ok читатель счёл его некритичным),
-           csv_dialect скрыт, предупреждений нет.
+           csv_dialect скрыт, предупреждений нет;
+  N03.docx (status=ok) — values_truncated (как в kompas.py) и коды *_limit всегда оранжевым предупреждением, даже при ok.
 
 DOC_NOTES_BEFORE=1 — только снимки экрана (для сравнения «до»), без проверок.
 """
@@ -22,7 +23,9 @@ OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e/out/doc_notes")
 import site_chat_attach as attach  # noqa: E402
 
 BEFORE = os.environ.get("DOC_NOTES_BEFORE") == "1"
-MIX, OK = "N01.xlsx", "N02.csv"
+MIX, OK, TRUNC = "N01.xlsx", "N02.csv", "N03.docx"
+TRUNC_MSG = "Больше 400 значений: 12 размеров не выданы"
+LIMIT_MSG = "Прочитаны первые 5000 строк таблицы."
 COLS = "В 2 строках больше 200 столбцов: прочитаны первые 200, остальные отброшены."
 FUTURE = "Новое замечание читателя: проверьте единицы."
 TEXTS = {
@@ -41,9 +44,11 @@ mix["errors"] = [
 ]
 ok = attach.doc("f-n02", "table", [attach.param(0, "thrust_N", "Тяга", 4000, "Н", 4000, {"sheet": None, "cell": "B2"}, 0.97)])
 ok["errors"] = [{"code": "csv_dialect", "message": "encoding=utf-8; delimiter=;; decimal=,"}, {"code": "future_note", "message": FUTURE}]
-for name, d in ((MIX, mix), (OK, ok)):
+trunc = attach.doc("f-n03", "note", [attach.param(0, "thrust_N", "Тяга", 3000, "Н", 3000, {"page": 1}, 0.97)])
+trunc["errors"] = [{"code": "values_truncated", "message": TRUNC_MSG}, {"code": "table_rows_limit", "message": LIMIT_MSG}]
+for name, d, kind in ((MIX, mix, "table"), (OK, ok, "table"), (TRUNC, trunc, "note")):
     attach.DOCS[name] = d
-    attach.EXT_KIND[name] = "table"
+    attach.EXT_KIND[name] = kind
     attach.SCHEDULE[name] = [("reading", 50, False), ("ready", 100, False)]
 
 
@@ -66,9 +71,10 @@ def run(p, theme, width, lang):
     mock.install(page)
     page.goto(attach.BASE + "/lab")
     expect(page.locator("#lab-chat-input")).to_be_visible(timeout=15000)
-    attach.pick(page, [MIX, OK])
+    attach.pick(page, [MIX, OK, TRUNC])
     card_mix = page.locator("[data-understood]").filter(has_text=MIX)
     card_ok = page.locator("[data-understood]").filter(has_text=OK)
+    card_trunc = page.locator("[data-understood]").filter(has_text=TRUNC)
     expect(card_mix).to_be_visible(timeout=30000)
     expect(card_ok).to_be_visible(timeout=30000)
     tag = f"{width}_{theme}_{lang}"
@@ -76,6 +82,9 @@ def run(p, theme, width, lang):
     shot(page, f"{'before' if BEFORE else 'after'}_notes_mix_{tag}")
     card_ok.scroll_into_view_if_needed()
     shot(page, f"{'before' if BEFORE else 'after'}_notes_ok_{tag}")
+    expect(card_trunc).to_be_visible(timeout=30000)
+    card_trunc.scroll_into_view_if_needed()
+    shot(page, f"{'before' if BEFORE else 'after'}_notes_trunc_{tag}")
     if not BEFORE:
         # partial: три информационных кода — серые примечания на языке сайта, cols_limit — оранжевое предупреждение
         notes = card_mix.locator("[data-doc-notes] li")
@@ -93,6 +102,10 @@ def run(p, theme, width, lang):
         expect(card_ok.locator("[data-doc-note='future_note']")).to_have_text(FUTURE)
         expect(card_ok.locator("[data-doc-warnings]")).to_have_count(0)
         expect(card_ok).not_to_contain_text("encoding=")
+        # ok, но часть данных не выдана: усечение и лимиты — оранжевым предупреждением, не примечанием
+        expect(card_trunc.locator("[data-doc-warning='values_truncated']")).to_contain_text(TRUNC_MSG)
+        expect(card_trunc.locator("[data-doc-warning='table_rows_limit']")).to_contain_text(LIMIT_MSG)
+        expect(card_trunc.locator("[data-doc-notes]")).to_have_count(0)
         if width < 600:
             attach.no_overflow(page)
     assert not errors, errors
