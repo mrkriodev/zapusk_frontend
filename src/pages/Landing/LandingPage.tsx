@@ -16,7 +16,7 @@ import "./landing.css";
 // «/» — лендинг платформы (решение Игоря 07.12). Лаборатория переехала на /lab.
 // Тексты — marketing-bd/drafts/growth/zapusk_home_landing_ru.md, сокращены до сути: блок = заголовок, одна фраза, действие.
 // Цен, сроков Фабрики и ставки вознаграждения здесь нет: тарифы — ссылкой на /pricing; Фабрика — «Ранний доступ».
-// Редизайн 07.12 (вечер): графика — сгенерированные медные ЖРД и решётка (public/landing/engine-*, lattice-*), кадров интерфейса нет.
+// Редизайн 07.12 (вечер): графика — сгенерированные ЖРД и решётка из Inconel 718 (public/landing/engine-*, lattice-*), кадров интерфейса нет.
 // Вошедший пользователь видит ту же страницу, меняется только главная кнопка.
 
 const HOME = seo.pages.find((p) => p.path === "/")!;
@@ -47,15 +47,15 @@ function StartButton({ testId }: { testId: string }) {
 
 const factoryClick = (from: string) => () => reachGoal("factory_join_click", { from });
 
-/** Иллюстрации — собственные сгенерированные изображения (public/landing, AVIF + WebP, прозрачный фон у двигателя).
+/** Иллюстрации — собственные сгенерированные изображения (public/landing, AVIF + WebP, прозрачный фон у двигателя; материал — Inconel 718 после SLM).
  *  Двигатель — главный кадр первого экрана: загружается сразу и с высоким приоритетом, остальное — лениво. */
 function EngineArt() {
   return (
     <picture>
-      <source type="image/avif" srcSet="/landing/engine-360.avif 360w, /landing/engine-700.avif 700w" sizes="(min-width: 1024px) 300px, 180px" />
-      <img src="/landing/engine-700.webp" srcSet="/landing/engine-360.webp 360w, /landing/engine-700.webp 700w" sizes="(min-width: 1024px) 300px, 180px"
-        width={700} height={1532} alt={t("Иллюстрация: медный ЖРД с каналами охлаждения и решёткой")} loading="eager" fetchPriority="high" decoding="async"
-        className="relative mx-auto block h-[300px] w-auto sm:h-[420px] lg:h-[min(72vh,660px)]" />
+      <source type="image/avif" srcSet="/landing/engine-360.avif 360w, /landing/engine-700.avif 660w" sizes="(min-width: 1024px) 300px, 180px" />
+      <img src="/landing/engine-700.webp" srcSet="/landing/engine-360.webp 360w, /landing/engine-700.webp 660w" sizes="(min-width: 1024px) 300px, 180px"
+        width={660} height={1529} alt={t("Иллюстрация: ЖРД из Inconel 718 после SLM с каналами охлаждения")} loading="eager" fetchPriority="high" decoding="async"
+        className="relative mx-auto block h-[260px] w-auto sm:h-[400px] lg:h-[min(72vh,660px)]" />
     </picture>
   );
 }
@@ -248,7 +248,7 @@ export default function LandingPage() {
                 <span className="text-muted">{t("Бесплатный тариф — без карты.")}</span>
               </div>
             </div>
-            <div data-testid="landing-hero-art" className="lp-glow relative order-first -mx-5 py-2 sm:mx-0 lg:order-none lg:py-0">
+            <div data-testid="landing-hero-art" className="lp-glow relative py-2 lg:py-0">
               <EngineArt />
             </div>
           </section>
@@ -273,7 +273,7 @@ export default function LandingPage() {
             <picture>
               <source type="image/avif" srcSet="/landing/lattice-720.avif 720w, /landing/lattice-1440.avif 1440w" sizes="(min-width: 1024px) 1100px, 100vw" />
               <img src="/landing/lattice-1440.webp" srcSet="/landing/lattice-720.webp 720w, /landing/lattice-1440.webp 1440w" sizes="(min-width: 1024px) 1100px, 100vw"
-                width={1440} height={810} alt={t("Иллюстрация: решётка и каналы охлаждения на стенке медной камеры")} loading="lazy" decoding="async"
+                width={1440} height={810} alt={t("Иллюстрация: решётка и каналы охлаждения на стенке камеры из Inconel 718")} loading="lazy" decoding="async"
                 className="block aspect-[16/9] h-auto w-full object-cover object-right lg:absolute lg:inset-0 lg:aspect-auto lg:h-full" />
             </picture>
             <div className="relative px-6 pb-10 pt-2 sm:px-10 sm:pb-14 lg:max-w-[46%] lg:px-14 lg:py-28">
@@ -353,17 +353,15 @@ export default function LandingPage() {
             </dl>
           </Section>
 
-          {/* 9. Финальный призыв: тёмный в обеих темах; логотип — marketing-bd/brand */}
+          {/* 9. Финальный призыв: в тон странице в обеих темах, без отдельной плашки; логотип — marketing-bd/brand */}
           <section aria-labelledby="landing-final-title" data-testid="landing-final"
-            className="lp-dark lp-final relative mt-28 overflow-hidden rounded-[28px] px-6 py-16 text-center sm:mt-40 sm:px-8 sm:py-24">
-            <img src="/landing/logo-circle-white.webp" alt="" width={56} height={56} loading="lazy" className="mx-auto h-14 w-14" />
-            <h2 id="landing-final-title" className="mt-6 text-balance text-[30px] font-medium tracking-[-0.02em] text-white sm:text-[44px]">{t("Начните с описания детали")}</h2>
+            className="mt-28 border-t border-line pb-8 pt-16 text-center sm:mt-40 sm:pt-24">
+            <img src="/landing/logo-circle-white.webp" alt="" width={56} height={56} loading="lazy" className="mx-auto h-14 w-14 rounded-full ring-1 ring-line-strong" />
+            <h2 id="landing-final-title" className={`mt-6 ${h2}`}>{t("Начните с описания детали")}</h2>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <StartButton testId="landing-start-final" />
               {!token && (
-                <Link to="/lab" className="inline-flex items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-[15px] font-medium text-white ring-1 ring-white/40 transition-colors hover:bg-white/10">
-                  {t("Открыть Лабораторию")}
-                </Link>
+                <Link to="/lab" className={secondary}>{t("Открыть Лабораторию")}</Link>
               )}
             </div>
           </section>
