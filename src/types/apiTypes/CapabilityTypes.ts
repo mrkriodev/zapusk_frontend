@@ -27,6 +27,7 @@ export interface ProductCapability {
 /** Допустимые пары топливо + окислитель (коды, как в options полей fuel/oxidizer). */
 export interface PropellantPair { fuel: string; oxidizer: string }
 /** T184: возможности сервера; старый сервер поля не отдаёт */
-export interface CapabilityFeatures { chat_attach?: boolean }
+/** chat_attach — файлы из чатов (T184); project_delete — DELETE /projects/{id} (zapusk #174). Нет поля — сервер не умеет */
+export interface CapabilityFeatures { chat_attach?: boolean; project_delete?: boolean }
 
 export interface Capabilities { products: ProductCapability[]; propellant_pairs?: PropellantPair[]; features?: CapabilityFeatures }
