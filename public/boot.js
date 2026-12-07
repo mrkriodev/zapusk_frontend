@@ -2,7 +2,7 @@
 // 0) Поисковые и превью-боты и автоматизированные браузеры: язык ru и светлая тема (src/utils/isBot.ts — та же проверка).
 // 1) Тема — без вспышки. Явный выбор ("light"/"dark") главнее, иначе — как в системе (src/theme/theme.ts).
 // 2) Язык и название платформы: явный выбор главнее, иначе первый поддерживаемый из navigator.languages
-//    (detectBrowserLang в src/i18n/i18n.ts); на en/zh — lang и заголовок Zapusk до старта React.
+//    (detectBrowserLang в src/i18n/i18n.ts); на en/zh — lang и заголовок ZAPUSK до старта React.
 (function () {
   var bot = false;
   try {
@@ -27,5 +27,5 @@
     for (var i = 0; i < list.length; i++) { var b = String(list[i] || "").toLowerCase().split(/[-_]/)[0]; if (ok[b]) { l = b; break; } }
   }
   document.documentElement.lang = l;
-  if (l !== "ru") document.title = "Zapusk";
+  if (l !== "ru") document.title = "ZAPUSK";
 })();
