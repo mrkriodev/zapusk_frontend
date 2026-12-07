@@ -69,7 +69,7 @@ def run(p, theme, width, lang):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     mock.install(page)
-    page.goto(attach.BASE + "/")
+    page.goto(attach.BASE + "/lab")
     expect(page.locator("#lab-chat-input")).to_be_visible(timeout=15000)
     attach.pick(page, [MIX, OK, TRUNC])
     card_mix = page.locator("[data-understood]").filter(has_text=MIX)

@@ -199,7 +199,7 @@ def run(p, theme, width):
     text = prompt.input_value()
     assert "\\(" not in text and "{" not in text, text
     page.get_by_test_id("sprav-lab-go").click()
-    expect(page).to_have_url(BASE + "/", timeout=15000)
+    expect(page).to_have_url(BASE + "/lab", timeout=15000)
     expect(page.locator("#lab-chat-input")).to_have_value(text.strip(), timeout=15000)
 
     assert not errors, errors

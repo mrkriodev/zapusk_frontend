@@ -39,7 +39,7 @@ def run(p, theme, width):
     GuardMock().install(page)
     page.route(re.compile(r"/api/conversations(\?.*)?$"), no_chats)
     seen = watch_conversations(page)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     expect(page.get_by_role("heading", name="Дизайн аэрокосмических деталей")).to_be_visible(timeout=15000)
     expect(page.get_by_role("button", name="Войти").first).to_be_visible()
     page.wait_for_load_state("networkidle")

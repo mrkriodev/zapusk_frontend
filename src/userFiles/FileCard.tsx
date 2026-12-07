@@ -105,7 +105,7 @@ export default function FileCard({ file, canEdit }: Props) {
       const created = target === "new" ? (await createConversation({ title: file.name }).unwrap()).id : null;
       try {
         const result = await toLab({ id: file.id, conversation_id: created ?? target }).unwrap();
-        navigate("/", { state: { chatId: result.conversation_id } });
+        navigate("/lab", { state: { chatId: result.conversation_id } });
       } catch (e) {
         const status = httpStatus(e);
         if (created && typeof status === "number" && status >= 400 && status < 500) await deleteConversation(created).unwrap().catch(() => undefined);
@@ -207,7 +207,7 @@ export default function FileCard({ file, canEdit }: Props) {
           {unconfirmedChat && (
             <>
               {" "}
-              <button type="button" className="underline underline-offset-2 hover:text-ink" onClick={() => navigate("/", { state: { chatId: unconfirmedChat } })}>
+              <button type="button" className="underline underline-offset-2 hover:text-ink" onClick={() => navigate("/lab", { state: { chatId: unconfirmedChat } })}>
                 {t("Открыть диалог")}
               </button>
             </>

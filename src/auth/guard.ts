@@ -3,7 +3,8 @@ import { authStore, getAuthToken, INTENT_KEY as KEY } from "./authStore";
 // T180. Без аккаунта объекты не создаются: генерация и модели в Лаборатории и Студии, «Мои файлы», Моделплейс,
 // Фабрика, идея в «Лампочке». Гость видит окно «Зарегистрируйтесь или войдите»; действие и введённые данные
 // лежат в sessionStorage, после входа он возвращается на ту же страницу и компонент продолжает действие сам.
-export type IntentKind = "lab_create" | "lab_prompt" | "studio" | "files" | "publish" | "factory" | "purchase" | "idea" | "profile" | "chat_attach";
+// landing — «Попробовать бесплатно» на лендинге «/»: после регистрации гость попадает в Лабораторию (/lab)
+export type IntentKind = "landing" | "lab_create" | "lab_prompt" | "studio" | "files" | "publish" | "factory" | "purchase" | "idea" | "profile" | "chat_attach";
 export type AuthIntent = { kind: IntentKind; path: string; data?: unknown; at: number; back?: boolean };
 
 const TTL = 60 * 60 * 1000;
@@ -32,8 +33,10 @@ export function returnPath(): string | null {
   if (!it || it.back) return null;
   clearIntent();
   // Данные для продолжения есть только у Лаборатории и идеи; остальным достаточно вернуться на страницу
-  if (/^(lab_|idea)/.test(it.kind)) saveIntent(it.kind, it.data, it.path, true);
-  return it.path;
+  // Лаборатория переехала с «/» на /lab: действие, отложенное до переезда, продолжаем уже там
+  const path = /^lab_/.test(it.kind) && (it.path === "/" || it.path.startsWith("/?")) ? `/lab${it.path.slice(1)}` : it.path;
+  if (/^(lab_|idea)/.test(it.kind)) saveIntent(it.kind, it.data, path, true);
+  return path;
 }
 
 /** Забрать отложенное действие этого вида (после входа) — данные или undefined */

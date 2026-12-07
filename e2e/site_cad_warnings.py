@@ -52,7 +52,7 @@ def run(browser, lang, theme, viewport, name):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     Mock(stl_path="/tmp/test_chamber.stl").install(page)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     card = page.locator("section").filter(has=page.locator("[data-violation]")).first
     expect(card).to_be_visible(timeout=20000)
     short = card.locator("div.border-warning\\/30").first

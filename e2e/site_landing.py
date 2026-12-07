@@ -1,0 +1,287 @@
+"""Лендинг «/» и Лаборатория на /lab (07.12, docs/tz/routing-landing.md).
+
+    BASE=http://localhost:4173 SITE_E2E_URL_YM=http://localhost:4175 python3 e2e/site_landing.py [OUT_DIR]
+
+Проверки:
+  1. «/» — лендинг гостю и пользователю: один H1, title / description / canonical из src/seo/pages.json, JSON-LD Organization
+     и SoftwareApplication; гостю «Попробовать бесплатно», после входа — «Перейти в Лабораторию»; 375/768/1440, светлая и
+     тёмная тема, без горизонтальной прокрутки; кадры интерфейса — webp, ниже первого экрана с loading=lazy и alt;
+     баннер cookie один (общий CookieBanner);
+  2. редиректы: /?conversation=…&version=…#h → /lab с теми же query и hash; /?lang=en и /?utm_source=… остаются на «/»;
+     /lab гостю — Лаборатория с окном входа по действию (T180), без перехода на «/»;
+  3. «Опишите деталь» → гостю окно регистрации; после входа — /lab, текст в поле ввода Лаборатории;
+     вошедшему — сразу /lab с текстом;
+  4. форма «Производителям»: без компании, с неверной почтой и без согласия — ошибки; заполненная → окно регистрации, после
+     входа /factory/join с подставленными компанией, почтой и технологией; на сервер до заявки ничего не уходит;
+  5. цели Метрики (сборка с VITE_YM_ID, :4175): «Попробовать бесплатно» → signup_start; форма и ссылка «Станьте фабрикантом» →
+     factory_join_click.
+Скриншоты: OUT_DIR/landing-<width>-<theme>.png (полная страница), lab-guest-1440.png, factory-join-prefill.png.
+"""
+import json
+import os
+import re
+import sys
+from pathlib import Path
+from urllib.parse import urlparse
+
+from playwright.sync_api import expect, sync_playwright
+
+sys.path.insert(0, str(Path(__file__).parent))
+from site_mock_api import USER, SiteMock  # noqa: E402
+
+BASE = os.environ.get("BASE", "http://localhost:4173")
+BASE_YM = os.environ.get("SITE_E2E_URL_YM", "")
+OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e/out/landing")
+OUT.mkdir(parents=True, exist_ok=True)
+STL = "/tmp/test_chamber.stl" if Path("/tmp/test_chamber.stl").exists() else str(Path(__file__).parent / "fixtures" / "test_chamber.stl")
+PAGES = json.loads((Path(__file__).parent.parent / "src" / "seo" / "pages.json").read_text(encoding="utf-8"))
+SEO = next(p for p in (PAGES if isinstance(PAGES, list) else PAGES.get("pages", [])) if p.get("path") == "/")
+HUMAN = "Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false });"
+PROMPT = "Кронштейн из Д16Т под нагрузку 2 кН, габарит 120 × 60 мм"
+
+failures: list[str] = []
+
+
+def check(cond, msg):
+    print(("ok   " if cond else "FAIL ") + msg, flush=True)
+    if not cond:
+        failures.append(msg)
+
+
+class Mock(SiteMock):
+    def handle(self, route):
+        path = re.sub(r"^/api", "", urlparse(route.request.url).path)
+        if path == "/auth/register" and route.request.method == "POST":
+            return self.ok(route, {"token": "site-token", "expires_at": "2099-01-01T00:00:00Z", "user": USER, "claimed_conversations": 0})
+        if path == "/factory/my/orgs":
+            return self.ok(route, [])
+        if path == "/factory/catalog":
+            return self.ok(route, {"technologies": [], "materials": [], "equipment": [], "certificates": []})
+        return super().handle(route)
+
+
+def new_page(browser, base=BASE, *, width=1440, theme="light", lang="ru", authed=False, consent="necessary", human=False):
+    mobile = width < 600
+    ctx = browser.new_context(viewport={"width": width, "height": 844 if mobile else 900}, locale="ru-RU", base_url=base,
+                              is_mobile=mobile, has_touch=mobile)
+    if human:
+        ctx.add_init_script(HUMAN)
+    init = {"zapusk.lang": lang, "zapusk.theme": theme}
+    if consent:
+        init["zapusk.cookieConsent"] = consent
+    if authed:
+        init["zapusk.authToken"] = "site-token"
+        init["zapusk.authUser"] = json.dumps(USER, ensure_ascii=False)
+    ctx.add_init_script(f"if (!sessionStorage.getItem('__e2e_init')) {{ sessionStorage.setItem('__e2e_init', '1'); "
+                        f"for (const [k, v] of Object.entries({json.dumps(init)})) localStorage.setItem(k, v); }}")
+    ctx.route("**/mc.yandex.*/**", lambda r: r.fulfill(status=200, content_type="application/javascript", body="")
+              if "tag.js" in r.request.url else r.fulfill(status=204, body=""))
+    page = ctx.new_page()
+    page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    page.mock = Mock(stl_path=STL)
+    page.mock.install(page)
+    return ctx, page
+
+
+def login_in_dialog(page):
+    """Окно регистрации открыто — переключаемся на «Войти» (у мока один и тот же ответ) и входим"""
+    dialog = page.get_by_role("dialog")
+    expect(dialog.locator("#auth-email")).to_be_visible(timeout=5000)
+    dialog.locator("#auth-email").fill("a.smirnov@rocketlab.ru")
+    if dialog.locator("#auth-name").count():
+        dialog.get_by_role("button", name="Войти", exact=True).last.click()
+        dialog.locator("#auth-email").fill("a.smirnov@rocketlab.ru")
+    dialog.locator("#auth-password").fill("Secret-12345")
+    dialog.locator("button[type=submit]").click()
+
+
+def page_checks(page, width, theme):
+    tag = f"{width} {theme}"
+    page.goto("/")
+    expect(page.get_by_test_id("landing-page")).to_be_visible(timeout=20000)
+    check(urlparse(page.url).path == "/", f"{tag}: остаёмся на «/»")
+    check(page.locator("h1").count() == 1, f"{tag}: один H1 ({page.locator('h1').all_inner_texts()})")
+    check(page.title() == SEO["title"], f"{tag}: title из pages.json ({page.title()})")
+    desc = page.locator("meta[name=description]").get_attribute("content")
+    check(desc == SEO["description"], f"{tag}: description из pages.json")
+    check(page.locator("link[rel=canonical]").get_attribute("href") == "https://zapusk.io/", f"{tag}: canonical https://zapusk.io/")
+    types = page.evaluate("""() => [...document.querySelectorAll('script[type="application/ld+json"]')]
+        .flatMap((s) => { try { const j = JSON.parse(s.textContent); return (Array.isArray(j) ? j : j['@graph'] || [j]).map((x) => x['@type']); } catch { return []; } })""")
+    check("Organization" in types and "SoftwareApplication" in types, f"{tag}: JSON-LD Organization и SoftwareApplication ({types})")
+    for tid in ("landing-hero", "landing-shot", "landing-benefits", "landing-how", "landing-audience", "landing-modules",
+                "landing-vendors", "landing-pricing", "landing-faq", "landing-final"):
+        check(page.get_by_test_id(tid).count() == 1, f"{tag}: секция {tid}")
+    check(page.get_by_test_id("landing-start").inner_text().strip() == "Попробовать бесплатно", f"{tag}: гостю «Попробовать бесплатно»")
+    imgs = page.evaluate("""() => [...document.querySelectorAll('[data-testid=landing-page] img')]
+        .map((i) => ({ src: i.getAttribute('src'), alt: i.getAttribute('alt'), loading: i.getAttribute('loading') }))""")
+    shots = [i for i in imgs if "/landing/" in (i["src"] or "") and "logo" not in i["src"]]
+    check(len(shots) >= 10 and all(i["src"].endswith(".webp") for i in shots), f"{tag}: кадры интерфейса — webp ({len(shots)})")
+    check(all((i["alt"] or "").strip() for i in shots), f"{tag}: у кадров есть alt")
+    check(all(i["loading"] == "lazy" for i in shots if "/landing/lab-" not in i["src"]), f"{tag}: шаги загружаются лениво")
+    visible = page.evaluate("""() => [...document.querySelectorAll('[data-testid=landing-shot] img')]
+        .filter((i) => getComputedStyle(i).display !== 'none').map((i) => i.getAttribute('src'))""")
+    check(visible == [f"/landing/lab-{theme}.webp"], f"{tag}: в теме видна своя версия кадра ({visible})")
+    w = page.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]")
+    check(w[0] <= w[1], f"{tag}: без горизонтальной прокрутки ({w})")
+    page.evaluate("() => Promise.all([...document.images].map((i) => { i.loading = 'eager'; return i.decode().catch(() => {}); }))")
+    full_shot(page, OUT / f"landing-{width}-{theme}.png")
+
+
+def full_shot(page, path):
+    """Страница прокручивается во внутреннем контейнере, а не в document — снимок во всю высоту через высокое окно"""
+    vp = page.viewport_size
+    h = page.evaluate("""() => { let e = document.querySelector('[data-testid=landing-page]');
+        while (e && !(e.scrollHeight > e.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(e).overflowY))) e = e.parentElement;
+        return e ? e.scrollHeight + e.getBoundingClientRect().top + 40 : document.documentElement.scrollHeight; }""")
+    page.set_viewport_size({"width": vp["width"], "height": int(min(h, 16000))})
+    page.wait_for_timeout(600)
+    page.screenshot(path=str(path))
+    page.set_viewport_size(vp)
+
+
+def run(p):
+    browser = p.chromium.launch()
+
+    # 1. Внешний вид и SEO
+    for width in (1440, 768, 375):
+        for theme in ("light", "dark"):
+            ctx, page = new_page(browser, width=width, theme=theme)
+            page_checks(page, width, theme)
+            check(not page.errors, f"{width} {theme}: без ошибок JS ({page.errors[:2]})")
+            ctx.close()
+
+    # Вошедшему — тот же лендинг, кнопки ведут в Лабораторию
+    ctx, page = new_page(browser, authed=True)
+    page.goto("/")
+    expect(page.get_by_test_id("landing-page")).to_be_visible(timeout=20000)
+    check(page.get_by_test_id("landing-start").inner_text().strip() == "Перейти в Лабораторию", "вошедшему — «Перейти в Лабораторию»")
+    check(page.get_by_test_id("landing-start-final").inner_text().strip() == "Перейти в Лабораторию", "внизу тоже «Перейти в Лабораторию»")
+    page.get_by_test_id("landing-prompt").fill(PROMPT)
+    page.get_by_test_id("landing-start").click()
+    page.wait_for_url(re.compile(r"/lab(\?|$)"), timeout=10000)
+    expect(page.locator("#lab-chat-input")).to_have_value(PROMPT, timeout=15000)
+    check(True, "вошедшему: «Опишите деталь» → /lab, текст в поле ввода")
+    page.goto("/")
+    page.get_by_role("link", name="Лаборатория").first.click()
+    page.wait_for_url(re.compile(r"/lab$"), timeout=10000)
+    check(True, "пункт меню «Лаборатория» → /lab")
+    ctx.close()
+
+    # Баннер cookie без выбора — один, общий (CookieBanner в AppRouter); показывается в сборке со счётчиком
+    ctx, page = new_page(browser, BASE_YM or BASE, consent=None, human=True)
+    page.goto("/")
+    expect(page.get_by_test_id("landing-page")).to_be_visible(timeout=20000)
+    page.wait_for_timeout(800)
+    n = page.get_by_test_id("cookie-banner").count()
+    check(n == (1 if BASE_YM else 0) or (not BASE_YM and n <= 1), f"баннер cookie на лендинге один ({n})")
+    if BASE_YM:
+        page.screenshot(path=str(OUT / "landing-cookie-1440.png"))
+    ctx.close()
+
+    # 2. Редиректы
+    ctx, page = new_page(browser, authed=True)
+    page.goto("/?conversation=c-chamber&version=2#cad")
+    page.wait_for_url(re.compile(r"/lab\?"), timeout=10000)
+    u = urlparse(page.url)
+    check(u.path == "/lab" and "conversation=c-chamber" in u.query, f"/?conversation → /lab с тем же объектом ({page.url})")
+    ctx.close()
+    for q in ("?lang=en", "?utm_source=test&yclid=1", "#how"):
+        ctx, page = new_page(browser)
+        page.goto("/" + q)
+        expect(page.get_by_test_id("landing-page")).to_be_visible(timeout=20000)
+        check(urlparse(page.url).path == "/", f"/{q} остаётся на лендинге")
+        ctx.close()
+    # Гость на /lab: Лаборатория, без ухода на «/» (старое правило T183 убрано)
+    ctx, page = new_page(browser)
+    page.goto("/lab")
+    expect(page.get_by_role("heading", level=1, name="Дизайн аэрокосмических деталей")).to_be_visible(timeout=20000)
+    page.wait_for_timeout(800)
+    check(urlparse(page.url).path == "/lab", f"гость на /lab остаётся в Лаборатории ({page.url})")
+    page.screenshot(path=str(OUT / "lab-guest-1440.png"))
+    ctx.close()
+
+    # 3. Гость: «Опишите деталь» → регистрация → /lab с текстом
+    ctx, page = new_page(browser)
+    page.goto("/")
+    page.get_by_test_id("landing-prompt").fill(PROMPT)
+    page.get_by_test_id("landing-start").click()
+    login_in_dialog(page)
+    page.wait_for_url(re.compile(r"/lab(\?|$)"), timeout=15000)
+    expect(page.locator("#lab-chat-input")).to_have_value(PROMPT, timeout=15000)
+    check(True, "гость: «Попробовать бесплатно» → вход → /lab с текстом из поля")
+    check(not page.errors, f"без ошибок JS ({page.errors[:2]})")
+    ctx.close()
+
+    # 4. Форма «Производителям»
+    ctx, page = new_page(browser)
+    page.goto("/")
+    form = page.get_by_test_id("landing-vendor-form")
+    form.scroll_into_view_if_needed()
+    check(page.get_by_test_id("vendor-technology").input_value() == "SLM", "технология по умолчанию — SLM")
+    consent_link = form.locator("a[href^='/legal']")
+    check(consent_link.count() >= 1, "ссылка на документы /legal у согласия")
+    page.get_by_test_id("landing-join").click()
+    expect(page.get_by_test_id("vendor-error")).to_be_visible()
+    check(page.get_by_role("dialog").count() == 0, "пустая форма: ошибка, окно входа не открыто")
+    page.get_by_test_id("vendor-company").fill("ООО «Тест-Печать»")
+    page.get_by_test_id("vendor-email").fill("bad-mail")
+    page.get_by_test_id("landing-join").click()
+    expect(page.get_by_test_id("vendor-error")).to_be_visible()
+    page.get_by_test_id("vendor-email").fill("sales@test-print.ru")
+    page.get_by_test_id("landing-join").click()
+    expect(page.get_by_test_id("vendor-error")).to_contain_text("согласие")
+    page.get_by_test_id("vendor-technology").select_option("EBM")
+    page.get_by_test_id("vendor-consent").check()
+    posts = [x for x in page.mock.log if x[0] != "GET"]
+    page.get_by_test_id("landing-join").click()
+    check([x for x in page.mock.log if x[0] != "GET"] == posts, "до регистрации данные формы на сервер не уходят")
+    login_in_dialog(page)
+    page.wait_for_url(re.compile(r"/factory/join"), timeout=15000)
+    expect(page.get_by_text("Подставили компанию, почту и технологию из заявки на главной.")).to_be_visible(timeout=15000)
+    values = page.evaluate("() => [...document.querySelectorAll('input, textarea')].map((e) => e.value)")
+    check("ООО «Тест-Печать»" in values and "sales@test-print.ru" in values and any("EBM" in v for v in values),
+          f"/factory/join: компания, почта и технология подставлены ({[v for v in values if v][:5]})")
+    page.screenshot(path=str(OUT / "factory-join-prefill.png"), full_page=True)
+    ctx.close()
+
+    # 5. Цели Метрики — на сборке со счётчиком
+    if BASE_YM:
+        ctx, page = new_page(browser, BASE_YM, consent="all", human=True)
+        page.goto("/")
+        expect(page.get_by_test_id("landing-page")).to_be_visible(timeout=20000)
+        goals = lambda: [a[2] for a in page.evaluate("() => (window.ym && window.ym.a || []).map((a) => JSON.parse(JSON.stringify(a)))")
+                         if a[1] == "reachGoal"]
+        page.get_by_test_id("landing-join-audience").evaluate("(a) => a.addEventListener('click', (e) => e.preventDefault(), { once: true })")
+        page.get_by_test_id("landing-join-audience").click()
+        check(goals().count("factory_join_click") == 1, f"ссылка «Станьте фабрикантом» → factory_join_click ({goals()})")
+        page.get_by_test_id("vendor-company").fill("ООО «Тест-Печать»")
+        page.get_by_test_id("vendor-email").fill("sales@test-print.ru")
+        page.get_by_test_id("vendor-consent").check()
+        page.get_by_test_id("landing-join").click()
+        check(goals().count("factory_join_click") == 2, f"форма «Производителям» → factory_join_click ({goals()})")
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(300)
+        before = goals().count("signup_start")
+        page.get_by_test_id("landing-start").click()
+        expect(page.get_by_role("dialog").locator("#auth-email")).to_be_visible(timeout=5000)
+        check(goals().count("signup_start") == before + 1, f"«Попробовать бесплатно» → signup_start ({goals()})")
+        check("generation_start" not in goals(), "на лендинге нет generation_start")
+        page.keyboard.press("Escape")
+        bare = page.evaluate("""() => [...document.querySelectorAll('[data-testid=landing-page] input, [data-testid=landing-page] textarea, [data-testid=landing-page] select')]
+            .filter((e) => !e.classList.contains('ym-disable-keys')).map((e) => e.outerHTML.slice(0, 80))""")
+        check(not bare, f"поля лендинга не пишутся Вебвизором (ym-disable-keys): {bare[:2]}")
+        ctx.close()
+    else:
+        print("skip цели Метрики: нет SITE_E2E_URL_YM")
+
+    browser.close()
+
+
+if __name__ == "__main__":
+    with sync_playwright() as p:
+        run(p)
+    if failures:
+        print(f"\n{len(failures)} FAIL")
+        sys.exit(1)
+    print("\nALL OK")

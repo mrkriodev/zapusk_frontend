@@ -1,6 +1,8 @@
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import NotFound from '../pages/NotFound/NotFound';
+import LandingPage from '../pages/Landing/LandingPage';
+// Лаборатория (с 07.12 на /lab) — в главном чанке, как и раньше на «/»: открывается сразу, без подмены шапки заглушкой загрузки
 import Creating from '../pages/Home/Creating/Creating';
 import PageMeta from '../seo/PageMeta';
 import MetrikaRouteTracker from '../analytics/MetrikaRouteTracker';
@@ -8,7 +10,7 @@ import CookieBanner from '../analytics/CookieBanner';
 import RouteFallback from './RouteFallback';
 
 // S17: редко открываемые разделы грузятся по требованию, отдельными чанками.
-// Кабинет и разделы-заглушки — отдельными чанками (T75): в главном остаётся только «Создание» и 404
+// Кабинет и разделы-заглушки — отдельными чанками (T75): в главном остаются лендинг «/», Лаборатория и 404.
 const Profile = lazy(() => import("../pages/Profile/Profile"));
 const Activity = lazy(() => import("../pages/Activity/Activity"));
 const MyIdeas = lazy(() => import("../pages/Ideas/MyIdeas"));
@@ -46,6 +48,22 @@ const SpravochnikIndex = lazy(() => import("../pages/Spravochnik/SpravochnikInde
 const SpravochnikPage = lazy(() => import("../pages/Spravochnik/SpravochnikPage"));
 
 
+/** Параметры и state, с которыми на «/» приходили в Лабораторию (до 07.12 она была на главной).
+ *  В query Лаборатория читает только conversation (открытый объект) и version (одноразовая версия из уведомления);
+ *  ?lang и прочие метки (utm_*, yclid) остаются на лендинге. */
+const LAB_PARAMS = ['conversation', 'version'];
+const LAB_STATE = ['chatId', 'prefill', 'openCreate'];
+
+/** «/» — лендинг. Старые ссылки Лаборатории (/?conversation=…&version=…, переход с state) → /lab с теми же query, hash и state */
+function HomeRoute() {
+    const { search, hash, state } = useLocation();
+    const q = new URLSearchParams(search);
+    const fromLab = LAB_PARAMS.some((k) => q.has(k))
+        || (state != null && typeof state === 'object' && LAB_STATE.some((k) => k in state));
+    if (fromLab) return <Navigate to={{ pathname: '/lab', search, hash }} state={state} replace />;
+    return <LandingPage />;
+}
+
 /** /statistics → /knowledge с сохранением query и hash */
 function StatisticsRedirect() {
     const { search, hash } = useLocation();
@@ -61,14 +79,14 @@ export default function AppRouter(){
                 <CookieBanner />
                 <Suspense fallback={<RouteFallback />}>
                 <Routes>
-                    <Route path="/" element={<Creating />} />
+                    {/* «/» — лендинг (07.12); Лаборатория — /lab */}
+                    <Route path="/" element={<HomeRoute />} />
+                    <Route path="/lab" element={<Creating />} />
                     <Route path="/profile" element={<Profile />} />
                     {/* <Route path="/creating" element={<Creating />} /> */}
                     <Route path="/knowledge" element={<Stats />} />
                     {/* S19: старый адрес раздела «Ядро знаний» */}
                     <Route path="/statistics" element={<StatisticsRedirect />} />
-                    {/* Лаборатория — на главной; на prod /lab → / отдаёт nginx (301), здесь — для preview и переходов внутри SPA */}
-                    <Route path="/lab" element={<Navigate to="/" replace />} />
                     {/* Разделы из дизайна, для которых пока нет backend API */}
                     <Route path="/modelplace" element={<Catalog />} />
                     <Route path="/modelplace/:id" element={<ListingPage />} />

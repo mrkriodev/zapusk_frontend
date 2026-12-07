@@ -43,7 +43,7 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
   // Вне Лаборатории «Новый объект» переводит в Лабораторию и сразу открывает окно создания
   const handleNewObject = onNewChat ?? (() => {
     onNavigate?.();
-    navigate("/", { state: { openCreate: true } });
+    navigate("/lab", { state: { openCreate: true } });
   });
   const accountMode = isAccountPath(pathname);
 

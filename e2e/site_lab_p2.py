@@ -165,7 +165,7 @@ def conversation_param(page):
 def run_lab(p, theme, width, lang="ru"):
     tag = f"{width}_{theme}_{lang}"
     browser, page, mobile, errors = context(p, theme, width, lang)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     # 1. Вердикт проверок: красный статус и главная причина
     badge = page.locator("[data-cad-status]").first
     expect(badge).to_be_visible(timeout=20000)
@@ -190,7 +190,7 @@ def run_lab(p, theme, width, lang="ru"):
     shot(page, f"t189_verdict_{tag}.png")
 
     # 4. Адрес объекта
-    expect(page).to_have_url(re.compile(rf"/\?conversation={CONV}$"))
+    expect(page).to_have_url(re.compile(rf"/lab\?conversation={CONV}$"))
 
     # 2–3. Спецификация: значения на языке сайта и подпись ревизии
     if mobile:
@@ -218,15 +218,15 @@ def run_lab(p, theme, width, lang="ru"):
         # Перезагрузка открывает тот же объект
         page.reload()
         expect(page.locator("[data-cad-status]").first).to_have_attribute("data-cad-status", "fail", timeout=20000)
-        expect(page).to_have_url(re.compile(rf"/\?conversation={CONV}$"))
+        expect(page).to_have_url(re.compile(rf"/lab\?conversation={CONV}$"))
         # Ссылка из уведомления: version одноразовый, conversation остаётся
-        page.goto(BASE + "/?conversation=c-nozzle&version=1")
-        expect(page).to_have_url(re.compile(r"/\?conversation=c-nozzle$"), timeout=15000)
+        page.goto(BASE + "/lab?conversation=c-nozzle&version=1")
+        expect(page).to_have_url(re.compile(r"/lab\?conversation=c-nozzle$"), timeout=15000)
         # Выбор другого объекта в списке меняет адрес, без лишних записей в истории
         page.get_by_text("Кронштейн маховика", exact=True).first.click()
-        expect(page).to_have_url(re.compile(r"/\?conversation=c-bracket$"), timeout=15000)
+        expect(page).to_have_url(re.compile(r"/lab\?conversation=c-bracket$"), timeout=15000)
         page.reload()
-        expect(page).to_have_url(re.compile(r"/\?conversation=c-bracket$"), timeout=15000)
+        expect(page).to_have_url(re.compile(r"/lab\?conversation=c-bracket$"), timeout=15000)
         expect(page.get_by_text("Кронштейн маховика", exact=True).first).to_be_visible()
         print("ok url", flush=True)
     assert not errors, errors
@@ -238,7 +238,7 @@ def run_harness_error(p, theme, width, lang="ru"):
     STATE["cad"] = CAD_HARNESS_ERROR
     try:
         browser, page, mobile, errors = context(p, theme, width, lang)
-        page.goto(BASE + "/")
+        page.goto(BASE + "/lab")
         badge = page.locator("[data-cad-status]").first
         expect(badge).to_be_visible(timeout=20000)
         expect(badge).to_have_attribute("data-cad-status", "unchecked")
@@ -265,7 +265,7 @@ def run_harness_error(p, theme, width, lang="ru"):
 def run_guest(p, theme, width):
     tag = f"{width}_{theme}"
     browser, page, mobile, errors = context(p, theme, width, authed=False)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     if mobile:
         page.get_by_role("button", name="Открыть панель").first.click()
     page.get_by_role("button", name="Новый объект").first.click()
@@ -285,7 +285,7 @@ def run_guest(p, theme, width):
 def run_t191(p):
     browser, page, mobile, errors = context(p, "light", 1440, labels=True)
     mock = page.mock
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     verdict = page.locator("[data-cad-verdict]").first
     expect(verdict).to_contain_text("Температура огневой стенки Twg:", timeout=20000)
     spec = page.get_by_role("complementary", name="Спецификация")

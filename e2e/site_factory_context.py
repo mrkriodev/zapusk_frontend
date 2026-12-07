@@ -42,7 +42,7 @@ def run(p, theme, width, publish_locked=False):
     browser, page, mobile, errors = context(p, theme, width, user={**USER, "plan": "FREE" if publish_locked else "PRO"})
     mock = Mock(publish_locked)
     mock.install(page)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     version = next(c for c in mock.convs() if c["id"] == CONV)["current_version"]
     href = f"/factory?object={CONV}&version={version}"
     if width < 1024:

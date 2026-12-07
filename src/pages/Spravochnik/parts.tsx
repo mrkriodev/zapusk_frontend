@@ -59,7 +59,7 @@ export function LabCta({ page, vars }: { page: SpravPage; vars: LabVars }) {
   const [edited, setEdited] = useState<string | null>(null);
   const [ask, setAsk] = useState(page.ask);
   const prompt = edited ?? filled;
-  const go = (prefill: string) => navigate("/", { state: { prefill: prefill.trim() } });
+  const go = (prefill: string) => navigate("/lab", { state: { prefill: prefill.trim() } });
   return (
     <section data-testid="sprav-lab" aria-labelledby="sprav-lab-title" className="mt-10 rounded-2xl bg-panel p-4 ring-1 ring-line/70 sm:p-6">
       <div className="flex items-center gap-3">

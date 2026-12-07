@@ -55,7 +55,7 @@ def run_csv(p, theme, width):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     mock.install(page)
-    page.goto(attach.BASE + "/")
+    page.goto(attach.BASE + "/lab")
     expect(page.locator("#lab-chat-input")).to_be_visible(timeout=15000)
     attach.pick(page, [CSV])
     card = page.locator("[data-understood]").filter(has_text=CSV)
@@ -84,7 +84,7 @@ def page_for(p, mock, theme, width, lang):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     mock.install(page)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     expect(page.locator("[data-confirm-card]")).to_be_visible(timeout=15000)
     return browser, page, errors
 

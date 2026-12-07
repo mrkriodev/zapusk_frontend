@@ -40,7 +40,7 @@ export function objectEvents(convs: Conversation[], versions: Record<string, Cad
   const out: ActivityEvent[] = [];
   for (const c of convs) {
     const title = c.title?.trim() || untitled;
-    const link = { to: "/", state: { chatId: c.id } };
+    const link = { to: "/lab", state: { chatId: c.id } };
     if (valid(c.created_at)) out.push({ id: `conv-${c.id}`, kind: "objects", action: "Создан объект", title, at: c.created_at, tone: "accent", ...link });
     for (const v of versions[c.id] ?? []) {
       if (!valid(v.created_at)) continue;

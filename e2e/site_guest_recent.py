@@ -9,7 +9,7 @@
   login  — вход из шапки: раздел и список проектов появляются без перезагрузки (1440 и 390);
            выход в профиле → возврат на главную по ссылке в меню: раздела нет, перезагрузки не было,
            новых GET /conversations после выхода нет.
-  extra  — /lab → / (в SPA — Navigate; на prod — статический dist/lab/index.html с meta refresh, canonical / и noindex); карточка «Начало работы» на /help —
+  extra  — /lab — Лаборатория без редиректа на «/» (там лендинг): ни Navigate, ни 301 в nginx, dist/lab/index.html — пререндер с canonical /lab; карточка «Начало работы» на /help —
            текст для гостя без пробного режима (GUEST_TRIAL=0).
 Скриншоты: recent_{guest|user}_{1440|390}_{light|dark}.png, recent_guest_1440_*_rail.png.
 """
@@ -59,7 +59,7 @@ def run(p, theme, width):
     browser, page, mobile, errors = context(p, theme, width)
     GuardMock().install(page)
     seen = watch_conversations(page)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     page.wait_for_load_state("networkidle")
     expect(page.get_by_role("button", name="Войти").first).to_be_visible(timeout=15000)
     if mobile:
@@ -112,7 +112,12 @@ def run(p, theme, width):
             page.keyboard.press("Escape")
             expect(auth).to_have_count(0)
         page.get_by_role("link", name=re.compile(r"^(Лаборатория|На главную)$")).first.click()
-        expect(page).to_have_url(BASE + "/")
+        # Из кабинета «На главную» ведёт на лендинг «/» — оттуда в Лабораторию по пункту меню
+        if page.url.rstrip("/") == BASE:
+            if mobile:
+                page.get_by_role("button", name="Открыть панель").first.click()
+            page.get_by_role("link", name="Лаборатория", exact=True).locator("visible=true").first.click()
+        expect(page).to_have_url(BASE + "/lab")
         expect(page.get_by_role("button", name="Войти").first).to_be_visible()
         page.wait_for_load_state("networkidle")
         no_recent(page)
@@ -130,22 +135,17 @@ GUEST_TEXT = "Без входа можно смотреть Моделплейс
 def run_extra(p):
     browser, page, _, errors = context(p, "light", 1440)
     GuardMock().install(page)
+    # Лендинг на «/», Лаборатория на /lab: /lab больше не перенаправляет на «/» (ни в SPA, ни в nginx)
     page.goto(BASE + "/lab")
-    expect(page).to_have_url(BASE + "/", timeout=15000)
+    page.wait_for_timeout(500)
+    expect(page).to_have_url(BASE + "/lab", timeout=15000)
     nginx = (Path(__file__).parent.parent / "nginx.conf").read_text(encoding="utf-8")
-    # prod: статический dist/lab/index.html — 200 и сразу переход на /
+    assert not re.search(r"location = /lab \{\s*return 301", nginx), "nginx.conf: остался 301 /lab → /"
     lab = Path(__file__).parent.parent / "dist/lab/index.html"
-    assert lab.is_file(), "нет dist/lab/index.html"
-    html = lab.read_text(encoding="utf-8")
-    assert '<meta http-equiv="refresh" content="0;url=/">' in html, "dist/lab: нет meta refresh на /"
-    assert '<link rel="canonical" href="https://zapusk.io/">' in html and '<meta name="robots" content="noindex">' in html, "dist/lab: canonical / и noindex"
-    resp = page.request.get(BASE + "/lab/index.html")
-    assert resp.status == 200 and "0;url=/" in resp.text(), resp.status
-    raw = page.context.new_page()
-    raw.goto(BASE + "/lab/index.html")
-    expect(raw).to_have_url(BASE + "/", timeout=15000)
-    raw.close()
-    assert re.search(r"location = /lab \{\s*return 301 /\$is_args\$args;", nginx), "nginx.conf: нет 301 /lab → /"
+    if lab.is_file():
+        html = lab.read_text(encoding="utf-8")
+        assert 'http-equiv="refresh"' not in html, "dist/lab: остался meta refresh на /"
+        assert '<link rel="canonical" href="https://zapusk.io/lab"' in html, "dist/lab: canonical /lab"
     page.goto(BASE + "/help")
     card = page.get_by_role("link").filter(has_text="Начало работы").first
     expect(card).to_contain_text(GUEST_TEXT, timeout=15000)
@@ -157,7 +157,7 @@ def run_extra(p):
     expect(page.get_by_role("heading", name="Без входа")).to_be_visible()
     assert not errors, errors
     browser.close()
-    print("ok /lab → /, карточка «Начало работы»")
+    print("ok /lab без редиректа, карточка «Начало работы»")
 
 
 if __name__ == "__main__":

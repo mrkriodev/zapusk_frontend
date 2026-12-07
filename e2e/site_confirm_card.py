@@ -199,7 +199,7 @@ def run(p, theme, width):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     mock.install(page)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     tag = f"{width}_{theme}"
 
     # 1. Карточка из dialog_state: семь строк, жёлтая ε, «60 бар» → 6 МПа и СИ в Па

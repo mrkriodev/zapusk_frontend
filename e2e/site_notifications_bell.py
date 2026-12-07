@@ -257,7 +257,7 @@ with sync_playwright() as p:
     mock = BellMock()
     ctx = new_context(browser, guest=True)
     page = new_page(ctx, mock, errors)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     expect(page.get_by_role("button", name="Идеи и предложения")).to_be_visible(timeout=15000)
     expect(bell(page)).to_have_count(0)
     assert not mock.calls, mock.calls
@@ -267,7 +267,7 @@ with sync_playwright() as p:
     mock = BellMock(light=False, delete_ok=False)
     ctx = new_context(browser)
     page = new_page(ctx, mock, errors)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     expect(page.get_by_test_id("notif-badge")).to_have_text("9+", timeout=15000)
     expect(bell(page)).to_have_attribute("aria-label", "Уведомления: 12 непрочитанных")
     assert mock.count("GET", "/notifications/unread-count") == 1, mock.calls
@@ -284,7 +284,7 @@ with sync_playwright() as p:
     expect(page.get_by_test_id("notif-page-list").get_by_test_id("notif-item")).to_have_count(20, timeout=15000)
     expect(page.get_by_test_id("notif-batch-read")).to_be_visible()
     expect(page.get_by_test_id("notif-batch-delete")).to_have_count(0)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     expect(page.get_by_test_id("notif-badge")).to_have_text("9+", timeout=15000)
 
     # 3. Панель с клавиатуры
@@ -366,7 +366,7 @@ with sync_playwright() as p:
 
     ctx = new_context(browser, reduced=True)
     page = new_page(ctx, mock, errors)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     expect(page.get_by_test_id("notif-badge")).to_have_text("1", timeout=15000)
     mock.notifications[1]["read_at"] = None
     page.evaluate("new BroadcastChannel('zapusk.notifications').postMessage({reason:'test'})")
@@ -525,7 +525,7 @@ with sync_playwright() as p:
     page.goto(BASE + "/account/notifications")
     expect(lst.get_by_test_id("notif-item").first).to_be_visible(timeout=15000)
     lst.get_by_test_id("notif-item").filter(has_text="Модель готова").click()
-    expect(page).to_have_url(BASE + "/?conversation=c-nozzle", timeout=15000)
+    expect(page).to_have_url(BASE + "/lab?conversation=c-nozzle", timeout=15000)
     page.wait_for_timeout(800)
     conv_gets = [c[1] for c in mock.calls if c[0] == "GET" and c[1].startswith("/conversations/")]
     assert conv_gets and conv_gets[-1] == "/conversations/c-nozzle", conv_gets
@@ -556,7 +556,7 @@ with sync_playwright() as p:
     mock = BellMock(light=True)
     ctx = new_context(browser, dark=True)
     page = new_page(ctx, mock, errors)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     expect(page.get_by_test_id("notif-badge")).to_have_text("9+", timeout=15000)
     shot(page, "bell_header_dark", clip=header_clip(page))
     bell(page).click()
@@ -569,7 +569,7 @@ with sync_playwright() as p:
 
     ctx = new_context(browser, lang="en")
     page = new_page(ctx, mock, errors)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     expect(bell(page)).to_have_attribute("aria-label", "Notifications: 12 unread", timeout=15000)
     bell(page).click()
     panel = page.get_by_test_id("notif-panel")
@@ -588,7 +588,7 @@ with sync_playwright() as p:
 
     ctx = new_context(browser, lang="zh")
     page = new_page(ctx, mock, errors)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     expect(bell(page)).to_have_attribute("aria-label", "通知：12 条未读", timeout=15000)
     bell(page).click()
     expect(page.get_by_test_id("notif-panel")).to_contain_text("全部通知")
@@ -597,7 +597,7 @@ with sync_playwright() as p:
 
     ctx = new_context(browser, width=390, height=844)
     page = new_page(ctx, mock, errors)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     expect(page.get_by_test_id("notif-badge")).to_have_text("9+", timeout=15000)
     no_overflow(page)
     shot(page, "bell_phone_header", clip=header_clip(page))

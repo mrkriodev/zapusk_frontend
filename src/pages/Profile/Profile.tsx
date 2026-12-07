@@ -120,7 +120,7 @@ function AccountProfile() {
 
   const titleOf = (item: Conversation) => item.title?.trim() || t("Без названия");
 
-  const handleOpen = (item: Conversation) => navigate("/", { state: { chatId: item.id } });
+  const handleOpen = (item: Conversation) => navigate("/lab", { state: { chatId: item.id } });
   // Заказ на производство: переход в Фабрику с выбранным объектом и версией модели
   const handleOrder = (item: Conversation) =>
     navigate(`/factory?object=${encodeURIComponent(item.id)}&version=${item.current_version}`);
@@ -256,7 +256,7 @@ function AccountProfile() {
               <p className="text-sm text-ink-2">{t("У вас пока нет объектов.")}</p>
               <button
                 type="button"
-                onClick={() => navigate("/", { state: { openCreate: true } })}
+                onClick={() => navigate("/lab", { state: { openCreate: true } })}
                 className="mt-4 flex items-center gap-2 rounded-full bg-accent-strong px-5 py-2.5 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active"
               >
                 <Plus className="h-4 w-4" />

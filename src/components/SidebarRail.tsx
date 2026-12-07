@@ -18,7 +18,7 @@ export default function SidebarRail({ onExpand, onNewChat }: { onExpand: () => v
   const navigate = useNavigate();
   const { token } = useAuth();
   const accountMode = isAccountPath(pathname);
-  const handleNewObject = onNewChat ?? (() => navigate("/", { state: { openCreate: true } }));
+  const handleNewObject = onNewChat ?? (() => navigate("/lab", { state: { openCreate: true } }));
   const homeLabel = t("{brand} — на главную", { brand: brandName() });
   const items = accountMode ? accountSections.flatMap((section) => section.items) : navItems;
 
