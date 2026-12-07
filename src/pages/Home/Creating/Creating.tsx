@@ -75,9 +75,11 @@ export default function Creating() {
   // гет и мемо список чатов; гостю список проектов не запрашиваем и «Недавние проекты» не показываем (T183)
   const { token } = useAuth();
   const { data: conversationsData, isLoading: conversationsLoading, error: conversationsError} = useGetConversationsQuery(undefined, { skip: !token });
+  // Объекты-сироты, удаляемые после неудачной загрузки: скрыты сразу, не дожидаясь ответа DELETE и обновления списка
+  const [discarded, setDiscarded] = useState<ReadonlySet<string>>(() => new Set());
   const chats = useMemo(
-    () => (token ? conversationsData?.items ?? [] : []),
-    [token, conversationsData?.items],
+    () => (token ? (conversationsData?.items ?? []).filter((chat) => !discarded.has(chat.id)) : []),
+    [token, conversationsData?.items, discarded],
   );
 
   // стейт для селекта чата + тянем сообщения + все кады
@@ -98,7 +100,8 @@ export default function Creating() {
       setScrollVersion(q.get("version"));
     }
   }
-  const activeChat = selectedChat ?? chats[0]?.id ?? null;
+  // Удаляемый объект не становится открытым, даже если его id вернётся из адреса (?conversation=) позже сброса
+  const activeChat = (selectedChat && !discarded.has(selectedChat) ? selectedChat : null) ?? chats[0]?.id ?? null;
   // T189: у открытого объекта свой адрес /?conversation=<id> — перезагрузка, закладка и ссылка открывают его же.
   // version из уведомления одноразовый (прокрутка к версии уже запомнена) — убираем; историю не засоряем (replace).
   useEffect(() => {
@@ -458,13 +461,17 @@ export default function Creating() {
     },
     onMessages: (conversationId) => { dispatch(baseApi.util.invalidateTags([{ type: "Conversations", id: conversationId }])); },
     // Объект создан под файл, но файл не принят — удаляем, чтобы не оставалось пустой «сироты»
+    // Сначала уходим с объекта и скрываем его: ошибка сразу на пустом экране, и следующий файл, выбранный
+    // до ответа DELETE, создаёт новый объект, а не загружается в удаляемый. DELETE не прошёл — объект снова в списке.
     discardConversation: async (conversationId) => {
+      setDiscarded((prev) => new Set(prev).add(conversationId));
+      setActiveChat((current) => (current === conversationId ? null : current));
       try {
         await deleteConversation(conversationId).unwrap();
       } catch (error) {
         console.error("Ошибка удаления объекта после неудачной загрузки:", error);
+        setDiscarded((prev) => { const next = new Set(prev); next.delete(conversationId); return next; });
       }
-      setActiveChat((current) => (current === conversationId ? null : current));
     },
   });
   const onAttachFiles = (files: File[]) => { void attachments.onFiles(files); };

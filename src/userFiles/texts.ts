@@ -72,6 +72,33 @@ export function visibleDocErrors<T extends { code: string; message?: string | nu
   return errors.filter((err) => !READER_SERVICE_CODES.has(err.code) && !(!ERRORS[err.code] && err.message && KEY_VALUE_LINE.test(err.message)));
 }
 
+/** Информационные коды читателей: после них чтение полное (_INFO в table.py, INFO_CODES в base.py и dxf.py) */
+const INFO_CODES = new Set([
+  "macro_ignored", "formula_computed", "hidden_sheet",
+  "macros_ignored", "embedded_objects_ignored", "hidden_ignored", "dwg_converted", "units_guess",
+]);
+/** Тексты примечаний по коду; для остальных — сообщение сервера */
+const INFO_TEXTS: Record<string, string> = {
+  macro_ignored: "Макросы не выполнялись",
+  formula_computed: "Формулы пересчитаны",
+  hidden_sheet: "В файле есть скрытый лист",
+};
+
+/** Замечания документа: warnings — оранжевые предупреждения, notes — серые примечания.
+ *  Примечание — код из INFO_CODES или любой код при status=ok: читатель сам счёл замечание некритичным. */
+export function splitDocErrors<T extends { code: string; message?: string | null }>(doc: { status?: string | null; errors: readonly T[] }): { warnings: T[]; notes: T[] } {
+  const warnings: T[] = [];
+  const notes: T[] = [];
+  for (const err of visibleDocErrors(doc.errors)) (INFO_CODES.has(err.code) || doc.status === "ok" ? notes : warnings).push(err);
+  return { warnings, notes };
+}
+
+export function noteText(code: string, message?: string | null): string {
+  const known = INFO_TEXTS[code];
+  if (known) return t(known);
+  return message || (ERRORS[code] ? t(ERRORS[code]) : code);
+}
+
 export function errorText(code: string | null | undefined, message?: string | null): string {
   if (!code) return message || t("Не удалось прочитать файл");
   const known = ERRORS[code];

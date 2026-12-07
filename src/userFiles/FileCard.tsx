@@ -13,7 +13,8 @@ import type { ConfirmCardField } from "../types/apiTypes/DialogTypes";
 import type { EngineeringDocument, UserFile } from "../types/apiTypes/UserFilesTypes";
 import { refText } from "./refText";
 import { collect, httpStatus } from "./docItems";
-import { errorText, formatNumber, percent, toLabErrorText, visibleDocErrors } from "./texts";
+import { DocRemarks } from "./DocRemarks";
+import { formatNumber, percent, toLabErrorText } from "./texts";
 
 export function GeometrySummary({ doc }: { doc: EngineeringDocument }) {
   const g = doc.geometry;
@@ -126,16 +127,7 @@ export default function FileCard({ file, canEdit }: Props) {
         <h3 id={titleId} className="text-[15px] font-medium leading-snug">{t("Как я понял")}</h3>
         <span className="text-xs text-muted">{data.reader.name} {data.reader.version}</span>
       </div>
-      {visibleDocErrors(data.errors).length > 0 && (
-        <ul className="mt-2 space-y-1 text-[13px] text-warning">
-          {visibleDocErrors(data.errors).map((err, i) => (
-            <li key={i} className="flex items-start gap-1.5">
-              <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{errorText(err.code, err.message)}{err.ref && refText(err.ref) ? ` · ${refText(err.ref)}` : ""}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <DocRemarks doc={data} />
       <GeometrySummary doc={data} />
       {items.length === 0 ? (
         <p className="mt-3 text-sm text-muted">{t("Числовых значений в файле не нашлось. Текст файла доступен в поиске.")}</p>
