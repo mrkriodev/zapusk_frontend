@@ -140,7 +140,7 @@ def scenario(p, lang, theme, width, fail, target, shot_name=None):
             if shot_name:
                 shot(page, shot_name)
             alert.get_by_role("button", name="Открыть диалог").click()
-            page.wait_for_url(lambda u: urlparse(u).path == "/", timeout=10000)
+            page.wait_for_url(lambda u: urlparse(u).path == "/lab", timeout=10000)
             assert not errors, errors
             browser.close()
             return mock

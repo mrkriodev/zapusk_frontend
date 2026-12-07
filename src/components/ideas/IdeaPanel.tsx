@@ -20,7 +20,7 @@ const FILE_MAX = 10 * 1024 * 1024;
 
 /** Раздел подставляется по текущей странице, пользователь может сменить */
 const sectionByPath = (path: string): IdeaSection => {
-  if (path === "/") return "lab";
+  if (path === "/lab") return "lab";
   if (path.startsWith("/knowledge")) return "core";
   if (path.startsWith("/modelplace")) return "mplace";
   if (path.startsWith("/factory")) return "fab";

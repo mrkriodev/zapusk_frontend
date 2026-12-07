@@ -17,7 +17,7 @@ import { COMPANY, REQUISITES, organizationLd, requisitesText } from "../../compa
 type Module = { path: string; title: string; text: string; icon: LucideIcon };
 
 const MODULES: Module[] = [
-  { path: "/", title: "Лаборатория", icon: Atom,
+  { path: "/lab", title: "Лаборатория", icon: Atom,
     text: "Диалог с ИИ-инженером: спецификация детали, генерация CAD-модели, отчёт и прочностной расчёт." },
   { path: "/modelplace", title: "Моделплейс", icon: Store,
     text: "Каталог инженерных 3D-моделей: поиск готовых деталей, публикация своих моделей и запрос лицензии." },

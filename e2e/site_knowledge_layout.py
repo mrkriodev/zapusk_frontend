@@ -27,7 +27,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 STL = "/tmp/test_chamber.stl"
 ARGS = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
 SIZES = [(1440, 900), (1024, 768), (390, 844)]
-PAGES = ["/", "/modelplace", "/factory", "/factory/join", "/legal", "/legal/terms", "/legal/license",
+PAGES = ["/lab", "/modelplace", "/factory", "/factory/join", "/legal", "/legal/terms", "/legal/license",
          "/legal/aup", "/legal/privacy", "/legal/consent", "/settings", "/no-such-page"]
 
 # Окно не должно прокручиваться: вся прокрутка — внутри main

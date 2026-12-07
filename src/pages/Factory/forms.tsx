@@ -4,6 +4,7 @@ import { errorDetail, useCreateOrgMutation, usePutBankMutation, useUpdateOrgMuta
 import type { Org, OrgRequisites } from "../../types/apiTypes/FactoryTypes";
 import { accountValid, bikValid, corrValid, emailValid, factoryErrorText, innValid, kppValid, ogrnValid } from "./factory";
 import { Btn, Notice, TextArea, TextInput, Toggle } from "./ui";
+import { clearLead, peekLead } from "./lead";
 
 type CompanyDraft = Record<Exclude<keyof OrgRequisites, "country">, string>;
 const EMPTY: CompanyDraft = {
@@ -13,6 +14,13 @@ const EMPTY: CompanyDraft = {
 
 const fromOrg = (org?: Org | null): CompanyDraft =>
   org ? (Object.fromEntries(Object.keys(EMPTY).map((k) => [k, (org[k as keyof CompanyDraft] as string | null) ?? ""])) as CompanyDraft) : EMPTY;
+
+/** Новая заявка: компания, почта и технология из формы на лендинге «/» (src/pages/Factory/lead.ts) */
+const fromLead = (): CompanyDraft => {
+  const lead = peekLead();
+  if (!lead) return EMPTY;
+  return { ...EMPTY, legal_name: lead.company ?? "", contact_email: lead.email ?? "", description: lead.technology ? `${t("Технология")}: ${lead.technology}` : "" };
+};
 
 const SERVER_FIELD: Record<string, keyof CompanyDraft> = { invalid_inn: "inn", inn_taken: "inn", invalid_ogrn: "ogrn", invalid_kpp: "kpp" };
 
@@ -30,7 +38,8 @@ function validateCompany(d: CompanyDraft): Partial<Record<keyof CompanyDraft, st
 
 /** Шаг «Компания»: создаёт черновик (POST) или сохраняет изменения (PATCH) */
 export function CompanyForm({ org, onSaved, submitLabel }: { org?: Org | null; onSaved: (org: Org) => void; submitLabel?: string }) {
-  const [d, setD] = useState<CompanyDraft>(() => fromOrg(org));
+  const [d, setD] = useState<CompanyDraft>(() => (org ? fromOrg(org) : fromLead()));
+  const [fromLanding] = useState(() => !org && peekLead() != null);
   const [sameAddress, setSameAddress] = useState(() => !org || !org.actual_address || org.actual_address === org.legal_address);
   const [errors, setErrors] = useState<Partial<Record<keyof CompanyDraft, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -56,6 +65,7 @@ export function CompanyForm({ org, onSaved, submitLabel }: { org?: Org | null; o
     if (sameAddress) body.actual_address = body.legal_address ?? null;
     try {
       const saved = org ? await update({ id: org.id, ...body }).unwrap() : await create({ ...body, country: "RU" }).unwrap();
+      if (!org) clearLead();
       onSaved(saved);
     } catch (err) {
       const x = errorDetail(err);
@@ -88,6 +98,7 @@ export function CompanyForm({ org, onSaved, submitLabel }: { org?: Org | null; o
       className="space-y-5"
     >
       {locked && <Notice tone="info">{t("В этом статусе данные изменить нельзя.")}</Notice>}
+      {fromLanding && <Notice tone="info">{t("Подставили компанию, почту и технологию из заявки на главной. Проверьте и дополните реквизиты.")}</Notice>}
       <div className="grid gap-4 sm:grid-cols-2">
         {inp("inn", t("ИНН"), { required: true, inputMode: "numeric", maxLength: 12, autoComplete: "off", hint: t("10 цифр у юрлица, 12 у ИП. Проверяем контрольную сумму.") })}
         {inp("ogrn", isIp ? t("ОГРНИП") : t("ОГРН"), { required: true, inputMode: "numeric", maxLength: 15, autoComplete: "off" })}

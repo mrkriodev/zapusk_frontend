@@ -44,7 +44,7 @@ def new_page(browser, mock, width=1440, dark=False):
 
 
 def open_panel(page):
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     lamp = page.locator("header button:has(.lamp-bulb)")
     expect(lamp).to_be_visible(timeout=15000)
     page.wait_for_load_state("networkidle")

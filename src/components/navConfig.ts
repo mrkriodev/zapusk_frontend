@@ -2,7 +2,7 @@ import { Atom, Bell, Box, Brain, Building2, CreditCard, Factory, History, Librar
 
 /** Пункты главного меню (общие для развёрнутой и свёрнутой панели) */
 export const navItems = [
-  { path: "/", label: "Лаборатория", icon: Atom },
+  { path: "/lab", label: "Лаборатория", icon: Atom },
   { path: "/modelplace", label: "Моделплейс", icon: Store },
   { path: "/factory", label: "Фабрика", icon: Factory },
   { path: "/knowledge", label: "Ядро знаний", icon: Brain },

@@ -23,7 +23,7 @@ NAMES = ("Уточнить", "Параметры", "Запустить FEM")
 def run(p, theme, width):
     browser, page, mobile, errors = context(p, theme, width, user={**USER, "plan": "PRO"})
     TrialMock("pro").install(page)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     row = page.get_by_test_id("chat-actions")
     expect(row).to_be_visible(timeout=20000)
     # «Запустить FEM» появляется после загрузки диалога с CAD

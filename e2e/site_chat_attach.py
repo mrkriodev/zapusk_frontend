@@ -338,7 +338,7 @@ def run_lab(p, theme, width):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     mock.install(page)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     box = page.locator("#lab-chat-input")
     expect(box).to_be_visible(timeout=15000)
     expect(page.locator("[data-attach]")).to_be_visible()
@@ -456,7 +456,7 @@ def run_guest(p, theme, width):
     browser, ctx = context(p, theme, width, authed=False)
     page = ctx.new_page()
     mock.install(page)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     attach = page.locator("[data-attach]").first
     expect(attach).to_be_visible(timeout=15000)
     expect(attach).to_contain_text("Приложить файл")
@@ -550,7 +550,7 @@ def run_no_features(p, theme, width):
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("request", lambda r: "/user-files" in r.url and files_requests.append(r.url))
     mock.install(page)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     expect(page.locator("#lab-chat-input")).to_be_visible(timeout=15000)
     page.wait_for_timeout(1500)
     assert page.locator("[data-attach]").count() == 0, "скрепка в Лаборатории без поддержки сервера"
@@ -565,7 +565,7 @@ def run_no_features(p, theme, width):
     browser, ctx = context(p, theme, width, authed=False)
     page = ctx.new_page()
     mock.install(page)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     expect(page.get_by_role("button", name="Новый объект").last).to_be_visible(timeout=15000)
     page.wait_for_timeout(1000)
     assert page.locator("[data-attach]").count() == 0, "скрепка у гостя без поддержки сервера"
@@ -598,7 +598,7 @@ def run_orphan(p, theme, width):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     mock.install(page)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     expect(page.locator("[data-attach]").first).to_contain_text("Приложить файл", timeout=15000)
     empty = page.locator("[data-empty-uploads]")
 

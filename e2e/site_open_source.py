@@ -212,7 +212,7 @@ def main():
                 page.context.close()
         for dark in (False, True):
             page, errors = new_page(browser, OssMock(), width=390, height=844, dark=dark)
-            page.goto(BASE + "/")
+            page.goto(BASE + "/lab")
             page.get_by_role("button", name="Открыть панель").click()
             link = page.locator("[data-testid=footer-open-source]:visible")
             if SHOW:
