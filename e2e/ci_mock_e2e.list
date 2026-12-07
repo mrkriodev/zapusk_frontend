@@ -50,6 +50,7 @@ site_user_files_to_lab_hint.py
 site_chat_attach.py
 site_fix_after190.py
 site_doc_notes.py
+site_doc_cards.py
 site_modelplace_spec_labels.py
 site_open_source.py
 site_legal_justify.py
