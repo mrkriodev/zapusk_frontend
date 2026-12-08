@@ -3,6 +3,9 @@ import type { DictPart } from ".";
 // Лендинг «/» (src/pages/Landing/LandingPage.tsx) и SEO-описания «/» и /lab из src/seo/pages.json
 const landing: DictPart = {
   en: {
+    "Ссылки сайта": "Site links",
+    "Правовая информация": "Legal",
+    "© {year} АО «ЗАПУСК»": "© {year} ZAPUSK JSC",
     "Оставьте заявку": "Leave a request",
     "Лаборатория ЗАПУСК превращает задачу, сформулированную словами, в геометрию, параметры и расчёт.": "The ZAPUSK Lab turns a task stated in words into geometry, parameters and analysis.",
     "Платформа предлагает геометрию и параметры, вы правите и уточняете.": "The platform proposes geometry and parameters; you edit and refine them.",
@@ -32,7 +35,7 @@ const landing: DictPart = {
     "Инженерная основа — большая вычислительная модель": "An engineering basis — a large computational model",
     "Опишите идеи детали": "Describe your part ideas",
     "Уточните параметры системы": "Refine the system parameters",
-    "Получите цифровой образ": "Get a digital twin",
+    "Получите цифровой образ": "Get a digital model",
     "Изготовьте физический образец": "Manufacture a physical prototype",
     "Инженеры-конструкторы предприятий": "Design engineers at enterprises",
     "Аддитивные бюро": "Additive manufacturing bureaus",
@@ -53,6 +56,9 @@ const landing: DictPart = {
     "Из ядра знаний ЗАПУСК: стандарты, справочники, научно-технические источники.": "From the ZAPUSK knowledge core: standards, handbooks, scientific and technical sources.",
   },
   zh: {
+    "Ссылки сайта": "网站链接",
+    "Правовая информация": "法律信息",
+    "© {year} АО «ЗАПУСК»": "© {year} ZAPUSK 股份公司",
     "Оставьте заявку": "提交申请",
     "Лаборатория ЗАПУСК превращает задачу, сформулированную словами, в геометрию, параметры и расчёт.": "ZAPUSK 实验室把用文字表述的任务变成几何、参数和计算。",
     "Платформа предлагает геометрию и параметры, вы правите и уточняете.": "平台给出几何和参数，您来修改和细化。",
