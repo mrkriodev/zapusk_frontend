@@ -65,7 +65,7 @@ PAYLOAD = {
     "notices_url": "/v1/open-source/notices",
 }
 OCCT_RU = "Продукт использует Open CASCADE Technology."
-PICO_RU = "Запуск использует открытое ядро PicoGK (Apache-2.0)."
+PICO_RU = "ЗАПУСК использует открытое ядро PicoGK (Apache-2.0)."
 
 
 class OssMock(SiteMock):

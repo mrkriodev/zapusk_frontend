@@ -62,8 +62,8 @@ export const getLang = (): Lang => current;
 /** Локаль для toLocaleString / Intl */
 export const getLocale = (): string => LOCALES[current];
 
-/** Название платформы на языке интерфейса: «Запуск» по-русски, ZAPUSK на остальных языках (как в текстах интерфейса). */
-const BRAND: Record<Lang, string> = { ru: "Запуск", en: "ZAPUSK", zh: "ZAPUSK" };
+/** Название платформы на языке интерфейса: «ЗАПУСК» по-русски (08.12, Игорь; было «Запуск»), ZAPUSK на остальных языках (как в текстах интерфейса). */
+const BRAND: Record<Lang, string> = { ru: "ЗАПУСК", en: "ZAPUSK", zh: "ZAPUSK" };
 export const brandName = (lang: Lang = current): string => BRAND[lang];
 
 function applyDocumentLang() {

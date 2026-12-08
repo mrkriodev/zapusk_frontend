@@ -236,7 +236,7 @@ def run(p):
         check(link.evaluate("(a) => a.closest('[data-testid=landing-faq] dd') !== null"), f"{lang}: ссылка внутри ответа FAQ")
         logo = page.locator("a[href='/'] > span")
         brand = logo.first.inner_text().strip() if logo.count() else ""
-        want = "Запуск" if lang == "ru" else "ZAPUSK"
+        want = "ЗАПУСК" if lang == "ru" else "ZAPUSK"
         check(brand == want, f"{lang}: бренд в сайдбаре «{want}» ({brand!r})")
         if lang == "en":
             link.click()
