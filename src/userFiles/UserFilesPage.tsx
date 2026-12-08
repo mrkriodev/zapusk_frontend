@@ -397,7 +397,7 @@ export default function UserFilesPage() {
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-10 sm:px-6" data-user-files-scroll>
       <div className="mx-auto max-w-4xl pt-4" data-user-files>
         <p data-header-clear className={`max-w-2xl text-sm text-muted ${HEADER_WIDE_CLEAR}`}>
-          {t("Записки, чертежи, таблицы и модели проекта — ваше личное ядро знаний. Лаборатория и поиск берут из них значения со ссылкой на место в файле. В общее ядро ZAPUSK файлы не попадают.")}
+          {t("Записки, чертежи, таблицы и модели проекта — ваше личное ядро знаний. Лаборатория и поиск берут из них значения со ссылкой на место в файле. В общее ядро ЗАПУСК файлы не попадают.")}
         </p>
         {guest ? <GuestState /> : (
           <>

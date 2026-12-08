@@ -13,7 +13,7 @@ import { Breadcrumbs, ReviewBanner, RussianOnly } from "./parts";
 // Заголовки совпадают со scripts/spravochnik-pages.mjs (пререндер сверяет <title>).
 // Пока ни одна страница не проверена инженером, главная закрыта noindex; списки разделов закрыты всегда.
 
-const HUB_DESCRIPTION = "Инженерный справочник ZAPUSK: калькуляторы прогиба и прочности балки, потерь давления, момента инерции; свойства материалов, формулы и марки сталей.";
+const HUB_DESCRIPTION = "Инженерный справочник ЗАПУСК: калькуляторы прогиба и прочности балки, потерь давления, момента инерции; свойства материалов, формулы и марки сталей.";
 
 export default function SpravochnikIndex({ section }: { section?: string }) {
   const one = sectionById(section);
@@ -32,7 +32,7 @@ export default function SpravochnikIndex({ section }: { section?: string }) {
       <Seo title={title} description={description} noindex={one ? true : !anyReviewed()} />
       {one && <JsonLd id="breadcrumbs" data={breadcrumbLd(crumbs)} />}
       {!one && <JsonLd id="collection" data={{
-        "@context": "https://schema.org", "@type": "CollectionPage", name: "Инженерный справочник ZAPUSK", url: `${SITE}/spravochnik`, inLanguage: "ru",
+        "@context": "https://schema.org", "@type": "CollectionPage", name: "Инженерный справочник ЗАПУСК", url: `${SITE}/spravochnik`, inLanguage: "ru",
         hasPart: SPRAV_PAGES.map((p) => ({ "@type": "Article", headline: p.h1, url: SITE + p.path })),
       }} />}
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-6">
@@ -46,7 +46,7 @@ export default function SpravochnikIndex({ section }: { section?: string }) {
           )}
           <h1 className="mt-4 text-[28px] font-medium leading-tight tracking-tight text-ink text-balance sm:text-[36px]">{one ? t(one.title) : t("Инженерный справочник")}</h1>
           <p className="mt-3 max-w-3xl text-[16px] leading-relaxed text-ink-2 sm:text-[17px]">
-            {one ? t(one.description) : t("Формулы, свойства материалов и калькуляторы с примерами расчёта. Сложные случаи — в Лаборатории ZAPUSK.")}
+            {one ? t(one.description) : t("Формулы, свойства материалов и калькуляторы с примерами расчёта. Сложные случаи — в Лаборатории ЗАПУСК.")}
           </p>
           <RussianOnly className="mt-4" />
           {list.map((s) => (

@@ -96,4 +96,4 @@ E = \frac{\sigma}{\varepsilon} = \frac{F\,L_0}{A\,\Delta L}, \qquad \Delta L = \
 3. Справочник «Фундаментальные физические константы», ТПУ — https://portal.tpu.ru/SHARED/s/SMIT/addition/addition_tab_1/%D0%A1%D0%9F%D0%A0%D0%90%D0%92%D0%9E%D0%A7%D0%9D%D0%98%D0%9A.%D0%A4%D0%A3%D0%9D%D0%94%D0%90%D0%9C%D0%95%D0%9D%D0%A2%D0%90%D0%9B%D0%AC%D0%9D%D0%AB%D0%95%20%D0%A4%D0%98.doc
 4. isopromat.ru, «Модуль Юнга» — https://isopromat.ru/sopromat/teoria/modul-unga
 5. ГОСТ 34233.1-2017, прил. В, табл. В.1 (Гарант) — https://base.garant.ru/72222584/3e22e51c74db8e0b182fad67b502e640/; MARKMET, 12Х18Н10Т — https://markmet.ru/encyclopedia/12x18n10t
-6. Ядро знаний ZAPUSK, узлы «Конструкционные стали» (273 источника), «Алюминиевые сплавы» (233) — https://zapusk.io/api/knowledge/graph
+6. Ядро знаний ЗАПУСК, узлы «Конструкционные стали» (273 источника), «Алюминиевые сплавы» (233) — https://zapusk.io/api/knowledge/graph

@@ -94,5 +94,5 @@ ask: "Какой предел текучести у Inconel 718 после SLM �
 6. ГОСТ 4543-2016, табл. 8 (Гарант) — https://base.garant.ru/71808866/
 7. ГОСТ 7350-77, табл. 2 (Гарант) — https://base.garant.ru/3924237/
 8. СП 16.13330.2017 — https://internet-law.ru/documents/prod/pravila/0/sp_16.html
-9. Ядро знаний ZAPUSK, узлы «Конструкционные стали», «Остаточные напряжения» — https://zapusk.io/api/knowledge/graph
-10. Справочник ядра ZAPUSK по ГОСТ, марки ST-01…AL-01 (spec/material_data/gost_wave1, PR #157, ещё не влит)
+9. Ядро знаний ЗАПУСК, узлы «Конструкционные стали», «Остаточные напряжения» — https://zapusk.io/api/knowledge/graph
+10. Справочник ядра ЗАПУСК по ГОСТ, марки ST-01…AL-01 (spec/material_data/gost_wave1, PR #157, ещё не влит)

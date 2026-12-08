@@ -25,6 +25,13 @@ CYR = re.compile(r"[А-Яа-яЁё]")
 
 READ = """() => ({ title: document.title, description: document.querySelector('meta[name=description]')?.content || '' })"""
 
+STABLE_MS = 300
+STABLE = """(ms) => {
+  const s = document.title + '|' + (document.querySelector('meta[name=description]')?.content || '');
+  if (window.__seoLast !== s) { window.__seoLast = s; window.__seoAt = performance.now(); return false; }
+  return performance.now() - window.__seoAt >= ms;
+}"""
+
 bad = []
 with sync_playwright() as p:
     browser = p.chromium.launch()
@@ -41,8 +48,12 @@ with sync_playwright() as p:
                 page.wait_for_function(f"() => {{ const m = document.querySelector('meta[name=description]'); return m && !/[А-Яа-яЁё]/.test(m.content) && !/[А-Яа-яЁё]/.test(document.title); }}", timeout=6000)
             except Exception:
                 pass
-            # страница может поставить свои title/description после PageMeta (Справочник) — читаем, когда всё улеглось
-            page.wait_for_timeout(800)
+            # страница может поставить свои title/description после PageMeta (Справочник) — читаем, когда всё улеглось:
+            # title и description не менялись STABLE_MS
+            try:
+                page.wait_for_function(STABLE, arg=STABLE_MS, polling=50, timeout=4000)
+            except Exception:
+                pass
             meta = page.evaluate(READ)
             ok = not CYR.search(meta["description"]) and not CYR.search(meta["title"])
             print("ok " if ok else "BAD", lang, path, "|", meta["title"], "|", meta["description"][:90])

@@ -113,5 +113,5 @@ ask: "Чем 09Г2С лучше Ст3 для металлоконструкци�
 6. ГОСТ 34233.1-2017, прил. Г, табл. Г.1 (Гарант) — https://base.garant.ru/72222584/172a6d689833ce3e42dc0a8a7b3cddf9/
 7. Сталь 09Г2С, «Северсталь», справочно — https://market.severstal.com/ru/ru/t/29020
 8. Марочник сталей и сплавов, 09Г2С, справочно — https://splav-kharkov.com/mat_start.php?name_id=120
-9. Справочник ядра ZAPUSK по ГОСТ, марка ST-01 (spec/material_data/gost_wave1, PR #157, ещё не влит)
-10. Ядро знаний ZAPUSK, узел «Конструкционные стали» (273 источника, 14 100 фрагментов) — https://zapusk.io/api/knowledge/graph
+9. Справочник ядра ЗАПУСК по ГОСТ, марка ST-01 (spec/material_data/gost_wave1, PR #157, ещё не влит)
+10. Ядро знаний ЗАПУСК, узел «Конструкционные стали» (273 источника, 14 100 фрагментов) — https://zapusk.io/api/knowledge/graph

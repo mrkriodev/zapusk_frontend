@@ -95,4 +95,4 @@ z_1 + \frac{p_1}{\rho g} + \frac{v_1^2}{2g} = z_2 + \frac{p_2}{\rho g} + \frac{v
 1. Гусев, ТПУ. Основы гидравлики, § 3.3 — https://portal.tpu.ru/SHARED/g/GUSEV9690/usheba/Metodika/Osnovi_gidravliki.pdf
 2. Фокеева Л. Х. Гидравлика и нефтегазовая гидромеханика. Ч. 2. КФУ, 2017 — https://kpfu.ru/staff_files/F838930680/Posobie2_KFU.pdf
 3. Цынаева Е. А. Гидравлика. Теория и практика. УлГУ, 2021 — https://www.ulsu.ru/media/uploads/kif@ulsu.ru/2022/11/03/%D0%93%D0%B8%D0%B4%D1%80%D0%B0%D0%B2%D0%BB%D0%B8%D0%BA%D0%B0.pdf
-4. Ядро знаний ZAPUSK, узел «Уравнение Бернулли»: 94 источника, 754 фрагмента; связи — изэнтропическое течение, уравнение неразрывности, идеальный газ — https://zapusk.io/api/knowledge/graph
+4. Ядро знаний ЗАПУСК, узел «Уравнение Бернулли»: 94 источника, 754 фрагмента; связи — изэнтропическое течение, уравнение неразрывности, идеальный газ — https://zapusk.io/api/knowledge/graph

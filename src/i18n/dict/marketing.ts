@@ -9,7 +9,7 @@ const marketing: DictPart = {
     "Тарифы ИИ-инженера для чертежей и CAD-моделей": "AI engineer plans for drawings and CAD models",
     "Сколько стоит генерация CAD-модели: бесплатный тариф FREE для старта, Старт и PRO для инженера, «Бюро» для команды. ИИ-инженер ведёт от запроса в чате до модели, расчёта и производства.":
       "What a CAD model generation costs: the free FREE plan to get started, Start and PRO for an engineer, Bureau for a team. The AI engineer takes you from a chat request to the model, analysis and manufacturing.",
-    "Тарифы ZAPUSK: FREE, Старт, PRO и Бюро. Цена генерации CAD-модели ИИ-инженером, скачивание STL/STEP, пакет генераций и годовой PRO.":
+    "Тарифы ЗАПУСК: FREE, Старт, PRO и Бюро. Цена генерации CAD-модели ИИ-инженером, скачивание STL/STEP, пакет генераций и годовой PRO.":
       "ZAPUSK plans: FREE, Start, PRO and Bureau. The price of a CAD model generation by the AI engineer, STL/STEP download, generation pack and yearly PRO.",
     "Начать бесплатно": "Start for free",
     "Мой тариф": "My plan",
@@ -18,11 +18,11 @@ const marketing: DictPart = {
     "Корпоративный доступ для команды инженеров и ядро знаний в инфраструктуре предприятия. Условия — по запросу.":
       "Corporate access for an engineering team and a knowledge core inside your company’s infrastructure. Terms on request.",
     "Производителям": "For manufacturers",
-    "Подключите производство к Фабрике ZAPUSK: заявка организации, паспорт возможностей и кабинет фабриканта. Вознаграждение платформы — процент от оплаченного заказа.":
+    "Подключите производство к Фабрике ЗАПУСК: заявка организации, паспорт возможностей и кабинет фабриканта. Вознаграждение платформы — процент от оплаченного заказа.":
       "Connect your production to the ZAPUSK Factory: an organization application, a capabilities passport and a manufacturer dashboard. The platform fee is a percentage of a paid order.",
     "Подключиться к Фабрике": "Join the Factory",
     "Частые вопросы": "FAQ",
-    "ZAPUSK — инженерная ИИ платформа": "ZAPUSK — an AI engineering platform",
+    "ЗАПУСК — инженерная ИИ платформа": "ZAPUSK — an AI engineering platform",
     "ИИ-инженер ведёт от запроса в чате до CAD-модели, расчёта и производства.": "The AI engineer takes you from a chat request to a CAD model, analysis and manufacturing.",
     "{n} генерация": "{n} generation",
     "{n} генерации": "{n} generations",
@@ -108,7 +108,7 @@ const marketing: DictPart = {
     "Тарифы ИИ-инженера для чертежей и CAD-моделей": "用于图纸和 CAD 模型的 AI 工程师套餐",
     "Сколько стоит генерация CAD-модели: бесплатный тариф FREE для старта, Старт и PRO для инженера, «Бюро» для команды. ИИ-инженер ведёт от запроса в чате до модели, расчёта и производства.":
       "CAD 模型生成的价格：免费的 FREE 套餐用于入门，入门版和 PRO 适合工程师，团队版适合团队。AI 工程师从聊天中的需求一直带您到模型、计算和生产。",
-    "Тарифы ZAPUSK: FREE, Старт, PRO и Бюро. Цена генерации CAD-модели ИИ-инженером, скачивание STL/STEP, пакет генераций и годовой PRO.":
+    "Тарифы ЗАПУСК: FREE, Старт, PRO и Бюро. Цена генерации CAD-модели ИИ-инженером, скачивание STL/STEP, пакет генераций и годовой PRO.":
       "ZAPUSK 套餐：FREE、入门版、PRO 和团队版。AI 工程师生成 CAD 模型的价格、STL/STEP 下载、生成包和年度 PRO。",
     "Начать бесплатно": "免费开始",
     "Мой тариф": "我的套餐",
@@ -117,11 +117,11 @@ const marketing: DictPart = {
     "Корпоративный доступ для команды инженеров и ядро знаний в инфраструктуре предприятия. Условия — по запросу.":
       "面向工程师团队的企业访问，以及部署在企业基础设施中的知识核心。条件可咨询。",
     "Производителям": "面向制造商",
-    "Подключите производство к Фабрике ZAPUSK: заявка организации, паспорт возможностей и кабинет фабриканта. Вознаграждение платформы — процент от оплаченного заказа.":
+    "Подключите производство к Фабрике ЗАПУСК: заявка организации, паспорт возможностей и кабинет фабриканта. Вознаграждение платформы — процент от оплаченного заказа.":
       "将您的生产接入 ZAPUSK 工厂：机构申请、能力档案和制造商后台。平台报酬为已付款订单的一定比例。",
     "Подключиться к Фабрике": "加入工厂",
     "Частые вопросы": "常见问题",
-    "ZAPUSK — инженерная ИИ платформа": "ZAPUSK — AI 工程平台",
+    "ЗАПУСК — инженерная ИИ платформа": "ZAPUSK — AI 工程平台",
     "ИИ-инженер ведёт от запроса в чате до CAD-модели, расчёта и производства.": "AI 工程师从聊天中的需求一直带您到 CAD 模型、计算和生产。",
     "{n} генерация": "{n} 次生成",
     "{n} генерации": "{n} 次生成",
