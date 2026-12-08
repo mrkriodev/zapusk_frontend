@@ -7,7 +7,7 @@ import path from "node:path";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const contentDir = path.join(root, "src/spravochnik/content");
-const BRAND = "ZAPUSK";
+const BRAND = "ЗАПУСК";
 // Совпадает с src/spravochnik/sections.ts
 const SECTIONS = { raschety: "Расчёты и калькуляторы", svoystva: "Свойства и параметры", formuly: "Законы и формулы", materialy: "Материалы" };
 

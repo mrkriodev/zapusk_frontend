@@ -76,7 +76,7 @@ def run(p, theme, width):
     browser, ctx, page, errors = context(p, width, theme, signed_in=False)
     page.goto(BASE + "/pricing")
     expect(page.get_by_role("heading", level=1)).to_have_text("Тарифы ИИ-инженера для чертежей и CAD-моделей", timeout=15000)
-    expect(page).to_have_title("Тарифы ИИ для чертежей и цена генерации CAD-модели | ZAPUSK")
+    expect(page).to_have_title("Тарифы ИИ для чертежей и цена генерации CAD-модели | ЗАПУСК")
     expect(page.get_by_test_id("pricing-notice")).to_have_text("Оплата подключается. До её запуска ограничения тарифов не действуют.")
     for card in ("free", "start", "pro", "bureau"):
         expect(page.get_by_test_id(f"plan-card-{card}")).to_be_visible()
@@ -130,7 +130,7 @@ def run(p, theme, width):
 
     page.goto(BASE + "/about")
     expect(page.get_by_role("heading", level=1)).to_have_text("О компании", timeout=15000)
-    expect(page).to_have_title("О компании АО «ЗАПУСК» — инженерная ИИ платформа | ZAPUSK")
+    expect(page).to_have_title("О компании АО «ЗАПУСК» — инженерная ИИ платформа | ЗАПУСК")
     expect(page.get_by_test_id("about-modules").get_by_role("link")).to_have_count(4)
     # Блока «Руководство» нет (08.12): ни на странице, ни в JSON-LD
     expect(page.get_by_test_id("about-ceo")).to_have_count(0)

@@ -8,7 +8,7 @@ import PurchaseModal from "./components/PurchaseModal";
 import { useGetCatalogCardQuery } from "../../api/repository/ModelplaceApi";
 import { PURCHASE_STATUS, apiUrl, authorLabel, categoryLabel, distributionPoints, fmtDate, fmtPrice, fmtSpec, licenseLabel, specGroups } from "../../modelplace/catalog";
 import { useAuth } from "../../auth/authStore";
-import { getLang, getLocale, t } from "../../i18n/i18n";
+import { brandName, getLang, getLocale, t } from "../../i18n/i18n";
 import type { CatalogCard } from "../../types/apiTypes/ModelplaceTypes";
 import { useHumanSpec } from "../../modelplace/specLabels";
 import Seo from "../../seo/Seo";
@@ -27,8 +27,10 @@ function Section({ title, children, id }: { title: string; children: React.React
 
 /** Карточка не пререндерится (список моделей меняется без пересборки): заголовок и описание ставятся в рантайме */
 const clip = (text: string, max: number) => ([...text].length <= max ? text : [...text].slice(0, max - 1).join("").trimEnd() + "…");
-const LISTING_SUFFIX = " — Моделплейс | ZAPUSK";
-const listingTitle = (title: string) => clip(title, 60 - LISTING_SUFFIX.length) + LISTING_SUFFIX;
+const listingTitle = (title: string) => {
+  const suffix = ` — Моделплейс | ${brandName()}`;
+  return clip(title, 60 - suffix.length) + suffix;
+};
 const listingDescription = (card: CatalogCard) =>
   clip(card.summary?.trim() || `${card.title}: инженерная 3D-модель на Моделплейсе ZAPUSK — характеристики, лицензия и 3D-просмотр.`, 160);
 
