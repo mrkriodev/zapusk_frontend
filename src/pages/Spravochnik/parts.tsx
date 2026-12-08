@@ -64,7 +64,7 @@ export function LabCta({ page, vars }: { page: SpravPage; vars: LabVars }) {
     <section data-testid="sprav-lab" aria-labelledby="sprav-lab-title" className="mt-10 rounded-2xl bg-panel p-4 ring-1 ring-line/70 sm:p-6">
       <div className="flex items-center gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-text"><Atom className="h-5 w-5" strokeWidth={1.7} /></span>
-        <h2 id="sprav-lab-title" className="text-lg font-semibold tracking-tight text-ink sm:text-xl">{t("Посчитать в Лаборатории ZAPUSK")}</h2>
+        <h2 id="sprav-lab-title" className="text-lg font-semibold tracking-tight text-ink sm:text-xl">{t("Посчитать в Лаборатории ЗАПУСК")}</h2>
       </div>
       {page.labPrompt && <>
         <p className="mt-3 text-sm text-muted">{t("ИИ-инженер посчитает сложный случай и покажет все шаги. Готовый запрос — его можно поправить:")}</p>

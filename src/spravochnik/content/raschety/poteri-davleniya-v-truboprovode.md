@@ -104,4 +104,4 @@ ask: "Какая скорость воды в трубе допустима, ч�
 4. Brkić D. Review of explicit approximations to the Colebrook relation, HAL — https://hal.science/hal-01586547v1/file/article.pdf
 5. ISO/TR 3666:1998 Viscosity of water (по NIST) — https://pmc.ncbi.nlm.nih.gov/articles/PMC6463310/pdf/nihms-1506514.pdf
 6. Учебник по гидравлике, ТИИИМСХ (эквивалентная шероховатость) — https://staff.tiiame.uz/storage/users/53/books/4lWS1p6F7R9PWkkHbnxutNk4ICYrm1TvNc4ApmO6.pdf
-7. Ядро знаний ZAPUSK, узлы «Турбулентность», «Вязкость», «Шероховатость» — https://zapusk.io/api/knowledge/graph
+7. Ядро знаний ЗАПУСК, узлы «Турбулентность», «Вязкость», «Шероховатость» — https://zapusk.io/api/knowledge/graph

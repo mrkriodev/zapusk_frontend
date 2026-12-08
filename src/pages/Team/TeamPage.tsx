@@ -19,7 +19,7 @@ const detailCode = (e: unknown): string | null => {
 
 const ADD_ERRORS: Record<string, string> = {
   team_owner_only: "Приглашать участников может только владелец команды.",
-  user_not_found: "Пользователь с таким email не найден. Попросите его сначала зарегистрироваться в ZAPUSK.",
+  user_not_found: "Пользователь с таким email не найден. Попросите его сначала зарегистрироваться в ЗАПУСК.",
   team_seats_exhausted: "Свободных мест в команде нет.",
   already_in_team: "Этот пользователь уже состоит в команде.",
 };
@@ -104,7 +104,7 @@ function InviteForm({ team }: { team: Team }) {
   return (
     <form data-testid="team-invite" onSubmit={submit} className="rounded-2xl bg-panel p-4 ring-1 ring-line/70">
       <label htmlFor="team-invite-email" className="text-sm font-medium text-ink">{t("Добавить участника")}</label>
-      <p className="mt-0.5 text-xs text-muted">{t("Участник должен быть зарегистрирован в ZAPUSK. Укажите email его аккаунта.")}</p>
+      <p className="mt-0.5 text-xs text-muted">{t("Участник должен быть зарегистрирован в ЗАПУСК. Укажите email его аккаунта.")}</p>
       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
         <input id="team-invite-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} disabled={full}
           placeholder="name@company.ru" autoComplete="off"

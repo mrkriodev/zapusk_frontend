@@ -99,5 +99,5 @@ ask: "Чем Д16Т отличается от АМг6 и что лучше дл�
 8. Марочник сталей и сплавов, Д16, справочно — https://splav-kharkov.com/mat_start.php?name_id=1438
 9. ASM / MatWeb, Aluminum 2024-T3 (аналог), справочно — https://asm.matweb.com/search/SpecificMaterial.asp?bassnum=ma2024t3
 10. metallalloy.info, алюминиевые сплавы (сварка, рабочая температура), справочно — https://www.metallalloy.info/14spr_alum.php
-11. Справочник ядра ZAPUSK по ГОСТ, марка AL-01 (spec/material_data/gost_wave1, PR #157, ещё не влит)
-12. Ядро знаний ZAPUSK, узлы «Алюминиевые сплавы» (233 источника), «AlSi10Mg» — https://zapusk.io/api/knowledge/graph
+11. Справочник ядра ЗАПУСК по ГОСТ, марка AL-01 (spec/material_data/gost_wave1, PR #157, ещё не влит)
+12. Ядро знаний ЗАПУСК, узлы «Алюминиевые сплавы» (233 источника), «AlSi10Mg» — https://zapusk.io/api/knowledge/graph

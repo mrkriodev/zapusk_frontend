@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react";
 import { Atom, Bell, Box, Brain, Building2, CreditCard, Factory, History, Library, Lightbulb, Settings, ShoppingBag, Store, Users } from "lucide-react";
 
 /** Пункты главного меню (общие для развёрнутой и свёрнутой панели) */
@@ -41,7 +42,12 @@ const matches = (pathname: string, path: string) =>
  * Берётся самый длинный совпавший путь; «Документы», «Открытое ПО», «Инструкция», «Тарифы», «О компании» и «Справочник» — ссылки внизу меню.
  */
 export function activeNavLabel(pathname: string): string | null {
-  const items = isAccountPath(pathname) ? accountSections.flatMap((section) => section.items) : [...navItems, { path: "/legal", label: "Документы" }, { path: "/open-source", label: "Открытое ПО" }, { path: "/help", label: "Инструкция" }, { path: "/pricing", label: "Тарифы" }, { path: "/about", label: "О компании" }, { path: "/spravochnik", label: "Справочник" }];
+  return activeNavItem(pathname)?.label ?? null;
+}
+
+/** Подсвеченный пункт меню: подпись и значок (у ссылок внизу меню значка нет) — для шапки на телефоне */
+export function activeNavItem(pathname: string): { label: string; icon?: LucideIcon } | null {
+  const items: { path: string; label: string; icon?: LucideIcon }[] = isAccountPath(pathname) ? accountSections.flatMap((section) => section.items) : [...navItems, { path: "/legal", label: "Документы" }, { path: "/open-source", label: "Открытое ПО" }, { path: "/help", label: "Инструкция" }, { path: "/pricing", label: "Тарифы" }, { path: "/about", label: "О компании" }, { path: "/spravochnik", label: "Справочник" }];
   const hit = items.filter((item) => matches(pathname, item.path)).sort((a, b) => b.path.length - a.path.length)[0];
-  return hit?.label ?? null;
+  return hit ?? null;
 }

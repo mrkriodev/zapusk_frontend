@@ -86,4 +86,4 @@ ask: "Какое число Рейнольдса в канале охлажде�
 2. Гидравлика, гл. 5 «Гидравлические сопротивления», ТИИИМСХ — https://staff.tiiame.uz/storage/users/4/books/RxfRVfhxdsFsbZln0bpfvDgfX9OoqVP9y5yz6CQX.pdf
 3. Reynolds number, Wikipedia — https://en.wikipedia.org/wiki/Reynolds_number
 4. ISO/TR 3666:1998 Viscosity of water (по NIST) — https://pmc.ncbi.nlm.nih.gov/articles/PMC6463310/pdf/nihms-1506514.pdf
-5. Ядро знаний ZAPUSK, узлы «Турбулентность» (219 источников), «Вязкость» (269), «Диттус–Бёлтер», «Гнелински» — https://zapusk.io/api/knowledge/graph
+5. Ядро знаний ЗАПУСК, узлы «Турбулентность» (219 источников), «Вязкость» (269), «Диттус–Бёлтер», «Гнелински» — https://zapusk.io/api/knowledge/graph

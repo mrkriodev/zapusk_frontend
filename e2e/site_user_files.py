@@ -13,7 +13,7 @@ SITE_E2E_URL / SITE_E2E_URL_USER_FILES переопределяют адреса
   413 file_too_large от сервера → ошибка в списке загрузок;
   карточка «Как я понял»: тяга, давление в камере, топливо, окислитель, соотношение компонентов — с местом в файле и
   уверенностью; соотношение с низкой уверенностью подтверждается вручную; «Перенести в Лабораторию» →
-  POST /values и /to-lab → Лаборатория; там ответ с метками «ваш файл: …, с. 4» и «ядро ZAPUSK»;
+  POST /values и /to-lab → Лаборатория; там ответ с метками «ваш файл: …, с. 4» и «ядро ЗАПУСК»;
   удаление с подтверждением «Удалятся и фрагменты из поиска» → DELETE; метки источника на /knowledge.
 en и zh: тот же экран без кириллицы, кроме содержимого файлов (имена, подписи и значения из файла).
 Без флага: /account/knowledge — прежняя заглушка, меток источника нет.
@@ -309,7 +309,7 @@ def run_ru(p, theme, width, lab=True):
     expect(page.locator("[data-header-title]")).to_have_text("Мои файлы")
     files = page.locator("li[data-file]")
     expect(files).to_have_count(4)
-    expect(page.get_by_text("В общее ядро ZAPUSK файлы не попадают", exact=False)).to_be_visible()
+    expect(page.get_by_text("В общее ядро ЗАПУСК файлы не попадают", exact=False)).to_be_visible()
     expect(page.get_by_text("PDF, DOCX, XLSX, CSV, STEP, STL, 3MF, OBJ — до 100 МБ каждый")).to_be_visible()
     note = page.locator(f"li[data-file='{F_NOTE}']")
     expect(note.locator("[data-status-badge]")).to_have_text("Прочитан")
@@ -408,7 +408,7 @@ def run_ru(p, theme, width, lab=True):
         src.locator("summary").click()
         expect(src.locator("[data-source-origin='user_file']").first).to_have_text("ваш файл: записка.docx, с. 4")
         expect(src.locator("[data-source-origin='user_file']").nth(1)).to_have_text("ваш файл: Параметры камеры.xlsx, лист Расчёт, B3")
-        expect(src.locator("[data-source-origin='core']")).to_have_text("ядро ZAPUSK")
+        expect(src.locator("[data-source-origin='core']")).to_have_text("ядро ЗАПУСК")
         src.scroll_into_view_if_needed()
         shot(page, f"lab_{tag}_sources")
 
@@ -438,7 +438,7 @@ def run_ru(p, theme, width, lab=True):
         src = page.locator("details").filter(has_text="Источники из ядра знаний (3)")
         src.locator("summary").click()
         expect(src.locator("[data-source-origin='user_file']").first).to_have_text("ваш файл: записка.docx, с. 4")
-        expect(src.locator("[data-source-origin='core']")).to_have_text("ядро ZAPUSK")
+        expect(src.locator("[data-source-origin='core']")).to_have_text("ядро ЗАПУСК")
         src.scroll_into_view_if_needed()
         shot(page, f"knowledge_{tag}_sources")
 
@@ -587,7 +587,7 @@ def run_flag_off(p):
     src = page.locator("details").filter(has_text="Источники из ядра знаний (3)")
     src.locator("summary").click()
     expect(src.locator("li")).to_have_count(3)
-    # Флаги фронта и сервера могут разойтись: «ваш файл» показывается всегда, «ядро ZAPUSK» — только с флагом
+    # Флаги фронта и сервера могут разойтись: «ваш файл» показывается всегда, «ядро ЗАПУСК» — только с флагом
     expect(src.locator("[data-source-origin='user_file']")).to_have_count(2)
     expect(src.locator("[data-source-origin='user_file']").first).to_have_text("ваш файл: записка.docx, с. 4")
     expect(src.locator("[data-source-origin='core']")).to_have_count(0)
