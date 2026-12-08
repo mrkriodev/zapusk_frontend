@@ -1,11 +1,12 @@
-"""Шапки разделов: h1 начинается на одной высоте во всех основных разделах (общий PAGE_HERO_TOP).
+"""Шапки разделов: h1 начинается на одной высоте во всех основных разделах; шапка прозрачная (08.12).
 
     python3 e2e/site_page_hero.py [OUT_DIR]   # BASE=http://localhost:4173
 
 Лаборатория без чатов и с открытым чатом, Моделплейс, Фабрика, Ядро знаний, Инструкция, Тарифы, О компании;
-1440, 1024, 390; светлая и тёмная тема; гость и вошедший пользователь (у гостя открытого чата нет, T183 — только Лаборатория без чатов). getBoundingClientRect().top у h1 совпадает ±2 px.
-Исключение: открытый чат Лаборатории на телефоне — над h1 вкладки «Диалог / Спецификация»; там тот же отступ
-отсчитывается от низа вкладок. На Фабрике нет плитки-иконки над заголовком.
+1440, 1024, 390; светлая и тёмная тема; гость и вошедший пользователь (у гостя открытого чата нет, T183 — только Лаборатория без чатов). getBoundingClientRect().top у h1 совпадает ±2 px: с 1024 px — 14 px (на уровне кнопок шапки), на телефоне — 60 px
+(под кнопками). Моделплейс и Ядро знаний с кнопкой действия в шапке — с 1024 px тоже 60 px (HERO_BELOW_HEADER). Строки h1 не пересекают кнопки шапки. Шапка без фона и линии, pointer-events: none, у кнопок свой фон.
+Исключение: открытый чат Лаборатории — шапка над контентом (overlayHeader=false), h1 сразу под ней (64 px), на телефоне —
+сразу под вкладками «Диалог / Спецификация». На Фабрике нет плитки-иконки над заголовком.
 """
 import json
 import os
@@ -25,6 +26,18 @@ STL = str(Path(__file__).parent / "fixtures" / "test_chamber.stl")
 CONV = re.compile(r"/api/conversations(\?.*)?$")
 PAGES = [("lab_empty", "/lab"), ("modelplace", "/modelplace"), ("factory", "/factory"), ("knowledge", "/knowledge"),
          ("help", "/help"), ("pricing", "/pricing"), ("about", "/about"), ("lab_chat", "/lab")]
+# Строки текста h1 (Range.getClientRects) не пересекаются с кнопками шапки
+HIT = """() => { const hdr = document.querySelector('header'); const r = (e) => e.getBoundingClientRect();
+  const btns = [...hdr.querySelectorAll('[data-header-actions] > *, button[aria-label]')].filter((e) => r(e).width > 0);
+  const h = [...document.querySelectorAll('h1')].find((e) => e.offsetParent);
+  const w = document.createTreeWalker(h, NodeFilter.SHOW_TEXT); const rects = [];
+  for (let n = w.nextNode(); n; n = w.nextNode()) { const g = document.createRange(); g.selectNodeContents(n); rects.push(...g.getClientRects()); }
+  return rects.filter((a) => a.width > 1 && btns.some((b) => { const q = r(b);
+    return a.left < q.right && a.right > q.left && a.top < q.bottom && a.bottom > q.top; })).length; }"""
+HEADER = """() => { const h = document.querySelector('header'); const s = getComputedStyle(h);
+  const pills = [...h.querySelectorAll('[data-header-actions] :is(button, a)')].filter((e) => e.getBoundingClientRect().width > 0)
+    .map((e) => getComputedStyle(e).backgroundColor);
+  return { bg: s.backgroundColor, line: s.borderBottomWidth, shadow: s.boxShadow, pe: s.pointerEvents, pos: s.position, pills }; }"""
 TOP = "() => { const h = [...document.querySelectorAll('h1')].find((e) => e.offsetParent); return h ? h.getBoundingClientRect().top : null; }"
 
 
@@ -62,6 +75,11 @@ def measure(browser, width, height, theme, user):
             expect(page.get_by_text("У вас пока нет чатов")).to_have_count(0)
         page.wait_for_timeout(300)
         tops[name] = page.evaluate(TOP)
+        assert page.evaluate(HIT) == 0, (name, width, "h1 заезжает под кнопки шапки")
+        hd = page.evaluate(HEADER)
+        assert hd["bg"] == "rgba(0, 0, 0, 0)" and hd["line"] == "0px" and hd["shadow"] == "none", (name, hd)
+        assert hd["pe"] == "none" and hd["pos"] == "absolute", (name, hd)
+        assert hd["pills"] and all(c != "rgba(0, 0, 0, 0)" for c in hd["pills"]), (name, hd)
         if name == "factory":
             # Плитки-иконки (скруглённый квадрат) над заголовком больше нет
             assert page.evaluate("() => { const h = document.querySelector('h1'); return h.previousElementSibling === null; }"), "над h1 Фабрики что-то есть"
@@ -82,15 +100,21 @@ if __name__ == "__main__":
             for theme in ("light", "dark"):
                 for user in (False, True):
                     tops = measure(browser, width, height, theme, user)
-                    base = tops["modelplace"]
+                    base = tops["factory"]
+                    below = ("modelplace", "knowledge") if width >= 1024 else ()
+                    for n in below:
+                        assert abs(tops[n] - 60) <= 2, (width, theme, user, n, tops[n])
                     names = [n for n, _ in PAGES if n in tops and (n != "lab_chat" or tops.get("tabs_bottom") is None)]
                     bad = {n: tops[n] for n in names if abs(tops[n] - base) > 2}
+                    names = [n for n in names if n != "lab_chat" and n not in below]
+                    bad = {n: tops[n] for n in names if abs(tops[n] - base) > 2}
                     assert not bad, (width, theme, user, base, bad)
+                    assert abs(base - (14 if width >= 1024 else 60)) <= 2, (width, theme, user, base)
                     if tops.get("tabs_bottom") is not None:
-                        # Телефон, открытый чат: тот же отступ, но от вкладок «Диалог / Спецификация»
-                        header_bottom = 64
-                        gap = tops["lab_chat"] - tops["tabs_bottom"]
-                        assert abs(gap - (base - header_bottom)) <= 2, (width, theme, user, gap, base)
+                        # Телефон, открытый чат: h1 сразу под вкладками «Диалог / Спецификация»
+                        assert abs(tops["lab_chat"] - tops["tabs_bottom"]) <= 2, (width, theme, user, tops)
+                    elif "lab_chat" in tops:
+                        assert abs(tops["lab_chat"] - 64) <= 2, (width, theme, user, tops)
                     print("ok", width, theme, "user" if user else "guest", {k: round(v) for k, v in tops.items() if v is not None}, flush=True)
         browser.close()
     print("OK")

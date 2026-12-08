@@ -15,7 +15,7 @@ export default function LangButton() {
         type="button"
         onClick={() => setLang(next.code)}
         aria-label={t("Язык интерфейса: {current}. Переключить на {next}", { current: current.label, next: next.label })}
-        className="flex h-9 w-9 items-center justify-center rounded-full text-[13px] font-semibold tracking-wide text-ink-2 ring-1 ring-line transition-colors hover:bg-panel-2 hover:text-ink"
+        className="flex h-9 w-9 items-center justify-center rounded-full bg-surface text-[13px] font-semibold tracking-wide text-ink-2 ring-1 ring-line transition-colors hover:bg-panel-2 hover:text-ink"
       >
         <span lang={current.code}>{SHORT[current.code]}</span>
       </button>

@@ -1,6 +1,7 @@
 import { Plus } from "lucide-react";
 import Layout from "../../../components/Layout";
-import { PAGE_HERO_TOP } from "../../../components/pageLayout";
+import HeaderGap from "../../../components/HeaderGap";
+import { HEADER_CLEAR, PAGE_HERO_TOP } from "../../../components/pageLayout";
 import { useLocation, useNavigate } from "react-router-dom";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState, useRef, useMemo, useSyncExternalStore } from "react";
 import { useDispatch } from "react-redux";
@@ -758,10 +759,11 @@ export default function Creating() {
       chatsSection={token ? chatsSection : undefined}
       mobileOpen={isSidebarOpen}
       onMobileOpenChange={setIsSidebarOpen}
+      overlayHeader={showEmptyChatsState}
     >
       {showEmptyChatsState ? (
-        <DropZone onFiles={onAttachFiles} disabled={!attachments.enabled} className={`flex flex-1 flex-col items-center px-6 pb-24 ${PAGE_HERO_TOP} text-center`}>
-          <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[44px]">{t("Генеративное проектирование сложных систем")}</h1>
+        <DropZone onFiles={onAttachFiles} disabled={!attachments.enabled} className={`@container flex flex-1 flex-col items-center px-6 pb-24 ${HEADER_CLEAR} text-center`}>
+          <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[44px]"><HeaderGap center />{t("Генеративное проектирование сложных систем")}</h1>
           <p className="mt-3 text-base text-muted sm:text-lg">{t("Опишите деталь и получите готовый STL-файл")}</p>
           {/* T183: гостю фраза про чаты не нужна — у него нет списка проектов */}
           {token && <p className="mt-8 max-w-md text-sm leading-relaxed text-ink-2">{t("У вас пока нет чатов, создайте новый и начните генерировать!")}</p>}
@@ -800,7 +802,7 @@ export default function Creating() {
             followMessages.current = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
           }} className={`thin-scroll flex min-h-0 flex-1 flex-col overflow-y-auto pb-4 pt-2 [&>*]:shrink-0 ${centered}`}>
             {messages.length === 0 && !currentCad && <>
-              {/* Список уже даёт pt-2, поэтому у заголовка на 8 px меньше: в сумме общий PAGE_HERO_TOP */}
+              {/* Шапка в открытом чате над контентом (overlayHeader=false), список даёт pt-2 — у заголовка на 8 px меньше: h1 сразу под шапкой */}
               <li className={`mb-8 -mt-2 ${PAGE_HERO_TOP} text-center`}>
                 <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[44px]">{t("Генеративное проектирование сложных систем")}</h1>
                 <p className="mt-2 text-[15px] text-muted sm:text-lg">{t("Опишите деталь и получите готовый STL-файл")}</p>

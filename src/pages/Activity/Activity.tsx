@@ -146,7 +146,7 @@ export default function Activity() {
   const published = (listings.data ?? []).filter((l) => l.status === "published" || !!l.published).length;
 
   return (
-    <Layout title={t("История активности")}>
+    <Layout title={t("История активности")} liftContent={false}>
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-10 sm:px-6">
         <div className="mx-auto max-w-4xl pt-4">
           <p className="text-[15px] text-muted">{t("Ваши объекты, версии моделей, заявки, запросы и идеи — по дате, от новых к старым.")}</p>

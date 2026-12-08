@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Building2, CreditCard, Factory, Info, Mail, UserPlus, type LucideIcon } from "lucide-react";
 import Layout from "../../components/Layout";
+import HeaderGap from "../../components/HeaderGap";
 import { PAGE_HERO_TOP } from "../../components/pageLayout";
 import { authStore, useAuth } from "../../auth/authStore";
 import { t } from "../../i18n/i18n";
@@ -121,6 +122,7 @@ export default function PricingPage() {
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-6">
         <div data-testid="pricing-page" className={`mx-auto max-w-6xl ${PAGE_HERO_TOP}`}>
           <h1 className="max-w-4xl text-balance text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[36px]">
+            <HeaderGap column="4xl-in-6xl" />
             {t("Тарифы ИИ-инженера для чертежей и CAD-моделей")}
           </h1>
           <p className="mt-2 max-w-2xl text-[15px] text-muted sm:text-base">
