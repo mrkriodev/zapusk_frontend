@@ -46,7 +46,12 @@ def run_guest(p, theme, width):
         if mobile:
             page.get_by_role("button", name="Открыть панель").first.click()
             page.wait_for_timeout(500)
-        expect(page.get_by_test_id("footer-help").locator("visible=true")).to_be_visible(timeout=10000)
+        # 08.12: в разделах (Лаборатория, Моделплейс) ссылок внизу меню нет — они в футере главной; на /help есть
+        expect(page.get_by_role("link", name="Фабрика").locator("visible=true").first).to_be_visible(timeout=10000)
+        if name == "help":
+            expect(page.get_by_test_id("footer-help").locator("visible=true")).to_be_visible(timeout=10000)
+        else:
+            expect(page.get_by_test_id("footer-help")).to_have_count(0)
         no_profile_block(page)
         open_source_hidden(page)
         no_overflow(page)

@@ -173,7 +173,7 @@ export default function PlanPage() {
     : resolveCurrentPlanId(p?.current, p?.plans.find((x) => x.id === p?.current)?.paid, p);
 
   return (
-    <Layout title={t("Тарифный план")}>
+    <Layout title={t("Тарифный план")} liftContent={false}>
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-10 sm:px-6">
         <div className="mx-auto max-w-6xl pt-4">
           <p className="text-[15px] text-muted">{t("Текущий тариф, лимиты и расход генераций и токенов ИИ-инженера.")}</p>

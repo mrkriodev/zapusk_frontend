@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { PAGE_HERO_TOP, PAGE_SEARCH_WIDTH } from "../../components/pageLayout";
+import { HERO_BELOW_HEADER, PAGE_HERO_TOP, PAGE_SEARCH_WIDTH } from "../../components/pageLayout";
 import { ChevronLeft, ChevronRight, Flame, Gift, Plus, Search, ServerOff, SlidersHorizontal, Store, X } from "lucide-react";
 import Layout from "../../components/Layout";
 import SelectBox from "../../components/SelectBox";
@@ -179,7 +179,7 @@ export default function Catalog() {
     <Layout title={t("Моделплейс")} actions={placeCta}>
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-6">
         <div className="mx-auto max-w-[1136px]">
-          <section className={`pb-8 ${PAGE_HERO_TOP} text-center`}>
+          <section className={`pb-8 ${PAGE_HERO_TOP} ${HERO_BELOW_HEADER} text-center`}>
             <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[40px]">{t("Ваши идеи уже обрели форму")}</h1>
             <form
               role="search"

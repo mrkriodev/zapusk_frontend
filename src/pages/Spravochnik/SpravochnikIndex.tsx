@@ -3,7 +3,7 @@ import { ArrowRight, BookOpenText, Calculator } from "lucide-react";
 import Layout from "../../components/Layout";
 import Seo from "../../seo/Seo";
 import JsonLd from "../../seo/JsonLd";
-import { t } from "../../i18n/i18n";
+import { brandName, t } from "../../i18n/i18n";
 import { anyReviewed, pagesOf, SPRAV_PAGES } from "../../spravochnik/content";
 import { SECTIONS, sectionById } from "../../spravochnik/sections";
 import { breadcrumbLd, SITE, type Crumb } from "./ld";
@@ -13,7 +13,6 @@ import { Breadcrumbs, ReviewBanner, RussianOnly } from "./parts";
 // Заголовки совпадают со scripts/spravochnik-pages.mjs (пререндер сверяет <title>).
 // Пока ни одна страница не проверена инженером, главная закрыта noindex; списки разделов закрыты всегда.
 
-const HUB_TITLE = "Инженерный справочник: расчёты, свойства, формулы, материалы | ZAPUSK";
 const HUB_DESCRIPTION = "Инженерный справочник ZAPUSK: калькуляторы прогиба и прочности балки, потерь давления, момента инерции; свойства материалов, формулы и марки сталей.";
 
 export default function SpravochnikIndex({ section }: { section?: string }) {
@@ -21,7 +20,7 @@ export default function SpravochnikIndex({ section }: { section?: string }) {
   const list = one ? [one] : SECTIONS;
   const crumbs: Crumb[] = [{ name: "Справочник", path: "/spravochnik" }, ...(one ? [{ name: one.title, path: `/spravochnik/${one.id}` }] : [])];
   const unreviewed = SPRAV_PAGES.some((p) => !p.reviewed && (!one || p.section === one.id));
-  const title = one ? `${one.title} — инженерный справочник | ZAPUSK` : HUB_TITLE;
+  const title = one ? `${one.title} — инженерный справочник | ${brandName()}` : `Инженерный справочник: расчёты, свойства, формулы, материалы | ${brandName()}`;
   return (
     <Layout>
       <Seo title={title} description={one ? one.description : HUB_DESCRIPTION} noindex={one ? true : !anyReviewed()} />

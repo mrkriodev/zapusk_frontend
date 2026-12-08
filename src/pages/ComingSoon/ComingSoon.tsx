@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Clock } from "lucide-react";
 import Layout from "../../components/Layout";
-import { PAGE_HERO_TOP } from "../../components/pageLayout";
+import { HERO_CENTER_CLEAR, PAGE_HERO_TOP } from "../../components/pageLayout";
 import { t } from "../../i18n/i18n";
 
 export type ComingSoonProps = {
@@ -24,7 +24,7 @@ export default function ComingSoon({ title, heading, subtitle, features, intro, 
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-10 sm:px-6">
         <div className="mx-auto max-w-4xl">
           <div className={`pb-8 ${PAGE_HERO_TOP} text-center`}>
-            <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[44px]">{t(heading)}</h1>
+            <h1 className={`${HERO_CENTER_CLEAR} text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[44px]`}>{t(heading)}</h1>
             {subtitle && <p className="mx-auto mt-2 max-w-xl text-[15px] text-muted sm:text-lg">{t(subtitle)}</p>}
           </div>
 

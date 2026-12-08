@@ -64,7 +64,9 @@ def run(p, theme, width):
     expect(page.get_by_role("button", name="Войти").first).to_be_visible(timeout=15000)
     if mobile:
         open_drawer(page)
-    expect(page.get_by_test_id("footer-help").locator("visible=true")).to_be_visible(timeout=10000)
+    # 08.12: в разделах ссылок внизу меню нет (они в футере главной) — ждём пункт меню «Фабрика»
+    expect(page.get_by_role("link", name="Фабрика").locator("visible=true").first).to_be_visible(timeout=10000)
+    expect(page.get_by_test_id("footer-help")).to_have_count(0)
     no_recent(page)
     no_overflow(page)
     shot(page, f"recent_guest_{tag}.png")

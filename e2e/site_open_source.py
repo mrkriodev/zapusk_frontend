@@ -65,7 +65,7 @@ PAYLOAD = {
     "notices_url": "/v1/open-source/notices",
 }
 OCCT_RU = "Продукт использует Open CASCADE Technology."
-PICO_RU = "Запуск использует открытое ядро PicoGK (Apache-2.0)."
+PICO_RU = "ЗАПУСК использует открытое ядро PicoGK (Apache-2.0)."
 
 
 class OssMock(SiteMock):
@@ -140,7 +140,7 @@ def main():
             assert resp is not None and resp.status == 200, f"/open-source: HTTP {resp and resp.status}"
             # vite preview отдаёт на /open-source SPA-оболочку, поэтому файл пререндера проверяем напрямую
             pre = page.request.get(BASE + "/open-source/index.html")
-            assert pre.status == 200 and "<title>Открытое ПО | ZAPUSK</title>" in pre.text(), "/open-source не пререндерен"
+            assert pre.status == 200 and "<title>Открытое ПО | ЗАПУСК</title>" in pre.text(), "/open-source не пререндерен"
             expect(page.locator('meta[name="robots"]')).to_have_attribute("content", re.compile("noindex"))
         expect(page).to_have_url(re.compile(r"/open-source$"))
         expect(page.get_by_role("heading", level=1)).to_have_text("Открытое ПО")
@@ -212,7 +212,8 @@ def main():
                 page.context.close()
         for dark in (False, True):
             page, errors = new_page(browser, OssMock(), width=390, height=844, dark=dark)
-            page.goto(BASE + "/lab")
+            # 08.12: в разделах (Лаборатория и др.) ссылок внизу меню нет — проверяем на «О компании»
+            page.goto(BASE + "/about")
             page.get_by_role("button", name="Открыть панель").click()
             link = page.locator("[data-testid=footer-open-source]:visible")
             if SHOW:

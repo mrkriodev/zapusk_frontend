@@ -153,19 +153,24 @@ def page_checks(page, width, theme):
     weight = page.evaluate("""() => performance.getEntriesByType('resource').filter((r) => r.name.includes('/landing/engine'))
         .map((r) => [r.name.split('/').pop(), r.encodedBodySize || r.transferSize])""")
     check(weight and all(w < 120_000 for _, w in weight), f"{tag}: вес двигателя до 120 КБ ({weight})")
-    # Верх первого экрана — как на других страницах (PAGE_HERO_TOP: h1 /factory на 88 px с sm), двигатель по верху колонки
+    # Верх первого экрана — как на других страницах (08.12, прозрачная шапка): с 1024 px текст на уровне кнопок шапки (14 px),
+    # двигатель на 40 px ниже — под кнопками (с 1820 px по верху колонки); 640–1023 — под кнопками (60 px)
     top = page.evaluate("""() => { const r = (q) => document.querySelector(q).getBoundingClientRect().top;
         return { text: r('[data-testid=landing-eyebrow]'), art: r('[data-testid=landing-hero-art] img') }; }""")
     if width >= 1024:
-        check(abs(top["text"] - 88) <= 2 and abs(top["art"] - top["text"]) <= 2, f"{tag}: текст и двигатель с самого верха ({top})")
+        shift = 0 if width >= 1820 else 40
+        check(abs(top["text"] - 14) <= 2 and abs(top["art"] - top["text"] - shift) <= 2, f"{tag}: текст и двигатель с самого верха ({top})")
     elif width >= 640:
-        check(abs(top["text"] - 88) <= 2, f"{tag}: текст с самого верха ({top})")
+        check(abs(top["text"] - 60) <= 2, f"{tag}: текст с самого верха ({top})")
     if width < 600:
         # Телефон: надзаголовок и H1 первыми у верха экрана (надзаголовок 22 px — до четырёх строк), двигатель — под формой
         pos = page.evaluate("""() => { const r = (q) => document.querySelector(q).getBoundingClientRect();
             return { h1: r('[data-testid=landing-hero] h1').top, form: r('[data-testid=landing-prompt-form]').bottom,
                      art: r('[data-testid=landing-hero-art]').top }; }""")
         check(pos["h1"] < 280 and pos["art"] >= pos["form"], f"{tag}: H1 первым, двигатель под формой ({pos})")
+    # «Стать фабрикантом» — синяя основная кнопка, как «Попробовать бесплатно» (08.12)
+    bgs = page.evaluate("""() => ['landing-start', 'landing-join'].map((id) => getComputedStyle(document.querySelector(`[data-testid=${id}]`)).backgroundColor)""")
+    check(bgs[0] == bgs[1] and bgs[0] != "rgba(0, 0, 0, 0)", f"{tag}: «Стать фабрикантом» в стиле основной кнопки ({bgs})")
     # Футер главной (08.12): ссылки из сайдбара по колонкам, © АО «ЗАПУСК»; в сайдбаре на «/» их нет, без тёмной плашки
     foot = page.get_by_test_id("site-footer")
     check(foot.count() == 1, f"{tag}: футер есть")
@@ -231,7 +236,7 @@ def run(p):
         check(link.evaluate("(a) => a.closest('[data-testid=landing-faq] dd') !== null"), f"{lang}: ссылка внутри ответа FAQ")
         logo = page.locator("a[href='/'] > span")
         brand = logo.first.inner_text().strip() if logo.count() else ""
-        want = "Запуск" if lang == "ru" else "ZAPUSK"
+        want = "ЗАПУСК" if lang == "ru" else "ZAPUSK"
         check(brand == want, f"{lang}: бренд в сайдбаре «{want}» ({brand!r})")
         if lang == "en":
             link.click()

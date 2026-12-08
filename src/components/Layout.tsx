@@ -23,11 +23,17 @@ type LayoutProps = {
   /** Управляемое состояние мобильной панели (необязательно) */
   mobileOpen?: boolean;
   onMobileOpenChange?: (open: boolean) => void;
+  /** Прозрачная шапка поверх контента (по умолчанию): контент прокручивается под кнопками. false — шапка над контентом,
+   *  как раньше (открытый чат Лаборатории: там свои прокручиваемые колонки и кнопки модели в шапке). */
+  overlayHeader?: boolean;
+  /** false — контент всегда начинается под кнопками шапки, даже без подписи раздела (страницы кабинета, где сверху
+   *  карточки и кнопки на всю ширину, а не заголовок: профиль, идеи, уведомления, тариф, история). */
+  liftContent?: boolean;
 };
 
 const COLLAPSE_KEY = "zapusk.sidebarCollapsed";
 
-export default function Layout({ title, actions, children, onNewChat, chatsSection, mobileOpen, onMobileOpenChange }: LayoutProps) {
+export default function Layout({ title, actions, children, onNewChat, chatsSection, mobileOpen, onMobileOpenChange, overlayHeader = true, liftContent = true }: LayoutProps) {
   const [innerOpen, setInnerOpen] = useState(false);
   // Свёрнутое меню запоминается между разделами и после перезагрузки
   const [collapsed, setCollapsedState] = useState(() => localStorage.getItem(COLLAPSE_KEY) === "1");
@@ -42,6 +48,8 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
   const activeLabel = activeNavLabel(pathname);
   const duplicateTitle = !collapsed && typeof title === "string" && activeLabel !== null && title === t(activeLabel);
   const setMobileOpen = (open: boolean) => (onMobileOpenChange ?? setInnerOpen)(open);
+  // С lg без видимой подписи раздела h1 поднимается на уровень кнопок шапки («lift»); иначе контент начинается под кнопками
+  const lift = overlayHeader && liftContent && (!title || duplicateTitle);
 
   // relative: каркас — блок-контейнер для всех absolute внутри. Без него sr-only и прочие absolute без
   // позиционированного предка выпадают из overflow-hidden и растягивают документ: страница уезжает
@@ -69,20 +77,26 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
         />
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 shrink-0 items-center gap-3 px-4 lg:px-6">
-          <button type="button" onClick={() => setMobileOpen(true)} aria-label={t("Открыть панель")} className="rounded-lg p-1.5 text-ink-2 hover:bg-panel-2 lg:hidden">
+      <div className="relative flex min-w-0 flex-1 flex-col">
+        {/* Шапка прозрачная, без фона и линии (08.12, Игорь): лежит поверх контента и клики не перехватывает —
+            pointer-events только у кнопок; у кнопок свой фон, чтобы читались поверх текста и картинок */}
+        <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex h-16 items-center gap-3 px-4 lg:px-6">
+          <button type="button" onClick={() => setMobileOpen(true)} aria-label={t("Открыть панель")} className="pointer-events-auto rounded-lg bg-surface p-1.5 text-ink-2 hover:bg-panel-2 lg:hidden">
             <PanelLeft className="h-5 w-5" strokeWidth={1.6} />
           </button>
           <div className={`min-w-0 flex-1 truncate text-lg font-medium tracking-tight lg:text-[22px] ${duplicateTitle ? "lg:invisible" : ""}`}
-            data-header-title data-duplicate={duplicateTitle ? "yes" : undefined}>{title}</div>
-          {actions}
-          <NotificationBell />
-          <IdeaLamp />
-          <LangButton />
-          <AccountButton />
+            data-header-title data-duplicate={duplicateTitle ? "yes" : undefined}>{title && <span className="rounded-lg bg-surface px-1.5 py-0.5">{title}</span>}</div>
+          <div data-header-actions className="pointer-events-auto flex shrink-0 items-center gap-3">
+            {actions}
+            <NotificationBell />
+            <IdeaLamp />
+            <LangButton />
+            <AccountButton />
+          </div>
         </header>
-        <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+        {/* Отступ под шапку: у <main> — здесь, у других прокручиваемых областей — HEADER_CLEAR (src/components/pageLayout.ts) */}
+        <div data-hdr={lift ? "lift" : "clear"}
+          className={`group/hdr flex min-h-0 flex-1 flex-col ${overlayHeader ? `[&>main]:@container [&>main]:pt-15 ${lift ? "lg:[&>main]:pt-3.5" : ""}` : "pt-16"}`}>{children}</div>
       </div>
       <IdeaPanelHost />
       <AuthDialog />

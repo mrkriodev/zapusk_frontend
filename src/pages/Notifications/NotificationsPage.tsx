@@ -28,7 +28,7 @@ const ghost = `${ghostBase} disabled:opacity-50`;
 export default function NotificationsPage() {
   const { token } = useAuth();
   return (
-    <Layout title={t("Уведомления")}>
+    <Layout title={t("Уведомления")} liftContent={false}>
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-10 sm:px-6">
         <div className="mx-auto max-w-3xl pt-4">
           {token ? <Feed /> : (
