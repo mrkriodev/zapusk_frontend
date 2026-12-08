@@ -9,6 +9,7 @@
 — аватар (значок камеры): выбор картинки → «Фото профиля обновлено.», появляется «Удалить фото»;
   не картинка — ошибка формата;
 — после Escape, «Отмена», «Сохранить» фокус возвращается на карандаш, после выбора и удаления фото — на аватар;
+— на телефоне зона нажатия карандашей и аватара не меньше 44×44; у обрезанного длинного имени полное имя в title;
 — aria-label и подсказки (title) у значков на ru/en/zh; значки доступны с клавиатуры (Tab).
 """
 import base64
@@ -37,18 +38,33 @@ LABELS = {
 }
 
 
-def open_profile(browser, lang, width=1440):
+ZONE = """(key) => {
+  // зона нажатия карандаша: квадрат 44×44 вокруг кнопки, каждая точка попадает в эту кнопку
+  const b = document.querySelector(`[data-edit=${key}]`), r = b.getBoundingClientRect(), z = getComputedStyle(b, '::before');
+  const w = parseFloat(z.width) || r.width, h = parseFloat(z.height) || r.height;
+  const top = key === 'email' ? r.top : r.bottom - h, cx = r.left + r.width / 2;
+  let miss = 0;
+  for (let x = cx - w / 2 + 1; x <= cx + w / 2 - 1; x += 3) for (let y = top + 1; y <= top + h - 1; y += 3)
+    if (!document.elementFromPoint(x, y)?.closest(`[data-edit=${key}]`)) miss++;
+  return { w, h, miss };
+}"""
+LONG_NAME = "Константин Александрович Преображенский-Воскресенский"
+
+
+def open_profile(browser, lang, width=1440, user=USER):
     ctx = browser.new_context(viewport={"width": width, "height": 900})
     ctx.add_init_script(
         f"localStorage.setItem('zapusk.cookieConsent','all');localStorage.setItem('zapusk.lang','{lang}');"
-        "localStorage.setItem('zapusk.authToken','site-token');localStorage.setItem('zapusk.authUser',%s);" % json.dumps(json.dumps(USER, ensure_ascii=False)))
+        "localStorage.setItem('zapusk.authToken','site-token');localStorage.setItem('zapusk.authUser',%s);" % json.dumps(json.dumps(user, ensure_ascii=False)))
     page = ctx.new_page()
     mock = SiteMock(STL)
     mock.install(page)
     patches = []
-    me = dict(USER)
+    me = dict(user)
 
     def users_me(route):
+        if route.request.method == "GET":
+            return route.fulfill(status=200, content_type="application/json", body=json.dumps(me, ensure_ascii=False))
         if route.request.method != "PATCH":
             return route.fallback()
         body = json.loads(route.request.post_data or "{}")
@@ -59,7 +75,7 @@ def open_profile(browser, lang, width=1440):
     page.route(re.compile(r"/api/users/me$"), users_me)
     page.goto(BASE + "/profile")
     card = page.locator("section").first
-    expect(card.get_by_role("heading", level=1)).to_have_text(USER["name"], timeout=15000)
+    expect(card.get_by_role("heading", level=1)).to_have_text(user["name"], timeout=15000)
     return ctx, page, card, patches
 
 
@@ -144,8 +160,29 @@ with sync_playwright() as p:
         expect(card.get_by_role("button", name=LABELS["ru"][key], exact=True)).to_be_visible()
     for text in OLD_BUTTONS:
         expect(card.locator("button", has_text=text)).to_have_count(0)  # у значков текста нет, только aria-label
+    # зона нажатия карандашей на телефоне — не меньше 44×44, аватар — тоже
+    for key in ("name", "email"):
+        z = page.evaluate(ZONE, key)
+        assert z["w"] >= 44 and z["h"] >= 44 and z["miss"] == 0, (key, z)
+    avatar = card.get_by_role("button", name="Загрузить фото профиля").bounding_box()
+    assert avatar["width"] >= 44 and avatar["height"] >= 44, avatar
+    expect(card.get_by_role("heading", level=1)).not_to_have_attribute("title", re.compile("."))  # имя целиком — подсказка не нужна
     page.screenshot(path=str(OUT / "profile-390.png"))
     ctx.close()
+
+    # длинное имя обрезается — полное имя в title; карандаш по-прежнему виден и нажимается
+    for width in (390, 1440):
+        ctx, page, card, _ = open_profile(browser, "ru", width, dict(USER, name=LONG_NAME))
+        h1 = card.get_by_role("heading", level=1)
+        cut = page.evaluate("() => { const h = document.querySelector('section h1'); return h.scrollWidth > h.clientWidth; }")
+        if cut:
+            expect(h1).to_have_attribute("title", LONG_NAME)
+        else:
+            expect(h1).not_to_have_attribute("title", re.compile("."))
+        assert width == 1440 or cut, "на 390 длинное имя должно обрезаться"
+        expect(card.get_by_role("button", name="Изменить имя")).to_be_in_viewport()
+        page.screenshot(path=str(OUT / f"profile-long-{width}.png"))
+        ctx.close()
     browser.close()
 
 print("OK")
