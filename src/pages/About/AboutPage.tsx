@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { skipToken } from "@reduxjs/toolkit/query/react";
 import {
-  ArrowRight, Atom, Brain, Check, Copy, Factory, FileText, Globe, Mail, Store, UserRound, type LucideIcon,
+  ArrowRight, Atom, Brain, Check, Copy, Factory, FileText, Globe, Mail, Store, type LucideIcon,
 } from "lucide-react";
 import Layout from "../../components/Layout";
 import { PAGE_HERO_TOP } from "../../components/pageLayout";
@@ -11,7 +11,8 @@ import { useGetKnowledgeStatsQuery } from "../../api/repository/KnowledgeApi";
 import JsonLd from "../../seo/JsonLd";
 import { COMPANY, REQUISITES, organizationLd, requisitesText } from "../../company/company";
 
-// /about — «О компании»: что делает платформа, модули, руководство, контакты и реквизиты АО «ЗАПУСК».
+// /about — «О компании»: что делает платформа, модули, контакты и реквизиты АО «ЗАПУСК».
+// Блока «Руководство» нет с 08.12 (решение Игоря); в JSON-LD Organization сотрудников тоже нет.
 // Цифры ядра знаний — из публичного GET /knowledge/stats в браузере (как на /knowledge); при пререндере и без ответа — без чисел.
 
 type Module = { path: string; title: string; text: string; icon: LucideIcon };
@@ -105,19 +106,7 @@ export default function AboutPage() {
             </ul>
           </section>
 
-          <div className="mt-10 grid gap-3 md:grid-cols-2">
-            <section aria-labelledby="about-team" className={card}>
-              <h2 id="about-team" className="text-lg font-semibold tracking-tight text-ink">{t("Руководство")}</h2>
-              <p className="mt-3 flex items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-card text-ink-2 ring-1 ring-line/70">
-                  <UserRound className="h-5 w-5" strokeWidth={1.7} />
-                </span>
-                <span className="min-w-0">
-                  <span data-testid="about-ceo" className="block text-[15px] font-medium text-ink">{ru ? COMPANY.ceo : t("Игорь Николаевич Лоскутов")}</span>
-                  <span className="block text-sm text-muted">{t("Генеральный директор")}</span>
-                </span>
-              </p>
-            </section>
+          <div className="mt-10">
             <section aria-labelledby="about-contacts" className={card}>
               <h2 id="about-contacts" className="text-lg font-semibold tracking-tight text-ink">{t("Контакты")}</h2>
               <ul className="mt-3 space-y-2 text-[15px]">

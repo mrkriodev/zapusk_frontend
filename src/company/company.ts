@@ -10,7 +10,6 @@ export const COMPANY = {
   site: "zapusk.io",
   email: "info@zapusk.io",
   logo: "https://zapusk.io/apple-touch-icon.png",
-  ceo: "Лоскутов Игорь Николаевич",
   ogrn: "1267700116914",
   inn: "9706062260",
   kpp: "770601001",
@@ -58,6 +57,5 @@ export function organizationLd() {
       streetAddress: COMPANY.address.street,
       addressCountry: "RU",
     },
-    employee: { "@type": "Person", name: COMPANY.ceo, jobTitle: "Генеральный директор" },
   };
 }

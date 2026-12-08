@@ -17,6 +17,7 @@
   4. форма «Производителям»: без компании, с неверной почтой и без согласия — ошибки; заполненная → окно регистрации, после
      входа /factory/join с подставленными компанией, почтой и технологией; на сервер до заявки ничего не уходит;
   4а. FAQ: «Оставьте заявку» — ссылка на /factory (ru/en/zh); бренд в сайдбаре на en/zh — ZAPUSK;
+  4б. футер главной: ссылки из сайдбара по колонкам, © АО «ЗАПУСК», без дублей в сайдбаре на «/»; на /pricing сайдбар прежний;
   5. цели Метрики (сборка с VITE_YM_ID, :4175): «Попробовать бесплатно» → signup_start; форма «Производителям» →
      factory_join_click.
 Скриншоты: OUT_DIR/landing-<width>-<theme>.png (полная страница), lab-guest-1440.png, factory-join-prefill.png.
@@ -147,12 +148,28 @@ def page_checks(page, width, theme):
     weight = page.evaluate("""() => performance.getEntriesByType('resource').filter((r) => r.name.includes('/landing/engine'))
         .map((r) => [r.name.split('/').pop(), r.encodedBodySize || r.transferSize])""")
     check(weight and all(w < 120_000 for _, w in weight), f"{tag}: вес двигателя до 120 КБ ({weight})")
+    # Верх первого экрана — как на других страницах (PAGE_HERO_TOP: h1 /factory на 88 px с sm), двигатель по верху колонки
+    top = page.evaluate("""() => { const r = (q) => document.querySelector(q).getBoundingClientRect().top;
+        return { text: r('[data-testid=landing-eyebrow]'), art: r('[data-testid=landing-hero-art] img') }; }""")
+    if width >= 1024:
+        check(abs(top["text"] - 88) <= 2 and abs(top["art"] - top["text"]) <= 2, f"{tag}: текст и двигатель с самого верха ({top})")
+    elif width >= 640:
+        check(abs(top["text"] - 88) <= 2, f"{tag}: текст с самого верха ({top})")
     if width < 600:
         # Телефон: надзаголовок и H1 первыми у верха экрана (надзаголовок 22 px — до четырёх строк), двигатель — под формой
         pos = page.evaluate("""() => { const r = (q) => document.querySelector(q).getBoundingClientRect();
             return { h1: r('[data-testid=landing-hero] h1').top, form: r('[data-testid=landing-prompt-form]').bottom,
                      art: r('[data-testid=landing-hero-art]').top }; }""")
         check(pos["h1"] < 280 and pos["art"] >= pos["form"], f"{tag}: H1 первым, двигатель под формой ({pos})")
+    # Футер главной (08.12): ссылки из сайдбара по колонкам, © АО «ЗАПУСК»; в сайдбаре на «/» их нет, без тёмной плашки
+    foot = page.get_by_test_id("site-footer")
+    check(foot.count() == 1, f"{tag}: футер есть")
+    hrefs = foot.evaluate("(f) => [...f.querySelectorAll('a')].map((a) => a.getAttribute('href'))")
+    check(all(h in hrefs for h in ("/help", "/pricing", "/spravochnik", "/about", "/legal")), f"{tag}: ссылки в футере ({hrefs})")
+    check(page.locator("[data-testid=footer-help]").count() == 1, f"{tag}: «Инструкция» без дубля в сайдбаре")
+    check(re.match(r"^© 20\d\d АО «ЗАПУСК»$", page.get_by_test_id("footer-copyright").inner_text().strip()) is not None, f"{tag}: © АО «ЗАПУСК»")
+    bg = foot.evaluate("(e) => getComputedStyle(e).backgroundColor + ' ' + getComputedStyle(e).borderTopWidth")
+    check(bg.startswith("rgba(0, 0, 0, 0)") and bg.endswith("1px"), f"{tag}: футер без плашки, линия сверху ({bg})")
     w = page.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]")
     check(w[0] <= w[1], f"{tag}: без горизонтальной прокрутки ({w})")
     page.evaluate("() => Promise.all([...document.images].map((i) => { i.loading = 'eager'; return i.decode().catch(() => {}); }))")
@@ -181,6 +198,21 @@ def run(p):
             page_checks(page, width, theme)
             check(not page.errors, f"{width} {theme}: без ошибок JS ({page.errors[:2]})")
             ctx.close()
+
+    # На других страницах сайдбар прежний: ссылки внизу на месте
+    ctx, page = new_page(browser)
+    page.goto("/pricing")
+    expect(page.locator("[data-testid=footer-help]:visible")).to_have_count(1, timeout=15000)
+    check(page.get_by_test_id("site-footer").count() == 0, "/pricing: ссылки в сайдбаре, футера главной нет")
+    ctx.close()
+    # Футер на en/zh
+    for lang, legal, copy in (("en", "Legal", "© {} ZAPUSK JSC"), ("zh", "法律信息", "© {} ZAPUSK 股份公司")):
+        ctx, page = new_page(browser, lang=lang)
+        page.goto("/")
+        expect(page.get_by_test_id("site-footer")).to_contain_text(legal, timeout=20000)
+        txt = page.get_by_test_id("footer-copyright").inner_text().strip()
+        check(re.match(r"^© 20\d\d ", txt) is not None and txt == copy.format(txt[2:6]), f"{lang}: © в футере ({txt})")
+        ctx.close()
 
     # FAQ «Можно ли заказать изготовление?»: «Оставьте заявку» — ссылка на /factory (заявка заказчика) на всех языках;
     # бренд в сайдбаре на en/zh — ZAPUSK, как в текстах

@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
+import SiteFooter from "../../components/SiteFooter";
 import Layout from "../../components/Layout";
 import { PAGE_HERO_TOP } from "../../components/pageLayout";
 import { authStore, useAuth } from "../../auth/authStore";
@@ -216,7 +217,8 @@ export default function LandingPage() {
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-5 pb-16 sm:px-8">
         <div data-testid="landing-page" className={`mx-auto max-w-6xl ${PAGE_HERO_TOP}`}>
           {/* 1. Первый экран: предложение, «Опишите деталь» и двигатель */}
-          <section data-testid="landing-hero" className="grid items-center gap-6 pt-2 lg:min-h-[min(78vh,720px)] lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] lg:gap-10 lg:pt-6">
+          {/* Верх текста — на той же высоте, что h1 на других страницах (PAGE_HERO_TOP, без своего pt и min-h); двигатель — по верху колонки */}
+          <section data-testid="landing-hero" className="grid items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] lg:gap-10">
             <div className="min-w-0">
               <p data-testid="landing-eyebrow" className={eyebrowHero}>{nbHyphen(t("Генеративно-вычислительная платформа для инженеров и ИИ-агентов"))}</p>
               <h1 className="text-balance text-[38px] font-medium leading-[1.04] tracking-[-0.025em] text-ink sm:text-[56px] xl:text-[68px]">
@@ -288,7 +290,7 @@ export default function LandingPage() {
             </ul>
           </Section>
 
-          {/* 6. Производителям (ранний доступ) */}
+          {/* 6. Производителям */}
           <section id="vendors" aria-labelledby="landing-vendors-title" data-testid="landing-vendors"
             className="mt-28 grid scroll-mt-20 gap-10 border-t border-line pt-12 sm:mt-40 sm:pt-16 lg:grid-cols-2 lg:gap-16">
             <div className="min-w-0">
@@ -313,6 +315,8 @@ export default function LandingPage() {
             </dl>
           </Section>
 
+          {/* 8. Футер: ссылки из нижнего угла сайдбара и © АО «ЗАПУСК» */}
+          <SiteFooter />
         </div>
       </main>
     </Layout>

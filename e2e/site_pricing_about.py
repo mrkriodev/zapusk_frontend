@@ -132,14 +132,16 @@ def run(p, theme, width):
     expect(page.get_by_role("heading", level=1)).to_have_text("О компании", timeout=15000)
     expect(page).to_have_title("О компании АО «ЗАПУСК» — инженерная ИИ платформа | ZAPUSK")
     expect(page.get_by_test_id("about-modules").get_by_role("link")).to_have_count(4)
-    expect(page.get_by_test_id("about-ceo")).to_have_text("Лоскутов Игорь Николаевич")
+    # Блока «Руководство» нет (08.12): ни на странице, ни в JSON-LD
+    expect(page.get_by_test_id("about-ceo")).to_have_count(0)
+    assert "Генеральный директор" not in page.get_by_test_id("about-page").inner_text()
     expect(page.get_by_test_id("about-email")).to_have_attribute("href", "mailto:info@zapusk.io")
     for value in REQUISITES:
         expect(page.get_by_test_id("about-requisites")).to_contain_text(value)
     expect(page.get_by_test_id("about-knowledge-stats")).to_be_visible(timeout=10000)
     org = ld(page, "Organization")
     assert org["taxID"] == "9706062260" and org["legalName"] == "АО «ЗАПУСК»" and org["email"] == "info@zapusk.io", org
-    assert "telephone" not in org
+    assert "telephone" not in org and "employee" not in org and "founder" not in org, org
     expect(page.get_by_role("link", name="Открыть документы")).to_have_attribute("href", "/legal")
     no_overflow(page)
     shot(page, str(OUT / f"about_{tag}.png"), width, height)
