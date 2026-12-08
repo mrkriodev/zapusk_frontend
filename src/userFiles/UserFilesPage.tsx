@@ -7,6 +7,7 @@ import {
   AlertTriangle, CheckCircle2, ChevronDown, Clock, FileText, FolderOpen, Loader2, LogIn, RotateCw, Table2, Trash2, Upload, UserPlus, X, Box,
 } from "lucide-react";
 import Layout from "../components/Layout";
+import { HEADER_WIDE_CLEAR } from "../components/pageLayout";
 import { authStore, useAuth } from "../auth/authStore";
 import { t } from "../i18n/i18n";
 import {
@@ -395,7 +396,7 @@ export default function UserFilesPage() {
       {/* T171: Layout — h-dvh overflow-hidden, прокрутка у страницы (как у Тарифа, Настроек, Уведомлений) */}
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-10 sm:px-6" data-user-files-scroll>
       <div className="mx-auto max-w-4xl pt-4" data-user-files>
-        <p className="max-w-2xl text-sm text-muted">
+        <p data-header-clear className={`max-w-2xl text-sm text-muted ${HEADER_WIDE_CLEAR}`}>
           {t("Записки, чертежи, таблицы и модели проекта — ваше личное ядро знаний. Лаборатория и поиск берут из них значения со ссылкой на место в файле. В общее ядро ZAPUSK файлы не попадают.")}
         </p>
         {guest ? <GuestState /> : (

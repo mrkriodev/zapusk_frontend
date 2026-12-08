@@ -3,7 +3,7 @@
     npm run build && npx vite preview --port 4173 --strictPort &
     BASE=http://localhost:4173 python3 e2e/site_seo_i18n.py OUT_DIR
 
-Обходит все страницы из src/seo/pages.json и /spravochnik (описание из PageMeta.tsx) на en и zh. Ключ перевода —
+Обходит все страницы из src/seo/pages.json, главную и разделы /spravochnik на en и zh. Ключ перевода —
 дословно русский description, поэтому любая правка текста в pages.json без правки ключа в src/i18n/dict/shell.ts
 (или landing.ts) оставляет на en/zh русское описание — здесь это ловится: в meta description и title нет кириллицы.
 """
@@ -19,7 +19,8 @@ BASE = os.environ.get("BASE", "http://localhost:4173")
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e/out/seo-i18n")
 OUT.mkdir(parents=True, exist_ok=True)
 SEO = json.loads((Path(__file__).parent.parent / "src/seo/pages.json").read_text(encoding="utf-8"))
-PATHS = [p["path"] for p in SEO["pages"]] + ["/spravochnik"]
+# Справочник: главная и разделы (title и description ставит сама страница, статьи — только на русском и не проверяются)
+PATHS = [p["path"] for p in SEO["pages"]] + ["/spravochnik", "/spravochnik/raschety", "/spravochnik/svoystva", "/spravochnik/formuly", "/spravochnik/materialy"]
 CYR = re.compile(r"[А-Яа-яЁё]")
 
 READ = """() => ({ title: document.title, description: document.querySelector('meta[name=description]')?.content || '' })"""
@@ -40,6 +41,8 @@ with sync_playwright() as p:
                 page.wait_for_function(f"() => {{ const m = document.querySelector('meta[name=description]'); return m && !/[А-Яа-яЁё]/.test(m.content) && !/[А-Яа-яЁё]/.test(document.title); }}", timeout=6000)
             except Exception:
                 pass
+            # страница может поставить свои title/description после PageMeta (Справочник) — читаем, когда всё улеглось
+            page.wait_for_timeout(800)
             meta = page.evaluate(READ)
             ok = not CYR.search(meta["description"]) and not CYR.search(meta["title"])
             print("ok " if ok else "BAD", lang, path, "|", meta["title"], "|", meta["description"][:90])

@@ -3,7 +3,7 @@ import { ArrowRight, BookOpenText, Calculator } from "lucide-react";
 import Layout from "../../components/Layout";
 import Seo from "../../seo/Seo";
 import JsonLd from "../../seo/JsonLd";
-import { brandName, t } from "../../i18n/i18n";
+import { brandName, getLang, t } from "../../i18n/i18n";
 import { anyReviewed, pagesOf, SPRAV_PAGES } from "../../spravochnik/content";
 import { SECTIONS, sectionById } from "../../spravochnik/sections";
 import { breadcrumbLd, SITE, type Crumb } from "./ld";
@@ -20,10 +20,16 @@ export default function SpravochnikIndex({ section }: { section?: string }) {
   const list = one ? [one] : SECTIONS;
   const crumbs: Crumb[] = [{ name: "Справочник", path: "/spravochnik" }, ...(one ? [{ name: one.title, path: `/spravochnik/${one.id}` }] : [])];
   const unreviewed = SPRAV_PAGES.some((p) => !p.reviewed && (!one || p.section === one.id));
-  const title = one ? `${one.title} — инженерный справочник | ${brandName()}` : `Инженерный справочник: расчёты, свойства, формулы, материалы | ${brandName()}`;
+  // На ru — SEO-заголовки для поиска (как в пререндере, scripts/spravochnik-pages.mjs); на en/zh — переведённые
+  // название и описание, как у других разделов (PageMeta): «Раздел — ZAPUSK». Сами статьи — только на русском.
+  const ru = getLang() === "ru";
+  const title = ru
+    ? one ? `${one.title} — инженерный справочник | ${brandName()}` : `Инженерный справочник: расчёты, свойства, формулы, материалы | ${brandName()}`
+    : one ? `${t(one.title)} — ${t("Справочник")} — ${brandName()}` : `${t("Инженерный справочник")} — ${brandName()}`;
+  const description = t(one ? one.description : HUB_DESCRIPTION);
   return (
     <Layout>
-      <Seo title={title} description={one ? one.description : HUB_DESCRIPTION} noindex={one ? true : !anyReviewed()} />
+      <Seo title={title} description={description} noindex={one ? true : !anyReviewed()} />
       {one && <JsonLd id="breadcrumbs" data={breadcrumbLd(crumbs)} />}
       {!one && <JsonLd id="collection" data={{
         "@context": "https://schema.org", "@type": "CollectionPage", name: "Инженерный справочник ZAPUSK", url: `${SITE}/spravochnik`, inLanguage: "ru",

@@ -7,7 +7,8 @@ import path from "node:path";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const contentDir = path.join(root, "src/spravochnik/content");
-const BRAND = "ЗАПУСК";
+// Бренд в заголовках вкладок на ru — один на весь сайт: src/seo/pages.json
+const BRAND = JSON.parse(await readFile(path.join(root, "src/seo/pages.json"), "utf8")).brand;
 // Совпадает с src/spravochnik/sections.ts
 const SECTIONS = { raschety: "Расчёты и калькуляторы", svoystva: "Свойства и параметры", formuly: "Законы и формулы", materialy: "Материалы" };
 
