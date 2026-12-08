@@ -258,8 +258,8 @@ with sync_playwright() as p:
             s = state(page)
             print("bot", name, locale, s["lang"], s["theme"])
             check(s["lang"] == "ru" and s["first"] == {"theme": "light", "lang": "ru"} and s["theme"] == "light" and s["meta"] == "#ffffff", (name, s))
-            # Русский SEO-заголовок главной из src/seo/pages.json (SEO этап 1): «ZAPUSK — инженерная платформа…»
-            check(s["title"].startswith("ZAPUSK — ") and s["storedLang"] is None and s["storedTheme"] is None, (name, s))
+            # Русский SEO-заголовок главной из src/seo/pages.json (SEO этап 1): «ЗАПУСК — инженерная ИИ-платформа»
+            check(s["title"].startswith("ЗАПУСК — ") and s["storedLang"] is None and s["storedTheme"] is None, (name, s))
             check(not errors, errors)
             if name == "googlebot" and locale == "en-US":
                 shot(page, "browser-lang_home-googlebot-en-dark-1440")

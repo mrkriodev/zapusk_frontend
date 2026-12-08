@@ -6,8 +6,9 @@
   1. «/» — лендинг гостю и пользователю: один H1, title / description / canonical из src/seo/pages.json, JSON-LD Organization
      и SoftwareApplication; гостю «Попробовать бесплатно», после входа — «Перейти в Лабораторию»; 375/768/1440, светлая и
      тёмная тема, без горизонтальной прокрутки; графика — сгенерированный ЖРД из Inconel 718 на первом экране (AVIF/WebP, eager,
-     fetchpriority=high, до 120 КБ) и макро решётки (lazy), у обеих alt, кадров интерфейса нет; «Открыть Лабораторию» → /lab;
-     «Тарифы» не тянутся по высоте формы; финальный блок без тёмной плашки;
+     fetchpriority=high, до 120 КБ; до 1024 px — кадр разреза engine-crop-*) и макро решётки (lazy), у обеих alt, кадров
+     интерфейса нет; блоков «Тарифы», финального призыва и ссылки «Открыть Лабораторию» нет (правки Игоря 08.12);
+     надзаголовок «…ИИ‑агентов» не рвётся по дефису;
      баннер cookie один (общий CookieBanner);
   2. редиректы: /?conversation=…&version=…#h → /lab с теми же query и hash; /?lang=en и /?utm_source=… остаются на «/»;
      /lab гостю — Лаборатория с окном входа по действию (T180), без перехода на «/»;
@@ -15,8 +16,8 @@
      вошедшему — сразу /lab с текстом;
   4. форма «Производителям»: без компании, с неверной почтой и без согласия — ошибки; заполненная → окно регистрации, после
      входа /factory/join с подставленными компанией, почтой и технологией; на сервер до заявки ничего не уходит;
-  4а. FAQ: «оставьте заявку» — ссылка на /factory (ru/en/zh); бренд в сайдбаре на en/zh — ZAPUSK;
-  5. цели Метрики (сборка с VITE_YM_ID, :4175): «Попробовать бесплатно» → signup_start; форма и ссылка «Станьте фабрикантом» →
+  4а. FAQ: «Оставьте заявку» — ссылка на /factory (ru/en/zh); бренд в сайдбаре на en/zh — ZAPUSK;
+  5. цели Метрики (сборка с VITE_YM_ID, :4175): «Попробовать бесплатно» → signup_start; форма «Производителям» →
      factory_join_click.
 Скриншоты: OUT_DIR/landing-<width>-<theme>.png (полная страница), lab-guest-1440.png, factory-join-prefill.png.
 """
@@ -113,11 +114,16 @@ def page_checks(page, width, theme):
         .flatMap((s) => { try { const j = JSON.parse(s.textContent); return (Array.isArray(j) ? j : j['@graph'] || [j]).map((x) => x['@type']); } catch { return []; } })""")
     check("Organization" in types and "SoftwareApplication" in types, f"{tag}: JSON-LD Organization и SoftwareApplication ({types})")
     for tid in ("landing-hero", "landing-hero-art", "landing-benefits", "landing-how", "landing-audience",
-                "landing-modules", "landing-vendors", "landing-pricing", "landing-faq", "landing-final"):
+                "landing-modules", "landing-vendors", "landing-faq"):
         check(page.get_by_test_id(tid).count() == 1, f"{tag}: секция {tid}")
+    # Правки Игоря 08.12: блоки «Тарифы» и «Начните с описания детали», ссылки «Открыть Лабораторию» и «Станьте фабрикантом» убраны
+    for tid in ("landing-pricing", "landing-final", "landing-open-lab", "landing-start-final", "landing-join-audience"):
+        check(page.get_by_test_id(tid).count() == 0, f"{tag}: {tid} нет")
+    check("Ранний доступ" not in page.get_by_test_id("landing-page").inner_text(), f"{tag}: метки «Ранний доступ» нет")
+    # Надзаголовок не рвётся на «ИИ-» / «агентов»: в тексте неразрывный дефис U+2011
+    eb = page.get_by_test_id("landing-eyebrow").inner_text()
+    check("ИИ\u2011агентов" in eb or "ИИ\u2011АГЕНТОВ" in eb.upper(), f"{tag}: «ИИ‑агентов» с неразрывным дефисом ({eb!r})")
     check(page.get_by_test_id("landing-start").inner_text().strip() == "Попробовать бесплатно", f"{tag}: гостю «Попробовать бесплатно»")
-    lab = page.get_by_test_id("landing-open-lab")
-    check(lab.count() == 1 and lab.get_attribute("href") == "/lab", f"{tag}: «Открыть Лабораторию» → /lab")
     # Редизайн 07.12 (вечер): кадров интерфейса нет; графика — сгенерированный ЖРД из Inconel 718 (первый экран) и макро решётки,
     # AVIF + WebP через <picture>, одна версия на обе темы (у двигателя прозрачный фон)
     imgs = page.evaluate("""() => [...document.querySelectorAll('[data-testid=landing-page] img')]
@@ -132,23 +138,21 @@ def page_checks(page, width, theme):
     hero = page.evaluate("""() => [...document.querySelectorAll('[data-testid=landing-hero] img')].map((i) => i.getAttribute('src'))""")
     check(hero == ["/landing/engine-700.webp"], f"{tag}: на первом экране — только двигатель ({hero})")
     eng = next((i for i in art if "engine" in i["src"]), {})
+    # Двигатель F (четвертной разрез): до 1024 px — кадр головки и камеры engine-crop-*, на десктопе — двигатель целиком
+    want = "engine-crop-" if width < 1024 else "engine-"
+    cur = (eng.get("cur") or "").split("/")[-1]
+    check(cur.startswith(want) and (width < 1024 or "crop" not in cur), f"{tag}: кадр двигателя {want}* ({cur})")
     check(eng.get("loading") == "eager" and eng.get("prio") == "high", f"{tag}: двигатель грузится сразу, fetchpriority=high")
     check(all(i["loading"] == "lazy" for i in imgs if "engine" not in (i["src"] or "")), f"{tag}: остальные изображения — лениво")
     weight = page.evaluate("""() => performance.getEntriesByType('resource').filter((r) => r.name.includes('/landing/engine'))
         .map((r) => [r.name.split('/').pop(), r.encodedBodySize || r.transferSize])""")
     check(weight and all(w < 120_000 for _, w in weight), f"{tag}: вес двигателя до 120 КБ ({weight})")
     if width < 600:
-        # Телефон: H1 первым у верха экрана, двигатель — под формой «Опишите деталь»
+        # Телефон: надзаголовок и H1 первыми у верха экрана (надзаголовок 22 px — до четырёх строк), двигатель — под формой
         pos = page.evaluate("""() => { const r = (q) => document.querySelector(q).getBoundingClientRect();
             return { h1: r('[data-testid=landing-hero] h1').top, form: r('[data-testid=landing-prompt-form]').bottom,
                      art: r('[data-testid=landing-hero-art]').top }; }""")
-        check(pos["h1"] < 200 and pos["art"] >= pos["form"], f"{tag}: H1 первым, двигатель под формой ({pos})")
-    # Финальный блок — без тёмной плашки: фон прозрачный, в тон странице в обеих темах
-    fin = page.get_by_test_id("landing-final").evaluate("(e) => getComputedStyle(e).backgroundColor + ' ' + getComputedStyle(e).backgroundImage")
-    check(fin.startswith("rgba(0, 0, 0, 0)") and fin.endswith("none"), f"{tag}: финальный блок без плашки ({fin})")
-    if width >= 768:
-        ph = page.get_by_test_id("landing-pricing").bounding_box()["height"]
-        check(ph < 240, f"{tag}: «Тарифы» не растягиваются по высоте формы ({ph:.0f}px)")
+        check(pos["h1"] < 280 and pos["art"] >= pos["form"], f"{tag}: H1 первым, двигатель под формой ({pos})")
     w = page.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]")
     check(w[0] <= w[1], f"{tag}: без горизонтальной прокрутки ({w})")
     page.evaluate("() => Promise.all([...document.images].map((i) => { i.loading = 'eager'; return i.decode().catch(() => {}); }))")
@@ -178,9 +182,9 @@ def run(p):
             check(not page.errors, f"{width} {theme}: без ошибок JS ({page.errors[:2]})")
             ctx.close()
 
-    # FAQ «Можно ли заказать изготовление?»: «оставьте заявку» — ссылка на /factory (заявка заказчика) на всех языках;
+    # FAQ «Можно ли заказать изготовление?»: «Оставьте заявку» — ссылка на /factory (заявка заказчика) на всех языках;
     # бренд в сайдбаре на en/zh — ZAPUSK, как в текстах
-    for lang, label in (("ru", "оставьте заявку"), ("en", "leave a request"), ("zh", "提交申请")):
+    for lang, label in (("ru", "Оставьте заявку"), ("en", "Leave a request"), ("zh", "提交申请")):
         ctx, page = new_page(browser, lang=lang)
         page.goto("/")
         expect(page.get_by_test_id("landing-page")).to_be_visible(timeout=20000)
@@ -213,7 +217,6 @@ def run(p):
     page.goto("/")
     expect(page.get_by_test_id("landing-page")).to_be_visible(timeout=20000)
     check(page.get_by_test_id("landing-start").inner_text().strip() == "Перейти в Лабораторию", "вошедшему — «Перейти в Лабораторию»")
-    check(page.get_by_test_id("landing-start-final").inner_text().strip() == "Перейти в Лабораторию", "внизу тоже «Перейти в Лабораторию»")
     page.get_by_test_id("landing-prompt").fill(PROMPT)
     page.get_by_test_id("landing-start").click()
     page.wait_for_url(re.compile(r"/lab(\?|$)"), timeout=10000)
@@ -309,14 +312,11 @@ def run(p):
         expect(page.get_by_test_id("landing-page")).to_be_visible(timeout=20000)
         goals = lambda: [a[2] for a in page.evaluate("() => (window.ym && window.ym.a || []).map((a) => JSON.parse(JSON.stringify(a)))")
                          if a[1] == "reachGoal"]
-        page.get_by_test_id("landing-join-audience").evaluate("(a) => a.addEventListener('click', (e) => e.preventDefault(), { once: true })")
-        page.get_by_test_id("landing-join-audience").click()
-        check(goals().count("factory_join_click") == 1, f"ссылка «Станьте фабрикантом» → factory_join_click ({goals()})")
         page.get_by_test_id("vendor-company").fill("ООО «Тест-Печать»")
         page.get_by_test_id("vendor-email").fill("sales@test-print.ru")
         page.get_by_test_id("vendor-consent").check()
         page.get_by_test_id("landing-join").click()
-        check(goals().count("factory_join_click") == 2, f"форма «Производителям» → factory_join_click ({goals()})")
+        check(goals().count("factory_join_click") == 1, f"форма «Производителям» → factory_join_click ({goals()})")
         page.keyboard.press("Escape")
         page.wait_for_timeout(300)
         before = goals().count("signup_start")
