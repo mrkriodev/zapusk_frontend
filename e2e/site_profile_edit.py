@@ -8,6 +8,7 @@
 — карандаш у почты: неверный формат — ошибка, без запроса; верная почта — PATCH {email}, «Почта сохранена.»;
 — аватар (значок камеры): выбор картинки → «Фото профиля обновлено.», появляется «Удалить фото»;
   не картинка — ошибка формата;
+— после Escape, «Отмена», «Сохранить» фокус возвращается на карандаш, после выбора и удаления фото — на аватар;
 — aria-label и подсказки (title) у значков на ru/en/zh; значки доступны с клавиатуры (Tab).
 """
 import base64
@@ -93,11 +94,13 @@ with sync_playwright() as p:
     expect(field).to_have_value(USER["name"])
     field.press("Escape")
     expect(card.get_by_role("heading", level=1)).to_have_text(USER["name"])
+    expect(card.get_by_role("button", name="Изменить имя")).to_be_focused()  # фокус вернулся на карандаш
     card.get_by_role("button", name="Изменить имя").click()
     card.get_by_role("textbox", name="Имя").fill("Алексей С.")
     card.get_by_role("button", name="Сохранить").click()
     expect(card.get_by_text("Имя сохранено.")).to_be_visible()
     expect(card.get_by_role("heading", level=1)).to_have_text("Алексей С.")
+    expect(card.get_by_role("button", name="Изменить имя")).to_be_focused()
     assert patches[-1] == {"name": "Алексей С."}, patches
 
     # почта: проверка формата без запроса, затем сохранение
@@ -112,6 +115,10 @@ with sync_playwright() as p:
     card.get_by_role("button", name="Сохранить").click()
     expect(card.get_by_text("Почта сохранена.")).to_be_visible()
     expect(card.get_by_text("new@rocketlab.ru")).to_be_visible()
+    expect(card.get_by_role("button", name="Изменить почту")).to_be_focused()
+    card.get_by_role("button", name="Изменить почту").click()
+    card.get_by_role("button", name="Отмена").click()
+    expect(card.get_by_role("button", name="Изменить почту")).to_be_focused()
     assert patches[-1] == {"email": "new@rocketlab.ru"}, patches
 
     # фото: не картинка — ошибка; картинка — сохранена, подпись значка меняется, есть «Удалить фото»
@@ -124,9 +131,10 @@ with sync_playwright() as p:
     fc.value.set_files(files=[{"name": "me.png", "mimeType": "image/png", "buffer": PNG}])
     expect(card.get_by_text("Фото профиля обновлено.")).to_be_visible(timeout=10000)
     expect(card.get_by_role("button", name="Сменить фото профиля")).to_be_visible()
+    expect(card.get_by_role("button", name="Сменить фото профиля")).to_be_focused()  # после выбора фото — на аватаре
     card.get_by_role("button", name="Удалить фото").click()
     expect(card.get_by_text("Фото профиля удалено.")).to_be_visible()
-    expect(card.get_by_role("button", name="Загрузить фото профиля")).to_be_visible()
+    expect(card.get_by_role("button", name="Загрузить фото профиля")).to_be_focused()
     page.screenshot(path=str(OUT / "profile-after-edit.png"))
     ctx.close()
 

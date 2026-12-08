@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Camera, Check, LogIn, LogOut, Pencil, Trash2, UserPlus, X } from "lucide-react";
 import UserAvatar from "../../../components/UserAvatar";
@@ -21,11 +21,28 @@ export default function ProfileCard({ total, isLoading }: { total: number; isLoa
   const [logout] = useLogoutMutation();
   const [editing, setEditing] = useState<null | "email" | "name">(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  // После правки (Escape, «Отмена», «Сохранить») и выбора фото фокус возвращается на значок, с которого начали
+  const avatarButton = useRef<HTMLButtonElement>(null);
+  const editButtons = useRef<Record<"email" | "name", HTMLButtonElement | null>>({ email: null, name: null });
+  const lastEdited = useRef<null | "email" | "name">(null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [emailError, setEmailError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (editing || !lastEdited.current) return;
+    editButtons.current[lastEdited.current]?.focus();
+    lastEdited.current = null;
+  }, [editing]);
+
+  // Пока картинка обрабатывается, аватар disabled и фокус с него слетает — возвращаем, когда снова активен
+  const wasBusy = useRef(false);
+  useEffect(() => {
+    if (photoBusy) wasBusy.current = true;
+    else if (wasBusy.current) { wasBusy.current = false; avatarButton.current?.focus(); }
+  }, [photoBusy]);
 
   const pickPhoto = () => {
     setPhotoError(null);
@@ -35,6 +52,7 @@ export default function ProfileCard({ total, isLoading }: { total: number; isLoa
   const onPhoto = async (file: File | undefined) => {
     if (fileInput.current) fileInput.current.value = "";
     if (!file) return;
+    avatarButton.current?.focus();
     if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) return setPhotoError(t("Выберите картинку PNG, JPG, WEBP или GIF."));
     if (file.size > MAX_SOURCE_BYTES) return setPhotoError(t("Файл больше 10 МБ. Выберите картинку поменьше."));
     try {
@@ -44,13 +62,14 @@ export default function ProfileCard({ total, isLoading }: { total: number; isLoa
     } catch {
       setPhotoError(t("Не удалось обработать картинку. Попробуйте другой файл."));
     } finally {
-      setPhotoBusy(false);
+      setPhotoBusy(false); // аватар снова активен — фокус вернёт эффект ниже
     }
   };
 
   const onRemovePhoto = () => {
     removeAvatar();
     setPhotoError(null);
+    avatarButton.current?.focus(); // кнопка «Удалить фото» пропадает — фокус не теряется
     setNotice(t("Фото профиля удалено."));
   };
 
@@ -58,6 +77,7 @@ export default function ProfileCard({ total, isLoading }: { total: number; isLoa
     setDraft(field === "email" ? user?.email ?? "" : user?.name ?? "");
     setEmailError(null);
     setNotice(null);
+    lastEdited.current = field;
     setEditing(field);
   };
 
@@ -91,6 +111,7 @@ export default function ProfileCard({ total, isLoading }: { total: number; isLoa
     <section className="rounded-2xl bg-panel p-4 ring-1 ring-line/70 sm:p-6">
       <div className="flex items-center gap-4 sm:gap-5">
         <button
+          ref={avatarButton}
           type="button"
           onClick={pickPhoto}
           disabled={photoBusy}
@@ -114,7 +135,7 @@ export default function ProfileCard({ total, isLoading }: { total: number; isLoa
             <div className="flex min-w-0 items-center gap-1">
               <h1 className="truncate text-lg font-medium tracking-tight text-ink sm:text-2xl">{displayName(user) ?? t("Гость")}</h1>
               {user && !editing && (
-                <button type="button" onClick={() => startEdit("name")} aria-label={user.name ? t("Изменить имя") : t("Указать имя")}
+                <button ref={(el) => { editButtons.current.name = el; }} type="button" onClick={() => startEdit("name")} aria-label={user.name ? t("Изменить имя") : t("Указать имя")}
                   title={user.name ? t("Изменить имя") : t("Указать имя")} data-edit="name" className={editIcon}>
                   <Pencil className="h-4 w-4" strokeWidth={1.8} />
                 </button>
@@ -149,7 +170,7 @@ export default function ProfileCard({ total, isLoading }: { total: number; isLoa
           ) : (
             <div className="mt-0.5 flex min-w-0 items-center gap-1">
               <p className="truncate text-sm text-muted">{user.email}</p>
-              <button type="button" onClick={() => startEdit("email")} aria-label={t("Изменить почту")} title={t("Изменить почту")} data-edit="email" className={editIcon}>
+              <button ref={(el) => { editButtons.current.email = el; }} type="button" onClick={() => startEdit("email")} aria-label={t("Изменить почту")} title={t("Изменить почту")} data-edit="email" className={editIcon}>
                 <Pencil className="h-3.5 w-3.5" strokeWidth={1.8} />
               </button>
             </div>
