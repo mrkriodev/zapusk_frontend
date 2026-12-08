@@ -140,7 +140,7 @@ def main():
             assert resp is not None and resp.status == 200, f"/open-source: HTTP {resp and resp.status}"
             # vite preview отдаёт на /open-source SPA-оболочку, поэтому файл пререндера проверяем напрямую
             pre = page.request.get(BASE + "/open-source/index.html")
-            assert pre.status == 200 and "<title>Открытое ПО | ZAPUSK</title>" in pre.text(), "/open-source не пререндерен"
+            assert pre.status == 200 and "<title>Открытое ПО | ЗАПУСК</title>" in pre.text(), "/open-source не пререндерен"
             expect(page.locator('meta[name="robots"]')).to_have_attribute("content", re.compile("noindex"))
         expect(page).to_have_url(re.compile(r"/open-source$"))
         expect(page.get_by_role("heading", level=1)).to_have_text("Открытое ПО")

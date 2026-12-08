@@ -4,7 +4,7 @@ import { ArrowRight, CalendarDays } from "lucide-react";
 import Layout from "../../components/Layout";
 import Seo from "../../seo/Seo";
 import JsonLd from "../../seo/JsonLd";
-import { getLocale, t } from "../../i18n/i18n";
+import { brandName, getLocale, t } from "../../i18n/i18n";
 import { findPage, pagesOf, type CalculatorId } from "../../spravochnik/content";
 import { parseBlocks } from "../../spravochnik/blocks";
 import { Markdown } from "../../spravochnik/markdown";
@@ -49,7 +49,7 @@ function Article({ section, slug }: { section?: string; slug: string }) {
 
   return (
     <Layout>
-      <Seo title={`${page.title} | ZAPUSK`} description={page.description} noindex={!page.reviewed} type="article" />
+      <Seo title={`${page.title} | ${brandName()}`} description={page.description} noindex={!page.reviewed} type="article" />
       <JsonLd id="article" data={articleLd(page)} />
       <JsonLd id="breadcrumbs" data={breadcrumbLd(crumbs)} />
       {page.faq.length > 0 && <JsonLd id="faq" data={faqLd(page.faq)} />}
