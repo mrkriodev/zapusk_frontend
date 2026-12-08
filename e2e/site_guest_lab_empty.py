@@ -4,7 +4,7 @@
     python3 e2e/site_guest_lab_empty.py [OUT_DIR]
 
 Сценарии (1440 и 390, светлая и тёмная тема):
-  guest — заголовок «Дизайн аэрокосмических деталей» и кнопка «Новый объект» есть; фразы про чаты нет;
+  guest — заголовок «Генеративное проектирование сложных систем» и кнопка «Новый объект» есть; фразы про чаты нет;
           значка папки «Локальный файл» в шапке нет; GET /conversations не уходит;
   user  — после входа без перезагрузки, список проектов пуст: фраза про чаты появляется, «Новый объект» на месте;
           значок «Локальный файл» появляется, если сборка с VITE_ENABLE_KOMPAS_LAB=1 (KOMPAS=1 в окружении теста).
@@ -40,7 +40,7 @@ def run(p, theme, width):
     page.route(re.compile(r"/api/conversations(\?.*)?$"), no_chats)
     seen = watch_conversations(page)
     page.goto(BASE + "/lab")
-    expect(page.get_by_role("heading", name="Дизайн аэрокосмических деталей")).to_be_visible(timeout=15000)
+    expect(page.get_by_role("heading", name="Генеративное проектирование сложных систем")).to_be_visible(timeout=15000)
     expect(page.get_by_role("button", name="Войти").first).to_be_visible()
     page.wait_for_load_state("networkidle")
     new_obj = page.get_by_role("button", name="Новый объект").locator("visible=true").first

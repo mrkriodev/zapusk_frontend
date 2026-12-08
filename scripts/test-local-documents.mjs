@@ -210,7 +210,7 @@ try {
   await opener.waitFor()
   for (const hostname of ['zapusk.io', 'test.zapusk.io.invalid']) {
     await page.goto(`http://${hostname}:${port}`)
-    await page.getByRole('heading', { name: 'Дизайн аэрокосмических деталей' }).waitFor()
+    await page.getByRole('heading', { name: 'Генеративное проектирование сложных систем' }).waitFor()
     assert.equal(await opener.count(), 0)
   }
   assert.deepEqual(errors, [], 'Browser emitted errors')

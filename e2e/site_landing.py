@@ -255,7 +255,7 @@ def run(p):
     # Гость на /lab: Лаборатория, без ухода на «/» (старое правило T183 убрано)
     ctx, page = new_page(browser)
     page.goto("/lab")
-    expect(page.get_by_role("heading", level=1, name="Дизайн аэрокосмических деталей")).to_be_visible(timeout=20000)
+    expect(page.get_by_role("heading", level=1, name="Генеративное проектирование сложных систем")).to_be_visible(timeout=20000)
     page.wait_for_timeout(800)
     check(urlparse(page.url).path == "/lab", f"гость на /lab остаётся в Лаборатории ({page.url})")
     page.screenshot(path=str(OUT / "lab-guest-1440.png"))

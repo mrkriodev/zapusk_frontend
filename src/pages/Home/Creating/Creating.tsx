@@ -761,7 +761,7 @@ export default function Creating() {
     >
       {showEmptyChatsState ? (
         <DropZone onFiles={onAttachFiles} disabled={!attachments.enabled} className={`flex flex-1 flex-col items-center px-6 pb-24 ${PAGE_HERO_TOP} text-center`}>
-          <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[44px]">{t("Дизайн аэрокосмических деталей")}</h1>
+          <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[44px]">{t("Генеративное проектирование сложных систем")}</h1>
           <p className="mt-3 text-base text-muted sm:text-lg">{t("Опишите деталь и получите готовый STL-файл")}</p>
           {/* T183: гостю фраза про чаты не нужна — у него нет списка проектов */}
           {token && <p className="mt-8 max-w-md text-sm leading-relaxed text-ink-2">{t("У вас пока нет чатов, создайте новый и начните генерировать!")}</p>}
@@ -802,7 +802,7 @@ export default function Creating() {
             {messages.length === 0 && !currentCad && <>
               {/* Список уже даёт pt-2, поэтому у заголовка на 8 px меньше: в сумме общий PAGE_HERO_TOP */}
               <li className={`mb-8 -mt-2 ${PAGE_HERO_TOP} text-center`}>
-                <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[44px]">{t("Дизайн аэрокосмических деталей")}</h1>
+                <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[44px]">{t("Генеративное проектирование сложных систем")}</h1>
                 <p className="mt-2 text-[15px] text-muted sm:text-lg">{t("Опишите деталь и получите готовый STL-файл")}</p>
               </li>
               <CatalogWelcome
