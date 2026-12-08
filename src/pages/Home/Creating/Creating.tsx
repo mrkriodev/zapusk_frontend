@@ -1,7 +1,6 @@
 import { Plus } from "lucide-react";
 import Layout from "../../../components/Layout";
-import HeaderGap from "../../../components/HeaderGap";
-import { HEADER_CLEAR, PAGE_HERO_TOP } from "../../../components/pageLayout";
+import { HEADER_CLEAR, HERO_CENTER_CLEAR, PAGE_HERO_TOP } from "../../../components/pageLayout";
 import { useLocation, useNavigate } from "react-router-dom";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState, useRef, useMemo, useSyncExternalStore } from "react";
 import { useDispatch } from "react-redux";
@@ -763,7 +762,7 @@ export default function Creating() {
     >
       {showEmptyChatsState ? (
         <DropZone onFiles={onAttachFiles} disabled={!attachments.enabled} className={`@container flex flex-1 flex-col items-center px-6 pb-24 ${HEADER_CLEAR} text-center`}>
-          <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[44px]"><HeaderGap center />{t("Генеративное проектирование сложных систем")}</h1>
+          <h1 className={`${HERO_CENTER_CLEAR} text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[44px]`}>{t("Генеративное проектирование сложных систем")}</h1>
           <p className="mt-3 text-base text-muted sm:text-lg">{t("Опишите деталь и получите готовый STL-файл")}</p>
           {/* T183: гостю фраза про чаты не нужна — у него нет списка проектов */}
           {token && <p className="mt-8 max-w-md text-sm leading-relaxed text-ink-2">{t("У вас пока нет чатов, создайте новый и начните генерировать!")}</p>}

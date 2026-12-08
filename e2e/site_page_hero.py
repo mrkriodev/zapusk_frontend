@@ -4,7 +4,7 @@
 
 Лаборатория без чатов и с открытым чатом, Моделплейс, Фабрика, Ядро знаний, Инструкция, Тарифы, О компании;
 1440, 1024, 390; светлая и тёмная тема; гость и вошедший пользователь (у гостя открытого чата нет, T183 — только Лаборатория без чатов). getBoundingClientRect().top у h1 совпадает ±2 px: с 1024 px — 14 px (на уровне кнопок шапки), на телефоне — 60 px
-(под кнопками). Моделплейс и Ядро знаний с кнопкой действия в шапке — с 1024 px тоже 60 px (HERO_BELOW_HEADER). Строки h1 не пересекают кнопки шапки. Шапка без фона и линии, pointer-events: none, у кнопок свой фон.
+(под кнопками). Моделплейс и Ядро знаний с кнопкой действия в шапке — с 1024 px тоже 60 px (HERO_BELOW_HEADER), заголовки по центру (Лаборатория, Фабрика) — 60 px при 1024–1343 (HERO_CENTER_CLEAR). Строки h1 не пересекают кнопки шапки. Шапка без фона и линии, pointer-events: none, у кнопок свой фон.
 Исключение: открытый чат Лаборатории — шапка над контентом (overlayHeader=false), h1 сразу под ней (64 px), на телефоне —
 сразу под вкладками «Диалог / Спецификация». На Фабрике нет плитки-иконки над заголовком.
 """
@@ -38,7 +38,8 @@ HEADER = """() => { const h = document.querySelector('header'); const s = getCom
   const pills = [...h.querySelectorAll('[data-header-actions] :is(button, a)')].filter((e) => e.getBoundingClientRect().width > 0)
     .map((e) => getComputedStyle(e).backgroundColor);
   return { bg: s.backgroundColor, line: s.borderBottomWidth, shadow: s.boxShadow, pe: s.pointerEvents, pos: s.position, pills }; }"""
-TOP = "() => { const h = [...document.querySelectorAll('h1')].find((e) => e.offsetParent); return h ? h.getBoundingClientRect().top : null; }"
+# Верх h1 с учётом его padding-top (HERO_CENTER_CLEAR / HERO_BELOW_HEADER опускают текст отступом внутри h1)
+TOP = "() => { const h = [...document.querySelectorAll('h1')].find((e) => e.offsetParent); return h ? h.getBoundingClientRect().top + parseFloat(getComputedStyle(h).paddingTop) : null; }"
 
 
 def no_chats(route):
@@ -100,8 +101,10 @@ if __name__ == "__main__":
             for theme in ("light", "dark"):
                 for user in (False, True):
                     tops = measure(browser, width, height, theme, user)
-                    base = tops["factory"]
-                    below = ("modelplace", "knowledge") if width >= 1024 else ()
+                    base = tops["help"]
+                    # С lg под кнопки опускаются: Моделплейс и Ядро знаний (кнопка действия в шапке) всегда, заголовки по центру
+                    # (Лаборатория без чатов, Фабрика) — если область уже 1056 px (1024–1343 px при развёрнутом сайдбаре)
+                    below = ("modelplace", "knowledge") + (("lab_empty", "factory") if width < 1344 else ()) if width >= 1024 else ()
                     for n in below:
                         assert abs(tops[n] - 60) <= 2, (width, theme, user, n, tops[n])
                     names = [n for n, _ in PAGES if n in tops and (n != "lab_chat" or tops.get("tabs_bottom") is None)]
