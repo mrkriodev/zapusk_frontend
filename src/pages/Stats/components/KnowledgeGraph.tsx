@@ -305,7 +305,7 @@ export default function KnowledgeGraph({
         >
           <p className="font-medium text-ink">{nodeName(hoverNode, lang)}</p>
           <p className="text-muted">{nodeAltName(hoverNode, lang)}</p>
-          {hoverNode.rare && <p className="mt-1 text-[11px] font-medium text-accent-text">{t('редкое · ядро ZAPUSK')}</p>}
+          {hoverNode.rare && <p className="mt-1 text-[11px] font-medium text-accent-text">{t('редкое · ядро ЗАПУСК')}</p>}
           <p className="mt-1 tabular-nums text-ink-2">
             {t('{n} фрагментов · {s} источников · {k} связей', {
               n: hoverNode.fragments.toLocaleString(getLocale()),

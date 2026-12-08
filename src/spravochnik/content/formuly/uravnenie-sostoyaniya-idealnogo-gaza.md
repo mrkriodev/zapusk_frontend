@@ -90,4 +90,4 @@ pV = nRT = \frac{m}{M}RT, \qquad p = \rho R_{уд} T, \qquad R_{уд} = \frac{R}
 3. Вестник МГТУ им. Н. Э. Баумана. Естественные науки, 2004 (стандартная атмосфера, R воздуха) — https://vestniken.bmstu.ru/articles/425/425.pdf
 4. US Standard Atmosphere 1976, константы (C. D. Griffin) — https://cdgriffin.me/stdatm.php
 5. ГОСТ 4401-81 «Атмосфера стандартная. Параметры» — https://docs.cntd.ru/document/1200009588
-6. Ядро знаний ZAPUSK, узел «Уравнение состояния идеального газа»: 140 источников, 1929 фрагментов — https://zapusk.io/api/knowledge/graph
+6. Ядро знаний ЗАПУСК, узел «Уравнение состояния идеального газа»: 140 источников, 1929 фрагментов — https://zapusk.io/api/knowledge/graph

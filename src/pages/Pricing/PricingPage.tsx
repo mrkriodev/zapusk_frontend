@@ -49,7 +49,7 @@ function productLd(plans: PricingPlan[]) {
   return {
     "@context": "https://schema.org",
     "@type": "Product",
-    name: t("ZAPUSK — инженерная ИИ платформа"),
+    name: t("ЗАПУСК — инженерная ИИ платформа"),
     description: t("ИИ-инженер ведёт от запроса в чате до CAD-модели, расчёта и производства."),
     brand: { "@type": "Brand", name: COMPANY.name },
     url: PAGE_URL,
@@ -153,7 +153,7 @@ export default function PricingPage() {
               </a>
             </InfoCard>
             <InfoCard icon={Factory} testId="pricing-vendors" title={t("Производителям")}
-              text={t("Подключите производство к Фабрике ZAPUSK: заявка организации, паспорт возможностей и кабинет фабриканта. Вознаграждение платформы — процент от оплаченного заказа.")}>
+              text={t("Подключите производство к Фабрике ЗАПУСК: заявка организации, паспорт возможностей и кабинет фабриканта. Вознаграждение платформы — процент от оплаченного заказа.")}>
               <Link to="/factory/join" className={secondary}>
                 {t("Подключиться к Фабрике")}<ArrowRight className="h-4 w-4" strokeWidth={1.8} />
               </Link>

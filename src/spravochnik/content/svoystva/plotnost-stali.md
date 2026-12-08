@@ -63,7 +63,7 @@ ask: "Какая плотность у стали 316L после SLM?"
 
 ## Где применяется
 
-Расчёт массы проката и заготовок, собственного веса конструкций, массы деталей для логистики и стоимости печати на Фабрике ZAPUSK; плотность после SLM — показатель пористости.
+Расчёт массы проката и заготовок, собственного веса конструкций, массы деталей для логистики и стоимости печати на Фабрике ЗАПУСК; плотность после SLM — показатель пористости.
 
 ## Связанные страницы
 
@@ -89,6 +89,6 @@ ask: "Какая плотность у стали 316L после SLM?"
 3. Сталь марки 40Х, плотность при нагреве, promkrepez.ru, справочно — https://promkrepez.ru/info/steel-grades/stal-marki-40kh/
 4. Марочник сталей и сплавов: 40Х — http://www.splav-kharkov.com/mat_start.php?name_id=32; 12Х18Н10Т — http://www.splav-kharkov.com/mat_start.php?name_id=329
 5. ГОСТ 4784-2019, табл. 2 (Гарант) — https://base.garant.ru/73542582/
-6. Справочник ядра ZAPUSK по ГОСТ, волна 1 (spec/material_data/gost_wave1, PR #157, ещё не влит)
+6. Справочник ядра ЗАПУСК по ГОСТ, волна 1 (spec/material_data/gost_wave1, PR #157, ещё не влит)
 7. Круг 20 по ГОСТ 2590-2006, metalguide.ru — https://metalguide.ru/sortament/krug/20
-8. Ядро знаний ZAPUSK: таблица материалов (/api/materials) содержит плотности Inconel 718 (8220), SS316L (8000), CuCrZr (8840–8940), Ti-6Al-4V (4420) кг/м³ — https://zapusk.io/api/materials?lang=ru; узел «Пористость» (151 источник) — https://zapusk.io/api/knowledge/graph
+8. Ядро знаний ЗАПУСК: таблица материалов (/api/materials) содержит плотности Inconel 718 (8220), SS316L (8000), CuCrZr (8840–8940), Ti-6Al-4V (4420) кг/м³ — https://zapusk.io/api/materials?lang=ru; узел «Пористость» (151 источник) — https://zapusk.io/api/knowledge/graph

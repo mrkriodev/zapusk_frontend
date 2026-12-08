@@ -102,7 +102,7 @@ ask: "Чем 12Х18Н10Т отличается от 08Х18Н10Т?"
 7. Марочник сталей и сплавов, 12Х18Н10Т, справочно — http://www.splav-kharkov.com/mat_start.php?name_id=329
 8. ASM / MatWeb, AISI 321 annealed (аналог), справочно — https://asm.matweb.com/search/specificmaterial.asp?bassnum=mq321c
 9. PMC, исследование AISI 321 (ν = 0,3), справочно — https://pmc.ncbi.nlm.nih.gov/articles/PMC12348492/
-10. Справочник ядра ZAPUSK по ГОСТ, марка ST-03 (spec/material_data/gost_wave1, PR #157, ещё не влит)
+10. Справочник ядра ЗАПУСК по ГОСТ, марка ST-03 (spec/material_data/gost_wave1, PR #157, ещё не влит)
 11. Сталь 12Х18Н10Т, inner.su — https://inner.su/services/stal-12h18n10t/
 12. Сталь 12Х18Н10Т, Спектр Сталь — https://spektrstal.ru/baza-znaniy/stal-12h18n10t/
-13. Ядро знаний ZAPUSK: в таблице материалов есть SS316L (8000 кг/м³), близкая аустенитная сталь для SLM — https://zapusk.io/api/materials?lang=ru
+13. Ядро знаний ЗАПУСК: в таблице материалов есть SS316L (8000 кг/м³), близкая аустенитная сталь для SLM — https://zapusk.io/api/materials?lang=ru

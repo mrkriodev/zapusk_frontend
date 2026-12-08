@@ -89,4 +89,4 @@ ask: "Какой коэффициент Пуассона у AlSi10Mg после 
 2. Poisson's ratio, chemeurope.com — https://www.chemeurope.com/en/encyclopedia/Poisson's_ratio.html
 3. Коэффициент Пуассона, weldworld.ru — https://weldworld.ru/theory/summary/koefficient-puassona.html
 4. Справочник «Фундаментальные физические константы», ТПУ — https://portal.tpu.ru/SHARED/s/SMIT/addition/addition_tab_1/%D0%A1%D0%9F%D0%A0%D0%90%D0%92%D0%9E%D0%A7%D0%9D%D0%98%D0%9A.%D0%A4%D0%A3%D0%9D%D0%94%D0%90%D0%9C%D0%95%D0%9D%D0%A2%D0%90%D0%9B%D0%AC%D0%9D%D0%AB%D0%95%20%D0%A4%D0%98.doc
-5. Ядро знаний ZAPUSK, узел «Решётчатые структуры (TPMS, гироид)» (65 источников) — https://zapusk.io/api/knowledge/graph
+5. Ядро знаний ЗАПУСК, узел «Решётчатые структуры (TPMS, гироид)» (65 источников) — https://zapusk.io/api/knowledge/graph

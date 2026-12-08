@@ -104,5 +104,5 @@ ask: "Какая твёрдость 40Х после закалки и отпус
 4. СП 16.13330.2017, табл. Б.1 (официальная копия ФАУ ФЦС) — https://api.faufcc.ru/api/assets/1eca6904-b356-4fa6-8659-9ba0d0b356e1
 5. Сталь 40Х, inner.su (состав и прокаливаемость, справочно) — https://inner.su/services/stal-40h/
 6. Сталь 40Х, gmzmetal.ru (поковки по ГОСТ 8479, справочно) — https://www.gmzmetal.ru/blog/stal-40h-rasshifrovka-harakteristiki-himicheskiy-sostav
-7. Справочник ядра ZAPUSK по ГОСТ, марка ST-02 (spec/material_data/gost_wave1, PR #157, ещё не влит)
-8. Ядро знаний ZAPUSK, узлы «Конструкционные стали», «Усталость / ресурс» (201 источник) — https://zapusk.io/api/knowledge/graph
+7. Справочник ядра ЗАПУСК по ГОСТ, марка ST-02 (spec/material_data/gost_wave1, PR #157, ещё не влит)
+8. Ядро знаний ЗАПУСК, узлы «Конструкционные стали», «Усталость / ресурс» (201 источник) — https://zapusk.io/api/knowledge/graph

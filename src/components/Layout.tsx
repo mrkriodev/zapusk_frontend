@@ -12,7 +12,7 @@ import AuthDialog from "./auth/AuthDialog";
 import ListingsSync from "./modelplace/ListingsSync";
 import { t } from "../i18n/i18n";
 import { useLocation } from "react-router-dom";
-import { activeNavLabel } from "./navConfig";
+import { activeNavItem } from "./navConfig";
 
 type LayoutProps = {
   title?: ReactNode;
@@ -45,7 +45,8 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
   // T137: название раздела в шапке повторяет подсвеченный пункт развёрнутого меню — на десктопе его не показываем.
   // При свёрнутом меню (только значки) и на телефоне (меню скрыто) оно остаётся: это единственная подпись раздела.
   const { pathname } = useLocation();
-  const activeLabel = activeNavLabel(pathname);
+  const activeItem = activeNavItem(pathname);
+  const activeLabel = activeItem?.label ?? null;
   const duplicateTitle = !collapsed && typeof title === "string" && activeLabel !== null && title === t(activeLabel);
   const setMobileOpen = (open: boolean) => (onMobileOpenChange ?? setInnerOpen)(open);
   // С lg без видимой подписи раздела h1 поднимается на уровень кнопок шапки («lift»); иначе контент начинается под кнопками
@@ -58,6 +59,8 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
   // Свои названия (чат, документ) по-прежнему обрезаются многоточием: их не скрываем.
   const sectionTitle = typeof title === "string" && activeLabel !== null && title === t(activeLabel) ? title : null;
   const fit = useTitleFit(sectionTitle, titleRef);
+  // Подпись скрыта — на её месте значок раздела, как в меню (подпись остаётся в aria-label и подсказке)
+  const SectionIcon = fit === "none" ? activeItem?.icon : undefined;
 
   // relative: каркас — блок-контейнер для всех absolute внутри. Без него sr-only и прочие absolute без
   // позиционированного предка выпадают из overflow-hidden и растягивают документ: страница уезжает
@@ -92,8 +95,14 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
           <button type="button" onClick={() => setMobileOpen(true)} aria-label={t("Открыть панель")} className="pointer-events-auto rounded-lg bg-surface p-1.5 text-ink-2 hover:bg-panel-2 lg:hidden">
             <PanelLeft className="h-5 w-5" strokeWidth={1.6} />
           </button>
-          <div ref={titleRef} className={`min-w-0 flex-1 truncate text-lg font-medium tracking-tight lg:text-[22px] ${duplicateTitle ? "lg:invisible" : ""} ${TITLE_FIT[fit]}`}
-            data-header-title data-duplicate={duplicateTitle ? "yes" : undefined} data-fit={fit === "full" ? undefined : fit}>{title && <span className="rounded-lg bg-surface px-1.5 py-0.5">{title}</span>}</div>
+          <div ref={titleRef} className={`relative min-w-0 flex-1 truncate text-lg font-medium tracking-tight lg:text-[22px] ${duplicateTitle ? "lg:invisible" : ""} ${TITLE_FIT[fit]}`}
+            data-header-title data-duplicate={duplicateTitle ? "yes" : undefined} data-fit={fit === "full" ? undefined : fit}>{title && <span className="rounded-lg bg-surface px-1.5 py-0.5" aria-hidden={SectionIcon ? true : undefined}>{title}</span>}
+            {SectionIcon && sectionTitle && (
+              <span role="img" aria-label={sectionTitle} title={sectionTitle} data-header-title-icon
+                className="pointer-events-auto visible absolute left-0 top-1/2 -translate-y-1/2 rounded-lg bg-surface p-1.5 text-ink-2 lg:hidden">
+                <SectionIcon className="h-5 w-5" strokeWidth={1.6} aria-hidden />
+              </span>
+            )}</div>
           <div ref={actionsRef} data-header-actions className="pointer-events-auto flex shrink-0 items-center gap-3">
             {actions}
             <NotificationBell />
@@ -167,7 +176,10 @@ function useTitleFit(title: string | null, ref: RefObject<HTMLDivElement | null>
     const observer = new ResizeObserver(check);
     observer.observe(box);
     mobile.addEventListener("change", check);
-    return () => { observer.disconnect(); mobile.removeEventListener("change", check); };
+    // Inter может догрузиться после первого замера: ширина текста меняется, а блок — нет, поэтому меряем ещё раз
+    let alive = true;
+    document.fonts?.ready.then(() => { if (alive) check(); });
+    return () => { alive = false; observer.disconnect(); mobile.removeEventListener("change", check); };
   }, [title, ref]);
   return fit;
 }

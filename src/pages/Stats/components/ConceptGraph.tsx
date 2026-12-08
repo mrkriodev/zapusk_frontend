@@ -122,9 +122,9 @@ export default function ConceptGraph() {
                 <MathText text={nodeName(node, lang)} className="mt-1 text-2xl font-semibold leading-tight tracking-tight text-ink" />
                 <MathText text={nodeAltName(node, lang)} className="mt-0.5 text-sm text-muted" />
                 {node.rare && (
-                  <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent-text" title={t('Кластер ядра ZAPUSK: показан от {n} фрагментов, ниже общего порога графа.', { n: meta.rare_min_fragments ?? 3 })}>
+                  <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent-text" title={t('Кластер ядра ЗАПУСК: показан от {n} фрагментов, ниже общего порога графа.', { n: meta.rare_min_fragments ?? 3 })}>
                     {t('редкое')}
-                    <span className="font-normal">· {t('ядро ZAPUSK, от {n} фрагментов', { n: meta.rare_min_fragments ?? 3 })}</span>
+                    <span className="font-normal">· {t('ядро ЗАПУСК, от {n} фрагментов', { n: meta.rare_min_fragments ?? 3 })}</span>
                   </p>
                 )}
                 <dl className="mt-4 grid grid-cols-3 gap-2 text-xs">
