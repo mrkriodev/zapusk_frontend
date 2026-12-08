@@ -156,6 +156,10 @@ def run(p, theme, width):
 
     # 1. Уточняющий вопрос чата: параметры, которых не хватает, с «i»
     expect(page.get_by_text("Нужно уточнить").first).to_be_visible()
+    # Пока грузится чанк ClarifyChips, блок рисует запасной ClarifyStatic (Suspense, MessageItem.tsx) с теми же «i»;
+    # через 0,3–0,5 с его заменяют чипы, ParamLabel монтируется заново и открытая карточка пропадает. На медленном CI
+    # касание на 390 попадало в это окно (#201, #206, #208) — ждём настоящий блок с чипами, потом касаемся.
+    expect(page.get_by_test_id("clarify-block")).to_be_visible(timeout=15000)
     btn = chat_info(page, "Выходной диаметр")
     expect(btn).to_be_visible()
     if mobile:
