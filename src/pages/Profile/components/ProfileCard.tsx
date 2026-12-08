@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
 import type { FormEvent } from "react";
 import { Camera, Check, LogIn, LogOut, Pencil, Trash2, UserPlus, X } from "lucide-react";
 import UserAvatar from "../../../components/UserAvatar";
@@ -11,7 +12,12 @@ import { store } from "../../../store/store";
 import { t } from "../../../i18n/i18n";
 
 // Правка реквизита — значок у самого реквизита (08.12, Игорь: отдельных кнопок «Загрузить фото», «Изменить имя», «Сменить почту» нет)
-const editIcon = "shrink-0 rounded-full p-1.5 text-muted transition-colors hover:bg-panel-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent";
+const editIcon = "relative shrink-0 rounded-full p-1.5 text-muted transition-colors hover:bg-panel-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent";
+// На телефоне и планшете зона нажатия 44×44 (значок прежний): невидимый ::before вокруг кнопки. У имени зона уходит вверх,
+// у почты — вниз, чтобы две зоны не перекрывались, когда карандаши стоят друг над другом
+const touchZone = "max-lg:before:absolute max-lg:before:left-1/2 max-lg:before:size-11 max-lg:before:-translate-x-1/2 max-lg:before:content-['']";
+const nameEditIcon = `${editIcon} ${touchZone} max-lg:before:bottom-0`;
+const emailEditIcon = `${editIcon} ${touchZone} max-lg:before:top-0`;
 const linkButton = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium text-ink-2 ring-1 ring-line-strong transition-colors hover:bg-panel-3 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50";
 
 export default function ProfileCard({ total, isLoading }: { total: number; isLoading: boolean }) {
@@ -25,6 +31,9 @@ export default function ProfileCard({ total, isLoading }: { total: number; isLoa
   const avatarButton = useRef<HTMLButtonElement>(null);
   const editButtons = useRef<Record<"email" | "name", HTMLButtonElement | null>>({ email: null, name: null });
   const lastEdited = useRef<null | "email" | "name">(null);
+  // Длинное имя обрезается многоточием — тогда полное имя в подсказке title
+  const nameHeading = useRef<HTMLHeadingElement>(null);
+  const nameCut = useTextCut(nameHeading, `${displayName(user) ?? ""}|${editing ?? ""}`);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -133,10 +142,10 @@ export default function ProfileCard({ total, isLoading }: { total: number; isLoa
         <div className="min-w-0 flex-1">
           {editing !== "name" && (
             <div className="flex min-w-0 items-center gap-1">
-              <h1 className="truncate text-lg font-medium tracking-tight text-ink sm:text-2xl">{displayName(user) ?? t("Гость")}</h1>
+              <h1 ref={nameHeading} title={nameCut ? displayName(user) ?? undefined : undefined} className="truncate text-lg font-medium tracking-tight text-ink sm:text-2xl">{displayName(user) ?? t("Гость")}</h1>
               {user && !editing && (
                 <button ref={(el) => { editButtons.current.name = el; }} type="button" onClick={() => startEdit("name")} aria-label={user.name ? t("Изменить имя") : t("Указать имя")}
-                  title={user.name ? t("Изменить имя") : t("Указать имя")} data-edit="name" className={editIcon}>
+                  title={user.name ? t("Изменить имя") : t("Указать имя")} data-edit="name" className={nameEditIcon}>
                   <Pencil className="h-4 w-4" strokeWidth={1.8} />
                 </button>
               )}
@@ -170,7 +179,7 @@ export default function ProfileCard({ total, isLoading }: { total: number; isLoa
           ) : (
             <div className="mt-0.5 flex min-w-0 items-center gap-1">
               <p className="truncate text-sm text-muted">{user.email}</p>
-              <button ref={(el) => { editButtons.current.email = el; }} type="button" onClick={() => startEdit("email")} aria-label={t("Изменить почту")} title={t("Изменить почту")} data-edit="email" className={editIcon}>
+              <button ref={(el) => { editButtons.current.email = el; }} type="button" onClick={() => startEdit("email")} aria-label={t("Изменить почту")} title={t("Изменить почту")} data-edit="email" className={emailEditIcon}>
                 <Pencil className="h-3.5 w-3.5" strokeWidth={1.8} />
               </button>
             </div>
@@ -183,7 +192,7 @@ export default function ProfileCard({ total, isLoading }: { total: number; isLoa
         </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2 max-lg:mt-5">
         {profile.avatar && (
           <button type="button" onClick={onRemovePhoto} className={linkButton}>
             <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
@@ -225,4 +234,19 @@ export default function ProfileCard({ total, isLoading }: { total: number; isLoa
       </div>
     </section>
   );
+}
+
+/** Текст в элементе не помещается (truncate): пересчёт при смене текста и размера */
+function useTextCut(ref: RefObject<HTMLElement | null>, key: string) {
+  const [cut, setCut] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) { setCut(false); return; }
+    const check = () => setCut(el.scrollWidth > el.clientWidth + 1);
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref, key]);
+  return cut;
 }
