@@ -174,7 +174,7 @@ def run(p, theme, width):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     mock.install(page)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     tag = f"{width}_{theme}"
     # Нажатие у левого края чипа: в центре короткого чипа может оказаться «i» глоссария
     tap = (lambda loc: loc.tap(position={"x": 12, "y": 12})) if mobile else (lambda loc: loc.click(position={"x": 12, "y": 12}))
@@ -294,7 +294,7 @@ def run_lang(p, lang, theme="light"):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     mock.install(page)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     # Подписи чипов — из /params/glossary?lang= (e2e/fixtures/param_glossary.*.json), а не из словаря
     names = {"en": ("Fuel", "Options: Fuel", "kerosene", "Other value", "Choose a value: Material"),
              "zh": ("燃料", "选项：燃料", "煤油", "其他值", "选择数值：材料")}[lang]

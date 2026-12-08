@@ -72,7 +72,7 @@ def run(p, theme, width):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     mock.install(page)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     tag = f"{width}_{theme}"
     chat = page.locator("ul.thin-scroll").first
 

@@ -338,7 +338,7 @@ def run_lab(p, theme, width):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     mock.install(page)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     box = page.locator("#lab-chat-input")
     expect(box).to_be_visible(timeout=15000)
     expect(page.locator("[data-attach]")).to_be_visible()
@@ -456,7 +456,7 @@ def run_guest(p, theme, width):
     browser, ctx = context(p, theme, width, authed=False)
     page = ctx.new_page()
     mock.install(page)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     attach = page.locator("[data-attach]").first
     expect(attach).to_be_visible(timeout=15000)
     expect(attach).to_contain_text("Приложить файл")
@@ -503,6 +503,12 @@ class EmptyMock(AttachMock):
         super().__init__()
         self.created = []
         self.deleted = []
+        self.hold_delete = False  # DELETE получен, ответ задержан до release_deletes()
+        self.held = []
+
+    def release_deletes(self):
+        while self.held:
+            self.ok(self.held.pop(0), None)
 
     def convs(self):
         return [{"id": cid, "user_id": USER["id"], "title": "Файл", "current_version": 0, "message_count": 0,
@@ -521,6 +527,9 @@ class EmptyMock(AttachMock):
             if req.method == "DELETE" and not sub:
                 self.deleted.append(cid)
                 self.created = [c for c in self.created if c != cid]
+                if self.hold_delete:
+                    self.held.append(route)
+                    return None
                 return self.ok(route, None)
             if sub == "/attachments":
                 items = []
@@ -550,7 +559,7 @@ def run_no_features(p, theme, width):
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("request", lambda r: "/user-files" in r.url and files_requests.append(r.url))
     mock.install(page)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     expect(page.locator("#lab-chat-input")).to_be_visible(timeout=15000)
     page.wait_for_timeout(1500)
     assert page.locator("[data-attach]").count() == 0, "скрепка в Лаборатории без поддержки сервера"
@@ -565,13 +574,29 @@ def run_no_features(p, theme, width):
     browser, ctx = context(p, theme, width, authed=False)
     page = ctx.new_page()
     mock.install(page)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     expect(page.get_by_role("button", name="Новый объект").last).to_be_visible(timeout=15000)
     page.wait_for_timeout(1000)
     assert page.locator("[data-attach]").count() == 0, "скрепка у гостя без поддержки сервера"
     shot(page, f"no_features_guest_{width}_{theme}")
     assert not errors, errors
     browser.close()
+
+
+def until(page, check, what, timeout=10000):
+    """Ждём состояния мока: DELETE объекта-сироты уходит асинхронно, после показа ошибки."""
+    deadline = datetime.now() + timedelta(milliseconds=timeout)
+    while not check():
+        if datetime.now() > deadline:
+            raise AssertionError(what())
+        page.wait_for_timeout(100)
+
+
+def close_empty_error(page, empty):
+    """Закрыть ошибку на пустом экране и дождаться, что она ушла и сеть затихла, — только потом следующий файл."""
+    empty.get_by_role("button", name=re.compile("Убрать|Закрыть|Скрыть")).first.click()
+    expect(empty.get_by_role("button", name=re.compile("Убрать|Закрыть|Скрыть"))).to_have_count(0, timeout=10000)
+    page.wait_for_load_state("networkidle")
 
 
 def run_orphan(p, theme, width):
@@ -582,7 +607,7 @@ def run_orphan(p, theme, width):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     mock.install(page)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     expect(page.locator("[data-attach]").first).to_contain_text("Приложить файл", timeout=15000)
     empty = page.locator("[data-empty-uploads]")
 
@@ -590,39 +615,66 @@ def run_orphan(p, theme, width):
     pick(page, ["Корпус.sldprt"])
     expect(empty).to_contain_text("закрытый формат САПР")
     assert not mock.created and not mock.deleted and not mock.uploads, (mock.created, mock.deleted, mock.uploads)
-    empty.get_by_role("button", name=re.compile("Убрать|Закрыть|Скрыть")).first.click()
+    close_empty_error(page, empty)
 
     # 2. 422 signature_mismatch: объект создан под файл, файл не принят → DELETE, ошибка на пустом экране
     mock.fail_next = (422, "signature_mismatch", "Content does not match .docx")
     pick(page, ["D01.docx"])
     expect(empty).to_contain_text("Содержимое файла не совпадает с расширением", timeout=15000)
-    assert mock.deleted == ["c-new-1"] and not mock.created, (mock.created, mock.deleted)
+    until(page, lambda: mock.deleted == ["c-new-1"] and not mock.created, lambda: (mock.created, mock.deleted))
     assert mock.uploads[-1][0] == "c-new-1", mock.uploads
     expect(page.get_by_role("button", name="Новый объект").last).to_be_visible()
     if width < 600:
         no_overflow(page)
     shot(page, f"orphan_422_{width}_{theme}")
-    empty.get_by_role("button", name=re.compile("Убрать|Закрыть|Скрыть")).first.click()
+    close_empty_error(page, empty)
 
     # 3. 422 валидации FastAPI (detail — массив) — общий понятный текст, не «Ошибка: http_422»
     mock.fail_next = (422, None, [{"loc": ["body", "file"], "msg": "field required", "type": "missing"}])
     pick(page, ["X02.xlsx"])
     expect(empty).to_contain_text("Сервер не принял файл. Проверьте, что он открывается", timeout=15000)
-    assert mock.deleted == ["c-new-1", "c-new-2"] and not mock.created, (mock.created, mock.deleted)
+    until(page, lambda: mock.deleted == ["c-new-1", "c-new-2"] and not mock.created, lambda: (mock.created, mock.deleted))
 
     # 4. 5xx → «Повторить» создаёт объект заново, файл принят — объект остаётся
-    empty.get_by_role("button", name=re.compile("Убрать|Закрыть|Скрыть")).first.click()
+    close_empty_error(page, empty)
     mock.fail_next = (503, "unavailable")
     pick(page, ["D01.docx"])
     retry = empty.get_by_role("button", name="Повторить")
     expect(retry).to_be_visible(timeout=15000)
-    assert mock.deleted[-1] == "c-new-3" and not mock.created, (mock.created, mock.deleted)
+    until(page, lambda: mock.deleted[-1:] == ["c-new-3"] and not mock.created, lambda: (mock.created, mock.deleted))
     retry.click()
     expect(bubble(page, "D01.docx").locator("[data-attach-status]")).to_contain_text(re.compile(r"Читается|Прочитан|В очереди"), timeout=15000)
     assert mock.created == ["c-new-4"] and mock.uploads[-1][0] == "c-new-4", (mock.created, mock.uploads)
     if width < 600:
         no_overflow(page)
     shot(page, f"orphan_retry_{width}_{theme}")
+    assert not errors, errors
+    browser.close()
+
+
+def run_orphan_race(p, theme, width):
+    """Следующий файл выбран, пока DELETE сироты ещё без ответа, — он уходит в новый объект, не в удаляемый."""
+    mock = EmptyMock()
+    mock.hold_delete = True
+    browser, ctx = context(p, theme, width)
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    mock.install(page)
+    page.goto(BASE + "/lab")
+    expect(page.locator("[data-attach]").first).to_contain_text("Приложить файл", timeout=15000)
+    empty = page.locator("[data-empty-uploads]")
+    mock.fail_next = (422, "signature_mismatch", "Content does not match .docx")
+    pick(page, ["D01.docx"])
+    expect(empty).to_contain_text("Содержимое файла не совпадает с расширением", timeout=15000)
+    until(page, lambda: mock.deleted == ["c-new-1"], lambda: mock.deleted)
+    empty.get_by_role("button", name=re.compile("Убрать|Закрыть|Скрыть")).first.click()
+    pick(page, ["X02.xlsx"])  # ответа на DELETE ещё нет
+    until(page, lambda: len(mock.uploads) == 2, lambda: mock.uploads)
+    assert mock.uploads[-1][0] == "c-new-2" and mock.created == ["c-new-2"], (mock.uploads, mock.created)
+    mock.release_deletes()
+    expect(bubble(page, "X02.xlsx").locator("[data-attach-status]")).to_contain_text(re.compile(r"Читается|Прочитан|В очереди"), timeout=15000)
+    shot(page, f"orphan_race_{width}_{theme}")
     assert not errors, errors
     browser.close()
 
@@ -636,6 +688,7 @@ def main():
             run_knowledge(p, theme, width)
             run_no_features(p, theme, width)
             run_orphan(p, theme, width)
+            run_orphan_race(p, theme, width)
             print(f"ok {width} {theme}")
     print("site_chat_attach: ok")
 

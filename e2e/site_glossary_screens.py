@@ -136,7 +136,7 @@ def open_lab(ctx, mock, theme):
     page = ctx.new_page()
     page.add_init_script(f"localStorage.setItem('zapusk.theme','{theme}')")
     mock.install(page)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     expect(page.get_by_text("Уточните, пожалуйста").first).to_be_visible(timeout=15000)
     return page
 

@@ -39,7 +39,7 @@ def run_guest(p, theme, width):
     tag = f"{width}_{theme}"
     browser, page, mobile, errors = context(p, theme, width)
     GuardMock().install(page)
-    for path, name in (("/", "lab"), ("/modelplace", "modelplace"), ("/help", "help")):
+    for path, name in (("/lab", "lab"), ("/modelplace", "modelplace"), ("/help", "help")):
         page.goto(BASE + path)
         page.wait_for_load_state("networkidle")
         expect(page.get_by_role("button", name="Войти").first).to_be_visible(timeout=15000)

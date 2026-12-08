@@ -61,11 +61,66 @@ export function toLabErrorText(detail: { code?: string; message?: string; skippe
   return t("{text}: {reasons}", { text: base, reasons: reasons.map((r) => (SKIP_REASONS[r] ? t(SKIP_REASONS[r]) : r)).join(getLang() === "zh" ? "、" : ", ") });
 }
 
+/** Служебные строки читателя (параметры чтения, не предупреждения): пользователю не показываем.
+ *  csv_dialect — «encoding=utf-8; delimiter=,; decimal=.» (api/user_files_readers/table.py). */
+const READER_SERVICE_CODES = new Set(["csv_dialect"]);
+/** Сообщение вида «ключ=значение; ключ=значение» без кода из словаря — тоже техническая строка чтения */
+const KEY_VALUE_LINE = /^\s*[a-z_]+=[^;=]*(?:;\s*[a-z_]+=[^;=]*)*;?\s*$/i;
+
+/** Предупреждения документа для карточки «Как я понял» — без служебных параметров чтения */
+export function visibleDocErrors<T extends { code: string; message?: string | null }>(errors: readonly T[]): T[] {
+  return errors.filter((err) => !READER_SERVICE_CODES.has(err.code) && !(!ERRORS[err.code] && err.message && KEY_VALUE_LINE.test(err.message)));
+}
+
+/** Информационные коды читателей: после них чтение полное (_INFO в table.py, INFO_CODES в base.py и dxf.py) */
+const INFO_CODES = new Set([
+  "macro_ignored", "formula_computed", "hidden_sheet",
+  "macros_ignored", "embedded_objects_ignored", "hidden_ignored", "dwg_converted", "units_guess",
+]);
+/** Тексты примечаний по коду; для остальных — сообщение сервера */
+const INFO_TEXTS: Record<string, string> = {
+  macro_ignored: "Макросы не выполнялись",
+  formula_computed: "Формулы пересчитаны",
+  hidden_sheet: "В файле есть скрытый лист",
+};
+
+/** Коды, которые всегда предупреждение, даже при status=ok: часть данных файла не выдана (усечение, лимиты) */
+const ALWAYS_WARN_CODES = new Set(["values_truncated", "streams_truncated", "no_supported_records"]);
+export function isAlwaysWarning(code: string): boolean {
+  return ALWAYS_WARN_CODES.has(code) || code.endsWith("_limit");
+}
+
+/** Замечания документа: warnings — оранжевые предупреждения, notes — серые примечания.
+ *  Примечание — код из INFO_CODES или любой код при status=ok: читатель сам счёл замечание некритичным.
+ *  Коды усечения и лимитов (isAlwaysWarning) — всегда предупреждение. */
+export function splitDocErrors<T extends { code: string; message?: string | null }>(doc: { status?: string | null; errors: readonly T[] }): { warnings: T[]; notes: T[] } {
+  const warnings: T[] = [];
+  const notes: T[] = [];
+  for (const err of visibleDocErrors(doc.errors)) (!isAlwaysWarning(err.code) && (INFO_CODES.has(err.code) || doc.status === "ok") ? notes : warnings).push(err);
+  return { warnings, notes };
+}
+
+export function noteText(code: string, message?: string | null): string {
+  const known = INFO_TEXTS[code];
+  if (known) return t(known);
+  return message || (ERRORS[code] ? t(ERRORS[code]) : code);
+}
+
 export function errorText(code: string | null | undefined, message?: string | null): string {
   if (!code) return message || t("Не удалось прочитать файл");
   const known = ERRORS[code];
   if (known) return t(known);
   return message || t("Ошибка: {code}", { code });
+}
+
+/** «Ещё N значений — проверьте» с правильной формой «значение / значения / значений» (en — по n = 1) */
+export function foldedLabel(n: number): string {
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  const one = getLang() === "ru" ? mod10 === 1 && mod100 !== 11 : n === 1;
+  if (one) return t("Ещё {n} значение — проверьте", { n });
+  if (getLang() === "ru" && mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return t("Ещё {n} значения — проверьте", { n });
+  return t("Ещё {n} значений — проверьте", { n });
 }
 
 export function formatSize(bytes: number): string {

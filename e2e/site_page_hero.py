@@ -23,8 +23,8 @@ OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "/tmp/site_page_hero")
 OUT.mkdir(parents=True, exist_ok=True)
 STL = str(Path(__file__).parent / "fixtures" / "test_chamber.stl")
 CONV = re.compile(r"/api/conversations(\?.*)?$")
-PAGES = [("lab_empty", "/"), ("modelplace", "/modelplace"), ("factory", "/factory"), ("knowledge", "/knowledge"),
-         ("help", "/help"), ("pricing", "/pricing"), ("about", "/about"), ("lab_chat", "/")]
+PAGES = [("lab_empty", "/lab"), ("modelplace", "/modelplace"), ("factory", "/factory"), ("knowledge", "/knowledge"),
+         ("help", "/help"), ("pricing", "/pricing"), ("about", "/about"), ("lab_chat", "/lab")]
 TOP = "() => { const h = [...document.querySelectorAll('h1')].find((e) => e.offsetParent); return h ? h.getBoundingClientRect().top : null; }"
 
 

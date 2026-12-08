@@ -27,7 +27,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 STL = "/tmp/test_chamber.stl"
 ARGS = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
 SIZES = [(1440, 900), (1024, 768), (390, 844)]
-PAGES = ["/", "/modelplace", "/factory", "/factory/join", "/legal", "/legal/terms", "/legal/license",
+PAGES = ["/lab", "/modelplace", "/factory", "/factory/join", "/legal", "/legal/terms", "/legal/license",
          "/legal/aup", "/legal/privacy", "/legal/consent", "/settings", "/no-such-page"]
 
 # Окно не должно прокручиваться: вся прокрутка — внутри main
@@ -118,11 +118,11 @@ with sync_playwright() as p:
         mock.install(page)
         page.route("**/rag/ask**", lambda route: held.append(route))   # ответа нет — ждём таймаута фронта
         page.goto(BASE + "/knowledge")
-        field = page.locator("main form input")
+        field = page.locator("main form input[aria-label]")  # vite preview сначала отдаёт пререндер «/» (лендинг) — у его полей нет aria-label
         expect(field).to_be_visible(timeout=15000)
         field.fill("Как рассчитать охлаждение камеры ЖРД?")
         field.press("Enter")
-        status = page.get_by_role("status")
+        status = page.locator("[role=status][aria-live=polite]")  # у блока «Развитие ядра» свой role=status без aria-live
         expect(status).to_be_visible()
         page.clock.run_for(20_000)
         expect(page.get_by_test_id("rag-slow-notice")).to_have_count(0)

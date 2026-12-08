@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 import { BookOpen, Download, RotateCcw } from "lucide-react";
-import type { DialogChatOut, KnowledgeSource } from "../../../../../types/apiTypes/DialogTypes";
+import { KNOWLEDGE_RETRY, type DialogChatOut, type KnowledgeSource } from "../../../../../types/apiTypes/DialogTypes";
 import type { Message } from "../../../../../types/apiTypes/MessageTypes";
 import { t } from "../../../../../i18n/i18n";
 import ParamLabel from "../../../../../glossary/ParamLabel";
@@ -54,6 +54,19 @@ export default function MessageItem({
 
     const isUser = message.role === "user"
     const hasFile = Boolean(message.cad_state_id)
+
+    // «Повторить» (T185) уходит на сервер текстом и хранится как сообщение пользователя —
+    // в ленте это служебная отметка на языке сайта, а не пузырь со словом «Повторить»
+    if (isUser && message.content.trim() === KNOWLEDGE_RETRY) {
+        return (
+            <li key={message.id} data-service-note="knowledge-retry" className="mb-4 flex justify-center">
+                <span className="inline-flex items-center gap-1.5 text-center text-xs text-muted">
+                    <RotateCcw aria-hidden="true" className="h-3.5 w-3.5 shrink-0" strokeWidth={1.7} />
+                    {t("Повторный запрос в Ядро знаний")}
+                </span>
+            </li>
+        )
+    }
 
     return(
     <li

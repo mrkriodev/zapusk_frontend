@@ -43,9 +43,10 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
   // Вне Лаборатории «Новый объект» переводит в Лабораторию и сразу открывает окно создания
   const handleNewObject = onNewChat ?? (() => {
     onNavigate?.();
-    navigate("/", { state: { openCreate: true } });
+    navigate("/lab", { state: { openCreate: true } });
   });
   const accountMode = isAccountPath(pathname);
+  const onLanding = pathname === "/";
 
   return (
     <div className="flex h-full w-full flex-col bg-sidebar">
@@ -124,6 +125,8 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
             </span>
           </NavLink>
         )}
+        {/* На главной «/» эти ссылки — в футере страницы (SiteFooter), здесь их нет, чтобы не было дублей */}
+        {!onLanding && (
         <div className="mt-1 flex flex-wrap gap-x-3 px-2">
           <NavLink to="/help" onClick={onNavigate} data-testid="footer-help"
             className={({ isActive }) => `block text-[12px] transition-colors ${isActive ? "font-medium text-ink" : "text-muted hover:text-ink-2"}`}>
@@ -159,6 +162,7 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
             </button>
           )}
         </div>
+        )}
       </div>
     </div>
   );

@@ -206,7 +206,7 @@ export default function Activity() {
                   <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-panel-2 text-ink-2"><History className="h-6 w-6" strokeWidth={1.6} /></span>
                   <p className="mt-4 text-lg font-medium text-ink">{filter === "all" ? t("Событий пока нет") : t("Событий этого типа пока нет")}</p>
                   <p className="mt-1 max-w-sm text-sm text-muted">{t("Создайте объект в Лаборатории — здесь появятся его версии, заявки и запросы.")}</p>
-                  <Link to="/" className="mt-4 flex items-center gap-2 rounded-full bg-accent-strong px-5 py-2.5 text-sm font-medium text-white hover:bg-accent-strong-hover active:bg-accent-strong-active">
+                  <Link to="/lab" className="mt-4 flex items-center gap-2 rounded-full bg-accent-strong px-5 py-2.5 text-sm font-medium text-white hover:bg-accent-strong-hover active:bg-accent-strong-active">
                     <Box className="h-4 w-4" strokeWidth={1.7} />
                     {t("Открыть Лабораторию")}
                   </Link>

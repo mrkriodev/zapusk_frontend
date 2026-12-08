@@ -41,12 +41,16 @@ site_user_files_formats.py
 site_user_files_race.py
 site_user_files_to_lab.py
 site_user_files_reread.py
+site_user_files_project_delete.py
 site_hidden_sections.py
 site_cad_warnings.py
 site_factory_context.py
 site_factory_inn.py
 site_user_files_to_lab_hint.py
 site_chat_attach.py
+site_fix_after190.py
+site_doc_notes.py
+site_doc_cards.py
 site_modelplace_spec_labels.py
 site_open_source.py
 site_legal_justify.py
@@ -73,3 +77,4 @@ site_spravochnik.py
 site_lab_p2.py
 site_help_toc.py
 site_modelplace_filters_panel.py
+site_landing.py

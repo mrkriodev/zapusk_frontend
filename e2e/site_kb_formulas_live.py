@@ -267,7 +267,7 @@ def run_lab(p, theme="light", width=1440, ask=True):
     browser, ctx, page = lab_context(p, theme, width)
     lab = {"tag": f"lab_{width}_{theme}" + ("" if ask else "_replay"), "asks": []}
     try:
-        page.goto(BASE + "/")
+        page.goto(BASE + "/lab")
         box = page.get_by_placeholder("Опишите нужную вам деталь")
         box.wait_for(timeout=30_000)
         if ask:

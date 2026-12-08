@@ -75,7 +75,7 @@ def page_for(p, mock, theme, width):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     mock.install(page)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     expect(page.locator("[data-confirm-card]")).to_be_visible(timeout=15000)
     return browser, page, errors
 

@@ -139,7 +139,7 @@ def run_create(p, theme, width):
     browser, page, mobile, errors = context(p, theme, width)
     mock = GuardMock()
     mock.install(page)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     if mobile:
         page.get_by_role("button", name="Открыть панель").first.click()
     page.get_by_role("button", name="Новый объект").first.click()
@@ -168,7 +168,7 @@ def run_prompt(p, theme, width):
     browser, page, _, errors = context(p, theme, width)
     mock = GuardMock()
     mock.install(page)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     box = page.locator("#lab-chat-input")
     # T183: у гостя нет «Недавних проектов» и открытого проекта — поля чата нет, начать можно только с «Новый объект»
     expect(page.get_by_role("button", name="Войти").first).to_be_visible(timeout=15000)
@@ -251,7 +251,7 @@ def run_server(p):
     mock.install(page)
     convs = []
     page.on("request", lambda r: convs.append(r.url) if r.method == "GET" and r.url.split("?")[0].rstrip("/").endswith("/conversations") else None)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     expect(page.get_by_role("button", name="Войти").first).to_be_visible(timeout=15000)
     page.wait_for_load_state("networkidle")
     expect(page.locator("li[title]").filter(has_text="Сопло Лаваля")).to_have_count(0)

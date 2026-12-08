@@ -9,9 +9,11 @@ import { t } from "../i18n/i18n";
 import type { ConfirmCardField } from "../types/apiTypes/DialogTypes";
 import type { LabTransfer } from "../types/apiTypes/UserFilesTypes";
 import { GeometrySummary } from "../userFiles/FileCard";
-import { collect, httpStatus } from "../userFiles/docItems";
+import { collect, httpStatus, type DocItem } from "../userFiles/docItems";
+import { FoldedValues } from "../userFiles/FoldedValues";
 import { refText } from "../userFiles/refText";
-import { errorText, formatSize, percent, toLabErrorText } from "../userFiles/texts";
+import { DocRemarks } from "../userFiles/DocRemarks";
+import { formatSize, percent, toLabErrorText } from "../userFiles/texts";
 import { attachErrorText, isActive, phaseBar, phaseLabel, type AttachPhase } from "./progress";
 
 const UserFileStudio = lazy(() => import("./UserFileStudio"));
@@ -105,13 +107,15 @@ function Understood({ fileId, projectId, conversationId, ext, name, draftRevisio
   const [toLab, toLabState] = useSendFileToLabMutation();
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   const [all, setAll] = useState(false);
+  const [foldedOpen, setFoldedOpen] = useState(false);
   const [studio, setStudio] = useState(false);
   const [apply, setApply] = useState<ApplyState>({ kind: "idle" });
 
   const labelOf = (key: string | null, raw: string) => (key && glossaryEntry(glossary, key, null, false)?.label) || raw;
   const items = useMemo(() => (doc.data ? collect(doc.data, labelOf) : []), [doc.data, glossary]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Уверенно прочитанные отмечены, низкая уверенность — по умолчанию нет (ТЗ 12.11.N)
-  const picked = useMemo(() => Object.fromEntries(items.map((item) => [item.id, overrides[item.id] ?? !item.needsConfirm])), [items, overrides]);
+  // Уверенно прочитанные отмечены, низкая уверенность — по умолчанию нет (ТЗ 12.11.N).
+  // Свёрнутые (card=folded, T194) не отмечены: скрытое значение не уходит в Лабораторию без проверки.
+  const picked = useMemo(() => Object.fromEntries(items.map((item) => [item.id, overrides[item.id] ?? (!item.needsConfirm && !item.folded)])), [items, overrides]);
 
   if (doc.isLoading) return <p className="w-full px-1 text-sm text-muted">{t("Загружаем прочитанное…")}</p>;
   if (doc.isError || !doc.data) {
@@ -121,8 +125,10 @@ function Understood({ fileId, projectId, conversationId, ext, name, draftRevisio
   const data = doc.data;
   const chosen = items.filter((item) => picked[item.id]);
   const applicable = chosen.filter((item) => item.key);
-  const low = items.filter((item) => item.needsConfirm);
-  const shown = all ? items : items.slice(0, FIRST_ROWS);
+  const main = items.filter((item) => !item.folded);
+  const folded = items.filter((item) => item.folded);
+  const low = main.filter((item) => item.needsConfirm);
+  const shown = all ? main : main.slice(0, FIRST_ROWS);
   const canApply = Boolean(conversationId) && items.some((item) => item.key);
   const has3d = Boolean(ext && STUDIO_EXTS.has(ext.toLowerCase())) || data.kind === "model3d";
 
@@ -148,6 +154,26 @@ function Understood({ fileId, projectId, conversationId, ext, name, draftRevisio
   const kindLabel: Record<string, string> = {
     model3d: "3D-модель", drawing: "Чертёж", note: "Записка", table: "Таблица", fields: "Поля расчёта",
   };
+  const row = (item: DocItem) => {
+    const lowNow = item.needsConfirm && !picked[item.id];
+    const field: ConfirmCardField = {
+      key: item.id, label: item.label, value: item.display, unit: item.unit, si_value: null, si_unit: null,
+      display: item.display, source_text: null, origin: null, level: item.needsConfirm ? "atypical" : "ok",
+      message: lowNow ? t("Низкая уверенность — проверьте по файлу") : null, glossary_key: item.key,
+    };
+    const where = refText(item.ref);
+    return (
+      <ConfirmRow key={item.id} field={field}
+        note={<span data-ref>{where ? `${where} · ` : ""}<span data-confidence={item.confidence}>{t("уверенность {p}", { p: percent(item.confidence) })}</span>{item.needsConfirm ? <> · <span data-low className="font-medium text-warning">{t("низкая")}</span></> : null}</span>}>
+        <label className="mt-1 flex cursor-pointer items-center gap-2 text-xs text-ink-2">
+          <input type="checkbox" data-value={item.id} checked={Boolean(picked[item.id])} disabled={toLabState.isLoading}
+            onChange={(event) => setOverrides((prev) => ({ ...prev, [item.id]: event.target.checked }))}
+            className="h-4 w-4 shrink-0 accent-[var(--color-accent-strong)]" />
+          {item.needsConfirm ? t("Проверил, значение верно") : t("Применить это значение")}
+        </label>
+      </ConfirmRow>
+    );
+  };
   const btn = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50";
 
   return (
@@ -161,48 +187,19 @@ function Understood({ fileId, projectId, conversationId, ext, name, draftRevisio
       <p className="mt-1 text-[13px] text-ink-2" data-doc-kind={data.kind}>
         {t(kindLabel[data.kind] ?? "Документ")} · <span className="[overflow-wrap:anywhere]">{name}</span>
       </p>
-      {data.errors.length > 0 && (
-        <ul className="mt-2 space-y-1 text-[13px] text-warning">
-          {data.errors.slice(0, 3).map((err, i) => (
-            <li key={i} className="flex items-start gap-1.5">
-              <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-              <span className="min-w-0">{errorText(err.code, err.message)}{err.ref && refText(err.ref) ? ` · ${refText(err.ref)}` : ""}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <DocRemarks doc={data} limit={3} />
       <GeometrySummary doc={data} />
       {items.length === 0 ? (
         <p className="mt-3 text-sm text-muted">{t("Числовых значений в файле не нашлось. Спросите о нём в чате — отвечу по тексту файла.")}</p>
       ) : (
-        <ul className="mt-3 grid grid-cols-1 gap-1 sm:grid-cols-2 sm:gap-x-2">
-          {shown.map((item) => {
-            const lowNow = item.needsConfirm && !picked[item.id];
-            const field: ConfirmCardField = {
-              key: item.id, label: item.label, value: item.display, unit: item.unit, si_value: null, si_unit: null,
-              display: item.display, source_text: null, origin: null, level: item.needsConfirm ? "atypical" : "ok",
-              message: lowNow ? t("Низкая уверенность — проверьте по файлу") : null, glossary_key: item.key,
-            };
-            const where = refText(item.ref);
-            return (
-              <ConfirmRow key={item.id} field={field}
-                note={<span data-ref>{where ? `${where} · ` : ""}<span data-confidence={item.confidence}>{t("уверенность {p}", { p: percent(item.confidence) })}</span>{item.needsConfirm ? <> · <span data-low className="font-medium text-warning">{t("низкая")}</span></> : null}</span>}>
-                <label className="mt-1 flex cursor-pointer items-center gap-2 text-xs text-ink-2">
-                  <input type="checkbox" data-value={item.id} checked={Boolean(picked[item.id])} disabled={toLabState.isLoading}
-                    onChange={(event) => setOverrides((prev) => ({ ...prev, [item.id]: event.target.checked }))}
-                    className="h-4 w-4 shrink-0 accent-[var(--color-accent-strong)]" />
-                  {item.needsConfirm ? t("Проверил, значение верно") : t("Применить это значение")}
-                </label>
-              </ConfirmRow>
-            );
-          })}
-        </ul>
+        main.length > 0 && <ul className="mt-3 grid grid-cols-1 gap-1 sm:grid-cols-2 sm:gap-x-2">{shown.map(row)}</ul>
       )}
-      {items.length > FIRST_ROWS && (
+      {main.length > FIRST_ROWS && (
         <button type="button" onClick={() => setAll((v) => !v)} className="mt-2 text-sm text-accent-text underline-offset-2 hover:underline">
-          {all ? t("Свернуть") : t("Показать все значения ({n})", { n: items.length })}
+          {all ? t("Свернуть") : t("Показать все значения ({n})", { n: main.length })}
         </button>
       )}
+      <FoldedValues items={folded} open={foldedOpen} onToggle={() => setFoldedOpen((v) => !v)} row={row} />
       {low.length > 0 && (
         <p data-low-count={low.length} className="mt-2 flex items-start gap-2 text-[13px] text-warning">
           <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />

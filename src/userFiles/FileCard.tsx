@@ -12,8 +12,10 @@ import { t } from "../i18n/i18n";
 import type { ConfirmCardField } from "../types/apiTypes/DialogTypes";
 import type { EngineeringDocument, UserFile } from "../types/apiTypes/UserFilesTypes";
 import { refText } from "./refText";
-import { collect, httpStatus } from "./docItems";
-import { errorText, formatNumber, percent, toLabErrorText } from "./texts";
+import { collect, httpStatus, type DocItem } from "./docItems";
+import { DocRemarks } from "./DocRemarks";
+import { FoldedValues } from "./FoldedValues";
+import { formatNumber, percent, toLabErrorText } from "./texts";
 
 export function GeometrySummary({ doc }: { doc: EngineeringDocument }) {
   const g = doc.geometry;
@@ -60,6 +62,7 @@ export default function FileCard({ file, canEdit }: Props) {
   const glossary = useParamGlossary();
   // Выбор пользователя поверх исходного: подтверждённые на сервере и уверенно прочитанные отмечены, низкая уверенность — нет
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
+  const [foldedOpen, setFoldedOpen] = useState(false);
   const [target, setTarget] = useState<string>("new");
   const [error, setError] = useState<string | null>(null);
   // Диалог, куда значения могли перенестись (5xx/обрыв после to-lab): ссылка рядом с ошибкой
@@ -69,8 +72,9 @@ export default function FileCard({ file, canEdit }: Props) {
   const items = useMemo(() => (doc.data ? collect(doc.data, label) : []), [doc.data, glossary]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const done = useMemo(() => new Set((confirmed.data?.items ?? []).map((v) => v.value_id)), [confirmed.data]);
+  // Свёрнутые (card=folded, T194) не отмечены; подтверждённые на сервере всегда среди основных и отмечены
   const picked = useMemo(
-    () => Object.fromEntries(items.map((item) => [item.id, overrides[item.id] ?? (done.has(item.id) || !item.needsConfirm)])),
+    () => Object.fromEntries(items.map((item) => [item.id, overrides[item.id] ?? (done.has(item.id) || (!item.needsConfirm && !item.folded))])),
     [items, overrides, done],
   );
 
@@ -80,7 +84,10 @@ export default function FileCard({ file, canEdit }: Props) {
     return <p role="alert" className="px-1 py-3 text-sm text-danger">{notReady ? t("Файл ещё читается") : t("Не удалось загрузить прочитанное")}</p>;
   }
   const data = doc.data;
-  const waiting = items.filter((item) => item.needsConfirm && !picked[item.id]);
+  const isFolded = (item: DocItem) => item.folded && !done.has(item.id);
+  const main = items.filter((item) => !isFolded(item));
+  const folded = items.filter(isFolded);
+  const waiting = main.filter((item) => item.needsConfirm && !picked[item.id]);
   const transferable = items.filter((item) => item.key && picked[item.id]);
   const busy = confirmState.isLoading || toLabState.isLoading || createState.isLoading;
 
@@ -98,7 +105,7 @@ export default function FileCard({ file, canEdit }: Props) {
       const created = target === "new" ? (await createConversation({ title: file.name }).unwrap()).id : null;
       try {
         const result = await toLab({ id: file.id, conversation_id: created ?? target }).unwrap();
-        navigate("/", { state: { chatId: result.conversation_id } });
+        navigate("/lab", { state: { chatId: result.conversation_id } });
       } catch (e) {
         const status = httpStatus(e);
         if (created && typeof status === "number" && status >= 400 && status < 500) await deleteConversation(created).unwrap().catch(() => undefined);
@@ -113,6 +120,37 @@ export default function FileCard({ file, canEdit }: Props) {
     }
   };
 
+  const row = (item: DocItem) => {
+    const low = item.needsConfirm && !picked[item.id];
+    const field: ConfirmCardField = {
+      key: item.id, label: item.label, value: item.display, unit: item.unit, si_value: null, si_unit: null,
+      display: item.display, source_text: null, origin: null, level: low ? "atypical" : "ok",
+      message: low ? t("Низкая уверенность чтения — проверьте по файлу и подтвердите") : null, glossary_key: item.key,
+    };
+    const where = refText(item.ref);
+    const note = (
+      <span data-ref>
+        {item.raw && item.raw !== item.label ? `«${item.raw}» · ` : ""}
+        {item.valueRaw && item.valueRaw !== item.display ? `${t("в файле: «{text}»", { text: item.valueRaw })} · ` : ""}
+        {where ? `${where} · ` : ""}
+        <span data-confidence={item.confidence}>{t("уверенность {p}", { p: percent(item.confidence) })}</span>
+        {!item.key && item.id.startsWith("params/") ? ` · ${t("нет поля Лаборатории")}` : ""}
+      </span>
+    );
+    return (
+      <ConfirmRow key={item.id} field={field} note={note}
+        valueTitle={[item.valueRaw && t("В файле: «{text}»", { text: item.valueRaw }), item.code && t("Код Лаборатории: {code}", { code: item.code })].filter(Boolean).join("\n") || undefined}>
+        {canEdit && (
+          <label className="mt-1 flex cursor-pointer items-center gap-2 text-xs text-ink-2">
+            <input type="checkbox" data-confirm={item.id} checked={Boolean(picked[item.id])} disabled={busy}
+              onChange={(event) => setOverrides((prev) => ({ ...prev, [item.id]: event.target.checked }))}
+              className="h-4 w-4 shrink-0 accent-[var(--color-accent-strong)]" />
+            {item.needsConfirm ? t("Подтверждаю вручную") : t("Значение верно")}
+          </label>
+        )}
+      </ConfirmRow>
+    );
+  };
   const extras = [
     data.tables.length ? t("таблиц: {n}", { n: data.tables.length }) : null,
     data.formulas.length ? t("формул: {n}", { n: data.formulas.length }) : null,
@@ -126,54 +164,14 @@ export default function FileCard({ file, canEdit }: Props) {
         <h3 id={titleId} className="text-[15px] font-medium leading-snug">{t("Как я понял")}</h3>
         <span className="text-xs text-muted">{data.reader.name} {data.reader.version}</span>
       </div>
-      {data.errors.length > 0 && (
-        <ul className="mt-2 space-y-1 text-[13px] text-warning">
-          {data.errors.map((err, i) => (
-            <li key={i} className="flex items-start gap-1.5">
-              <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{errorText(err.code, err.message)}{err.ref && refText(err.ref) ? ` · ${refText(err.ref)}` : ""}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <DocRemarks doc={data} />
       <GeometrySummary doc={data} />
       {items.length === 0 ? (
         <p className="mt-3 text-sm text-muted">{t("Числовых значений в файле не нашлось. Текст файла доступен в поиске.")}</p>
       ) : (
-        <ul className="mt-3 grid grid-cols-1 gap-1 sm:grid-cols-2 sm:gap-x-2">
-          {items.map((item) => {
-            const low = item.needsConfirm && !picked[item.id];
-            const field: ConfirmCardField = {
-              key: item.id, label: item.label, value: item.display, unit: item.unit, si_value: null, si_unit: null,
-              display: item.display, source_text: null, origin: null, level: low ? "atypical" : "ok",
-              message: low ? t("Низкая уверенность чтения — проверьте по файлу и подтвердите") : null, glossary_key: item.key,
-            };
-            const where = refText(item.ref);
-            const note = (
-              <span data-ref>
-                {item.raw && item.raw !== item.label ? `«${item.raw}» · ` : ""}
-                {item.valueRaw && item.valueRaw !== item.display ? `${t("в файле: «{text}»", { text: item.valueRaw })} · ` : ""}
-                {where ? `${where} · ` : ""}
-                <span data-confidence={item.confidence}>{t("уверенность {p}", { p: percent(item.confidence) })}</span>
-                {!item.key && item.id.startsWith("params/") ? ` · ${t("нет поля Лаборатории")}` : ""}
-              </span>
-            );
-            return (
-              <ConfirmRow key={item.id} field={field} note={note}
-                valueTitle={[item.valueRaw && t("В файле: «{text}»", { text: item.valueRaw }), item.code && t("Код Лаборатории: {code}", { code: item.code })].filter(Boolean).join("\n") || undefined}>
-                {canEdit && (
-                  <label className="mt-1 flex cursor-pointer items-center gap-2 text-xs text-ink-2">
-                    <input type="checkbox" data-confirm={item.id} checked={Boolean(picked[item.id])} disabled={busy}
-                      onChange={(event) => setOverrides((prev) => ({ ...prev, [item.id]: event.target.checked }))}
-                      className="h-4 w-4 shrink-0 accent-[var(--color-accent-strong)]" />
-                    {item.needsConfirm ? t("Подтверждаю вручную") : t("Значение верно")}
-                  </label>
-                )}
-              </ConfirmRow>
-            );
-          })}
-        </ul>
+        main.length > 0 && <ul className="mt-3 grid grid-cols-1 gap-1 sm:grid-cols-2 sm:gap-x-2">{main.map(row)}</ul>
       )}
+      <FoldedValues items={folded} open={foldedOpen} onToggle={() => setFoldedOpen((v) => !v)} row={row} />
       {extras.length > 0 && <p className="mt-2 text-xs text-muted">{t("Ещё в файле: {list}", { list: extras.join(", ") })}</p>}
       {waiting.length > 0 && (
         <p data-waiting={waiting.length} className="mt-3 flex items-start gap-2 text-sm text-warning">
@@ -209,7 +207,7 @@ export default function FileCard({ file, canEdit }: Props) {
           {unconfirmedChat && (
             <>
               {" "}
-              <button type="button" className="underline underline-offset-2 hover:text-ink" onClick={() => navigate("/", { state: { chatId: unconfirmedChat } })}>
+              <button type="button" className="underline underline-offset-2 hover:text-ink" onClick={() => navigate("/lab", { state: { chatId: unconfirmedChat } })}>
                 {t("Открыть диалог")}
               </button>
             </>

@@ -63,7 +63,7 @@ export type Target = { to: string; external: boolean; check?: TargetCheck };
 /**
  * Куда вести по нажатию: идеи — «Мои идеи»; ссылка сервера внутри сайта («/…») — переход в приложении;
  * внешняя http(s) — новая вкладка; link = null — строка не кликабельна.
- * Пути контракта: /?conversation={id}&version={n} — диалог Лаборатории; /account/knowledge?project={id}&file={id} — файл.
+ * Пути контракта: /?conversation={id}&version={n} — диалог Лаборатории (ведём на /lab?…); /account/knowledge?project={id}&file={id} — файл.
  */
 export function targetOf(n: AppNotification): Target | null {
   if (n.kind === "idea_status" || n.kind === "idea_reply") return { to: "/account/ideas", external: false };
@@ -71,7 +71,10 @@ export function targetOf(n: AppNotification): Target | null {
   if (link.startsWith("/") && !link.startsWith("//")) {
     const url = new URL(link, "https://zapusk.local");
     const conversation = url.searchParams.get("conversation");
-    if (url.pathname === "/" && conversation) return { to: link, external: false, check: { kind: "conversation", id: conversation } };
+    // Ссылки сервера на «/» и /?conversation=… — это Лаборатория (контракт до её переезда); теперь она на /lab, на «/» — лендинг
+    const lab = url.pathname === "/" || url.pathname === "/lab";
+    if (lab && conversation) return { to: `/lab${url.search}${url.hash}`, external: false, check: { kind: "conversation", id: conversation } };
+    if (lab) return { to: `/lab${url.search}${url.hash}`, external: false };
     const project = url.searchParams.get("project");
     const file = url.searchParams.get("file");
     if (url.pathname === "/account/knowledge" && project && file) return { to: link, external: false, check: { kind: "file", project, file } };

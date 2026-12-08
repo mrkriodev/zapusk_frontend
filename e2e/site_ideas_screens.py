@@ -100,7 +100,7 @@ with sync_playwright() as p:
 
     # 1. Отправка идеи из Лаборатории: форма, POST /ideas с lang, подтверждение и горящая лампочка
     page, errors = new_page(browser, mock, seen=SEEN0)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     expect(lamp(page)).to_be_visible(timeout=15000)
     expect(page.get_by_test_id("idea-status-dot")).to_have_count(0)
     lamp(page).click()
@@ -169,7 +169,7 @@ with sync_playwright() as p:
     dlg.get_by_role("button", name="Закрыть").click()
 
     # 5. Ответ без смены статуса (idea_reply) снова зажигает точку
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     expect(lamp(page)).to_be_visible(timeout=15000)
     expect(page.get_by_test_id("idea-status-dot")).to_have_count(0)
     mock.reply_idea("idea-38", "Добавили ещё и сравнение по массе.")
@@ -237,7 +237,7 @@ with sync_playwright() as p:
     shot(page, "s09_dark_my_ideas")
     page.context.close()
     page, errors = new_page(browser, mock, width=390, height=844, seen=SEEN0)
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     expect(page.get_by_test_id("idea-status-dot")).to_be_visible(timeout=15000)
     page.get_by_role("button", name="Посмотреть обновления идей").click()
     expect(page).to_have_url(BASE + "/account/ideas")
@@ -245,7 +245,7 @@ with sync_playwright() as p:
     expect(page.get_by_test_id("idea-status-dot")).to_have_count(0)
     assert page.evaluate("document.documentElement.scrollWidth === window.innerWidth")
     shot(page, "s10_phone_my_ideas")
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     lamp(page).click()
     expect(page.get_by_role("dialog")).to_be_visible()
     shot(page, "s11_phone_lamp_form", full=False)
@@ -259,7 +259,7 @@ with sync_playwright() as p:
     # 9. Успешный GET в кэше, затем ошибка очередного опроса: переход не гасит точку.
     page, errors = new_page(browser, mock, seen=SEEN0)
     page.clock.install()
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     expect(page.get_by_test_id("idea-status-dot")).to_be_visible(timeout=15000)
     ideas_endpoint = re.compile(r"^https://zapusk\.io/api/ideas\?")
     page.route(ideas_endpoint, lambda route: mock.err(route, 503, "ideas_unavailable"))
@@ -282,10 +282,10 @@ with sync_playwright() as p:
     # 10. У гостя клик без точки по-прежнему открывает форму и не запрашивает «Мои идеи».
     page, errors = new_page(browser, mock, authenticated=False)
     mock.log.clear()
-    page.goto(BASE + "/")
+    page.goto(BASE + "/lab")
     page.get_by_role("button", name="Идеи и предложения", exact=True).click()
     expect(page.get_by_role("dialog", name="Предложить идею")).to_be_visible()
-    expect(page).to_have_url(BASE + "/")
+    expect(page).to_have_url(BASE + "/lab")
     expect(page.get_by_test_id("idea-status-dot")).to_have_count(0)
     assert not any(path == "/ideas" for _, path, _, _ in mock.log)
     assert not errors, errors
