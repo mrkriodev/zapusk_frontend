@@ -10,6 +10,8 @@ import { baseApi } from "../../../api/baseApi";
 import { store } from "../../../store/store";
 import { t } from "../../../i18n/i18n";
 
+// Правка реквизита — значок у самого реквизита (08.12, Игорь: отдельных кнопок «Загрузить фото», «Изменить имя», «Сменить почту» нет)
+const editIcon = "shrink-0 rounded-full p-1.5 text-muted transition-colors hover:bg-panel-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent";
 const linkButton = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium text-ink-2 ring-1 ring-line-strong transition-colors hover:bg-panel-3 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50";
 
 export default function ProfileCard({ total, isLoading }: { total: number; isLoading: boolean }) {
@@ -92,7 +94,9 @@ export default function ProfileCard({ total, isLoading }: { total: number; isLoa
           type="button"
           onClick={pickPhoto}
           disabled={photoBusy}
-          aria-label={t("Сменить фото профиля")}
+          aria-label={profile.avatar ? t("Сменить фото профиля") : t("Загрузить фото профиля")}
+          title={profile.avatar ? t("Сменить фото профиля") : t("Загрузить фото профиля")}
+          aria-busy={photoBusy || undefined}
           className="group relative shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           <UserAvatar className="h-14 w-14 sm:h-16 sm:w-16" iconClassName="h-7 w-7" />
@@ -106,7 +110,17 @@ export default function ProfileCard({ total, isLoading }: { total: number; isLoa
         <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={(e) => onPhoto(e.target.files?.[0])} />
 
         <div className="min-w-0 flex-1">
-          {editing !== "name" && <h1 className="truncate text-lg font-medium tracking-tight text-ink sm:text-2xl">{displayName(user) ?? t("Гость")}</h1>}
+          {editing !== "name" && (
+            <div className="flex min-w-0 items-center gap-1">
+              <h1 className="truncate text-lg font-medium tracking-tight text-ink sm:text-2xl">{displayName(user) ?? t("Гость")}</h1>
+              {user && !editing && (
+                <button type="button" onClick={() => startEdit("name")} aria-label={user.name ? t("Изменить имя") : t("Указать имя")}
+                  title={user.name ? t("Изменить имя") : t("Указать имя")} data-edit="name" className={editIcon}>
+                  <Pencil className="h-4 w-4" strokeWidth={1.8} />
+                </button>
+              )}
+            </div>
+          )}
           {!user ? (
             <p className="mt-0.5 truncate text-sm text-subtle">{t("Вход не выполнен")}</p>
           ) : editing ? (
@@ -133,9 +147,9 @@ export default function ProfileCard({ total, isLoading }: { total: number; isLoa
               </button>
             </form>
           ) : (
-            <div className="mt-0.5 flex min-w-0 items-center gap-2">
+            <div className="mt-0.5 flex min-w-0 items-center gap-1">
               <p className="truncate text-sm text-muted">{user.email}</p>
-              <button type="button" onClick={() => startEdit("email")} aria-label={t("Изменить почту")} className="shrink-0 rounded-full p-1 text-muted hover:bg-panel-3 hover:text-ink">
+              <button type="button" onClick={() => startEdit("email")} aria-label={t("Изменить почту")} title={t("Изменить почту")} data-edit="email" className={editIcon}>
                 <Pencil className="h-3.5 w-3.5" strokeWidth={1.8} />
               </button>
             </div>
@@ -149,10 +163,6 @@ export default function ProfileCard({ total, isLoading }: { total: number; isLoa
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={pickPhoto} disabled={photoBusy} className={linkButton}>
-          <Camera className="h-3.5 w-3.5" strokeWidth={1.8} />
-          {photoBusy ? t("Обработка…") : profile.avatar ? t("Сменить фото") : t("Загрузить фото")}
-        </button>
         {profile.avatar && (
           <button type="button" onClick={onRemovePhoto} className={linkButton}>
             <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
@@ -160,20 +170,10 @@ export default function ProfileCard({ total, isLoading }: { total: number; isLoa
           </button>
         )}
         {user && !editing && (
-          <>
-            <button type="button" onClick={() => startEdit("name")} className={linkButton}>
-              <Pencil className="h-3.5 w-3.5" strokeWidth={1.8} />
-              {user.name ? t("Изменить имя") : t("Указать имя")}
-            </button>
-            <button type="button" onClick={() => startEdit("email")} className={linkButton}>
-              <Pencil className="h-3.5 w-3.5" strokeWidth={1.8} />
-              {t("Сменить почту")}
-            </button>
-            <button type="button" onClick={onLogout} className={linkButton}>
-              <LogOut className="h-3.5 w-3.5" strokeWidth={1.8} />
-              {t("Выйти")}
-            </button>
-          </>
+          <button type="button" onClick={onLogout} className={linkButton}>
+            <LogOut className="h-3.5 w-3.5" strokeWidth={1.8} />
+            {t("Выйти")}
+          </button>
         )}
         {!user && (
           <>
@@ -191,6 +191,7 @@ export default function ProfileCard({ total, isLoading }: { total: number; isLoa
       </div>
 
       <div aria-live="polite" className="mt-3 space-y-1 text-xs">
+        {photoBusy && <p className="text-muted">{t("Обработка…")}</p>}
         {photoError && <p role="alert" className="text-danger">{photoError}</p>}
         {emailError && <p role="alert" className="text-danger">{emailError}</p>}
         {authNotice && !notice && <p className="text-success">{authNotice}</p>}
