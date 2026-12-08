@@ -34,6 +34,7 @@ TEXTS = {
     "ru": {"product": "ЖРД в сборе", "updated": "Черновик обновлён.", "pc": "Давление в камере",
            "rag502": "Сервер не успел подготовить ответ", "rag429": "Очередь запросов к ядру знаний заполнена. Повторите через 30 с."},
 }
+REACT_INPUT = "() => { const i = document.querySelector('main form input'); return !!i && Object.keys(i).some((k) => k.startsWith('__reactFiber')); }"
 RU_LEAKS = ["ЖРД в сборе", "Черновик обновл", "Давление в камере", "Степень расширения сопла", "Сервер вернул ошибку",
             "Очередь запросов к базе знаний"]
 
@@ -118,6 +119,9 @@ def knowledge(p, lang, theme, width):
     page.goto(BASE + "/knowledge")
     box = page.locator("main form input").first
     expect(box).to_be_visible(timeout=20000)
+    # /knowledge пререндерится: до монтирования React (на en/zh — после загрузки словарей) видно статичное поле из HTML.
+    # Ввод и Enter в него теряются — React заменяет DOM, запроса /rag/ask нет. Ждём поле, созданное React.
+    page.wait_for_function(REACT_INPUT, timeout=20000)
     tx = TEXTS[lang]
     for n, want in ((1, tx["rag502"]), (2, tx["rag429"])):
         box.fill("Inconel 718 SLM")
