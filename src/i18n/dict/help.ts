@@ -4,7 +4,6 @@ import type { DictPart } from ".";
 const help: DictPart = {
   en: {
     "Инструкция": "Guide",
-    "Как работать на платформе: коротко и по шагам — что нажать и что получится.": "How to work on the platform: short step-by-step guides — what to click and what you get.",
     "Инструкция доступна на русском языке.": "The guide is available in Russian only.",
     "Поиск по инструкции": "Search the guide",
     "Найдено: {n}": "Found: {n}",
@@ -20,7 +19,6 @@ const help: DictPart = {
   },
   zh: {
     "Инструкция": "使用指南",
-    "Как работать на платформе: коротко и по шагам — что нажать и что получится.": "如何使用平台：简明的分步说明——点击什么、得到什么。",
     "Инструкция доступна на русском языке.": "使用指南仅提供俄语版本。",
     "Поиск по инструкции": "搜索指南",
     "Найдено: {n}": "找到：{n}",
