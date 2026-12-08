@@ -4,7 +4,7 @@
 
 Лаборатория без чатов и с открытым чатом, Моделплейс, Фабрика, Ядро знаний, Инструкция, Тарифы, О компании;
 1440, 1024, 390; светлая и тёмная тема; гость и вошедший пользователь (у гостя открытого чата нет, T183 — только Лаборатория без чатов). getBoundingClientRect().top у h1 совпадает ±2 px: с 1024 px — 14 px (на уровне кнопок шапки), на телефоне — 60 px
-(под кнопками). Моделплейс и Ядро знаний с кнопкой действия в шапке — с 1024 px тоже 60 px (HERO_BELOW_HEADER), заголовки по центру (Лаборатория, Фабрика) — 60 px при 1024–1343 (HERO_CENTER_CLEAR). Строки h1 не пересекают кнопки шапки. Шапка без фона и линии, pointer-events: none, у кнопок свой фон.
+(под кнопками). Моделплейс и Ядро знаний с кнопкой действия в шапке — с 1024 px тоже 60 px (HERO_BELOW_HEADER), заголовки по центру (Лаборатория, Фабрика) — 60 px при 1024–1343 (HERO_CENTER_CLEAR). Строки h1 не пересекают кнопки шапки; если кнопки шире (у вошедшего в Лаборатории «Локальный файл»), h1 по центру уходит под них. Шапка без фона и линии, pointer-events: none, у кнопок свой фон.
 Исключение: открытый чат Лаборатории — шапка над контентом (overlayHeader=false), h1 сразу под ней (64 px), на телефоне —
 сразу под вкладками «Диалог / Спецификация». На Фабрике нет плитки-иконки над заголовком.
 """
@@ -81,6 +81,18 @@ def measure(browser, width, height, theme, user):
         assert hd["bg"] == "rgba(0, 0, 0, 0)" and hd["line"] == "0px" and hd["shadow"] == "none", (name, hd)
         assert hd["pe"] == "none" and hd["pos"] == "absolute", (name, hd)
         assert hd["pills"] and all(c != "rgba(0, 0, 0, 0)" for c in hd["pills"]), (name, hd)
+        if name == "lab_empty" and user and width >= 1344:
+            # Регрессия после #211: у вошедшего в Лаборатории в шапке есть «Локальный файл» (сборка с VITE_ENABLE_KOMPAS_LAB) —
+            # кнопки шире 190 px, и h1 по центру должен уйти под них (data-hdr-wide). Здесь такая кнопка подставляется в шапку.
+            page.evaluate("""() => { const b = document.createElement('button'); b.type = 'button'; b.dataset.e2eWide = '';
+              b.textContent = 'Локальный файл'; b.className = 'h-9 w-40 shrink-0 rounded-lg bg-surface';
+              document.querySelector('[data-header-actions]').prepend(b); }""")
+            expect(page.locator("[data-hdr][data-hdr-wide]")).to_have_count(1)
+            page.wait_for_timeout(100)
+            assert abs(page.evaluate(TOP) - 60) <= 2, (width, "h1 не ушёл под широкие кнопки шапки", page.evaluate(TOP))
+            assert page.evaluate(HIT) == 0, (width, "h1 заезжает под широкие кнопки шапки")
+            page.evaluate("() => document.querySelector('[data-e2e-wide]').remove()")
+            expect(page.locator("[data-hdr][data-hdr-wide]")).to_have_count(0)
         if name == "factory":
             # Плитки-иконки (скруглённый квадрат) над заголовком больше нет
             assert page.evaluate("() => { const h = document.querySelector('h1'); return h.previousElementSibling === null; }"), "над h1 Фабрики что-то есть"
