@@ -32,7 +32,7 @@ const listingTitle = (title: string) => {
   return clip(title, 60 - suffix.length) + suffix;
 };
 const listingDescription = (card: CatalogCard) =>
-  clip(card.summary?.trim() || `${card.title}: инженерная 3D-модель на Моделплейсе ZAPUSK — характеристики, лицензия и 3D-просмотр.`, 160);
+  clip(card.summary?.trim() || `${card.title}: инженерная 3D-модель на Моделплейсе ЗАПУСК — характеристики, лицензия и 3D-просмотр.`, 160);
 
 function Specs({ card }: { card: CatalogCard }) {
   const human = useHumanSpec();

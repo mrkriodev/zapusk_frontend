@@ -5,7 +5,7 @@ import type { DictPart } from ".";
 const spravochnik: DictPart = {
   en: {
     /* Описание главной справочника для meta description (SpravochnikIndex.tsx) */
-    "Инженерный справочник ZAPUSK: калькуляторы прогиба и прочности балки, потерь давления, момента инерции; свойства материалов, формулы и марки сталей.": "ZAPUSK engineering reference: beam deflection and strength, pressure loss and moment of inertia calculators; material properties, formulas and steel grades.",
+    "Инженерный справочник ЗАПУСК: калькуляторы прогиба и прочности балки, потерь давления, момента инерции; свойства материалов, формулы и марки сталей.": "ZAPUSK engineering reference: beam deflection and strength, pressure loss and moment of inertia calculators; material properties, formulas and steel grades.",
     "d внутренний": "d inner",
     "s стенки": "s wall",
     "t полки": "t flange",
@@ -70,7 +70,7 @@ const spravochnik: DictPart = {
     "Па/м": "Pa/m",
     "Переходная зона (2300 ≤ Re ≤ 4000), результат ненадёжен.": "Transition zone (2300 ≤ Re ≤ 4000): the result is unreliable.",
     "Посчитать в Лаборатории": "Calculate in the Lab",
-    "Посчитать в Лаборатории ZAPUSK": "Calculate in the ZAPUSK Lab",
+    "Посчитать в Лаборатории ЗАПУСК": "Calculate in the ZAPUSK Lab",
     "Предельный fu": "Limit fu",
     "Проверить прогиб": "Check deflection",
     "Проверить эту балку на прочность": "Check this beam for strength",
@@ -113,7 +113,7 @@ const spravochnik: DictPart = {
     "Труба круглая": "Round tube",
     "Труба профильная": "Rectangular tube",
     "Упрощённо: три прямоугольника без уклона полок и скруглений, с теоремой Штейнера.": "Simplified: three rectangles without flange slope or fillets, using the parallel axis theorem.",
-    "Формулы, свойства материалов и калькуляторы с примерами расчёта. Сложные случаи — в Лаборатории ZAPUSK.": "Formulas, material properties and calculators with worked examples. Complex cases go to the ZAPUSK Lab.",
+    "Формулы, свойства материалов и калькуляторы с примерами расчёта. Сложные случаи — в Лаборатории ЗАПУСК.": "Formulas, material properties and calculators with worked examples. Complex cases go to the ZAPUSK Lab.",
     "Центр тяжести": "Centroid",
     "Шарнирная балка": "Simply supported beam",
     "Швеллер, уголок и тавр — в следующей версии; пока их можно посчитать в Лаборатории.": "Channel, angle and tee are coming in the next version; for now you can calculate them in the Lab.",
@@ -156,7 +156,7 @@ const spravochnik: DictPart = {
   },
   zh: {
     /* Описание главной справочника для meta description (SpravochnikIndex.tsx) */
-    "Инженерный справочник ZAPUSK: калькуляторы прогиба и прочности балки, потерь давления, момента инерции; свойства материалов, формулы и марки сталей.": "ZAPUSK 工程手册：梁挠度与强度、压力损失、惯性矩计算器；材料性能、公式和钢材牌号。",
+    "Инженерный справочник ЗАПУСК: калькуляторы прогиба и прочности балки, потерь давления, момента инерции; свойства материалов, формулы и марки сталей.": "ZAPUSK 工程手册：梁挠度与强度、压力损失、惯性矩计算器；材料性能、公式和钢材牌号。",
     "d внутренний": "内径 d",
     "s стенки": "壁厚 s",
     "t полки": "翼缘 t",
@@ -221,7 +221,7 @@ const spravochnik: DictPart = {
     "Па/м": "Pa/m",
     "Переходная зона (2300 ≤ Re ≤ 4000), результат ненадёжен.": "过渡区（2300 ≤ Re ≤ 4000），结果不可靠。",
     "Посчитать в Лаборатории": "在实验室中计算",
-    "Посчитать в Лаборатории ZAPUSK": "在 ZAPUSK 实验室中计算",
+    "Посчитать в Лаборатории ЗАПУСК": "在 ZAPUSK 实验室中计算",
     "Предельный fu": "极限 fu",
     "Проверить прогиб": "校核挠度",
     "Проверить эту балку на прочность": "校核该梁的强度",
@@ -264,7 +264,7 @@ const spravochnik: DictPart = {
     "Труба круглая": "圆管",
     "Труба профильная": "矩形管",
     "Упрощённо: три прямоугольника без уклона полок и скруглений, с теоремой Штейнера.": "简化：三个矩形，不计翼缘斜度和圆角，采用平行轴定理。",
-    "Формулы, свойства материалов и калькуляторы с примерами расчёта. Сложные случаи — в Лаборатории ZAPUSK.": "公式、材料性能和带算例的计算器。复杂情况请使用 ZAPUSK 实验室。",
+    "Формулы, свойства материалов и калькуляторы с примерами расчёта. Сложные случаи — в Лаборатории ЗАПУСК.": "公式、材料性能和带算例的计算器。复杂情况请使用 ZAPUSK 实验室。",
     "Центр тяжести": "形心",
     "Шарнирная балка": "简支梁",
     "Швеллер, уголок и тавр — в следующей версии; пока их можно посчитать в Лаборатории.": "槽钢、角钢和 T 型钢将在下一版本提供；目前可以在实验室中计算。",

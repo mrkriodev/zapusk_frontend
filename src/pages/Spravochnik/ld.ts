@@ -29,7 +29,7 @@ export function articleLd(p: SpravPage) {
     publisher: ORG,
     image: seo.defaultImage,
     mainEntityOfPage: { "@type": "WebPage", "@id": SITE + p.path },
-    isPartOf: { "@type": "CollectionPage", name: "Инженерный справочник ZAPUSK", url: `${SITE}/spravochnik` },
+    isPartOf: { "@type": "CollectionPage", name: "Инженерный справочник ЗАПУСК", url: `${SITE}/spravochnik` },
   };
 }
 

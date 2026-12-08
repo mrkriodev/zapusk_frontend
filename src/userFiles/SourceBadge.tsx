@@ -32,7 +32,7 @@ export default function SourceBadge({ source }: { source: SourceOrigin }) {
   return (
     <span data-source-origin="core" className="inline-flex items-center gap-1 rounded-full bg-panel-2 px-2 py-0.5 align-middle text-[11px] font-medium text-muted ring-1 ring-line">
       <Library aria-hidden="true" className="h-3 w-3 shrink-0" strokeWidth={2} />
-      {t("ядро ZAPUSK")}
+      {t("ядро ЗАПУСК")}
     </span>
   );
 }

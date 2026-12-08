@@ -93,4 +93,4 @@ ask: "Какой двутавр выдержит 3 т на пролёте 6 м?"
 1. СП 16.13330.2017 «Стальные конструкции», п. 8.2.1, табл. 1, В.5, Б.1 — https://internet-law.ru/documents/prod/pravila/0/sp_16.html
 2. ГОСТ 8239-89 «Двутавры стальные горячекатаные» — https://www.metall-energy.ru/data/file/gosty/balka/gost_8239-89.pdf
 3. Хохлов В. А. и др. Сопротивление материалов. ТПУ, 2011 — https://portal.tpu.ru/files/departments/publish/YuTI_Hohlov.pdf
-4. Ядро знаний ZAPUSK, узел «Конструкционные стали» — https://zapusk.io/api/knowledge/graph
+4. Ядро знаний ЗАПУСК, узел «Конструкционные стали» — https://zapusk.io/api/knowledge/graph
