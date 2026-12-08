@@ -53,6 +53,11 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
   const actionsRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const wide = useWideActions(lift, actionsRef, contentRef);
+  const titleRef = useRef<HTMLDivElement>(null);
+  // Название раздела (как пункт меню) на телефоне не обрезается многоточием: мельче, а если и так не входит — скрыто.
+  // Свои названия (чат, документ) по-прежнему обрезаются многоточием: их не скрываем.
+  const sectionTitle = typeof title === "string" && activeLabel !== null && title === t(activeLabel) ? title : null;
+  const fit = useTitleFit(sectionTitle, titleRef);
 
   // relative: каркас — блок-контейнер для всех absolute внутри. Без него sr-only и прочие absolute без
   // позиционированного предка выпадают из overflow-hidden и растягивают документ: страница уезжает
@@ -87,8 +92,8 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
           <button type="button" onClick={() => setMobileOpen(true)} aria-label={t("Открыть панель")} className="pointer-events-auto rounded-lg bg-surface p-1.5 text-ink-2 hover:bg-panel-2 lg:hidden">
             <PanelLeft className="h-5 w-5" strokeWidth={1.6} />
           </button>
-          <div className={`min-w-0 flex-1 truncate text-lg font-medium tracking-tight lg:text-[22px] ${duplicateTitle ? "lg:invisible" : ""}`}
-            data-header-title data-duplicate={duplicateTitle ? "yes" : undefined}>{title && <span className="rounded-lg bg-surface px-1.5 py-0.5">{title}</span>}</div>
+          <div ref={titleRef} className={`min-w-0 flex-1 truncate text-lg font-medium tracking-tight lg:text-[22px] ${duplicateTitle ? "lg:invisible" : ""} ${TITLE_FIT[fit]}`}
+            data-header-title data-duplicate={duplicateTitle ? "yes" : undefined} data-fit={fit === "full" ? undefined : fit}>{title && <span className="rounded-lg bg-surface px-1.5 py-0.5">{title}</span>}</div>
           <div ref={actionsRef} data-header-actions className="pointer-events-auto flex shrink-0 items-center gap-3">
             {actions}
             <NotificationBell />
@@ -108,7 +113,7 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
   );
 }
 
-/** Кнопки шапки шире, чем рассчитан h1 по центру (HERO_CENTER_CLEAR: 190 px справа у гостя), — например, у вошедшего
+/** Кнопки шапки шире, чем рассчитан h1 по центру (или вступление «Моих файлов», data-header-clear) (HERO_CENTER_CLEAR: 190 px справа у гостя), — например, у вошедшего
  *  в Лаборатории есть «Локальный файл»: тогда h1 начинается под кнопками (data-hdr-wide). Сравнивается только
  *  горизонталь — правый край блока h1 и левый край кнопок с зазором 8 px, — поэтому от сдвига h1 вниз ответ не меняется. */
 function useWideActions(lift: boolean, actionsRef: RefObject<HTMLDivElement | null>, contentRef: RefObject<HTMLDivElement | null>) {
@@ -119,7 +124,7 @@ function useWideActions(lift: boolean, actionsRef: RefObject<HTMLDivElement | nu
     if (!lift || !actions || !content) { setWide(false); return; }
     const lg = window.matchMedia("(min-width: 1024px)");
     const check = () => {
-      const hero = content.querySelector<HTMLElement>("[data-hero-center]");
+      const hero = content.querySelector<HTMLElement>("[data-hero-center], [data-header-clear]");
       // Уже 1056 px h1 и так под кнопками (max-width не задан) — атрибут не нужен, и пререндер гостя его не получает
       if (!hero || !lg.matches || getComputedStyle(hero).maxWidth === "none") return setWide(false);
       setWide(hero.getBoundingClientRect().right > actions.getBoundingClientRect().left - 8);
@@ -135,4 +140,34 @@ function useWideActions(lift: boolean, actionsRef: RefObject<HTMLDivElement | nu
     return () => { observer.disconnect(); mutations.disconnect(); lg.removeEventListener("change", check); };
   }, [lift, actionsRef, contentRef]);
   return wide;
+}
+
+type TitleFit = "full" | "small" | "none";
+const TITLE_FIT: Record<TitleFit, string> = { full: "", small: "max-lg:text-[15px]", none: "max-lg:invisible" };
+const TITLE_PX = 18; // text-lg
+const TITLE_SMALL_PX = 15;
+
+/** До lg: название раздела в шапке целиком в 18 px, иначе в 15 px, иначе скрыто (в странице есть свой заголовок).
+ *  Ширина текста в 18 px считается из текущей (ширина span без padding 12 px, пропорционально кеглю). */
+function useTitleFit(title: string | null, ref: RefObject<HTMLDivElement | null>): TitleFit {
+  const [fit, setFit] = useState<TitleFit>("full");
+  useLayoutEffect(() => {
+    const box = ref.current;
+    const span = box?.firstElementChild as HTMLElement | null;
+    if (!title || !box || !span) { setFit("full"); return; }
+    const mobile = window.matchMedia("(max-width: 1023.98px)");
+    const check = () => {
+      if (!mobile.matches) return setFit("full");
+      const size = parseFloat(getComputedStyle(box).fontSize) || TITLE_PX;
+      const text = ((span.getBoundingClientRect().width - 12) * TITLE_PX) / size;
+      const room = box.clientWidth - 12 - 1;
+      setFit(text <= room ? "full" : (text * TITLE_SMALL_PX) / TITLE_PX <= room ? "small" : "none");
+    };
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(box);
+    mobile.addEventListener("change", check);
+    return () => { observer.disconnect(); mobile.removeEventListener("change", check); };
+  }, [title, ref]);
+  return fit;
 }

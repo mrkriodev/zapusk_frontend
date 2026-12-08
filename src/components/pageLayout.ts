@@ -19,6 +19,10 @@ export const HEADER_CLEAR = "pt-15 lg:group-data-[hdr=lift]/hdr:pt-3.5";
 export const HERO_CENTER_CLEAR =
   "mx-auto lg:group-data-[hdr-wide]/hdr:pt-[46px] lg:group-data-[hdr=lift]/hdr:@max-[1056px]:pt-[46px] lg:group-data-[hdr=lift]/hdr:@min-[1056px]:max-w-[calc(100cqw-396px)]";
 
+/** Первый блок страницы с подписью раздела, скрытой на десктопе (lift): если он доходит до кнопок шапки (меряет Layout,
+ *  элементу нужен атрибут data-header-clear), — уходит под них. «Мои файлы» при 1024–1279: вступление «Записки, чертежи…». */
+export const HEADER_WIDE_CLEAR = "lg:group-data-[hdr-wide]/hdr:pt-[46px]";
+
 export const HERO_BELOW_HEADER = "lg:group-data-[hdr=lift]/hdr:pt-[46px]";
 
 /** Ширина и выравнивание строки поиска под заголовком раздела: одна и та же в «Моделплейсе» и «Ядре знаний». */

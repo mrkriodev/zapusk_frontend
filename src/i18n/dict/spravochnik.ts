@@ -4,6 +4,8 @@ import type { DictPart } from ".";
 // Общие строки («Удалить», «Обновлено {date}», единицы, уже переведённые в других словарях) здесь не повторяются.
 const spravochnik: DictPart = {
   en: {
+    /* Описание главной справочника для meta description (SpravochnikIndex.tsx) */
+    "Инженерный справочник ZAPUSK: калькуляторы прогиба и прочности балки, потерь давления, момента инерции; свойства материалов, формулы и марки сталей.": "ZAPUSK engineering reference: beam deflection and strength, pressure loss and moment of inertia calculators; material properties, formulas and steel grades.",
     "d внутренний": "d inner",
     "s стенки": "s wall",
     "t полки": "t flange",
@@ -153,6 +155,8 @@ const spravochnik: DictPart = {
     "Марки сталей и сплавов: состав, механические и физические свойства, ГОСТ, аналоги.": "Steel and alloy grades: composition, mechanical and physical properties, GOST, equivalents.",
   },
   zh: {
+    /* Описание главной справочника для meta description (SpravochnikIndex.tsx) */
+    "Инженерный справочник ZAPUSK: калькуляторы прогиба и прочности балки, потерь давления, момента инерции; свойства материалов, формулы и марки сталей.": "ZAPUSK 工程手册：梁挠度与强度、压力损失、惯性矩计算器；材料性能、公式和钢材牌号。",
     "d внутренний": "内径 d",
     "s стенки": "壁厚 s",
     "t полки": "翼缘 t",
