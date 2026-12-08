@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { useState } from "react";
+import type { ReactNode, RefObject } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { PanelLeft } from "lucide-react";
 import Sidebar from "./Sidebar";
 import SidebarRail from "./SidebarRail";
@@ -50,6 +50,9 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
   const setMobileOpen = (open: boolean) => (onMobileOpenChange ?? setInnerOpen)(open);
   // С lg без видимой подписи раздела h1 поднимается на уровень кнопок шапки («lift»); иначе контент начинается под кнопками
   const lift = overlayHeader && liftContent && (!title || duplicateTitle);
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const wide = useWideActions(lift, actionsRef, contentRef);
 
   // relative: каркас — блок-контейнер для всех absolute внутри. Без него sr-only и прочие absolute без
   // позиционированного предка выпадают из overflow-hidden и растягивают документ: страница уезжает
@@ -86,7 +89,7 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
           </button>
           <div className={`min-w-0 flex-1 truncate text-lg font-medium tracking-tight lg:text-[22px] ${duplicateTitle ? "lg:invisible" : ""}`}
             data-header-title data-duplicate={duplicateTitle ? "yes" : undefined}>{title && <span className="rounded-lg bg-surface px-1.5 py-0.5">{title}</span>}</div>
-          <div data-header-actions className="pointer-events-auto flex shrink-0 items-center gap-3">
+          <div ref={actionsRef} data-header-actions className="pointer-events-auto flex shrink-0 items-center gap-3">
             {actions}
             <NotificationBell />
             <IdeaLamp />
@@ -95,7 +98,7 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
           </div>
         </header>
         {/* Отступ под шапку: у <main> — здесь, у других прокручиваемых областей — HEADER_CLEAR (src/components/pageLayout.ts) */}
-        <div data-hdr={lift ? "lift" : "clear"}
+        <div ref={contentRef} data-hdr={lift ? "lift" : "clear"} data-hdr-wide={wide ? "" : undefined}
           className={`group/hdr flex min-h-0 flex-1 flex-col ${overlayHeader ? `[&>main]:@container [&>main]:pt-15 ${lift ? "lg:[&>main]:pt-3.5" : ""}` : "pt-16"}`}>{children}</div>
       </div>
       <IdeaPanelHost />
@@ -103,4 +106,33 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
       <ListingsSync />
     </div>
   );
+}
+
+/** Кнопки шапки шире, чем рассчитан h1 по центру (HERO_CENTER_CLEAR: 190 px справа у гостя), — например, у вошедшего
+ *  в Лаборатории есть «Локальный файл»: тогда h1 начинается под кнопками (data-hdr-wide). Сравнивается только
+ *  горизонталь — правый край блока h1 и левый край кнопок с зазором 8 px, — поэтому от сдвига h1 вниз ответ не меняется. */
+function useWideActions(lift: boolean, actionsRef: RefObject<HTMLDivElement | null>, contentRef: RefObject<HTMLDivElement | null>) {
+  const [wide, setWide] = useState(false);
+  useLayoutEffect(() => {
+    const actions = actionsRef.current;
+    const content = contentRef.current;
+    if (!lift || !actions || !content) { setWide(false); return; }
+    const lg = window.matchMedia("(min-width: 1024px)");
+    const check = () => {
+      const hero = content.querySelector<HTMLElement>("[data-hero-center]");
+      // Уже 1056 px h1 и так под кнопками (max-width не задан) — атрибут не нужен, и пререндер гостя его не получает
+      if (!hero || !lg.matches || getComputedStyle(hero).maxWidth === "none") return setWide(false);
+      setWide(hero.getBoundingClientRect().right > actions.getBoundingClientRect().left - 8);
+    };
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(actions);
+    observer.observe(content);
+    // h1 появляется и пропадает вместе с содержимым страницы (список чатов загрузился, сменился раздел)
+    const mutations = new MutationObserver(check);
+    mutations.observe(content, { childList: true, subtree: true });
+    lg.addEventListener("change", check);
+    return () => { observer.disconnect(); mutations.disconnect(); lg.removeEventListener("change", check); };
+  }, [lift, actionsRef, contentRef]);
+  return wide;
 }
