@@ -15,7 +15,8 @@ import "./landing.css";
 
 // «/» — лендинг платформы (решение Игоря 07.12). Лаборатория переехала на /lab.
 // Тексты — marketing-bd/drafts/growth/zapusk_home_landing_ru.md, сокращены до сути: блок = заголовок, одна фраза, действие.
-// Цен, сроков Фабрики и ставки вознаграждения здесь нет: тарифы — ссылкой на /pricing; Фабрика — «Ранний доступ».
+// Правки текста Игоря 08.12 (ZAPUSK_glavnaya_tekst-2.docx): блоки «Тарифы» и финальный призыв убраны, метки «Ранний доступ» нет
+// (решение Игоря), на ru бренд в текстах — «ЗАПУСК». Цен, сроков Фабрики и ставки вознаграждения здесь нет.
 // Редизайн 07.12 (вечер): графика — сгенерированные ЖРД и решётка из Inconel 718 (public/landing/engine-*, lattice-*), кадров интерфейса нет.
 // Вошедший пользователь видит ту же страницу, меняется только главная кнопка.
 
@@ -24,38 +25,19 @@ const primary = "inline-flex items-center justify-center gap-1.5 rounded-full bg
 const secondary = "inline-flex items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-[15px] font-medium text-ink ring-1 ring-line-strong transition-colors hover:bg-panel-3";
 const h2 = "text-balance text-[32px] font-medium leading-[1.08] tracking-[-0.025em] text-ink sm:text-[48px]";
 
-/** Гость: окно регистрации (цель signup_start ставит authStore.openDialog), после входа — в Лабораторию. Вошедший: сразу в /lab */
-function StartButton({ testId }: { testId: string }) {
-  const { token } = useAuth();
-  if (token) {
-    return (
-      <Link to="/lab" data-testid={testId} className={primary}>
-        {t("Перейти в Лабораторию")}<ArrowRight className="h-4 w-4" strokeWidth={1.8} />
-      </Link>
-    );
-  }
-  const start = () => {
-    saveIntent("landing", null, "/lab");
-    authStore.openDialog("register");
-  };
-  return (
-    <button type="button" data-testid={testId} onClick={start} className={primary}>
-      {t("Попробовать бесплатно")}<ArrowRight className="h-4 w-4" strokeWidth={1.8} />
-    </button>
-  );
-}
-
-const factoryClick = (from: string) => () => reachGoal("factory_join_click", { from });
 
 /** Иллюстрации — собственные сгенерированные изображения (public/landing, AVIF + WebP, прозрачный фон у двигателя; материал — Inconel 718 после SLM).
  *  Двигатель — главный кадр первого экрана: загружается сразу и с высоким приоритетом, остальное — лениво. */
 function EngineArt() {
   return (
     <picture>
-      <source type="image/avif" srcSet="/landing/engine-360.avif 360w, /landing/engine-700.avif 660w" sizes="(min-width: 1024px) 300px, 180px" />
-      <img src="/landing/engine-700.webp" srcSet="/landing/engine-360.webp 360w, /landing/engine-700.webp 660w" sizes="(min-width: 1024px) 300px, 180px"
-        width={660} height={1529} alt={t("Иллюстрация: ЖРД из Inconel 718 после SLM с каналами охлаждения")} loading="eager" fetchPriority="high" decoding="async"
-        className="relative mx-auto block h-[260px] w-auto sm:h-[400px] lg:h-[min(72vh,660px)]" />
+      {/* Телефон и планшет: кадр головки, форсунок, камеры и горла — так разрез читается на узком экране */}
+      <source media="(max-width: 1023.98px)" type="image/avif" srcSet="/landing/engine-crop-480.avif 480w, /landing/engine-crop-727.avif 727w" sizes="(min-width: 640px) 400px, 320px" width={727} height={943} />
+      <source media="(max-width: 1023.98px)" type="image/webp" srcSet="/landing/engine-crop-480.webp 480w, /landing/engine-crop-727.webp 727w" sizes="(min-width: 640px) 400px, 320px" width={727} height={943} />
+      <source type="image/avif" srcSet="/landing/engine-360.avif 360w, /landing/engine-700.avif 700w" sizes="320px" />
+      <img src="/landing/engine-700.webp" srcSet="/landing/engine-360.webp 360w, /landing/engine-700.webp 700w" sizes="320px"
+        width={700} height={1465} alt={t("Иллюстрация: ЖРД из Inconel 718 после SLM в четвертном разрезе — каналы охлаждения и форсунки")} loading="eager" fetchPriority="high" decoding="async"
+        className="relative mx-auto block h-auto w-[min(82vw,320px)] sm:w-[400px] lg:h-[min(72vh,660px)] lg:w-auto" />
     </picture>
   );
 }
@@ -153,31 +135,30 @@ function VendorForm() {
         <button type="submit" data-testid="landing-join" className={secondary}>
           {t("Стать фабрикантом")}<ArrowRight className="h-4 w-4" strokeWidth={1.8} />
         </button>
-        <p className="mt-2 text-xs text-muted">{t("После входа или регистрации данные подставятся в заявку фабриканта. До этого они никуда не отправляются.")}</p>
       </div>
     </form>
   );
 }
 
-const STEPS = ["Опишите", "Уточните", "Получите", "Изготовьте"];
+const STEPS = ["Опишите идеи детали", "Уточните параметры системы", "Получите цифровой образ", "Изготовьте физический образец"];
 
 const MODULES: { path: string; title: string; text: string }[] = [
-  { path: "/lab", title: "Лаборатория", text: "генерация технического решения" },
-  { path: "/knowledge", title: "Ядро знаний", text: "инженерный справочник и база стандартов" },
-  { path: "/modelplace", title: "Моделплейс", text: "готовые модели" },
-  { path: "/factory", title: "Фабрика", text: "изготовление и доставка деталей (ранний доступ)" },
+  { path: "/lab", title: "Лаборатория", text: "генерация и расчёт технического решения" },
+  { path: "/knowledge", title: "Ядро знаний", text: "инженерный справочник законов техники и база стандартов" },
+  { path: "/modelplace", title: "Моделплейс", text: "каталог готовых моделей" },
+  { path: "/factory", title: "Фабрика", text: "изготовление и доставка деталей" },
 ];
 
-const AUDIENCE = ["Инженерам-конструкторам предприятий", "Аддитивным бюро", "Аэрокосмическим стартапам", "Студентам технических вузов", "Разработчикам ИИ-агентов"];
+const AUDIENCE = ["Инженеры-конструкторы предприятий", "Аддитивные бюро", "Аэрокосмические стартапы", "Студенты и школьники технического профиля", "Разработчики ИИ-агентов"];
 
 // link: фраза ответа становится ссылкой (ищется в переводе ответа; если не нашлась — ссылка ставится после ответа).
 // «Оставьте заявку» ведёт на /factory — там заявку оставляет заказчик; форма производителя на лендинге — другое.
 const FAQ: { q: string; a: string; link?: { to: string; text: string; testId: string } }[] = [
   { q: "Нужен ли CAD, чтобы начать?", a: "Нет. Достаточно описать задачу словами; модель можно скачать и доработать в своём CAD." },
   { q: "В каких форматах модель?", a: "STL и STEP." },
-  { q: "Можно ли заказать изготовление?", a: "Фабрика в раннем доступе: оставьте заявку, и мы свяжемся, когда она будет принимать заказы.",
-    link: { to: "/factory", text: "оставьте заявку", testId: "landing-faq-factory" } },
-  { q: "Откуда берутся инженерные данные?", a: "Из ядра знаний ZAPUSK: стандарты, справочники, научно-технические источники." },
+  { q: "Можно ли заказать изготовление?", a: "Оставьте заявку, и мы свяжемся, когда Фабрика начнёт принимать заказы.",
+    link: { to: "/factory", text: "Оставьте заявку", testId: "landing-faq-factory" } },
+  { q: "Откуда берутся инженерные данные?", a: "Из ядра знаний ЗАПУСК: стандарты, справочники, научно-технические источники." },
 ];
 
 function FaqAnswer({ a, link }: { a: string; link?: { to: string; text: string; testId: string } }) {
@@ -207,8 +188,11 @@ function softwareLd() {
 }
 
 const eyebrow = "mb-4 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-accent-text sm:text-[12px] sm:tracking-[0.14em]";
-// Надзаголовок первого экрана — вдвое крупнее обычного eyebrow (11/12 px → 22/24 px), по просьбе Игоря 08.12
-const eyebrowHero = "mb-5 font-mono text-[22px] font-medium uppercase leading-tight tracking-[0.04em] text-accent-text sm:text-[24px] sm:tracking-[0.08em]";
+// Надзаголовок первого экрана — вдвое крупнее обычного eyebrow (11/12 px → 22/24 px), по просьбе Игоря 08.12.
+// В «ИИ-агентов» дефис при выводе заменяется неразрывным (U+2011, ключи словаря прежние), text-balance выравнивает строки
+const eyebrowHero = "mb-5 text-balance font-mono text-[22px] font-medium uppercase leading-tight tracking-[0.04em] text-accent-text sm:text-[24px] sm:tracking-[0.08em]";
+/** «ИИ-агент» не рвётся по дефису: «ИИ-» / «агентов» на разных строках читается плохо */
+const nbHyphen = (s: string) => s.replace(/ИИ-/g, "ИИ\u2011");
 const lead = "mt-4 max-w-[40rem] text-pretty text-[17px] leading-relaxed text-ink-2 sm:text-[19px]";
 const more = "inline-flex items-center gap-1.5 text-[15px] font-medium text-accent-text hover:underline";
 
@@ -225,7 +209,6 @@ function Section({ id, title, text, action, children, testId }: { id: string; ti
 }
 
 export default function LandingPage() {
-  const { token } = useAuth();
   return (
     <Layout>
       <JsonLd id="organization" data={organizationLd()} />
@@ -235,20 +218,12 @@ export default function LandingPage() {
           {/* 1. Первый экран: предложение, «Опишите деталь» и двигатель */}
           <section data-testid="landing-hero" className="grid items-center gap-6 pt-2 lg:min-h-[min(78vh,720px)] lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] lg:gap-10 lg:pt-6">
             <div className="min-w-0">
-              <p data-testid="landing-eyebrow" className={eyebrowHero}>{t("Инженерная платформа для людей и ИИ-агентов")}</p>
+              <p data-testid="landing-eyebrow" className={eyebrowHero}>{nbHyphen(t("Генеративно-вычислительная платформа для инженеров и ИИ-агентов"))}</p>
               <h1 className="text-balance text-[38px] font-medium leading-[1.04] tracking-[-0.025em] text-ink sm:text-[56px] xl:text-[68px]">
-                {t("Опишите деталь — получите инженерное решение")}
+                {t("Опишите свою идею — получите инженерное решение")}
               </h1>
-              <p className={lead}>{t("Лаборатория ZAPUSK превращает задачу, сформулированную словами, в геометрию, параметры и расчёт.")}</p>
+              <p className={lead}>{t("Лаборатория ЗАПУСК превращает задачу, сформулированную словами, в геометрию, параметры и расчёт.")}</p>
               <PromptForm />
-              <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-                {!token && (
-                  <Link to="/lab" data-testid="landing-open-lab" className="inline-flex items-center gap-1 font-medium text-accent-text hover:underline">
-                    {t("Открыть Лабораторию")}<ArrowRight className="h-4 w-4" strokeWidth={1.8} />
-                  </Link>
-                )}
-                <span className="text-muted">{t("Бесплатный тариф — без карты.")}</span>
-              </div>
             </div>
             <div data-testid="landing-hero-art" className="lp-glow relative py-2 lg:py-0">
               <EngineArt />
@@ -263,7 +238,7 @@ export default function LandingPage() {
               {STEPS.map((s, i) => (
                 <li key={s} className="min-w-0">
                   <span className="font-mono text-xs tabular-nums text-muted">0{i + 1}</span>
-                  <p className="mt-2 text-[26px] font-medium leading-tight tracking-[-0.02em] text-ink sm:text-[34px]">{t(s)}</p>
+                  <p className="mt-2 text-balance text-[20px] font-medium leading-[1.15] tracking-[-0.015em] text-ink sm:text-[26px] xl:text-[28px]">{t(s)}</p>
                 </li>
               ))}
             </ol>
@@ -279,8 +254,8 @@ export default function LandingPage() {
                 className="block aspect-[16/9] h-auto w-full object-cover object-right lg:absolute lg:inset-0 lg:aspect-auto lg:h-full" />
             </picture>
             <div className="relative px-6 pb-10 pt-2 sm:px-10 sm:pb-14 lg:max-w-[46%] lg:px-14 lg:py-28">
-              <h2 id="benefits-title" className={`${h2} text-white`}>{t("Инженерная основа, а не картинка")}</h2>
-              <p className="mt-4 text-pretty text-[17px] leading-relaxed text-white/80 sm:text-[19px]">{t("Решения опираются на ядро знаний: стандарты, марки материалов, расчётные методики.")}</p>
+              <h2 id="benefits-title" className={`${h2} text-white`}>{t("Инженерная основа — большая вычислительная модель")}</h2>
+              <p className="mt-4 text-pretty text-[17px] leading-relaxed text-white/80 sm:text-[19px]">{t("Решения опираются на ядро знаний: законы физики и математики, технические стандарты, марки материалов, расчётные методики.")}</p>
               <Link to="/knowledge" className="mt-8 inline-flex items-center gap-1.5 text-[15px] font-medium text-white underline-offset-4 hover:underline">
                 {t("Ядро знаний")}<ArrowRight className="h-4 w-4" strokeWidth={1.8} />
               </Link>
@@ -288,7 +263,7 @@ export default function LandingPage() {
           </section>
 
           {/* 4. Из чего состоит платформа: строки с крупным названием, без карточек */}
-          <Section id="modules" title={t("Из чего состоит платформа")} testId="landing-modules">
+          <Section id="modules" title={t("Модули платформы")} testId="landing-modules">
             <ul className="mt-8 divide-y divide-line">
               {MODULES.map((m) => (
                 <li key={m.path}>
@@ -304,13 +279,8 @@ export default function LandingPage() {
             </ul>
           </Section>
 
-          {/* 5. Для кого — одной строкой крупным текстом */}
-          <Section id="audience" title={t("Для кого")} testId="landing-audience"
-            action={
-              <Link to="/factory/join" data-testid="landing-join-audience" onClick={factoryClick("landing_audience")} className={more}>
-                {t("Станьте фабрикантом")}<ArrowRight className="h-4 w-4" strokeWidth={1.8} />
-              </Link>
-            }>
+          {/* 5. Пользователи платформы — одной строкой крупным текстом */}
+          <Section id="audience" title={t("Пользователи платформы")} testId="landing-audience">
             <ul className="mt-8 flex flex-wrap gap-x-3 gap-y-2 text-[22px] font-medium leading-snug tracking-[-0.015em] text-ink-2 sm:text-[30px]">
               {AUDIENCE.map((a, i) => (
                 <li key={a} className="min-w-0">{t(a)}{i < AUDIENCE.length - 1 && <span aria-hidden="true" className="ml-3 text-subtle">/</span>}</li>
@@ -323,27 +293,15 @@ export default function LandingPage() {
             className="mt-28 grid scroll-mt-20 gap-10 border-t border-line pt-12 sm:mt-40 sm:pt-16 lg:grid-cols-2 lg:gap-16">
             <div className="min-w-0">
               <p className={eyebrow}>
-                {t("Производителям")} <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 normal-case tracking-normal">{t("Ранний доступ")}</span>
+                {t("Производителям")}
               </p>
-              <h2 id="landing-vendors-title" className={h2}>{t("Заказы без затрат на поиск клиентов")}</h2>
-              <p className={lead}>{t("Подключите производство металлической 3D-печати или ЧПУ.")}</p>
+              <h2 id="landing-vendors-title" className={h2}>{t("Новые заказы без затрат на поиск клиентов")}</h2>
+              <p className={lead}>{nbHyphen(t("Подключите ваше технологическое производство и получите своего промышленного ИИ-агента"))}</p>
             </div>
             <VendorForm />
           </section>
 
-          {/* 7. Тарифы — одна строка со ссылкой, без цен */}
-          <section aria-labelledby="landing-pricing-title" data-testid="landing-pricing"
-            className="mt-28 flex flex-col items-start gap-5 self-start border-t border-line pt-12 sm:mt-40 sm:flex-row sm:items-end sm:justify-between sm:pt-16">
-            <div className="min-w-0">
-              <h2 id="landing-pricing-title" className={h2}>{t("Тарифы")}</h2>
-              <p className={lead}>{t("Начните бесплатно.")}</p>
-            </div>
-            <Link to="/pricing" data-testid="landing-pricing-link" className={`${secondary} shrink-0`}>
-              {t("Посмотреть тарифы")}<ArrowRight className="h-4 w-4" strokeWidth={1.8} />
-            </Link>
-          </section>
-
-          {/* 8. Частые вопросы */}
+          {/* 7. Частые вопросы */}
           <Section id="faq" title={t("Частые вопросы")} testId="landing-faq">
             <dl className="mt-8 grid gap-x-12 md:grid-cols-2">
               {FAQ.map((f) => (
@@ -355,18 +313,6 @@ export default function LandingPage() {
             </dl>
           </Section>
 
-          {/* 9. Финальный призыв: в тон странице в обеих темах, без отдельной плашки; логотип — marketing-bd/brand */}
-          <section aria-labelledby="landing-final-title" data-testid="landing-final"
-            className="mt-28 border-t border-line pb-8 pt-16 text-center sm:mt-40 sm:pt-24">
-            <img src="/landing/logo-circle-white.webp" alt="" width={56} height={56} loading="lazy" className="mx-auto h-14 w-14 rounded-full ring-1 ring-line-strong" />
-            <h2 id="landing-final-title" className={`mt-6 ${h2}`}>{t("Начните с описания детали")}</h2>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <StartButton testId="landing-start-final" />
-              {!token && (
-                <Link to="/lab" className={secondary}>{t("Открыть Лабораторию")}</Link>
-              )}
-            </div>
-          </section>
         </div>
       </main>
     </Layout>
