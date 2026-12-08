@@ -32,7 +32,7 @@ const landing: DictPart = {
     "Инженерная основа — большая вычислительная модель": "An engineering basis — a large computational model",
     "Опишите идеи детали": "Describe your part ideas",
     "Уточните параметры системы": "Refine the system parameters",
-    "Получите цифровой образ": "Get a digital twin",
+    "Получите цифровой образ": "Get a digital model",
     "Изготовьте физический образец": "Manufacture a physical prototype",
     "Инженеры-конструкторы предприятий": "Design engineers at enterprises",
     "Аддитивные бюро": "Additive manufacturing bureaus",
