@@ -165,7 +165,7 @@ function BellButton() {
           aria-expanded={open}
           aria-controls={open ? panelId : undefined}
           onClick={() => setOpen((v) => !v)}
-          className={`flex h-9 w-9 items-center justify-center rounded-full ring-1 ring-line transition-colors hover:bg-panel-2 ${unread > 0 ? "text-accent" : "text-ink-2"}`}
+          className={`flex h-9 w-9 items-center justify-center rounded-full bg-surface ring-1 ring-line transition-colors hover:bg-panel-2 ${unread > 0 ? "text-accent" : "text-ink-2"}`}
         >
           <Bell
             key={swing}

@@ -212,7 +212,8 @@ def main():
                 page.context.close()
         for dark in (False, True):
             page, errors = new_page(browser, OssMock(), width=390, height=844, dark=dark)
-            page.goto(BASE + "/lab")
+            # 08.12: в разделах (Лаборатория и др.) ссылок внизу меню нет — проверяем на «О компании»
+            page.goto(BASE + "/about")
             page.get_by_role("button", name="Открыть панель").click()
             link = page.locator("[data-testid=footer-open-source]:visible")
             if SHOW:

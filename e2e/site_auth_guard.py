@@ -226,7 +226,9 @@ def run_profile(p, theme, width):
         page.get_by_role("button", name="Открыть панель").first.click()
         page.wait_for_timeout(500)
     # Блока профиля в меню у гостя нет (вход — в шапке), см. site_guest_sidebar.py
-    expect(page.get_by_test_id("footer-help").locator("visible=true")).to_be_visible(timeout=10000)
+    # 08.12: в разделах ссылок внизу меню нет (они в футере главной) — ждём пункт меню «Фабрика»
+    expect(page.get_by_role("link", name="Фабрика").locator("visible=true").first).to_be_visible(timeout=10000)
+    expect(page.get_by_test_id("footer-help")).to_have_count(0)
     expect(page.get_by_role("link", name="Профиль")).to_have_count(0)
     # Прямой заход
     page.goto(BASE + "/profile")

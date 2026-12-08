@@ -23,7 +23,6 @@ import "./landing.css";
 
 const HOME = seo.pages.find((p) => p.path === "/")!;
 const primary = "inline-flex items-center justify-center gap-1.5 rounded-full bg-accent-strong px-5 py-2.5 text-[15px] font-medium text-white transition-colors hover:bg-accent-strong-hover active:bg-accent-strong-active";
-const secondary = "inline-flex items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-[15px] font-medium text-ink ring-1 ring-line-strong transition-colors hover:bg-panel-3";
 const h2 = "text-balance text-[32px] font-medium leading-[1.08] tracking-[-0.025em] text-ink sm:text-[48px]";
 
 
@@ -133,7 +132,8 @@ function VendorForm() {
       </div>
       {error && <p role="alert" data-testid="vendor-error" className="text-sm text-danger sm:col-span-2">{error}</p>}
       <div className="sm:col-span-2">
-        <button type="submit" data-testid="landing-join" className={secondary}>
+        {/* Синяя, как «Попробовать бесплатно» (08.12, Игорь) */}
+        <button type="submit" data-testid="landing-join" className={primary}>
           {t("Стать фабрикантом")}<ArrowRight className="h-4 w-4" strokeWidth={1.8} />
         </button>
       </div>
@@ -217,7 +217,7 @@ export default function LandingPage() {
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-5 pb-16 sm:px-8">
         <div data-testid="landing-page" className={`mx-auto max-w-6xl ${PAGE_HERO_TOP}`}>
           {/* 1. Первый экран: предложение, «Опишите деталь» и двигатель */}
-          {/* Верх текста — на той же высоте, что h1 на других страницах (PAGE_HERO_TOP, без своего pt и min-h); двигатель — по верху колонки */}
+          {/* Верх текста — на той же высоте, что h1 на других страницах (PAGE_HERO_TOP, без своего pt и min-h); двигатель с lg ниже на 40 px — под кнопками прозрачной шапки (с 1820 px колонка до кнопок не доходит) */}
           <section data-testid="landing-hero" className="grid items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] lg:gap-10">
             <div className="min-w-0">
               <p data-testid="landing-eyebrow" className={eyebrowHero}>{nbHyphen(t("Генеративно-вычислительная платформа для инженеров и ИИ-агентов"))}</p>
@@ -227,7 +227,7 @@ export default function LandingPage() {
               <p className={lead}>{t("Лаборатория ЗАПУСК превращает задачу, сформулированную словами, в геометрию, параметры и расчёт.")}</p>
               <PromptForm />
             </div>
-            <div data-testid="landing-hero-art" className="lp-glow relative py-2 lg:py-0">
+            <div data-testid="landing-hero-art" className="lp-glow relative py-2 lg:mt-10 lg:py-0 min-[1820px]:mt-0">
               <EngineArt />
             </div>
           </section>

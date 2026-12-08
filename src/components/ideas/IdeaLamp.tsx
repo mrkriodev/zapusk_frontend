@@ -84,7 +84,7 @@ function LampButton({ ignitedAt, lastNumber }: { ignitedAt: number | null; lastN
               ? t("Идеи и предложения: идея отправлена")
               : t("Идеи и предложения")
         }
-        className={`flex h-9 w-9 items-center justify-center rounded-full ring-1 ring-line transition-colors hover:bg-panel-2 ${lit ? "" : "text-ink-2"}`}
+        className={`flex h-9 w-9 items-center justify-center rounded-full bg-surface ring-1 ring-line transition-colors hover:bg-panel-2 ${lit ? "" : "text-ink-2"}`}
       >
         <LampIcon lit={lit} ignite={ignite} />
       </button>

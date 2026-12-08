@@ -47,6 +47,9 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
   });
   const accountMode = isAccountPath(pathname);
   const onLanding = pathname === "/";
+  // 08.12 (Игорь): в разделах Лаборатория, Моделплейс, Фабрика и Ядро знаний (и их подстраницах) ссылок внизу нет —
+  // все они в футере главной; в кабинете, документах, инструкции и т. п. остаются, чтобы не терять навигацию
+  const inSection = /^\/(lab|modelplace|factory|knowledge)(\/|$)/.test(pathname);
 
   return (
     <div className="flex h-full w-full flex-col bg-sidebar">
@@ -125,8 +128,8 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
             </span>
           </NavLink>
         )}
-        {/* На главной «/» эти ссылки — в футере страницы (SiteFooter), здесь их нет, чтобы не было дублей */}
-        {!onLanding && (
+        {/* На главной «/» эти ссылки — в футере страницы (SiteFooter), здесь их нет, чтобы не было дублей; в разделах — тоже нет */}
+        {!onLanding && !inSection && (
         <div className="mt-1 flex flex-wrap gap-x-3 px-2">
           <NavLink to="/help" onClick={onNavigate} data-testid="footer-help"
             className={({ isActive }) => `block text-[12px] transition-colors ${isActive ? "font-medium text-ink" : "text-muted hover:text-ink-2"}`}>

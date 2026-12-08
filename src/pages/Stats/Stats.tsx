@@ -4,7 +4,7 @@ import { AlertTriangle, BookMarked, CalendarPlus, FolderTree, Plus, ServerOff, S
 import { Link } from 'react-router-dom';
 import { skipToken } from '@reduxjs/toolkit/query/react';
 import Layout from '../../components/Layout';
-import { PAGE_HERO_TOP } from '../../components/pageLayout';
+import { HERO_BELOW_HEADER, PAGE_HERO_TOP } from '../../components/pageLayout';
 import KnowledgeChat from './KnowledgeChat';
 import { getLocale, t } from '../../i18n/i18n';
 import { useGetKnowledgeStatsQuery, type KnowledgeSeriesPoint, type KnowledgeStats } from '../../api/repository/KnowledgeApi';
@@ -384,7 +384,7 @@ export default function Stats() {
       <main className="thin-scroll relative min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-6">
         <div className="mx-auto max-w-[1136px]">
           {/* Заголовок и вопрос ИИ-инженеру */}
-          <section className={`pb-12 ${PAGE_HERO_TOP} text-center`}>
+          <section className={`pb-12 ${PAGE_HERO_TOP} ${HERO_BELOW_HEADER} text-center`}>
             <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[40px]">{t("Инженерное ядро из физических законов, реальных материалов и математических формул")}</h1>
 
             <KnowledgeChat />

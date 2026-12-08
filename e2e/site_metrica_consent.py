@@ -199,10 +199,17 @@ def main():
         page.reload(wait_until="domcontentloaded")
         page.wait_for_function("() => window.__ymTagLoaded === 1", timeout=10000)
         check(page.get_by_test_id("cookie-banner").count() == 0 and len(tags) == 1, "с сохранённым согласием tag.js грузится сразу, без баннера")
-        # «Настройки cookie» в подвале бокового меню снова открывают баннер; «Только необходимые» — отзыв: перезагрузка без Метрики
+        # 08.12: в разделах (здесь /knowledge) подвала бокового меню нет — ссылки в футере главной; в остальных (/help) он есть
         page.wait_for_timeout(1000)
+        check(page.locator("[data-testid=footer-cookie-settings]:visible").count() == 0, "в разделе /knowledge подвала меню нет")
+        page.evaluate("() => { history.pushState({}, '', '/help'); dispatchEvent(new PopStateEvent('popstate')); }")
+        page.wait_for_timeout(1000)
+        check(page.locator("[data-testid=footer-cookie-settings]:visible").count() == 1, "на /help в подвале меню есть «Настройки cookie»")
+        # «Настройки cookie» в футере главной снова открывают баннер; «Только необходимые» — отзыв: перезагрузка без Метрики
+        page.evaluate("() => { history.pushState({}, '', '/'); dispatchEvent(new PopStateEvent('popstate')); }")
+        page.wait_for_timeout(1500)
         link = page.locator("[data-testid=footer-cookie-settings]:visible")
-        check(link.count() == 1, "в подвале меню есть «Настройки cookie»")
+        check(link.count() == 1, "в футере главной есть «Настройки cookie»")
         if link.count():
             link.first.click()
             expect(page.get_by_test_id("cookie-banner")).to_be_visible()

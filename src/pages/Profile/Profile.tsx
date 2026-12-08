@@ -3,6 +3,7 @@ import { saveIntent } from "../../auth/guard";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Plus, UserRound } from "lucide-react";
 import Layout from "../../components/Layout";
+import { HEADER_CLEAR } from "../../components/pageLayout";
 import ModelItem from "./components/ModelItem";
 import PasswordBlock from "./components/PasswordBlock";
 import ProfileCard from "./components/ProfileCard";
@@ -56,8 +57,8 @@ function GuestProfile() {
     authStore.openDialog("register", "profile");
   }, []);
   return (
-    <Layout title={t("Профиль")}>
-      <div data-testid="profile-guest" className="mx-auto mt-10 flex max-w-md flex-col items-center px-4 text-center">
+    <Layout title={t("Профиль")} liftContent={false}>
+      <div data-testid="profile-guest" className={`mx-auto mt-10 flex max-w-md ${HEADER_CLEAR} flex-col items-center px-4 text-center`}>
         <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-panel-2 text-ink-2"><UserRound className="h-6 w-6" strokeWidth={1.6} /></span>
         <p className="mt-4 text-lg font-medium text-ink">{t("Зарегистрируйтесь или войдите")}</p>
         <p className="mt-1 text-sm text-muted">{t("Профиль, объекты и настройки доступны в аккаунте. Регистрация бесплатная.")}</p>
@@ -223,8 +224,8 @@ function AccountProfile() {
   };
 
   return (
-    <Layout title={t("Мои объекты")}>
-      <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-8 lg:px-6">
+    <Layout title={t("Мои объекты")} liftContent={false}>
+      <div className={`thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-8 lg:px-6 ${HEADER_CLEAR}`}>
         <div className="mx-auto max-w-6xl">
           <ProfileCard total={total} isLoading={isLoading} />
           <PasswordBlock />

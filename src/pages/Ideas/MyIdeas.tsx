@@ -101,6 +101,7 @@ export default function MyIdeas() {
   return (
     <Layout
       title={t("Мои идеи")}
+      liftContent={false}
       actions={
         <button type="button" onClick={ideasUi.open} className="hidden items-center gap-1.5 rounded-full bg-accent-strong px-4 py-2 text-sm font-medium text-white enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active sm:flex">
           <Plus className="h-4 w-4" strokeWidth={2} />
