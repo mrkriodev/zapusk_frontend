@@ -68,8 +68,8 @@ function PromptForm() {
         placeholder={t("Опишите деталь: например, кронштейн из Д16Т под нагрузку 2 кН, габарит 120 × 60 мм")}
         onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit(); }}
         className="block w-full resize-none bg-transparent px-3 py-2 text-[15px] leading-relaxed text-ink placeholder:text-subtle focus:outline-none" />
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-1">
-        <a href="#how" data-testid="landing-how-link" className="px-2 text-sm font-medium text-accent-text hover:underline">{t("Как это работает")}</a>
+      {/* Ссылки «Как это работает» в поле ввода нет (08.12, Игорь): блок «Как это работает» — ниже на странице */}
+      <div className="flex justify-end px-1 pb-1">
         <button type="submit" data-testid="landing-start" className={primary}>
           {token ? t("Перейти в Лабораторию") : t("Попробовать бесплатно")}<ArrowRight className="h-4 w-4" strokeWidth={1.8} />
         </button>

@@ -118,8 +118,13 @@ def page_checks(page, width, theme):
                 "landing-modules", "landing-vendors", "landing-faq"):
         check(page.get_by_test_id(tid).count() == 1, f"{tag}: секция {tid}")
     # Правки Игоря 08.12: блоки «Тарифы» и «Начните с описания детали», ссылки «Открыть Лабораторию» и «Станьте фабрикантом» убраны
-    for tid in ("landing-pricing", "landing-final", "landing-open-lab", "landing-start-final", "landing-join-audience"):
+    for tid in ("landing-pricing", "landing-final", "landing-open-lab", "landing-start-final", "landing-join-audience", "landing-how-link"):
         check(page.get_by_test_id(tid).count() == 0, f"{tag}: {tid} нет")
+    # В поле ввода — только кнопка, справа; блок «Как это работает» ниже остаётся
+    form = page.get_by_test_id("landing-prompt-form")
+    check(form.locator("a").count() == 0 and page.get_by_test_id("landing-how").count() == 1, f"{tag}: в поле ввода нет ссылок, блок #how есть")
+    fb, bb = form.bounding_box(), page.get_by_test_id("landing-start").bounding_box()
+    check(abs((fb["x"] + fb["width"]) - (bb["x"] + bb["width"])) < 20, f"{tag}: кнопка справа ({fb}, {bb})")
     check("Ранний доступ" not in page.get_by_test_id("landing-page").inner_text(), f"{tag}: метки «Ранний доступ» нет")
     # Надзаголовок не рвётся на «ИИ-» / «агентов»: в тексте неразрывный дефис U+2011
     eb = page.get_by_test_id("landing-eyebrow").inner_text()
