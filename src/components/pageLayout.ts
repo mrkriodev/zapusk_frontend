@@ -14,9 +14,10 @@ export const HEADER_CLEAR = "pt-15 lg:group-data-[hdr=lift]/hdr:pt-3.5";
 /** h1 по центру на странице без подписи в шапке (Лаборатория без чатов, Фабрика, «Мои файлы»), с lg: строки не шире
  *  100cqw − 396 px — тогда центрированная строка до кнопок шапки (190 px + зазор справа) не доходит, а все строки одной
  *  ширины (без короткой первой строки, замечание ревью #207). Если строка так получается меньше 660 px («Генеративное проектирование» в 44 px — 648 px; область до 1056 px: 1024–1343 при
- *  развёрнутом сайдбаре) — h1 сразу под кнопками. 100cqw — ширина прокручиваемой области (container-type у <main> в Layout). */
+ *  развёрнутом сайдбаре) — h1 сразу под кнопками. Кнопки шире 190 px (вошедший в Лаборатории: «Локальный файл») — тоже под
+ *  кнопками: это меряет Layout (data-hdr-wide), h1 нужен атрибут data-hero-center. 100cqw — ширина прокручиваемой области (container-type у <main> в Layout). */
 export const HERO_CENTER_CLEAR =
-  "mx-auto lg:group-data-[hdr=lift]/hdr:@max-[1056px]:pt-[46px] lg:group-data-[hdr=lift]/hdr:@min-[1056px]:max-w-[calc(100cqw-396px)]";
+  "mx-auto lg:group-data-[hdr-wide]/hdr:pt-[46px] lg:group-data-[hdr=lift]/hdr:@max-[1056px]:pt-[46px] lg:group-data-[hdr=lift]/hdr:@min-[1056px]:max-w-[calc(100cqw-396px)]";
 
 export const HERO_BELOW_HEADER = "lg:group-data-[hdr=lift]/hdr:pt-[46px]";
 
