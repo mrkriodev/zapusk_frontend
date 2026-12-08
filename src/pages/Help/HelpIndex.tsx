@@ -22,7 +22,6 @@ export default function HelpIndex() {
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-6">
         <div className={`mx-auto max-w-4xl ${PAGE_HERO_TOP}`}>
           <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[36px]">{t("Инструкция")}</h1>
-          <p className="mt-2 max-w-2xl text-[15px] text-muted sm:text-base">{t("Как работать на платформе: коротко и по шагам — что нажать и что получится.")}</p>
           {getLang() !== "ru" && (
             <p className="mt-4 flex items-start gap-2 rounded-xl bg-accent-soft px-3 py-2.5 text-sm text-ink-2">
               <Languages className="mt-0.5 h-4 w-4 shrink-0 text-accent" strokeWidth={1.8} />
