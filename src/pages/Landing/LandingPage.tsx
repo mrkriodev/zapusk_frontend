@@ -207,6 +207,8 @@ function softwareLd() {
 }
 
 const eyebrow = "mb-4 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-accent-text sm:text-[12px] sm:tracking-[0.14em]";
+// Надзаголовок первого экрана — вдвое крупнее обычного eyebrow (11/12 px → 22/24 px), по просьбе Игоря 08.12
+const eyebrowHero = "mb-5 font-mono text-[22px] font-medium uppercase leading-tight tracking-[0.04em] text-accent-text sm:text-[24px] sm:tracking-[0.08em]";
 const lead = "mt-4 max-w-[40rem] text-pretty text-[17px] leading-relaxed text-ink-2 sm:text-[19px]";
 const more = "inline-flex items-center gap-1.5 text-[15px] font-medium text-accent-text hover:underline";
 
@@ -233,7 +235,7 @@ export default function LandingPage() {
           {/* 1. Первый экран: предложение, «Опишите деталь» и двигатель */}
           <section data-testid="landing-hero" className="grid items-center gap-6 pt-2 lg:min-h-[min(78vh,720px)] lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] lg:gap-10 lg:pt-6">
             <div className="min-w-0">
-              <p className={eyebrow}>{t("Инженерная платформа для людей и ИИ-агентов")}</p>
+              <p data-testid="landing-eyebrow" className={eyebrowHero}>{t("Инженерная платформа для людей и ИИ-агентов")}</p>
               <h1 className="text-balance text-[38px] font-medium leading-[1.04] tracking-[-0.025em] text-ink sm:text-[56px] xl:text-[68px]">
                 {t("Опишите деталь — получите инженерное решение")}
               </h1>
