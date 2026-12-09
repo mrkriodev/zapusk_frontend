@@ -88,20 +88,37 @@ export default function Creating() {
   const navigate = useNavigate();
   const [handoff] = useState(() => location.state as { chatId?: string; prefill?: string; openCreate?: boolean } | null);
   const [selectedChat, setActiveChat] = useState<string | null>(handoff?.chatId ?? null);
+  // Переход из справочника с готовым запросом (state.prefill): текст встаёт в последний объект — см. ниже
+  const [prefillToLast, setPrefillToLast] = useState(() => Boolean(handoff?.prefill && !handoff.chatId));
   // Ссылка из уведомления: /?conversation={id}&version={n} — открыть диалог и прокрутить к версии CAD
-  const [deepSearch, setDeepSearch] = useState("");
+  // null — адрес ещё не разбирали (первый рендер): объект из handoff.chatId не сбрасываем
+  const [deepSearch, setDeepSearch] = useState<string | null>(null);
   const [scrollVersion, setScrollVersion] = useState<string | null>(null);
   if (location.search !== deepSearch) {
+    const first = deepSearch === null;
     setDeepSearch(location.search);
     const q = new URLSearchParams(location.search);
     const conv = q.get("conversation");
     if (conv) {
       setActiveChat(conv);
       setScrollVersion(q.get("version"));
+    } else if (!first) {
+      // 09.12 (Игорь): переход на /lab без ?conversation (пункт меню «Лаборатория») — стартовая страница, а не объект
+      setActiveChat(null);
+      setPrefillToLast(false);
     }
   }
+  // 09.12 (Игорь): /lab открывает стартовую страницу Лаборатории, а не последний объект. Объект открывается только по
+  // ?conversation, handoff.chatId или явному выбору. Исключение — переход из справочника с готовым запросом (state.prefill):
+  // как раньше, текст встаёт в последний объект.
+  // Срабатывает один раз (ревью #221): как только список объектов пришёл, последний объект становится обычным выбранным,
+  // а дальше /lab ведёт себя как всегда — пункт меню «Лаборатория» и удаление открытого объекта дают стартовую страницу.
+  if (prefillToLast && (selectedChat || chats.length)) {
+    setPrefillToLast(false);
+    if (!selectedChat) setActiveChat(chats[0].id);
+  }
   // Удаляемый объект не становится открытым, даже если его id вернётся из адреса (?conversation=) позже сброса
-  const activeChat = (selectedChat && !discarded.has(selectedChat) ? selectedChat : null) ?? chats[0]?.id ?? null;
+  const activeChat = selectedChat && !discarded.has(selectedChat) ? selectedChat : null;
   // T189: у открытого объекта свой адрес /?conversation=<id> — перезагрузка, закладка и ссылка открывают его же.
   // version из уведомления одноразовый (прокрутка к версии уже запомнена) — убираем; историю не засоряем (replace).
   useEffect(() => {
@@ -166,7 +183,8 @@ export default function Creating() {
   }, []);
   const openSpec = () => { setSpecOpen(true); setMobileView("spec"); };
   useEffect(() => {
-    if (handoff) navigate(location.pathname, { replace: true, state: null });
+    if (handoff) navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- один раз на переход; search нужен только текущий
   }, [handoff, navigate, location.pathname]);
   // гет и стейт загрузка cad файла
   const [downloadCadFileTrigger, { isFetching: isDownloadingCadFile }] = useLazyDownloadCadFileQuery();
@@ -326,9 +344,9 @@ export default function Creating() {
       );
 
       if (activeChat === chat.id) {
-        const nextChat = chats.find((item) => item.id !== chat.id);
+        // Удалили открытый объект — стартовая страница Лаборатории (09.12), а не следующий объект
         dialog.hideForNavigation();
-        setActiveChat(nextChat?.id ?? null);
+        setActiveChat(null);
       }
     } catch (error) {
       console.error("Ошибка удаления чата:", error);
@@ -568,7 +586,8 @@ export default function Creating() {
     },
   };
 
-  const showEmptyChatsState = !conversationsLoading && !conversationsError && !hasChats; // флаг отсутствия чатов
+  // Стартовая страница: объектов нет или ни один не открыт (09.12). Пока создаётся объект с лендинга — тоже она
+  const showEmptyChatsState = !conversationsLoading && !conversationsError && (!hasChats || !activeChat);
   const inputPlaceholder = isGeneratingModel ? `${t("Идет генерация модели")}${jobPercent && !activeJob?.paused ? ` · ${jobPercent.estimated && jobPercent.value > 0 ? "≈" : ""}${jobPercent.value}%` : ""}` : t("Опишите нужную вам деталь");
 
   const saveBlob = (blob: Blob, fileName: string) => {
@@ -765,8 +784,8 @@ export default function Creating() {
           <h1 data-hero-center className={`${HERO_CENTER_CLEAR} text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[44px]`}>{t("Генеративное проектирование сложных систем")}</h1>
           <p className="mt-3 text-base text-muted sm:text-lg">{t("Опишите деталь и получите готовый STL-файл")}</p>
           {/* T183: гостю фраза про чаты не нужна — у него нет списка проектов */}
-          {token && <p className="mt-8 max-w-md text-sm leading-relaxed text-ink-2">{t("У вас пока нет чатов, создайте новый и начните генерировать!")}</p>}
-          <button type="button" onClick={() => setIsModalCreate(true)} className={`${token ? "mt-5" : "mt-8"} flex items-center gap-2 rounded-full bg-accent-strong px-5 py-2.5 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active`}>
+          {token && !hasChats && <p className="mt-8 max-w-md text-sm leading-relaxed text-ink-2">{t("У вас пока нет чатов, создайте новый и начните генерировать!")}</p>}
+          <button type="button" onClick={() => setIsModalCreate(true)} data-testid="lab-start-new" className={`${token && !hasChats ? "mt-5" : "mt-8"} flex items-center gap-2 rounded-full bg-accent-strong px-5 py-2.5 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active`}>
             <Plus className="h-4 w-4" />
             {t("Новый объект")}
           </button>

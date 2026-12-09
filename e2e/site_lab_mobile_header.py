@@ -38,7 +38,7 @@ def header_links(header):
 def run(p, plan, theme, width):
     browser, page, mobile, errors = tf.context(p, theme, width, user={**USER, "plan": plan})
     tf.TrialMock(plan.lower()).install(page)
-    page.goto(tf.BASE + "/lab")
+    page.goto(tf.BASE + "/lab?conversation=c-chamber")
     header = page.locator("header").first
     # Кнопки рисуются только в чате с готовой моделью: ждём ленту и шапку с названием проекта
     expect(page.locator("#lab-chat-input")).to_be_visible(timeout=15000)

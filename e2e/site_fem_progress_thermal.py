@@ -90,7 +90,7 @@ class Mock(TrialMock):
 def open_lab(p, mock, theme="light", width=1440, lang="ru"):
     browser, page, _mobile, errors = context(p, theme, width, user=PRO, lang=lang)
     mock.install(page)
-    page.goto(BASE + "/lab")
+    page.goto(BASE + "/lab?conversation=c-chamber")
     return browser, page, errors
 
 

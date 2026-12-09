@@ -338,7 +338,7 @@ def run_lab(p, theme, width):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     mock.install(page)
-    page.goto(BASE + "/lab")
+    page.goto(BASE + "/lab?conversation=c-chamber")
     box = page.locator("#lab-chat-input")
     expect(box).to_be_visible(timeout=15000)
     expect(page.locator("[data-attach]")).to_be_visible()
@@ -559,7 +559,7 @@ def run_no_features(p, theme, width):
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("request", lambda r: "/user-files" in r.url and files_requests.append(r.url))
     mock.install(page)
-    page.goto(BASE + "/lab")
+    page.goto(BASE + "/lab?conversation=c-chamber")
     expect(page.locator("#lab-chat-input")).to_be_visible(timeout=15000)
     page.wait_for_timeout(1500)
     assert page.locator("[data-attach]").count() == 0, "скрепка в Лаборатории без поддержки сервера"
