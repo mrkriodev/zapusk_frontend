@@ -141,3 +141,52 @@ def add_source():
     s.update({"added_by": "knowledge_analyst", "collect": copy.deepcopy(META)})
     mock_knowledge.STATE["sources"] = [x for x in mock_knowledge.STATE["sources"] if x["id"] != s["id"]] + [s]
     return s
+
+
+def summary(c):
+    """Сводка «Сбора» прошлого запуска (#185 f152df8, summary_only)."""
+    if not c:
+        return None
+    return {"summary_only": True, "mode": c.get("mode"), "batch_id": c.get("batch_id"), "found": c.get("found"), "duplicates": c.get("duplicates"),
+            "uploaded_count": len(c.get("uploaded") or []), "prepared_count": len(c.get("prepared") or []), "human_count": len(c.get("human") or []),
+            "rejected_count": sum((c.get("rejected") or {}).values()), "errors_count": len(c.get("errors") or []), "requests": c.get("requests"),
+            "stopped": c.get("stopped"),
+            "checks": [{"batch_id": ch["batch_id"], "verdict": ch["verdict"], "disabled_count": len(ch.get("disabled") or [])} for ch in c.get("checks") or []]}
+
+
+def install(page, state):
+    """GET /admin/agents/knowledge_analyst/runner[?run_id=]: полный collect у последнего запуска или у run_id, у остальных — сводка;
+    run_id не из последних 20 → 404 run_not_found. Регистрировать после install_runners (позже — приоритетнее)."""
+    import json
+    import re
+    from urllib.parse import parse_qs, urlparse
+
+    def handler(route):
+        req = route.request
+        if req.method != "GET":
+            return route.fallback()
+        u = urlparse(req.url)
+        rid = (parse_qs(u.query).get("run_id") or [None])[0]
+        state["log"].append(("GET", "/admin/agents/knowledge_analyst/runner" + (f"?run_id={rid}" if rid else "")))
+        r = copy.deepcopy(state["runners"]["knowledge_analyst"])
+        runs = r["runs"][:20]
+        if rid and not any(x["id"] == rid for x in runs):
+            return route.fulfill(status=404, content_type="application/json",
+                                 body=json.dumps({"detail": {"code": "run_not_found", "message": "Запуск не найден среди последних 20"}}, ensure_ascii=False))
+        full = rid or (runs[0]["id"] if runs else None)
+        for x in runs:
+            if x["id"] != full:
+                x["collect"] = summary(x.get("collect"))
+        body = json.dumps(r, ensure_ascii=False)
+        if state.get("hold") and rid:
+            # ответ придержан: e2e видит сводку и «загружаем подробности», затем release()
+            state.setdefault("held", []).append((route, body))
+            return
+        route.fulfill(status=200, content_type="application/json", body=body)
+
+    page.route(re.compile(r".*/api/admin/agents/knowledge_analyst/runner(\?.*)?$"), handler)
+
+
+def release(state):
+    for route, body in state.pop("held", []):
+        route.fulfill(status=200, content_type="application/json", body=body)

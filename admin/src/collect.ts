@@ -65,12 +65,14 @@ export type CollectRejected = { title: string; catalog: string; card_url?: strin
 export type BatchVerdict = "ok" | "unknown" | "rolled_back" | "rollback_needed" | "waiting" | "expired";
 export type BatchCheck = {
   batch_id: string;
-  sources: number;
+  sources?: number;
   verdict: BatchVerdict | string;
   baseline?: { eval_run_id?: string | null; hit_at_k?: number | null; mrr?: number | null } | null;
   per_source?: { source_id: string; title?: string; status?: string | null; delta_hit_at_k?: number | null; delta_mrr?: number | null }[];
   disabled?: string[];
   reasons?: string[];
+  /** только в сводке */
+  disabled_count?: number;
   total_delta_hit_at_k?: number;
   total_delta_mrr?: number;
 };
@@ -92,6 +94,13 @@ export type CollectLimits = {
 
 export type Collect = {
   enabled?: boolean;
+  /** #185 f152df8: у прошлых запусков в карточке исполнителя — только сводка; полный раздел — по ?run_id= */
+  summary_only?: boolean;
+  uploaded_count?: number;
+  prepared_count?: number;
+  human_count?: number;
+  rejected_count?: number;
+  errors_count?: number;
   /** «Сбор» упал — отчёт аналитика при этом сохранён */
   error?: string | null;
   mode?: "prepare" | "auto" | string;

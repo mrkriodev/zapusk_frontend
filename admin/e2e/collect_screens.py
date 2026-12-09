@@ -33,7 +33,7 @@ if not Path(STL).exists():
     Path(STL).write_bytes(b"solid t\nendsolid t\n")
 
 
-def admin_page(browser, me=ME, width=1440, dark=False, mode="auto", report=True):
+def admin_page(browser, me=ME, width=1440, dark=False, mode="auto", report=True, hold=False):
     opts = {"viewport": {"width": width, "height": 950 if width > 600 else 844}, "locale": "ru-RU", "timezone_id": "Europe/Moscow"}
     if width < 600:
         opts.update({"is_mobile": True, "has_touch": True, "device_scale_factor": 2})
@@ -50,6 +50,8 @@ def admin_page(browser, me=ME, width=1440, dark=False, mode="auto", report=True)
     if not report:
         st["report"]["collect"] = None
     install_runners(page, st)
+    st["hold"] = hold
+    mock_collect.install(page, st)
     return page, errors, st
 
 
@@ -130,13 +132,45 @@ with sync_playwright() as p:
         check_section(sec)
         link = sec.get_by_test_id("collect-done").get_by_role("link").first
         expect(link).to_have_attribute("href", re.compile("/knowledge/sources/ks-0301"))
+        assert ("GET", "/admin/agents/knowledge_analyst/runner") in st["log"]
+        all_errors += errs
+        page.context.close()
+        # прошлый запуск: сначала сводка (summary_only) и «загружаем подробности», затем полный раздел по ?run_id=
+        page, errs, st = admin_page(browser, hold=True)
+        page.goto(f"{BASE}/agents/runners/knowledge_analyst")
+        wait_ready(page)
+        sec = page.get_by_test_id("runner-collect").get_by_test_id("collect-section")
         sel = page.get_by_label("Запуск для раздела «Сбор»")
         sel.select_option(index=1)
         expect(page).to_have_url(re.compile("collect=run-301"))
+        expect(page.get_by_test_id("collect-note")).to_contain_text("загружаем подробности")
+        expect(sec).to_have_attribute("data-summary", "1")
+        expect(sec.get_by_test_id("collect-stats")).to_contain_text("Подготовлено")
+        for _ in range(100):
+            if st.get("held"):
+                break
+            page.wait_for_timeout(100)
+        mock_collect.release(st)
+        expect(page.get_by_test_id("collect-note")).to_have_count(0, timeout=10000)
+        expect(sec).not_to_have_attribute("data-summary", "1")
+        assert ("GET", "/admin/agents/knowledge_analyst/runner?run_id=run-301") in st["log"]
+        expect(sec.get_by_test_id("collect-item")).to_have_count(3)
         expect(sec).to_contain_text("режим «Подготовка»")
         expect(sec).to_contain_text("стоп: суточный лимит загрузок")
         expect(sec.get_by_test_id("collect-deferred").nth(1)).to_contain_text("сайт не отвечает на HEAD")
         expect(sec.get_by_test_id("collect-check")).to_have_count(0)
+        # запуск не из последних 20 → 404 run_not_found: остаётся сводка и пояснение
+        st["hold"] = False
+        page.goto(f"{BASE}/agents/runners/knowledge_analyst?collect=run-301")
+        wait_ready(page)
+        expect(sec.get_by_test_id("collect-item")).to_have_count(3)
+        st["runners"]["knowledge_analyst"]["runs"] = st["runners"]["knowledge_analyst"]["runs"][:2]
+        page.route(re.compile(r".*/api/admin/agents/knowledge_analyst/runner\?run_id=.*"), lambda r: r.fulfill(status=404, content_type="application/json",
+                   body=json.dumps({"detail": {"code": "run_not_found", "message": "нет"}})))
+        page.reload()
+        wait_ready(page)
+        expect(page.get_by_test_id("collect-note")).to_contain_text("не входит в последние 20")
+        expect(sec).to_have_attribute("data-summary", "1")
         # у других исполнителей раздела нет
         page.goto(f"{BASE}/agents/runners/support_l1")
         wait_ready(page)
@@ -208,6 +242,17 @@ with sync_playwright() as p:
                 shot(page, f"collect_{name}_{suf}")
                 all_errors += errs
                 page.context.close()
+
+        # сводка прошлого запуска, пока догружаются подробности
+        page, errs, st = admin_page(browser, hold=True)
+        page.goto(f"{BASE}/agents/runners/knowledge_analyst?collect=run-301")
+        wait_ready(page)
+        expect(page.get_by_test_id("collect-note")).to_be_visible()
+        page.get_by_test_id("runner-collect").scroll_into_view_if_needed()
+        shot(page, "collect_runner_summary_1440")
+        mock_collect.release(st)
+        all_errors += errs
+        page.context.close()
 
     browser.close()
     assert not all_errors, all_errors

@@ -112,10 +112,10 @@ function CheckRow({ ch }: { ch: BatchCheck }) {
         <Badge tone={tone}>{l}</Badge>
       </div>
       <Meta>
-        <span className="tabular">источников: {fmtNum(ch.sources)}</span>
+        {ch.sources != null && <span className="tabular">источников: {fmtNum(ch.sources)}</span>}
         {ch.total_delta_hit_at_k != null && <span className="tabular">hit@5 по пачке: <b className={ch.total_delta_hit_at_k < 0 ? "text-danger" : "text-ink"}>{fmtDelta(ch.total_delta_hit_at_k)}</b></span>}
         {ch.total_delta_mrr != null && <span className="tabular">MRR по пачке: <b className={ch.total_delta_mrr < 0 ? "text-danger" : "text-ink"}>{fmtDelta(ch.total_delta_mrr)}</b></span>}
-        {!!ch.disabled?.length && <span className="font-medium text-danger">отключено: {fmtNum(ch.disabled.length)}</span>}
+        {!!(ch.disabled?.length ?? ch.disabled_count) && <span className="font-medium text-danger">отключено: {fmtNum(ch.disabled?.length ?? ch.disabled_count)}</span>}
       </Meta>
       {!!ch.reasons?.length && (
         <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-sm text-ink-2">
@@ -145,7 +145,8 @@ function CheckRow({ ch }: { ch: BatchCheck }) {
 
 const EMPTY = "px-4 py-6 text-center text-sm text-muted";
 
-export function CollectSection({ c, title = "Сбор", actions }: { c: Collect | null | undefined; title?: string; actions?: ReactNode }) {
+/** summary_only: сводка прошлого запуска, пока догружается полный раздел (note — «Загружаем…» или ошибка) */
+export function CollectSection({ c, title = "Сбор", actions, note }: { c: Collect | null | undefined; title?: string; actions?: ReactNode; note?: ReactNode }) {
   if (!c) return null;
   if (c.error) {
     return (
@@ -161,6 +162,36 @@ export function CollectSection({ c, title = "Сбор", actions }: { c: Collect 
     );
   }
   const auto = c.mode === "auto";
+  if (c.summary_only) {
+    const checks = c.checks ?? [];
+    const rb = checks.filter((x) => x.verdict === "rolled_back" || x.verdict === "rollback_needed").length;
+    return (
+      <section className="mt-6" data-testid="collect-section" data-summary="1" aria-label={title}>
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
+          <Badge tone={auto ? "accent" : "neutral"}>режим «{MODE[c.mode ?? ""] ?? c.mode ?? "—"}»</Badge>
+          {c.stopped && <span className="min-w-0 break-words text-sm font-medium text-warning">стоп: {stoppedLabel(c.stopped)}</span>}
+          {rb > 0 && <Badge tone="danger">откатов: {rb}</Badge>}
+          {c.batch_id && <span className="min-w-0 break-all font-mono text-xs text-muted">{c.batch_id}</span>}
+          {actions && <div className="w-full sm:ml-auto sm:w-auto">{actions}</div>}
+        </div>
+        {note && <div className="mb-3 text-sm text-muted" data-testid="collect-note">{note}</div>}
+        <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6" data-testid="collect-stats">
+          <Stat label="Найдено" value={fmtNum(c.found ?? 0)} />
+          <Stat label={auto ? "Загружено" : "Подготовлено"} value={fmtNum((auto ? c.uploaded_count : c.prepared_count) ?? 0)} />
+          <Stat label="Для человека" value={fmtNum(c.human_count ?? 0)} tone={c.human_count ? "warning" : undefined} />
+          <Stat label="Отклонено" value={fmtNum(c.rejected_count ?? 0)} />
+          <Stat label="Дублей" value={fmtNum(c.duplicates ?? 0)} />
+          <Stat label="Ошибок каталогов" value={fmtNum(c.errors_count ?? 0)} tone={c.errors_count ? "danger" : undefined} />
+        </div>
+        {checks.length > 0 && (
+          <Card title={`Проверки пачек (${checks.length})`} bodyClassName="">
+            <ul className="divide-y divide-line" data-testid="collect-checks">{checks.map((ch) => <CheckRow key={ch.batch_id} ch={ch} />)}</ul>
+          </Card>
+        )}
+      </section>
+    );
+  }
   const done = (auto ? c.uploaded : c.prepared) ?? [];
   const human = c.human ?? [];
   const rejected = Object.entries(c.rejected ?? {}).sort((a, b) => b[1] - a[1]);
