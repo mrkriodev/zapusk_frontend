@@ -3,7 +3,7 @@
     BASE=http://localhost:4173 python3 e2e/site_lab_empty_account.py [OUT_DIR]
 
 Дефект: список GET /conversations пришёл пустым до POST /conversations, и Лаборатория при пустом списке показывала
-стартовую «У вас пока нет чатов…», хотя адрес уже /lab?conversation=<новый id>. Теперь ?conversation=X открывает X,
+стартовую «У вас пока нет объектов…», хотя адрес уже /lab?conversation=<новый id>. Теперь ?conversation=X открывает X,
 даже если X нет в загруженном списке (объект берётся из GET /conversations/X и стоит первым в «Недавних»).
 Список в моке «застывший» (stale=True — всегда пустой, как на prod) и обычный (stale=False — с новым объектом).
 Проверки (1440 и 390):
@@ -62,7 +62,7 @@ def opened(page, tag, text, *, focus=True):
     page.wait_for_url(re.compile(rf"/lab\?.*conversation={NEW}"), timeout=15000)
     lab_input(page, text)
     check(page.get_by_test_id("lab-start-new").count() == 0, f"{tag}: стартовой страницы нет")
-    check(page.get_by_text("У вас пока нет чатов").count() == 0, f"{tag}: «У вас пока нет чатов» нет")
+    check(page.get_by_text("У вас пока нет объектов").count() == 0, f"{tag}: «У вас пока нет объектов» нет")
     if focus:
         expect(page.locator("button[aria-pressed]").first).to_be_focused(timeout=5000)
         # smoke #226: фокус именно на первом изделии каталога (не на «Уточнить» и не на body)
@@ -144,7 +144,7 @@ def run(p):
         tag = f"«Новый объект» {kind}"
         ctx, page = slp.context(p, authed=True)
         page.goto("/lab")
-        expect(page.get_by_text("У вас пока нет чатов")).to_be_visible(timeout=20000)
+        expect(page.get_by_text("У вас пока нет объектов")).to_be_visible(timeout=20000)
         page.get_by_test_id("lab-start-new").click()
         page.get_by_role("dialog").get_by_role("button", name="Создать").click()
         opened(page, tag, "")

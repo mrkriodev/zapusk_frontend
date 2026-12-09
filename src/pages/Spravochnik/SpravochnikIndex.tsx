@@ -6,7 +6,7 @@ import JsonLd from "../../seo/JsonLd";
 import { brandName, getLang, t } from "../../i18n/i18n";
 import { anyReviewed, pagesOf, SPRAV_PAGES } from "../../spravochnik/content";
 import { SECTIONS, sectionById } from "../../spravochnik/sections";
-import { breadcrumbLd, SITE, type Crumb } from "./ld";
+import { SITE, type Crumb } from "./ld";
 import { Breadcrumbs, ReviewBanner, RussianOnly } from "./parts";
 
 // /spravochnik — главная справочника: разделы и страницы. /spravochnik/:section — то же для одного раздела.
@@ -30,7 +30,6 @@ export default function SpravochnikIndex({ section }: { section?: string }) {
   return (
     <Layout>
       <Seo title={title} description={description} noindex={one ? true : !anyReviewed()} />
-      {one && <JsonLd id="breadcrumbs" data={breadcrumbLd(crumbs)} />}
       {!one && <JsonLd id="collection" data={{
         "@context": "https://schema.org", "@type": "CollectionPage", name: "Инженерный справочник ЗАПУСК", url: `${SITE}/spravochnik`, inLanguage: "ru",
         hasPart: SPRAV_PAGES.map((p) => ({ "@type": "Article", headline: p.h1, url: SITE + p.path })),
@@ -38,7 +37,7 @@ export default function SpravochnikIndex({ section }: { section?: string }) {
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-6">
         <div data-testid="sprav-index" className="mx-auto max-w-5xl pt-5 sm:pt-8">
           {unreviewed && <ReviewBanner className="mb-4" />}
-          {one && <Breadcrumbs items={crumbs} />}
+          {one && <Breadcrumbs ld items={crumbs} />}
           {!one && (
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-accent-soft text-accent-text">
               <BookOpenText className="h-[22px] w-[22px]" strokeWidth={1.7} />

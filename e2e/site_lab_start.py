@@ -105,7 +105,7 @@ def run(browser):
               f"{width}: /lab у вошедшего с объектами — стартовая страница, объект не открыт ({page.url})")
         check(not any(e[1].startswith("/conversations/") and e[0] == "GET" for e in page.mock.log if len(e) > 1),
               f"{width}: на старте ни один объект не загружается")
-        check(page.get_by_text("У вас пока нет чатов").count() == 0, f"{width}: фразы «нет чатов» при объектах нет")
+        check(page.get_by_text("У вас пока нет объектов").count() == 0, f"{width}: фразы «нет объектов» при объектах нет")
         page.screenshot(path=str(OUT / f"lab-start-{width}.png"))
         check(not page.errors, f"{width}: без ошибок JS ({page.errors[:2]})")
         ctx.close()

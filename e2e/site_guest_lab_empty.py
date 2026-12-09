@@ -1,4 +1,4 @@
-"""Главная (Лаборатория) у гостя: без фразы «У вас пока нет чатов…» и без значка папки в шапке (T183, smoke prod после #175).
+"""Главная (Лаборатория) у гостя: без фразы «У вас пока нет объектов…» и без значка папки в шапке (T183, smoke prod после #175).
 
     npm run build && npx vite preview --port 4173 &
     python3 e2e/site_guest_lab_empty.py [OUT_DIR]
@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from site_auth_guard import GuardMock, context, no_overflow, shot, BASE  # noqa: E402
 from site_guest_recent import login, watch_conversations  # noqa: E402
 
-EMPTY = "У вас пока нет чатов"
+EMPTY = "У вас пока нет объектов"
 FOLDER = "Локальный файл"
 KOMPAS = os.environ.get("KOMPAS") == "1"
 

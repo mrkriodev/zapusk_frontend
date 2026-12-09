@@ -145,10 +145,9 @@ with sync_playwright() as p:
             lds = [json.loads(x) for x in page.eval_on_selector_all("script[type='application/ld+json']", "els => els.map(e => e.textContent)")]
             crumbs = [d for d in lds if d.get("@type") == "BreadcrumbList"]
             check(len(crumbs) == 1, f"{path} {lang}: ровно один BreadcrumbList ({len(crumbs)})")
-            if crumbs and not path.startswith("/spravochnik"):
+            # и в справочнике (smoke #229): JSON-LD совпадает с видимой цепочкой на языке страницы
+            if crumbs:
                 valid_crumbs(crumbs[0], path, visible, f"{path} {lang}")
-            elif crumbs:
-                valid_crumbs(crumbs[0], path, None, f"{path} {lang}")
         page.evaluate("localStorage.setItem('zapusk.lang','ru')")
 
     # 4. «См. также»: статья → справочник → обратно
