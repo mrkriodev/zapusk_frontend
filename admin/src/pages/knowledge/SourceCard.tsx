@@ -39,6 +39,8 @@ import { selectCls } from "../../components/selectCls";
 import { Badge, Button, Card, Empty, ErrorBox, Field, inputCls, KV, Modal, PageHeader, Spinner, Table, td } from "../../components/ui";
 import { BarList, JobStatusBadge, KnowledgeTabs, LineChart, SourceStatusBadge, Tile } from "./common";
 import JobPanel, { NoveltyNote } from "./JobPanel";
+import { CollectSourceBlock } from "./Collect";
+import { addedByLabel } from "../../collect";
 
 type Tab = "info" | "jobs" | "impact";
 const TABS: [Tab, string][] = [
@@ -530,6 +532,7 @@ export default function SourceCard() {
               <Section title="История">
                 <KV
                   items={[
+                    ...(s.added_by ? ([["Добавил", <span key="ab" data-testid="source-added-by">{addedByLabel(s.added_by)}</span>]] as [string, ReactNode][]) : []),
                     ["Загрузил", personLabel(s.uploaded_by)],
                     ["Добавлен", fmtDateTime(s.created_at)],
                     ["Активирован", fmtDateTime(s.activated_at)],
@@ -538,6 +541,11 @@ export default function SourceCard() {
                   ]}
                 />
               </Section>
+              {s.collect && (
+                <Section title="Сбор" hint="Откуда аналитик взял источник и почему его можно загрузить">
+                  <CollectSourceBlock m={s.collect} />
+                </Section>
+              )}
               <Section title="Контрольные запросы">
                 {s.probe_queries?.length ? (
                   <ol className="list-decimal space-y-1 pl-5 text-sm text-ink">
