@@ -1,6 +1,7 @@
 import seo from "../../seo/pages.json";
 import { mdToPlain, texToPlain, type FaqItem, type SpravPage } from "../../spravochnik/content";
 import { sectionById } from "../../spravochnik/sections";
+import type { Lang } from "../../i18n/i18n";
 import type { LabVars } from "./calculators/types";
 
 /** JSON-LD, хлебные крошки и запрос в Лабораторию для страниц справочника (без React) */
@@ -8,23 +9,29 @@ import type { LabVars } from "./calculators/types";
 export const SITE = seo.origin;
 export const ORG = { "@type": "Organization", name: "АО «ЗАПУСК»", alternateName: "ZAPUSK", url: `${SITE}/` };
 
-export { breadcrumbLd, type Crumb } from "../../seo/breadcrumbs";
+/** Название справочника в JSON-LD на языке страницы */
+const HUB_NAME: Record<Lang, string> = { ru: "Инженерный справочник ЗАПУСК", en: "ZAPUSK Engineering Reference", zh: "ZAPUSK 工程手册" };
+export const hubName = (lang: Lang) => HUB_NAME[lang];
+
+export type { Crumb } from "../../seo/breadcrumbs";
 import type { Crumb } from "../../seo/breadcrumbs";
 
-export function articleLd(p: SpravPage) {
+/** inLanguage и адрес — версии на языке статьи (?lang= для en/zh, как в hreflang) */
+export function articleLd(p: SpravPage, lang: Lang = "ru") {
+  const query = lang === "ru" ? "" : `?lang=${lang}`;
   return {
     "@context": "https://schema.org",
     "@type": "Article",
     headline: p.h1,
     description: p.description,
-    inLanguage: "ru",
+    inLanguage: lang,
     datePublished: p.updated,
     dateModified: p.updated,
     author: ORG,
     publisher: ORG,
     image: seo.defaultImage,
-    mainEntityOfPage: { "@type": "WebPage", "@id": SITE + p.path },
-    isPartOf: { "@type": "CollectionPage", name: "Инженерный справочник ЗАПУСК", url: `${SITE}/spravochnik` },
+    mainEntityOfPage: { "@type": "WebPage", "@id": SITE + p.path + query },
+    isPartOf: { "@type": "CollectionPage", name: hubName(lang), url: `${SITE}/spravochnik${query}` },
   };
 }
 

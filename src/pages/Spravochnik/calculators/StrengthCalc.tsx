@@ -66,15 +66,17 @@ export default function StrengthCalc({ onLabVars }: CalcProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [valid, scheme, load, v.value, v.L, v.Ry, v.gc, sec?.W, sec?.S, sec?.I, sec?.tw]);
 
-  const sectionLabel = kind === "gost" ? `двутавр №${beam} по ГОСТ 8239-89` : kind === "rect" ? `прямоугольник ${b}×${h} мм` : kind === "tube" ? `труба ${D}×${tt} мм` : `W = ${W} см³`;
-  const steelLabel = steel === "custom" ? `стали с Ry = ${Ry} МПа` : `стали ${STEELS[steel].label.split(",")[0]}`;
+  // Подписи для запроса в Лабораторию — на языке статьи; ключи {…} — те же, что в lab_prompt её перевода
+  const mm = t("мм");
+  const sectionLabel = kind === "gost" ? t("двутавр №{no} по ГОСТ 8239-89", { no: beam }) : kind === "rect" ? `${t("прямоугольник")} ${b}×${h} ${mm}` : kind === "tube" ? `${t("труба")} ${D}×${tt} ${mm}` : `W = ${W} ${t("см³")}`;
+  const steelLabel = steel === "custom" ? t("стали с Ry = {ry} МПа", { ry: Ry }) : t("стали {grade}", { grade: t(STEELS[steel].label).split(/[,，]/)[0] });
   useEffect(() => {
     if (!valid) return;
     onLabVars?.([
-      ["{сечение}", sectionLabel],
-      ["из {сталь}", `из ${steelLabel}`],
+      [t("{сечение}"), sectionLabel],
+      [t("из {сталь}"), t("из {steel}", { steel: steelLabel })],
       ["{L}", L],
-      ["{q} кН/м", load === "q" ? `${value} кН/м` : `${value} кН (сосредоточенная сила)`],
+      [t("{q} кН/м"), load === "q" ? `${value} ${t("кН/м")}` : `${value} ${t("кН")} (${t("сосредоточенная сила")})`],
     ]);
   }, [valid, sectionLabel, steelLabel, L, load, value, onLabVars]);
 
@@ -108,11 +110,11 @@ export default function StrengthCalc({ onLabVars }: CalcProps) {
           <NumField label="I" unit={t("см⁴")} value={I} onChange={setI} min={0.001} max={1e7} />
           <NumField label="tw" unit={t("мм")} value={tw} onChange={setTw} min={0.1} max={1000} hint={t("Толщина стенки")} />
         </>}
-        {kind === "gost" && <Full><p className="text-xs text-muted">{t("Табличные значения: {source}.", { source: IBEAM_SOURCE })}</p></Full>}
+        {kind === "gost" && <Full><p className="text-xs text-muted">{t("Табличные значения: {source}.", { source: t(IBEAM_SOURCE) })}</p></Full>}
         {kind === "manual" && fromSection && <Full><p className="text-xs text-muted">{t("Значения из калькулятора момента инерции")}</p></Full>}
         {tubeBad && <Full><Warning>{t("Толщина стенки должна быть меньше D/2")}</Warning></Full>}
         <Full><SelectField label={t("Сталь")} value={steel} onChange={(x) => setSteel(x as Steel)} testId="calc-steel"
-          options={[...Object.entries(STEELS).map(([k, s]) => ({ value: k, label: s.label })), { value: "custom", label: t("Своё Ry") }]} /></Full>
+          options={[...Object.entries(STEELS).map(([k, s]) => ({ value: k, label: t(s.label) })), { value: "custom", label: t("Своё Ry") }]} /></Full>
         <NumField label="Ry" unit={t("МПа")} value={steel === "custom" ? Ry : String(STEELS[steel].Ry)} onChange={setRy} min={50} max={1500} disabled={steel !== "custom"} />
         <NumField label="γc" value={gammaC} onChange={setGammaC} min={0.75} max={1.1} hint={t("Коэффициент условий работы")} testId="calc-gc" />
       </>}
@@ -121,7 +123,7 @@ export default function StrengthCalc({ onLabVars }: CalcProps) {
         <ResultGrid testId="calc-results">
           <Result label="Mmax" value={fmt(res.M, 2)} unit={t("кН·м")} testId="calc-M" />
           <Result label="Qmax" value={fmt(res.Q, 2)} unit={t("кН")} testId="calc-Q" />
-          <Result label="Rs = 0,58 Ry" value={fmt(res.Rs, 1)} unit={t("МПа")} />
+          <Result label={`Rs = ${fmt(0.58, 2)} Ry`} value={fmt(res.Rs, 1)} unit={t("МПа")} />
           <Result strong label="σ" value={fmt(res.sigma, 1)} unit={t("МПа")} testId="calc-sigma" />
           <Result strong label="τ" value={fmt(res.tau, 1)} unit={t("МПа")} testId="calc-tau" />
           <Result label={t("Требуемый Wx")} value={fmt(res.Wreq, 1)} unit={t("см³")} testId="calc-wreq" />
@@ -130,8 +132,8 @@ export default function StrengthCalc({ onLabVars }: CalcProps) {
           <Result label={t("Ближайший двутавр")} value={res.nearest ? `№${res.nearest.no}` : t("больше №60")} testId="calc-nearest" />
         </ResultGrid>
         <Verdict ok={res.ok} testId="calc-verdict">{res.ok ? t("Прочность обеспечена") : t("Прочность не обеспечена")}</Verdict>
-        <Formula testId="calc-formula" tex={`\\begin{aligned}M_{max} &= ${FORCE_TEX[scheme][load].M} = ${texNum(res.M, 4)}\\ \\text{кН}\\cdot\\text{м} \\\\ \\sigma &= \\dfrac{M}{W} = \\dfrac{${texNum(res.M * 1e3)}}{${texNum(sec!.W * 1e-6)}} \\\\ &= ${texNum(res.sigma, 4)}\\ \\text{МПа} \\le R_y\\gamma_c = ${texNum(v.Ry! * v.gc!, 4)}\\ \\text{МПа}\\end{aligned}`} />
-        <Formula tex={`\\begin{aligned}Q_{max} &= ${FORCE_TEX[scheme][load].Q} = ${texNum(res.Q, 4)}\\ \\text{кН} \\\\ \\tau &= \\dfrac{Q\\,S}{I\\,t_w} = ${texNum(res.tau, 4)}\\ \\text{МПа} \\\\ &\\le R_s\\gamma_c = ${texNum(res.Rs * v.gc!, 4)}\\ \\text{МПа}\\end{aligned}`} />
+        <Formula testId="calc-formula" tex={`\\begin{aligned}M_{max} &= ${FORCE_TEX[scheme][load].M} = ${texNum(res.M, 4)}\\ \\text{${t("кН")}}\\cdot\\text{${t("м")}} \\\\ \\sigma &= \\dfrac{M}{W} = \\dfrac{${texNum(res.M * 1e3)}}{${texNum(sec!.W * 1e-6)}} \\\\ &= ${texNum(res.sigma, 4)}\\ \\text{${t("МПа")}} \\le R_y\\gamma_c = ${texNum(v.Ry! * v.gc!, 4)}\\ \\text{${t("МПа")}}\\end{aligned}`} />
+        <Formula tex={`\\begin{aligned}Q_{max} &= ${FORCE_TEX[scheme][load].Q} = ${texNum(res.Q, 4)}\\ \\text{${t("кН")}} \\\\ \\tau &= \\dfrac{Q\\,S}{I\\,t_w} = ${texNum(res.tau, 4)}\\ \\text{${t("МПа")}} \\\\ &\\le R_s\\gamma_c = ${texNum(res.Rs * v.gc!, 4)}\\ \\text{${t("МПа")}}\\end{aligned}`} />
         <Link to={deflectionLink} data-testid="calc-to-deflection" className="inline-flex items-center gap-1.5 self-start text-sm font-medium text-accent-text hover:underline">
           {t("Проверить прогиб")}<ArrowRight className="h-4 w-4" />
         </Link>

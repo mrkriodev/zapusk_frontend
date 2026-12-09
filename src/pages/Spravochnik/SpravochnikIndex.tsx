@@ -6,7 +6,8 @@ import JsonLd from "../../seo/JsonLd";
 import { brandName, getLang, t } from "../../i18n/i18n";
 import { anyReviewed, pagesOf, SPRAV_PAGES } from "../../spravochnik/content";
 import { SECTIONS, sectionById } from "../../spravochnik/sections";
-import { SITE, type Crumb } from "./ld";
+import { hubName, SITE, type Crumb } from "./ld";
+import { useSpravLocalize } from "../../spravochnik/translations";
 import { Breadcrumbs, ReviewBanner, RussianOnly } from "./parts";
 
 // /spravochnik — главная справочника: разделы и страницы. /spravochnik/:section — то же для одного раздела.
@@ -19,9 +20,13 @@ export default function SpravochnikIndex({ section }: { section?: string }) {
   const one = sectionById(section);
   const list = one ? [one] : SECTIONS;
   const crumbs: Crumb[] = [{ name: "Справочник", path: "/spravochnik" }, ...(one ? [{ name: one.title, path: `/spravochnik/${one.id}` }] : [])];
+  const { ready, localize, lang } = useSpravLocalize();
+  const pages = SPRAV_PAGES.map(localize);
+  const query = lang === "ru" ? "" : `?lang=${lang}`;
+  const untranslated = pages.some((p) => !p.translated && (!one || p.section === one.id));
   const unreviewed = SPRAV_PAGES.some((p) => !p.reviewed && (!one || p.section === one.id));
   // На ru — SEO-заголовки для поиска (как в пререндере, scripts/spravochnik-pages.mjs); на en/zh — переведённые
-  // название и описание, как у других разделов (PageMeta): «Раздел — ZAPUSK». Сами статьи — только на русском.
+  // название и описание, как у других разделов (PageMeta): «Раздел — ZAPUSK». Статьи — переведённые (content-en, content-zh).
   const ru = getLang() === "ru";
   const title = ru
     ? one ? `${one.title} — инженерный справочник | ${brandName()}` : `Инженерный справочник: расчёты, свойства, формулы, материалы | ${brandName()}`
@@ -29,10 +34,10 @@ export default function SpravochnikIndex({ section }: { section?: string }) {
   const description = t(one ? one.description : HUB_DESCRIPTION);
   return (
     <Layout>
-      <Seo title={title} description={description} noindex={one ? true : !anyReviewed()} />
-      {!one && <JsonLd id="collection" data={{
-        "@context": "https://schema.org", "@type": "CollectionPage", name: "Инженерный справочник ЗАПУСК", url: `${SITE}/spravochnik`, inLanguage: "ru",
-        hasPart: SPRAV_PAGES.map((p) => ({ "@type": "Article", headline: p.h1, url: SITE + p.path })),
+      <Seo title={title} description={description} noindex={one ? true : !anyReviewed()} alternates />
+      {!one && ready && <JsonLd id="collection" data={{
+        "@context": "https://schema.org", "@type": "CollectionPage", name: hubName(lang), url: `${SITE}/spravochnik${query}`, inLanguage: lang,
+        hasPart: pages.map((p) => ({ "@type": "Article", headline: p.h1, url: SITE + p.path + (p.translated ? query : "") })),
       }} />}
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-6">
         <div data-testid="sprav-index" className="mx-auto max-w-5xl pt-5 sm:pt-8">
@@ -47,7 +52,7 @@ export default function SpravochnikIndex({ section }: { section?: string }) {
           <p className="mt-3 max-w-3xl text-[16px] leading-relaxed text-ink-2 sm:text-[17px]">
             {one ? t(one.description) : t("Формулы, свойства материалов и калькуляторы с примерами расчёта. Сложные случаи — в Лаборатории ЗАПУСК.")}
           </p>
-          <RussianOnly className="mt-4" />
+          {ready && untranslated && <RussianOnly className="mt-4" />}
           {list.map((s) => (
             <section key={s.id} aria-labelledby={`sec-${s.id}`} className="mt-8">
               <div className="flex items-baseline justify-between gap-3">
@@ -56,7 +61,7 @@ export default function SpravochnikIndex({ section }: { section?: string }) {
                 </h2>
               </div>
               <ul className="mt-3 grid gap-3 sm:grid-cols-2" data-testid={`sprav-section-${s.id}`}>
-                {pagesOf(s.id).map((p) => (
+                {ready && pagesOf(s.id).map(localize).map((p) => (
                   <li key={p.slug}>
                     <Link to={p.path} className="group flex h-full items-start gap-3.5 rounded-2xl bg-panel p-4 ring-1 ring-line/70 transition-colors hover:bg-panel-2 sm:p-5">
                       {p.calculator && (

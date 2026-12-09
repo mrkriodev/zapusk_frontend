@@ -46,6 +46,16 @@ export function detectBrowserLang(languages: readonly string[] | undefined = typ
  * а поисковые и превью-боты и автоматизированные браузеры всегда получают ru (isBot).
  */
 function readStored(): Lang {
+  // ?lang=en|zh|ru в адресе (ссылки hreflang справочника) главнее: и для людей (выбор запоминается), и для ботов
+  try {
+    const q = new URLSearchParams(location.search).get("lang");
+    if (isLang(q)) {
+      if (!isBot()) localStorage.setItem(STORAGE_KEY, q);
+      return q;
+    }
+  } catch {
+    /* нет location или localStorage */
+  }
   try {
     const v = localStorage.getItem(STORAGE_KEY);
     if (isLang(v)) return v;

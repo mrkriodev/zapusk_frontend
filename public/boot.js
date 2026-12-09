@@ -1,7 +1,7 @@
 // Выполняется до загрузки приложения (подключён обычным <script> в <head>, без inline-кода — работает при CSP script-src 'self').
 // 0) Поисковые и превью-боты и автоматизированные браузеры: язык ru и светлая тема (src/utils/isBot.ts — та же проверка).
 // 1) Тема — без вспышки. Явный выбор ("light"/"dark") главнее, иначе — как в системе (src/theme/theme.ts).
-// 2) Язык и название платформы: явный выбор главнее, иначе первый поддерживаемый из navigator.languages
+// 2) Язык и название платформы: ?lang= в адресе, затем явный выбор, иначе первый поддерживаемый из navigator.languages
 //    (detectBrowserLang в src/i18n/i18n.ts); на en/zh — lang и заголовок ZAPUSK до старта React.
 (function () {
   var bot = false;
@@ -19,7 +19,9 @@
   if (t === "dark") { var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", "#121212"); }
 
   var ok = { ru: 1, en: 1, zh: 1 }, l = null;
-  try { l = localStorage.getItem("zapusk.lang"); } catch (e) { /* localStorage недоступен */ }
+  // ?lang= в адресе главнее (ссылки hreflang справочника; src/i18n/i18n.ts — readStored)
+  try { l = (/[?&]lang=(ru|en|zh)(&|$)/.exec(location.search) || [])[1] || null; } catch (e) { l = null; }
+  if (!l) { try { l = localStorage.getItem("zapusk.lang"); } catch (e) { /* localStorage недоступен */ } }
   if (!ok[l]) {
     l = "ru";
     // боты — всегда ru; люди — по браузеру

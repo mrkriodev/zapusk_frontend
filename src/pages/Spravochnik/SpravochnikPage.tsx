@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ComponentType } from "react";
+import { useCallback, useState, type ComponentType } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowRight, CalendarDays } from "lucide-react";
 import Layout from "../../components/Layout";
@@ -8,6 +8,7 @@ import Seo from "../../seo/Seo";
 import JsonLd from "../../seo/JsonLd";
 import { brandName, getLocale, t } from "../../i18n/i18n";
 import { findPage, pagesOf, type CalculatorId } from "../../spravochnik/content";
+import { useSpravLocalize } from "../../spravochnik/translations";
 import { parseBlocks } from "../../spravochnik/blocks";
 import { Markdown } from "../../spravochnik/markdown";
 import { sectionById } from "../../spravochnik/sections";
@@ -39,20 +40,25 @@ export default function SpravochnikPage() {
 }
 
 function Article({ section, slug }: { section?: string; slug: string }) {
-  const page = findPage(section, slug);
-  const blocks = useMemo(() => (page ? parseBlocks(page.body) : []), [page]);
+  const found = findPage(section, slug);
+  // Перевод (en/zh) — отдельный чанк: пока грузится, статью не показываем, чтобы не мелькал русский текст
+  const { ready, localize, lang } = useSpravLocalize();
+  const page = found && ready ? localize(found) : null;
+  const body = page?.body;
+  const blocks = body ? parseBlocks(body) : []; // мемоизирует React Compiler
   const [vars, setVars] = useState<LabVars>([]);
   const onLabVars = useCallback((v: LabVars) => setVars(v), []);
-  if (!page) return <NotFound />;
+  if (!found) return <NotFound />;
+  if (!page) return <Layout><main data-testid="sprav-loading" aria-busy="true" className="min-h-0 flex-1" /></Layout>;
   const Calc = page.calculator ? CALCULATORS[page.calculator] : null;
   const crumbs = crumbsFor(page);
-  const related = pagesOf(page.section).filter((p) => p.slug !== page.slug);
+  const related = pagesOf(page.section).filter((p) => p.slug !== page.slug).map(localize);
   const updated = page.updated ? new Date(`${page.updated}T00:00:00`).toLocaleDateString(getLocale(), { day: "numeric", month: "long", year: "numeric" }) : "";
 
   return (
     <Layout>
-      <Seo title={`${page.title} | ${brandName()}`} description={page.description} noindex={!page.reviewed} type="article" />
-      <JsonLd id="article" data={articleLd(page)} />
+      <Seo title={`${page.title} | ${brandName()}`} description={page.description} noindex={!page.reviewed} type="article" alternates />
+      <JsonLd id="article" data={articleLd(page, page.translated ? lang : "ru")} />
       {page.faq.length > 0 && <JsonLd id="faq" data={faqLd(page.faq)} />}
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-6">
         <article data-testid="sprav-page" data-reviewed={page.reviewed} className="mx-auto max-w-4xl pt-5 sm:pt-8">
@@ -65,7 +71,7 @@ function Article({ section, slug }: { section?: string; slug: string }) {
               <CalendarDays className="h-4 w-4" strokeWidth={1.8} />{t("Обновлено {date}", { date: updated })}
             </p>
           )}
-          <RussianOnly className="mt-4" />
+          {!page.translated && <RussianOnly className="mt-4" />}
           <div data-testid="sprav-body" className="mt-2 [&>:not([data-wide])]:max-w-3xl">
             <Markdown blocks={blocks} directive={(name) => {
               if (name === "calculator" && Calc) return <div data-wide><Calc onLabVars={onLabVars} /></div>;
@@ -73,7 +79,7 @@ function Article({ section, slug }: { section?: string; slug: string }) {
               return null;
             }} />
           </div>
-          <SeeAlso id="sprav-see-also" title={t("См. также в Инструкции")} links={helpForSprav(page.path)} className="mt-12 max-w-3xl" />
+          <SeeAlso id="sprav-see-also" title={t("См. также в Инструкции")} links={helpForSprav(page.path).map((l) => ({ ...l, title: t(l.title) }))} className="mt-12 max-w-3xl" />
           {related.length > 0 && (
             <nav aria-labelledby="sprav-related" className="mt-12 max-w-3xl">
               <h2 id="sprav-related" className="text-lg font-semibold tracking-tight text-ink">{t("Ещё в разделе «{section}»", { section: t(sectionById(page.section)!.title) })}</h2>

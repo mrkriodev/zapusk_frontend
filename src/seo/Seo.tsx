@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import seo from "./pages.json";
+import { getLang } from "../i18n/i18n";
 
 /** Мета-теги страницы: title, description, canonical, robots, Open Graph и Twitter.
  *  В браузере ставятся в рантайме; при сборке scripts/prerender.mjs снимает готовый DOM — и они попадают в статический HTML. */
@@ -13,7 +14,23 @@ export type SeoProps = {
   image?: string;
   /** og:type, по умолчанию website */
   type?: string;
+  /** Страница есть на ru/en/zh по адресам ?lang=: ссылки hreflang (ru — без параметра, он же x-default),
+   *  canonical и og:url — на версию текущего языка */
+  alternates?: boolean;
 };
+
+const HREFLANGS = [["ru", ""], ["en", "?lang=en"], ["zh", "?lang=zh"], ["x-default", ""]] as const;
+
+/** link rel=alternate hreflang: снимаем прежние и ставим заново (или только снимаем, если base = null) */
+function alternateLinks(base: string | null) {
+  document.head.querySelectorAll('link[rel="alternate"][hreflang]').forEach((el) => el.remove());
+  if (base === null) return;
+  for (const [lang, query] of HREFLANGS) {
+    const el = Object.assign(document.createElement("link"), { rel: "alternate", href: base + query });
+    el.setAttribute("hreflang", lang);
+    document.head.appendChild(el);
+  }
+}
 
 const SITE_ORIGIN = seo.origin;
 const DEFAULT_OG_IMAGE = seo.defaultImage;
@@ -47,10 +64,13 @@ const metaProperty = (property: string, content: string | null) =>
 const canonical = (href: string | null) =>
   upsert('link[rel="canonical"]', () => Object.assign(document.createElement("link"), { rel: "canonical" }), "href", href);
 
-export default function Seo({ title, description, noindex = false, image = DEFAULT_OG_IMAGE, type = "website" }: SeoProps) {
+export default function Seo({ title, description, noindex = false, image = DEFAULT_OG_IMAGE, type = "website", alternates = false }: SeoProps) {
   const { pathname } = useLocation();
   useEffect(() => {
-    const url = noindex ? null : canonicalUrl(pathname);
+    const lang = getLang();
+    const self = canonicalUrl(pathname) + (alternates && lang !== "ru" ? `?lang=${lang}` : "");
+    const url = noindex ? null : self;
+    alternateLinks(alternates ? canonicalUrl(pathname) : null);
     document.title = title;
     metaName("description", description);
     metaName("robots", noindex ? "noindex" : null);
@@ -64,6 +84,6 @@ export default function Seo({ title, description, noindex = false, image = DEFAU
     metaName("twitter:title", title);
     metaName("twitter:description", description);
     metaName("twitter:image", image);
-  }, [pathname, title, description, noindex, image, type]);
+  }, [pathname, title, description, noindex, image, type, alternates]);
   return null;
 }
