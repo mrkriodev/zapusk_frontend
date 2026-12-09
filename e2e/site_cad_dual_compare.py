@@ -124,7 +124,7 @@ def open_page(browser, lang, theme, viewport, scenario):
     page.on("pageerror", lambda e: errors.append(str(e)))
     mock = Mock(scenario)
     mock.install(page)
-    page.goto(BASE + "/lab")
+    page.goto(BASE + "/lab?conversation=c-chamber")
     return ctx, page, mock, errors
 
 

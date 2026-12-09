@@ -48,7 +48,7 @@ def no_overflow(page):
 def open_lab(p, theme, width, lang="ru"):
     browser, page, mobile, errors = context(p, theme, width, user={**tf.USER, "plan": "PRO"}, lang=lang)
     TrialMock("pro").install(page)
-    page.goto(BASE + "/lab")
+    page.goto(BASE + "/lab?conversation=c-chamber")
     if mobile:
         page.get_by_role("tab", name=SPEC[lang]).tap()
     spec = page.get_by_role("complementary", name=SPEC[lang])

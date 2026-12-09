@@ -52,7 +52,7 @@ const SpravochnikPage = lazy(() => import("../pages/Spravochnik/SpravochnikPage"
  *  В query Лаборатория читает только conversation (открытый объект) и version (одноразовая версия из уведомления);
  *  ?lang и прочие метки (utm_*, yclid) остаются на лендинге. */
 const LAB_PARAMS = ['conversation', 'version'];
-const LAB_STATE = ['chatId', 'prefill', 'openCreate'];
+const LAB_STATE = ['chatId', 'prefill', 'openCreate', 'newProject'];
 
 /** «/» — лендинг. Старые ссылки Лаборатории (/?conversation=…&version=…, переход с state) → /lab с теми же query, hash и state */
 function HomeRoute() {

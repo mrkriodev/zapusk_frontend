@@ -156,7 +156,7 @@ with sync_playwright() as p:
     ctx.add_init_script("localStorage.setItem('zapusk.lang','ru');localStorage.setItem('zapusk.authToken','site-token');")
     page = ctx.new_page()
     mock.install(page)
-    page.goto(BASE + "/lab")
+    page.goto(BASE + "/lab?conversation=c-chamber")
     dl = page.locator("section[aria-label*='CAD v1'] dl").first
     expect(dl).to_contain_text("Тяга", timeout=20000)
     text = dl.inner_text()

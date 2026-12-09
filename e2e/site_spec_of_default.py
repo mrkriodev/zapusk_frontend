@@ -42,7 +42,7 @@ def of_row(p, mode, theme, width):
     set_draft(mode)
     browser, page, mobile, errors = context(p, theme, width, user={**tf.USER, "plan": "PRO"})
     TrialMock("pro").install(page)
-    page.goto(BASE + "/lab")
+    page.goto(BASE + "/lab?conversation=c-chamber")
     if mobile:
         page.get_by_role("tab", name="Спецификация").tap()
     spec = page.get_by_role("complementary", name="Спецификация")

@@ -165,7 +165,7 @@ def conversation_param(page):
 def run_lab(p, theme, width, lang="ru"):
     tag = f"{width}_{theme}_{lang}"
     browser, page, mobile, errors = context(p, theme, width, lang)
-    page.goto(BASE + "/lab")
+    page.goto(BASE + "/lab?conversation=" + CONV)
     # 1. Вердикт проверок: красный статус и главная причина
     badge = page.locator("[data-cad-status]").first
     expect(badge).to_be_visible(timeout=20000)
@@ -238,7 +238,7 @@ def run_harness_error(p, theme, width, lang="ru"):
     STATE["cad"] = CAD_HARNESS_ERROR
     try:
         browser, page, mobile, errors = context(p, theme, width, lang)
-        page.goto(BASE + "/lab")
+        page.goto(BASE + "/lab?conversation=" + CONV)
         badge = page.locator("[data-cad-status]").first
         expect(badge).to_be_visible(timeout=20000)
         expect(badge).to_have_attribute("data-cad-status", "unchecked")
@@ -285,7 +285,7 @@ def run_guest(p, theme, width):
 def run_t191(p):
     browser, page, mobile, errors = context(p, "light", 1440, labels=True)
     mock = page.mock
-    page.goto(BASE + "/lab")
+    page.goto(BASE + "/lab?conversation=" + CONV)
     verdict = page.locator("[data-cad-verdict]").first
     expect(verdict).to_contain_text("Температура огневой стенки Twg:", timeout=20000)
     spec = page.get_by_role("complementary", name="Спецификация")
