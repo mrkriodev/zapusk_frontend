@@ -96,7 +96,7 @@ def collect(mode="auto"):
         "day": {"uploaded_24h": 3 if mode == "auto" else 0, "mb_24h": 7.1 if mode == "auto" else 0.0},
         "batch_id": "collect-20261209-040305-0a9b8c", "gaps": gaps, "found": 46, "duplicates": 4,
         "uploaded": items if mode == "auto" else [], "prepared": [] if mode == "auto" else items,
-        "human": copy.deepcopy(HUMAN), "rejected": {"not_relevant": 21, "export_control": 6, "rights_reject": 4, "no_text_layer": 2, "file_too_large": 1},
+        "human": copy.deepcopy(HUMAN), "rejected": {"not_relevant": 21, "export_control": 6, "rights_reject": 4, "no_text_layer": 2, "file_too_large": 1, "robots_disallow": 1, "upload_file_too_large": 1, "x_new_code": 1},
         "rejected_examples": copy.deepcopy(REJ_EX), "stopped": None,
         "errors": [{"code": "rate_limited", "host": "export.arxiv.org", "catalog": "arxiv", "message": "429 Too Many Requests — повтор через 3 с"}],
         "requests": 58, "hosts": {"ntrs.nasa.gov": 22, "www.osti.gov": 12, "export.arxiv.org": 9, "doaj.org": 8, "zenodo.org": 7},
@@ -111,9 +111,9 @@ def apply(runners, report, mode="auto"):
     ka["mode"] = mode
     c = collect(mode)
     ka["runs"][0]["collect"] = c
-    ka["runs"][0]["summary"] = "Отчёт «что добавить»: 5 тем; «Сбор»: загружено 3, кандидатов для человека 3, отклонено 34, дублей 4; откат пачек: 1"
+    ka["runs"][0]["summary"] = "Отчёт «что добавить»: 5 тем; «Сбор»: загружено 3, кандидатов для человека 3, отклонено 37, дублей 4; откат пачек: 1"
     old = collect("prepare")
-    old.update({"stopped": "daily_limit", "checks": [], "human": old["human"][:1], "rejected": {"not_relevant": 9}, "rejected_examples": REJ_EX[2:3]})
+    old.update({"stopped": "time_budget", "checks": [], "human": old["human"][:1], "rejected": {"not_relevant": 9, "host_not_whitelisted": 2, "catalog_off": 1}, "rejected_examples": REJ_EX[2:3]})
     ka["runs"][1]["collect"] = old
     for r in runners.values():
         for x in r["runs"]:

@@ -5,6 +5,8 @@
  * в источнике (/admin/knowledge/sources/{id} → collect). Только просмотр.
  */
 
+import { adminLang, type AdminLang } from "./i18n";
+
 type Tone = "neutral" | "success" | "danger" | "warning" | "accent";
 
 export type RightsClass = "A" | "B" | "C" | "reject";
@@ -200,8 +202,54 @@ export const REJECT: Record<string, string> = {
   too_many_redirects: "много перенаправлений",
   bad_json: "каталог вернул не JSON",
   not_a_file: "по ссылке страница, не файл",
+  host_not_whitelisted: "сайт вне белого списка",
+  host_blacklisted: "сайт в чёрном списке",
+  robots_disallow: "robots.txt запрещает",
+  url_rejected: "ссылка не прошла проверку",
+  catalog_off: "каталог выключен",
+  request_budget: "кончился лимит запросов",
 };
-export const rejectLabel = (c: string) => REJECT[c] ?? c;
+/** Те же подписи по-английски (zapusk.admin.lang = en); неизвестный код — как есть */
+export const REJECT_EN: Record<string, string> = {
+  not_relevant: "off-topic for the gap",
+  export_control: "export control markings",
+  rights_reject: "rights do not allow",
+  blacklisted: "site is blacklisted",
+  file_too_large: "file exceeds the limit",
+  response_too_large: "response exceeds the limit",
+  no_text_layer: "no text layer",
+  too_short: "too short",
+  garbage: "too much garbage in text",
+  empty: "empty file",
+  pdf_broken: "broken PDF",
+  docx_broken: "broken DOCX",
+  signature_mismatch: "file type mismatch",
+  unsupported_format: "unsupported format",
+  file_check: "file check failed",
+  network: "network",
+  timeout: "timeout",
+  rate_limited: "catalog rate limit",
+  bad_redirect: "bad redirect",
+  too_many_redirects: "too many redirects",
+  bad_json: "catalog returned non-JSON",
+  not_a_file: "link leads to a page, not a file",
+  host_not_whitelisted: "site not whitelisted",
+  host_blacklisted: "site is blacklisted",
+  robots_disallow: "disallowed by robots.txt",
+  url_rejected: "link rejected",
+  catalog_off: "catalog is off",
+  request_budget: "request budget exhausted",
+};
+/** upload_<код> — отказ ручки загрузки в ядро (POST /v1/admin/knowledge/sources) */
+export function rejectLabel(c: string, lang: AdminLang = adminLang()): string {
+  const dict = lang === "en" ? REJECT_EN : REJECT;
+  if (dict[c]) return dict[c];
+  if (c.startsWith("upload_")) {
+    const rest = c.slice("upload_".length);
+    return `${lang === "en" ? "core upload failed" : "загрузка в ядро не прошла"}: ${dict[rest] ?? rest}`;
+  }
+  return c;
+}
 
 export const GAP_KIND: Record<string, string> = {
   eval_miss: "промах контрольного набора",
@@ -215,12 +263,24 @@ export const gapKind = (k: string) => GAP_KIND[k] ?? k;
 export const STOPPED: Record<string, string> = {
   daily_limit: "суточный лимит загрузок",
   daily_mb: "суточный лимит объёма",
+  time_budget: "кончился бюджет времени",
   budget: "кончился бюджет времени",
   request_budget: "кончился лимит запросов",
 };
-export const stoppedLabel = (s: string) => {
-  if (s.startsWith("errors_in_row")) return `подряд ошибки каталогов${s.includes(":") ? ` (${s.split(":").slice(1).join(":").trim()})` : ""}`;
-  return STOPPED[s] ?? s;
+export const STOPPED_EN: Record<string, string> = {
+  daily_limit: "daily upload limit",
+  daily_mb: "daily volume limit",
+  time_budget: "time budget exhausted",
+  budget: "time budget exhausted",
+  request_budget: "request budget exhausted",
+};
+export const stoppedLabel = (s: string, lang: AdminLang = adminLang()) => {
+  const en = lang === "en";
+  if (s.startsWith("errors_in_row")) {
+    const tail = s.includes(":") ? ` (${s.split(":").slice(1).join(":").trim()})` : "";
+    return `${en ? "catalog errors in a row" : "подряд ошибки каталогов"}${tail}`;
+  }
+  return (en ? STOPPED_EN : STOPPED)[s] ?? s;
 };
 
 /** Знак у дельты: +0,012 / −0,031 */

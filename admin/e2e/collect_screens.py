@@ -106,6 +106,9 @@ def check_section(sec, auto=True):
     expect(sec.get_by_test_id("collect-human-list").get_by_role("link", name="Карточка в каталоге").first).to_have_attribute("href", re.compile("ntrs.nasa.gov/citations"))
     expect(sec.get_by_test_id("collect-gaps")).to_contain_text("supercritical methane heat transfer cooling channel")
     expect(sec.get_by_test_id("collect-rejected")).to_contain_text("экспортные пометки")
+    expect(sec.get_by_test_id("collect-rejected")).to_contain_text("robots.txt запрещает")
+    expect(sec.get_by_test_id("collect-rejected")).to_contain_text("загрузка в ядро не прошла: файл больше лимита")
+    expect(sec.get_by_test_id("collect-rejected")).to_contain_text("x_new_code")
     expect(sec.get_by_test_id("collect-check")).to_have_count(4)
     expect(sec.get_by_test_id("collect-checks")).to_contain_text("Без метрик")
     expect(sec.get_by_test_id("collect-deferred")).to_have_count(0 if auto else 3)
@@ -156,7 +159,9 @@ with sync_playwright() as p:
         assert ("GET", "/admin/agents/knowledge_analyst/runner?run_id=run-301") in st["log"]
         expect(sec.get_by_test_id("collect-item")).to_have_count(3)
         expect(sec).to_contain_text("режим «Подготовка»")
-        expect(sec).to_contain_text("стоп: суточный лимит загрузок")
+        expect(sec).to_contain_text("стоп: кончился бюджет времени")
+        expect(sec.get_by_test_id("collect-rejected")).to_contain_text("сайт вне белого списка")
+        expect(sec.get_by_test_id("collect-rejected")).to_contain_text("каталог выключен")
         expect(sec.get_by_test_id("collect-deferred").nth(1)).to_contain_text("сайт не отвечает на HEAD")
         expect(sec.get_by_test_id("collect-check")).to_have_count(0)
         # запуск не из последних 20 → 404 run_not_found: остаётся сводка и пояснение
@@ -186,6 +191,15 @@ with sync_playwright() as p:
         check_section(sec, auto=False)
         expect(sec).to_contain_text("ничего не загружает")
         expect(sec.get_by_test_id("collect-done").get_by_role("link", name=re.compile("Heat Transfer"))).to_have_count(0)
+        # zapusk.admin.lang=en: подписи отказов по-английски, неизвестный код — как есть
+        page.evaluate("() => localStorage.setItem('zapusk.admin.lang', 'en')")
+        page.reload()
+        wait_ready(page)
+        rej = page.get_by_test_id("collect-rejected")
+        expect(rej).to_contain_text("disallowed by robots.txt")
+        expect(rej).to_contain_text("core upload failed: file exceeds the limit")
+        expect(rej).to_contain_text("x_new_code")
+        page.evaluate("() => localStorage.removeItem('zapusk.admin.lang')")
         all_errors += errs
         page.context.close()
         # collect: null (флаг выключен) — раздела нет; ошибка «Сбора» — сообщение, отчёт на месте
