@@ -39,6 +39,12 @@ export type CollectItem = {
   /** только у загруженных */
   source_id?: string | null;
   job_id?: string | null;
+  /** только у «подготовлено»: файл не скачивался, проверен по HEAD */
+  content_type?: string | null;
+  head_status?: string | null;
+  lre?: boolean | null;
+  file_checked?: boolean;
+  deferred_checks?: string[];
 };
 
 export type CollectHuman = {
@@ -56,7 +62,7 @@ export type CollectHuman = {
 
 export type CollectRejected = { title: string; catalog: string; card_url?: string | null; code: string; message: string };
 
-export type BatchVerdict = "ok" | "rolled_back" | "rollback_needed" | "waiting" | "expired";
+export type BatchVerdict = "ok" | "unknown" | "rolled_back" | "rollback_needed" | "waiting" | "expired";
 export type BatchCheck = {
   batch_id: string;
   sources: number;
@@ -154,6 +160,7 @@ export const rightsClass = (c?: string | null): [string, Tone, string] => (c ? R
 
 export const VERDICT: Record<string, [string, Tone]> = {
   ok: ["В порядке", "success"],
+  unknown: ["Без метрик", "neutral"],
   rolled_back: ["Откат: источники отключены", "danger"],
   rollback_needed: ["Нужен откат (режим «Подготовка»)", "warning"],
   waiting: ["Ждёт индексации", "accent"],
@@ -183,6 +190,7 @@ export const REJECT: Record<string, string> = {
   bad_redirect: "плохое перенаправление",
   too_many_redirects: "много перенаправлений",
   bad_json: "каталог вернул не JSON",
+  not_a_file: "по ссылке страница, не файл",
 };
 export const rejectLabel = (c: string) => REJECT[c] ?? c;
 
@@ -219,3 +227,16 @@ export const runCollect = (r: { collect?: Collect | null; details?: { collect?: 
 /** Кто добавил источник: ключ агента из added_by */
 export const ADDED_BY: Record<string, string> = { knowledge_analyst: "аналитик ядра (агент, «Сбор»)" };
 export const addedByLabel = (k: string) => ADDED_BY[k] ?? `агент ${k}`;
+
+/** Проверки файла, которые «Подготовка» откладывает до «Авто» (файл не скачивается) */
+export const DEFERRED: Record<string, string> = {
+  magic_bytes: "тип по содержимому",
+  text_layer: "текстовый слой",
+  min_pages: "не меньше 3 страниц",
+  garbage: "мусор в тексте",
+  sha256_duplicate: "дубль по SHA-256",
+  export_markers_in_text: "экспортные пометки в тексте",
+  lre_in_text: "ЖРД по тексту",
+  section_by_text: "раздел по тексту",
+};
+export const deferredLabel = (k: string) => DEFERRED[k] ?? k;

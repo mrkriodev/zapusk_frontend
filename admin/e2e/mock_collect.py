@@ -65,7 +65,13 @@ CHECKS = [
      "disabled": [], "reasons": [], "total_delta_hit_at_k": 0.016, "total_delta_mrr": 0.011},
     {"batch_id": "collect-20261209-040305-0a9b8c", "sources": 2, "verdict": "waiting", "baseline": {"eval_run_id": "ke-7", "hit_at_k": 0.756, "mrr": 0.57},
      "per_source": [], "disabled": [], "reasons": []},
+    {"batch_id": "collect-20261206-040050-77e1aa", "sources": 1, "verdict": "unknown", "baseline": {"eval_run_id": None, "hit_at_k": None, "mrr": None},
+     "per_source": [{"source_id": "ks-0190", "title": "Film cooling correlations, NASA TN D-1234", "status": "active", "delta_hit_at_k": None, "delta_mrr": None}],
+     "disabled": [], "reasons": ["нет дельт по источникам и нет оценки после пачки"]},
 ]
+
+
+DEFERRED = ("magic_bytes", "text_layer", "min_pages", "garbage", "sha256_duplicate", "export_markers_in_text", "lre_in_text", "section_by_text")
 
 
 def collect(mode="auto"):
@@ -73,6 +79,13 @@ def collect(mode="auto"):
     if mode == "auto":
         for i, it in enumerate(items):
             it.update({"source_id": f"ks-{301 + i:04d}", "job_id": f"kj-{901 + i}"})
+    else:
+        # «Подготовка»: файл не скачивается, только HEAD; проверки по содержимому — в «Авто»
+        for i, it in enumerate(items):
+            it.update({"content_type": "application/pdf", "head_status": "ok" if i != 1 else "head_not_supported", "lre": False,
+                       "file_checked": False, "deferred_checks": list(DEFERRED), "pages": None})
+            if i == 1:
+                it["size"] = None
     gaps = [
         {**GAP_CH4, "priority": 17, "queries_en": ["supercritical methane heat transfer cooling channel", "methane regenerative cooling Nusselt"], "queries_ru": ["теплоотдача сверхкритический метан канал"], "hints": [], "taken": 1},
         {**GAP_SLM, "priority": 11, "queries_en": ["laser powder bed fusion Inconel 718 minimum wall thickness"], "queries_ru": [], "hints": ["20200009999"], "taken": 1},
@@ -92,15 +105,20 @@ def collect(mode="auto"):
 
 
 def apply(runners, report, mode="auto"):
-    """details.collect у двух последних успешных запусков knowledge_analyst и collect в отчёте."""
+    """runs[].collect (#185, head 93c6d8d) у двух последних успешных запусков knowledge_analyst и collect в отчёте.
+    В /runners (last_run) и в ответе POST …/run collect всегда null."""
     ka = runners["knowledge_analyst"]
     ka["mode"] = mode
     c = collect(mode)
-    ka["runs"][0]["details"] = {"report_id": report["id"] if report else None, "collect": c}
+    ka["runs"][0]["collect"] = c
     ka["runs"][0]["summary"] = "Отчёт «что добавить»: 5 тем; «Сбор»: загружено 3, кандидатов для человека 3, отклонено 34, дублей 4; откат пачек: 1"
     old = collect("prepare")
     old.update({"stopped": "daily_limit", "checks": [], "human": old["human"][:1], "rejected": {"not_relevant": 9}, "rejected_examples": REJ_EX[2:3]})
-    ka["runs"][1]["details"] = {"collect": old}
+    ka["runs"][1]["collect"] = old
+    for r in runners.values():
+        for x in r["runs"]:
+            x.setdefault("collect", None)
+        r["last_run"] = {**r["last_run"], "collect": None} if r.get("last_run") else None
     if report is not None:
         report["collect"] = copy.deepcopy(c)
     return c

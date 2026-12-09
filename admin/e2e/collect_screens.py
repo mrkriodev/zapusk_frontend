@@ -78,8 +78,20 @@ def shot(page, name):
     page.mouse.move(2, 2)
     page.wait_for_timeout(300)
     no_clip(page)
-    page.screenshot(path=str(OUT / f"{name}.png"), full_page=True)
-    print("saved", name)
+    # Chromium (swiftshader) не рисует кадр выше ~8000 физических px: длинную страницу на 390 (DPR 2) повторяет с начала.
+    # Поэтому высокие страницы режем на части не выше 3800 CSS px: name_1.png, name_2.png, …
+    total = page.evaluate("() => document.documentElement.scrollHeight")
+    dpr = page.evaluate("() => window.devicePixelRatio")
+    if total * dpr <= 7600:
+        page.screenshot(path=str(OUT / f"{name}.png"), full_page=True)
+        print("saved", name)
+        return
+    w = page.viewport_size["width"]
+    step = int(7600 / dpr)
+    for i, y in enumerate(range(0, total, step), 1):
+        page.screenshot(path=str(OUT / f"{name}_{i}.png"), full_page=True, clip={"x": 0, "y": y, "width": w, "height": min(step, total - y)})
+        print("saved", f"{name}_{i}")
+    return
 
 
 def check_section(sec, auto=True):
@@ -92,7 +104,11 @@ def check_section(sec, auto=True):
     expect(sec.get_by_test_id("collect-human-list").get_by_role("link", name="Карточка в каталоге").first).to_have_attribute("href", re.compile("ntrs.nasa.gov/citations"))
     expect(sec.get_by_test_id("collect-gaps")).to_contain_text("supercritical methane heat transfer cooling channel")
     expect(sec.get_by_test_id("collect-rejected")).to_contain_text("экспортные пометки")
-    expect(sec.get_by_test_id("collect-check")).to_have_count(3)
+    expect(sec.get_by_test_id("collect-check")).to_have_count(4)
+    expect(sec.get_by_test_id("collect-checks")).to_contain_text("Без метрик")
+    expect(sec.get_by_test_id("collect-deferred")).to_have_count(0 if auto else 3)
+    if not auto:
+        expect(sec.get_by_test_id("collect-deferred").first).to_contain_text("текстовый слой")
     expect(sec.get_by_test_id("collect-checks")).to_contain_text("Откат: источники отключены")
     expect(sec.get_by_test_id("collect-checks")).to_contain_text("−0,027")
     expect(sec.get_by_test_id("collect-catalogs")).to_contain_text("ждёт ключ")
@@ -119,6 +135,7 @@ with sync_playwright() as p:
         expect(page).to_have_url(re.compile("collect=run-301"))
         expect(sec).to_contain_text("режим «Подготовка»")
         expect(sec).to_contain_text("стоп: суточный лимит загрузок")
+        expect(sec.get_by_test_id("collect-deferred").nth(1)).to_contain_text("сайт не отвечает на HEAD")
         expect(sec.get_by_test_id("collect-check")).to_have_count(0)
         # у других исполнителей раздела нет
         page.goto(f"{BASE}/agents/runners/support_l1")
@@ -160,6 +177,7 @@ with sync_playwright() as p:
         expect(blk).to_contain_text("класс A")
         expect(blk).to_contain_text("collect-20261209-040305-0a9b8c")
         expect(blk).to_contain_text("Теплообмен сверхкритического метана")
+        expect(page.get_by_test_id("source-license-collect")).to_contain_text("US Gov work")
         expect(blk.get_by_role("link").first).to_have_attribute("href", re.compile("ntrs.nasa.gov/citations/20190027561"))
         page.goto(f"{BASE}/knowledge/sources/ks-0001")
         wait_ready(page)

@@ -2,9 +2,10 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ExternalLink, FileDown } from "lucide-react";
 import { fmtDate, fmtNum } from "../../format";
+import { fmtBytes } from "../../knowledge";
 import { safeHref } from "../../runners";
 import {
-  catalogLabel, catalogStatus, fmtDelta, gapKind, MODE, rejectLabel, rightsClass, stoppedLabel, verdict,
+  catalogLabel, catalogStatus, deferredLabel, fmtDelta, gapKind, MODE, rejectLabel, rightsClass, stoppedLabel, verdict,
   type BatchCheck, type Collect, type CollectHuman, type CollectItem, type CollectMeta,
 } from "../../collect";
 import { Badge, Card, KV } from "../../components/ui";
@@ -61,8 +62,16 @@ function ItemRow({ it, auto }: { it: CollectItem; auto: boolean }) {
         {it.license && <span className="[overflow-wrap:anywhere]">{it.license}</span>}
         {it.section && <span>раздел: {it.section}</span>}
         {it.pages != null && <span className="tabular">{fmtNum(it.pages)} стр.</span>}
+        {it.size != null && <span className="tabular">{fmtBytes(it.size)}</span>}
+        {it.lre && <span>ЖРД</span>}
         {it.gap?.label && <span className="[overflow-wrap:anywhere]">пробел: {it.gap.label}</span>}
       </Meta>
+      {it.file_checked === false && (
+        <p className="mt-1 break-words text-xs text-muted" data-testid="collect-deferred">
+          Файл не скачивался, проверен по HEAD{it.head_status === "head_not_supported" ? " (сайт не отвечает на HEAD, размер неизвестен)" : it.content_type ? ` (${it.content_type})` : ""}.
+          {!!it.deferred_checks?.length && <> В «Авто» перед загрузкой: {it.deferred_checks.map(deferredLabel).join(", ")}.</>}
+        </p>
+      )}
       <Meta>
         <Out href={it.card_url}>Карточка в каталоге</Out>
         <Out href={it.file_url} icon="file">Файл</Out>

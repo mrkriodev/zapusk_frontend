@@ -512,6 +512,12 @@ export default function SourceCard() {
                         <a key="l" href={s.license_url} target="_blank" rel="noreferrer" className="break-all text-accent-text hover:underline">
                           {s.license_url}
                         </a>
+                      ) : s.collect?.license ? (
+                        // T201: у источников «Сбора» ссылки на лицензию может не быть — показываем лицензию из карточки каталога
+                        <span key="l" className="[overflow-wrap:anywhere]" data-testid="source-license-collect">
+                          {s.collect.license}
+                          <span className="block text-xs text-muted">по карточке каталога («Сбор»)</span>
+                        </span>
                       ) : (
                         "—"
                       ),
