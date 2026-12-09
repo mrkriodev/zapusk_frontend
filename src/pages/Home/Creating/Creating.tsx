@@ -131,7 +131,19 @@ export default function Creating() {
     const rest = q.toString();
     navigate({ pathname: location.pathname, search: rest ? `?${rest}` : "" }, { replace: true, state: location.state });
   }, [activeChat, location.search, location.pathname, location.state, navigate]);
-  const { currentData: conversationsIdData, refetch: refetchConversation } = useGetConservationByIdQuery(activeChat ?? skipToken);
+  const { currentData: conversationsIdData, refetch: refetchConversation, error: conversationError } = useGetConservationByIdQuery(activeChat ?? skipToken);
+  // Объекта X нет (удалён или чужая ссылка): GET /conversations/X = 404 — стартовая /lab и короткое «Объект не найден».
+  // Уведомление снимается, как только открыт или создан другой объект
+  const [notFound, setNotFound] = useState(false);
+  // Объект из загруженного списка не считаем пропавшим: 404 тогда — сбой ответа, а не удалённый объект
+  const missing = Boolean(activeChat && conversationError && "status" in conversationError && conversationError.status === 404
+    && !chats.some((chat) => chat.id === activeChat));
+  if (missing) {
+    setActiveChat(null);
+    setNotFound(true);
+  } else if (notFound && activeChat) {
+    setNotFound(false);
+  }
   const messages = useMemo(() => conversationsIdData?.messages ?? [], [conversationsIdData?.messages]);
   // Hotfix (prod после #223): открытого объекта может не быть в загруженном списке — список пришёл до POST /conversations
   // (пустой аккаунт, переход с главной, «Новый объект») или объект старше первых 50. Тогда он берётся из GET /conversations/<id>
@@ -845,6 +857,7 @@ export default function Creating() {
         <DropZone onFiles={onAttachFiles} disabled={!attachments.enabled} className={`@container flex flex-1 flex-col items-center px-6 pb-24 ${HEADER_CLEAR} text-center`}>
           <h1 data-hero-center className={`${HERO_CENTER_CLEAR} text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[44px]`}>{t("Генеративное проектирование сложных систем")}</h1>
           <p className="mt-3 text-base text-muted sm:text-lg">{t("Опишите деталь и получите готовый STL-файл")}</p>
+          {notFound && <p role="status" data-testid="lab-not-found" className="mt-6 rounded-2xl bg-warning-soft px-4 py-2.5 text-sm text-ink">{t("Объект не найден")}</p>}
           {/* T183: гостю фраза про чаты не нужна — у него нет списка проектов */}
           {token && !hasChats && <p className="mt-8 max-w-md text-sm leading-relaxed text-ink-2">{t("У вас пока нет чатов, создайте новый и начните генерировать!")}</p>}
           <button type="button" onClick={() => setIsModalCreate(true)} data-testid="lab-start-new" className={`${token && !hasChats ? "mt-5" : "mt-8"} flex items-center gap-2 rounded-full bg-accent-strong px-5 py-2.5 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active`}>

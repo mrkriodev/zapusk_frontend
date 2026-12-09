@@ -12,6 +12,8 @@
   2. Гость → окно регистрации → вход в аккаунт с 0 объектов → то же.
   3. Вошедший, 0 объектов: «Новый объект» на стартовой странице → «Создать» → объект открыт.
   4. Прямая ссылка /lab?conversation=<id>, которого нет в списке, — открыт объект.
+  smoke #226: во всех путях адрес /lab?conversation=<id>; фокус на первом изделии каталога (activeElement), после выбора —
+  в поле; на телефоне название объекта в шапке целиком (18/15 px) или скрыто значком, без многоточия посреди слова.
 Скриншоты: OUT_DIR/empty-<сценарий>-<width>.png
 """
 import re
@@ -63,12 +65,27 @@ def opened(page, tag, text, *, focus=True):
     check(page.get_by_text("У вас пока нет чатов").count() == 0, f"{tag}: «У вас пока нет чатов» нет")
     if focus:
         expect(page.locator("button[aria-pressed]").first).to_be_focused(timeout=5000)
+        # smoke #226: фокус именно на первом изделии каталога (не на «Уточнить» и не на body)
+        first = page.locator("button[aria-pressed]").first.inner_text().strip()
+        active = page.evaluate("() => { const a = document.activeElement; return a ? [a.tagName, (a.textContent || '').trim(), a.getAttribute('aria-pressed')] : null }")
+        check(active and active[0] == "BUTTON" and active[1] == first and active[2] is not None, f"{tag}: фокус на «{first}» ({active})")
         page.keyboard.press("Enter")
         expect(page.locator("#lab-chat-input")).to_be_focused(timeout=10000)
         expect(page.locator("#lab-chat-input")).to_have_value(text)
         check(True, f"{tag}: фокус на каталоге, после выбора изделия — в поле ввода, текст на месте")
     page.wait_for_timeout(600)
     check(conversation(page) == NEW, f"{tag}: открыт новый объект ({page.url})")
+    # smoke #226: название объекта в шапке на телефоне — целиком (18 или 15 px, или две строки 15 px по словам) или скрыто значком
+    hdr = page.evaluate("""() => { const box = document.querySelector('header [data-header-title]');
+        const span = box && box.querySelector(':scope > span:not([data-header-title-icon])');
+        if (!box || !span) return null;
+        const icon = box.querySelector('[data-header-title-icon]');
+        const vis = getComputedStyle(box).visibility !== 'hidden';
+        return { text: span.textContent, fit: box.dataset.fit || 'full', visible: vis, whole: span.getBoundingClientRect().right <= box.getBoundingClientRect().right + 0.5,
+                 icon: icon ? icon.getAttribute('aria-label') : null, mobile: innerWidth < 1024 }; }""")
+    if hdr and hdr["mobile"]:
+        ok = (hdr["visible"] and hdr["whole"] and hdr["fit"] in ("full", "small", "two")) or (hdr["fit"] == "none" and not hdr["visible"])
+        check(ok and hdr["text"] == "Новый объект", f"{tag}: название в шапке целиком или скрыто ({hdr})")
     check(not page.mock.chat_posts(), f"{tag}: текст не отправлен")
     posts = page.mock.posts("/conversations")
     check(len(posts) == 1 and posts[0][3], f"{tag}: один POST /conversations с Bearer ({len(posts)})")
