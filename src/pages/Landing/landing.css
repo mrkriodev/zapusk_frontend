@@ -16,3 +16,19 @@
 .lp-dark { background: #0b0d10; }
 
 /* Анимаций нет: двигатель — главный кадр первого экрана (LCP), он показывается сразу. */
+
+/* «Опишите деталь» (09.12): поле растёт по тексту. Textarea и её невидимая копия — в одной ячейке сетки, высоту строки
+   задаёт копия (одинаковые шрифт и отступы); до ~7 строк, дальше прокрутка внутри поля. Пустое поле — копия показывает подсказку */
+.lp-grow > * { grid-area: 1 / 1; }
+.lp-grow-copy, .lp-grow-field {
+  margin: 0;
+  padding: 0.625rem 0;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.5rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: calc(7 * 1.5rem + 1.25rem);
+}
+.lp-grow-copy { overflow: hidden; pointer-events: none; }
+.lp-grow-field { width: 100%; min-height: 2.75rem; overflow-y: auto; }

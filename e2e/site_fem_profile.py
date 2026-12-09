@@ -85,7 +85,7 @@ def open_lab(p, first, theme="light", width=1440, lang="ru"):
     browser, page, mobile, errors = context(p, theme, width, user=PRO, lang=lang)
     mock = FemMock(first)
     mock.install(page)
-    page.goto(BASE + "/lab")
+    page.goto(BASE + "/lab?conversation=c-chamber")
     fem = page.locator("button").filter(has_text=re.compile(r"Запустить FEM|Run FEM|运行 FEM")).first
     expect(fem).to_be_enabled(timeout=20000)
     return browser, page, mock, fem, errors, mobile

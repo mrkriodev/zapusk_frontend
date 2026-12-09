@@ -177,6 +177,9 @@ def run_prompt(p, theme, width):
     assert not mock.chats, mock.chats
     page.get_by_role("button", name="Войти").locator("visible=true").first.click()
     login(page)
+    # После входа /lab открывает стартовую страницу, объект — только явным выбором
+    expect(page.get_by_test_id("lab-start-new")).to_be_visible(timeout=15000)
+    page.goto(BASE + "/lab?conversation=" + CONV)
     expect(box).to_be_enabled(timeout=15000)
     box.fill("Толщина днища 7 мм")
     box.press("Enter")

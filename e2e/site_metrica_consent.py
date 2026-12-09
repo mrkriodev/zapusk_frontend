@@ -227,7 +227,7 @@ def main():
 
         # 3б. Глобальная защита полей (п. 3.3 Политики): после «Принять» — в Лаборатории (/lab), в панели идей и в окне покупки
         ctx, page, tags, other = new_page(browser, BASE_YM, authed=True)
-        open_home(page, "/lab")
+        open_home(page, "/lab?conversation=c-chamber")
         page.get_by_test_id("cookie-accept").click()
         page.wait_for_function("() => window.__ymTagLoaded === 1", timeout=10000)
         page.wait_for_timeout(500)
@@ -283,7 +283,7 @@ def main():
 
         chat = ChatMock()
         ctx, page, tags, other = new_page(browser, BASE_YM, authed=True, consent="all", mock=chat)
-        open_home(page, "/lab")
+        open_home(page, "/lab?conversation=c-chamber")
         page.wait_for_function("() => window.__ymTagLoaded === 1", timeout=10000)
         box = page.locator("#lab-chat-input")
         expect(box).to_be_enabled(timeout=15000)

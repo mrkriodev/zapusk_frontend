@@ -88,7 +88,7 @@ def lab(p, lang, theme, width):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     mock.install(page)
-    page.goto(BASE + "/lab")
+    page.goto(BASE + "/lab?conversation=c-chamber")
     tx = TEXTS[lang]
     expect(page.locator("[data-confirm-card]")).to_be_visible(timeout=20000)
     if CHECK:

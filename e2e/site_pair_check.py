@@ -89,7 +89,7 @@ def open_page(p, theme, width, mock):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     mock.install(page)
-    page.goto(BASE + "/lab")
+    page.goto(BASE + "/lab?conversation=c-chamber")
     expect(cc(page)).to_be_visible(timeout=15000)
     return browser, page, errors
 
