@@ -55,11 +55,12 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
   const contentRef = useRef<HTMLDivElement>(null);
   const wide = useWideActions(lift, actionsRef, contentRef);
   const titleRef = useRef<HTMLDivElement>(null);
-  // Название раздела (как пункт меню) на телефоне не обрезается многоточием: мельче, а если и так не входит — скрыто.
-  // Свои названия (чат, документ) по-прежнему обрезаются многоточием: их не скрываем.
-  const sectionTitle = typeof title === "string" && activeLabel !== null && title === t(activeLabel) ? title : null;
-  const fit = useTitleFit(sectionTitle, titleRef);
-  // Подпись скрыта — на её месте значок раздела, как в меню (подпись остаётся в aria-label и подсказке)
+  // Название в шапке на телефоне не обрезается многоточием посреди слова (#216; smoke #226 — «Новый об…» на 390):
+  // целиком в 18 px, иначе в 15 px. Своё название (объект, документ) дальше переносится по словам в две строки 15 px;
+  // не входит и так (или это название раздела) — скрыто: на его месте значок раздела, полное название — в aria-label.
+  const headerTitle = typeof title === "string" && title ? title : null;
+  const ownTitle = headerTitle !== null && !(activeLabel !== null && headerTitle === t(activeLabel));
+  const fit = useTitleFit(headerTitle, titleRef, ownTitle);
   const SectionIcon = fit === "none" ? activeItem?.icon : undefined;
 
   // relative: каркас — блок-контейнер для всех absolute внутри. Без него sr-only и прочие absolute без
@@ -95,10 +96,10 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
           <button type="button" onClick={() => setMobileOpen(true)} aria-label={t("Открыть панель")} className="pointer-events-auto rounded-lg bg-surface p-1.5 text-ink-2 hover:bg-panel-2 lg:hidden">
             <PanelLeft className="h-5 w-5" strokeWidth={1.6} />
           </button>
-          <div ref={titleRef} className={`relative min-w-0 flex-1 truncate text-lg font-medium tracking-tight lg:text-[22px] ${duplicateTitle ? "lg:invisible" : ""} ${TITLE_FIT[fit]}`}
-            data-header-title data-duplicate={duplicateTitle ? "yes" : undefined} data-fit={fit === "full" ? undefined : fit}>{title && <span className="rounded-lg bg-surface px-1.5 py-0.5" aria-hidden={SectionIcon ? true : undefined}>{title}</span>}
-            {SectionIcon && sectionTitle && (
-              <span role="img" aria-label={sectionTitle} title={sectionTitle} data-header-title-icon
+          <div ref={titleRef} className={`relative min-w-0 flex-1 truncate data-[measure=one]:whitespace-nowrap! data-[measure=two]:line-clamp-none! data-[measure=two]:whitespace-normal! data-[measure=two]:wrap-anywhere! data-[measure=two]:text-[15px]! data-[measure=two]:leading-[1.3]! data-[measure=two]:py-0.5! data-[measure=two]:pe-1.5! text-lg font-medium tracking-tight lg:text-[22px] ${duplicateTitle ? "lg:invisible" : ""} ${TITLE_FIT[fit]}`}
+            data-header-title data-duplicate={duplicateTitle ? "yes" : undefined} data-fit={fit === "full" ? undefined : fit}>{title && <span className="rounded-lg bg-surface box-decoration-clone px-1.5 py-0.5" aria-hidden={SectionIcon ? true : undefined}>{title}</span>}
+            {SectionIcon && headerTitle && (
+              <span role="img" aria-label={headerTitle} title={headerTitle} data-header-title-icon
                 className="pointer-events-auto visible absolute left-0 top-1/2 -translate-y-1/2 rounded-lg bg-surface p-1.5 text-ink-2 lg:hidden">
                 <SectionIcon className="h-5 w-5" strokeWidth={1.6} aria-hidden />
               </span>
@@ -151,14 +152,15 @@ function useWideActions(lift: boolean, actionsRef: RefObject<HTMLDivElement | nu
   return wide;
 }
 
-type TitleFit = "full" | "small" | "none";
-const TITLE_FIT: Record<TitleFit, string> = { full: "", small: "max-lg:text-[15px]", none: "max-lg:invisible" };
+type TitleFit = "full" | "small" | "two" | "none";
+const TITLE_FIT: Record<TitleFit, string> = { full: "", small: "max-lg:text-[15px]", two: "max-lg:line-clamp-2 max-lg:whitespace-normal max-lg:wrap-anywhere max-lg:text-[15px] max-lg:leading-[1.3] max-lg:py-0.5 max-lg:pe-1.5", none: "max-lg:invisible" };
 const TITLE_PX = 18; // text-lg
 const TITLE_SMALL_PX = 15;
 
 /** До lg: название раздела в шапке целиком в 18 px, иначе в 15 px, иначе скрыто (в странице есть свой заголовок).
- *  Ширина текста в 18 px считается из текущей (ширина span без padding 12 px, пропорционально кеглю). */
-function useTitleFit(title: string | null, ref: RefObject<HTMLDivElement | null>): TitleFit {
+ *  Ширина текста в 18 px считается из текущей (ширина span без padding 12 px, пропорционально кеглю).
+ *  Своё название — ещё в две строки 15 px (перенос по словам, длинное слово — по символам), если входит по факту. */
+function useTitleFit(title: string | null, ref: RefObject<HTMLDivElement | null>, allowTwo = false): TitleFit {
   const [fit, setFit] = useState<TitleFit>("full");
   useLayoutEffect(() => {
     const box = ref.current;
@@ -168,9 +170,23 @@ function useTitleFit(title: string | null, ref: RefObject<HTMLDivElement | null>
     const check = () => {
       if (!mobile.matches) return setFit("full");
       const size = parseFloat(getComputedStyle(box).fontSize) || TITLE_PX;
+      // Ширина в одну строку: в режиме двух строк span перенесён, поэтому на время замера — без переноса
+      box.dataset.measure = "one";
       const text = ((span.getBoundingClientRect().width - 12) * TITLE_PX) / size;
       const room = box.clientWidth - 12 - 1;
-      setFit(text <= room ? "full" : (text * TITLE_SMALL_PX) / TITLE_PX <= room ? "small" : "none");
+      const small = (text * TITLE_SMALL_PX) / TITLE_PX;
+      let two = false;
+      if (allowTwo && small > room) {
+        // Две строки меряем по факту (ревью #227): раскладка 15 px без clamp, перенос по словам, а слово длиннее
+        // строки («Корпус_насоса_v3.step») — по символам. Входит, если не больше двух строк и ничего не торчит вбок.
+        box.dataset.measure = "two";
+        // Отступы блока (py-0.5, pe-1.5) вмещают подложку span: перенос по символам не учитывает её правый отступ
+        const edge = box.getBoundingClientRect();
+        const lines = [...span.getClientRects()];
+        two = lines.length <= 2 && lines.every((line) => line.right <= edge.right + 0.5 && line.top >= edge.top - 0.5 && line.bottom <= edge.bottom + 0.5);
+      }
+      delete box.dataset.measure;
+      setFit(text <= room ? "full" : small <= room ? "small" : two ? "two" : "none");
     };
     check();
     const observer = new ResizeObserver(check);
@@ -180,6 +196,6 @@ function useTitleFit(title: string | null, ref: RefObject<HTMLDivElement | null>
     let alive = true;
     document.fonts?.ready.then(() => { if (alive) check(); });
     return () => { alive = false; observer.disconnect(); mobile.removeEventListener("change", check); };
-  }, [title, ref]);
+  }, [title, ref, allowTwo]);
   return fit;
 }
