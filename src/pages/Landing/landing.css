@@ -32,3 +32,8 @@
 }
 .lp-grow-copy { overflow: hidden; pointer-events: none; }
 .lp-grow-field { width: 100%; min-height: 2.75rem; overflow-y: auto; }
+/* Прокрутка — только когда текст длиннее ~7 строк (data-scroll ставит PromptForm по копии). Иначе полосы нет: прозрачный
+   placeholder textarea — полная подсказка, при узкой форме он переносится на 2–3 строки и давал прокрутку в пустом поле —
+   серая полоса у кнопки при классических полосах прокрутки (Яндекс Браузер и Chrome в Windows, 09.12) */
+.lp-grow-field:not([data-scroll]) { overflow-y: hidden; scrollbar-width: none; }
+.lp-grow-field:not([data-scroll])::-webkit-scrollbar { display: none; }

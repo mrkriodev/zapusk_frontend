@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import SiteFooter from "../../components/SiteFooter";
@@ -53,6 +53,18 @@ function PromptForm() {
   const { token } = useAuth();
   const navigate = useNavigate();
   const [text, setText] = useState("");
+  // Прокрутка внутри поля — только когда копия упёрлась в предел ~7 строк (иначе полоса прокрутки в пустом поле, 09.12)
+  const copyRef = useRef<HTMLDivElement>(null);
+  const [scroll, setScroll] = useState(false);
+  useLayoutEffect(() => {
+    const copy = copyRef.current;
+    if (!copy) return;
+    const check = () => setScroll(copy.scrollHeight > copy.clientHeight + 1);
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(copy);
+    return () => observer.disconnect();
+  }, [text]);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     // В Лаборатории поле ввода однострочное — переносы строк становятся пробелами, слова не слипаются
@@ -70,11 +82,11 @@ function PromptForm() {
     <form onSubmit={submit} data-testid="landing-prompt-form" className="@container mt-7 flex items-end gap-2 rounded-[26px] bg-card p-1.5 pl-4 shadow-[0_8px_28px_rgb(10_116_214/0.09)] ring-1 ring-line-strong focus-within:ring-2 focus-within:ring-accent sm:mt-8">
       <label htmlFor="landing-prompt" className="sr-only">{t("Опишите деталь")}</label>
       <div className="lp-grow grid min-w-0 flex-1">
-        <div aria-hidden="true" data-testid="landing-prompt-hint" className={`lp-grow-copy ${text ? "invisible" : "text-subtle"}`}>
+        <div ref={copyRef} aria-hidden="true" data-testid="landing-prompt-hint" className={`lp-grow-copy ${text ? "invisible" : "text-subtle"}`}>
           {text ? `${text} ` : <><span className="@min-[41rem]:hidden">{t("Опишите деталь: например, кронштейн из Д16Т")}</span><span className="@max-[41rem]:hidden">{hint}</span></>}
         </div>
         <textarea id="landing-prompt" data-testid="landing-prompt" value={text} onChange={(e) => setText(e.target.value)} rows={1} maxLength={3000}
-          placeholder={hint}
+          placeholder={hint} data-scroll={scroll ? "" : undefined}
           onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit(); }}
           className="lp-grow-field thin-scroll resize-none bg-transparent text-ink placeholder:text-transparent focus:outline-none" />
       </div>
