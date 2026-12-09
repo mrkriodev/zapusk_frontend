@@ -5,8 +5,8 @@ import { COMPANY } from "../company/company";
 import { openCookieSettings } from "../analytics/consent";
 import { metrikaAvailable } from "../analytics/metrika";
 
-/** Футер главной «/» (08.12, задача Игоря): ссылки из нижнего угла сайдбара, по колонкам. На «/» сайдбар их не показывает,
- *  на остальных страницах сайдбар прежний. testid ссылок те же, что были в сайдбаре (footer-*), — e2e находят их на любой странице. */
+/** Футер главной «/» (08.12, задача Игоря): ссылки из нижнего угла сайдбара, по колонкам. С 09.12 это единственное место
+ *  для «Инструкции», «Тарифов», «О компании», «Документов», «Справочника» и «Настроек cookie»: в сайдбаре их нет нигде. testid — footer-*. */
 const link = "text-[14px] text-ink-2 transition-colors hover:text-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 const col = "min-w-0";
 const head = "mb-3 text-[13px] font-medium text-muted";

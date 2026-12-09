@@ -9,8 +9,6 @@ import { brandName, t } from "../i18n/i18n";
 import { displayName, useAuth } from "../auth/authStore";
 import { SHOW_OPEN_SOURCE } from "../config/features";
 import { guardProfile } from "../auth/guard";
-import { openCookieSettings } from "../analytics/consent";
-import { metrikaAvailable } from "../analytics/metrika";
 
 type SidebarProps = {
   onNewChat?: () => void;
@@ -128,42 +126,14 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
             </span>
           </NavLink>
         )}
-        {/* На главной «/» эти ссылки — в футере страницы (SiteFooter), здесь их нет, чтобы не было дублей; в разделах — тоже нет */}
-        {!onLanding && !inSection && (
+        {/* 09.12 (Игорь): «Инструкция», «Тарифы», «О компании», «Документы», «Справочник» и «Настройки cookie» — только в футере
+            главной (SiteFooter). Страницы открываются по прямой ссылке. Здесь остаётся только «Открытое ПО» (за флагом) */}
+        {SHOW_OPEN_SOURCE && !onLanding && !inSection && (
         <div className="mt-1 flex flex-wrap gap-x-3 px-2">
-          <NavLink to="/help" onClick={onNavigate} data-testid="footer-help"
+          <NavLink to="/open-source" onClick={onNavigate} data-testid="footer-open-source"
             className={({ isActive }) => `block text-[12px] transition-colors ${isActive ? "font-medium text-ink" : "text-muted hover:text-ink-2"}`}>
-            {t("Инструкция")}
+            {t("Открытое ПО")}
           </NavLink>
-          <NavLink to="/pricing" onClick={onNavigate} data-testid="footer-pricing"
-            className={({ isActive }) => `block text-[12px] transition-colors ${isActive ? "font-medium text-ink" : "text-muted hover:text-ink-2"}`}>
-            {t("Тарифы")}
-          </NavLink>
-          <NavLink to="/about" onClick={onNavigate} data-testid="footer-about"
-            className={({ isActive }) => `block text-[12px] transition-colors ${isActive ? "font-medium text-ink" : "text-muted hover:text-ink-2"}`}>
-            {t("О компании")}
-          </NavLink>
-          <NavLink to="/legal" onClick={onNavigate}
-            className={({ isActive }) => `block text-[12px] transition-colors ${isActive ? "font-medium text-ink" : "text-muted hover:text-ink-2"}`}>
-            {t("Документы")}
-          </NavLink>
-          {SHOW_OPEN_SOURCE && (
-            <NavLink to="/open-source" onClick={onNavigate} data-testid="footer-open-source"
-              className={({ isActive }) => `block text-[12px] transition-colors ${isActive ? "font-medium text-ink" : "text-muted hover:text-ink-2"}`}>
-              {t("Открытое ПО")}
-            </NavLink>
-          )}
-          <NavLink to="/spravochnik" onClick={onNavigate} data-testid="footer-spravochnik"
-            className={({ isActive }) => `block text-[12px] transition-colors ${isActive ? "font-medium text-ink" : "text-muted hover:text-ink-2"}`}>
-            {t("Справочник")}
-          </NavLink>
-          {/* Снова открывает баннер cookie — только если в сборке есть счётчик Метрики */}
-          {metrikaAvailable() && (
-            <button type="button" data-testid="footer-cookie-settings" onClick={() => { openCookieSettings(); onNavigate?.(); }}
-              className="block text-[12px] text-muted transition-colors hover:text-ink-2">
-              {t("Настройки cookie")}
-            </button>
-          )}
         </div>
         )}
       </div>
