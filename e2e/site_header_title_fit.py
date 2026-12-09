@@ -35,7 +35,12 @@ READ = """() => {
   return {
     text: span.textContent, fit: box.dataset.fit || 'full',
     visible: getComputedStyle(box).visibility !== 'hidden',
-    cut: box.scrollWidth > box.clientWidth + 1 || r(span).right > r(box).right + 1,
+    // Две строки: правый отступ блока (pe-1.5) держит подложку строки, перенесённой по символам, — строка в нём видна целиком,
+    // но scrollWidth его учитывает (CI #234: строка 242 при правом крае 246, scrollWidth 196 > 194). Поэтому, как в
+    // site_header_long_title, — каждая строка внутри блока; в одну строку — по scrollWidth (многоточие)
+    cut: box.dataset.fit === 'two'
+      ? [...span.getClientRects()].some((l) => l.right > r(box).right + 0.5 || l.left < r(box).left - 0.5) || box.scrollHeight > box.clientHeight + 1
+      : box.scrollWidth > box.clientWidth + 1 || r(span).right > r(box).right + 1,
     icon: icon ? { label: icon.getAttribute('aria-label'), visible: getComputedStyle(icon).visibility === 'visible' && r(icon).width > 0, right: r(icon).right } : null,
     actionsLeft: actions.left,
     // для разбора падений: размеры блока и строк названия
