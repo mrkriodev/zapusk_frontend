@@ -185,7 +185,9 @@ function useTitleFit(title: string | null, ref: RefObject<HTMLDivElement | null>
         // Отступы блока (py-0.5, pe-1.5) вмещают подложку span: перенос по символам не учитывает её правый отступ
         const edge = box.getBoundingClientRect();
         const lines = [...span.getClientRects()];
-        two = lines.length <= 2 && lines.every((line) => line.right <= edge.right + 0.5 && line.top >= edge.top - 0.5 && line.bottom <= edge.bottom + 0.5);
+        // и без прокрутки вбок: строка, зашедшая в правый отступ блока, тоже даёт scrollWidth > clientWidth (CI #234, en 390)
+        two = lines.length <= 2 && box.scrollWidth <= box.clientWidth + 1
+          && lines.every((line) => line.right <= edge.right + 0.5 && line.top >= edge.top - 0.5 && line.bottom <= edge.bottom + 0.5);
       }
       delete box.dataset.measure;
       setFit(text <= room ? "full" : small <= room ? "small" : two ? "two" : "none");
