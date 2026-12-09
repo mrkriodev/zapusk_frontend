@@ -135,7 +135,9 @@ export default function Creating() {
   // Объекта X нет (удалён или чужая ссылка): GET /conversations/X = 404 — стартовая /lab и короткое «Объект не найден».
   // Уведомление снимается, как только открыт или создан другой объект
   const [notFound, setNotFound] = useState(false);
-  const missing = Boolean(activeChat && conversationError && "status" in conversationError && conversationError.status === 404);
+  // Объект из загруженного списка не считаем пропавшим: 404 тогда — сбой ответа, а не удалённый объект
+  const missing = Boolean(activeChat && conversationError && "status" in conversationError && conversationError.status === 404
+    && !chats.some((chat) => chat.id === activeChat));
   if (missing) {
     setActiveChat(null);
     setNotFound(true);
