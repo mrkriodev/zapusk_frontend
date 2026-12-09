@@ -9,7 +9,7 @@
   1. 360 и 390 px, светлая и тёмная тема, ru/en/zh: в каждом режиме ничего не обрезано (ни вбок, ни третьей строкой
      под clamp), значок не заходит под кнопки шапки.
   2. Ширины 340–620 px через 12 px (ru, светлая): то же. Названия без пробелов не скрыты там, где входят в две строки:
-     «Корпус_насоса_v3.step» на 360 и 390, «Турбонасоснаяустановкадвигателя» на 390.
+     «Корпус_насоса_v3.step» на 360 и 390 (с кнопкой «Локальный файл», как в проде), «Турбонасоснаяустановкадвигателя» на 390.
   3. В покое режим не мигает: data-fit не меняется 1 с.
 Скриншоты шапки: OUT_DIR/long-<n>-<width>-<theme>.png
 """
@@ -102,6 +102,12 @@ def open_title(page, mock, title):
     mock.title = title
     page.goto(f"{BASE}/lab?conversation={CID}")
     page.wait_for_function("t => document.querySelector('header [data-header-title] > span')?.textContent === t", arg=title, timeout=10000)
+    # Как в проде (smoke #229): у вошедшего в Лаборатории есть «Локальный файл» 44 px — в сборке CI без VITE_ENABLE_KOMPAS_LAB
+    # его нет, тогда ставим заглушку того же размера, иначе 360 px проверялись с запасом, которого в проде нет
+    page.evaluate("""() => { const a = document.querySelector('[data-header-actions]');
+      if (a.querySelector('.lucide-folder-open, [data-e2e-local-file]')) return;
+      const s = document.createElement('span'); s.dataset.e2eLocalFile = ''; s.style.cssText = 'width:44px;height:44px;flex:none';
+      a.prepend(s); }""")
     page.wait_for_timeout(300)
 
 
