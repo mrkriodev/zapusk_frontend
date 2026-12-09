@@ -8,13 +8,8 @@ import type { LabVars } from "./calculators/types";
 export const SITE = seo.origin;
 export const ORG = { "@type": "Organization", name: "АО «ЗАПУСК»", alternateName: "ZAPUSK", url: `${SITE}/` };
 
-export type Crumb = { name: string; path: string };
-
-export const breadcrumbLd = (items: Crumb[]) => ({
-  "@context": "https://schema.org",
-  "@type": "BreadcrumbList",
-  itemListElement: items.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.name, item: SITE + c.path })),
-});
+export { breadcrumbLd, type Crumb } from "../../seo/breadcrumbs";
+import type { Crumb } from "../../seo/breadcrumbs";
 
 export function articleLd(p: SpravPage) {
   return {

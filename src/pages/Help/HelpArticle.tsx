@@ -1,7 +1,10 @@
 import { useRef } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, ChevronDown, ChevronLeft, ExternalLink, Languages } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, ExternalLink, Languages } from "lucide-react";
 import Layout from "../../components/Layout";
+import Breadcrumbs from "../../components/Breadcrumbs";
+import SeeAlso from "../../components/SeeAlso";
+import { spravForHelp } from "../../seo/crosslinks";
 import Seo from "../../seo/Seo";
 import { getLang, getLocale, t } from "../../i18n/i18n";
 import { findArticle, formatHelpDate, helpArticles, helpPath } from "../../help/articles";
@@ -57,10 +60,7 @@ export default function HelpArticle() {
       <main ref={main} className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-6">
         <div className="mx-auto max-w-5xl pt-4 sm:pt-8 lg:grid lg:grid-cols-[minmax(0,1fr)_14rem] lg:gap-10">
           <article data-testid="help-article" data-slug={article.slug} className="min-w-0 max-w-3xl">
-            <Link to="/help" className="inline-flex items-center gap-1 rounded-lg py-1 pr-2 text-sm text-muted transition-colors hover:text-ink">
-              <ChevronLeft className="h-4 w-4" strokeWidth={1.8} />
-              {t("Инструкция")}
-            </Link>
+            <Breadcrumbs ld items={[{ name: "Инструкция", path: "/help" }, { name: article.title, path: helpPath(article.slug) }]} className="py-1" />
             <div className="mt-3 flex items-start gap-3.5">
               <span className="mt-1 hidden h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent-text sm:flex">
                 <HelpIcon name={article.icon} className="h-[22px] w-[22px]" strokeWidth={1.7} />
@@ -99,6 +99,8 @@ export default function HelpArticle() {
             <div className="mt-2">
               <Markdown blocks={article.blocks} />
             </div>
+
+            <SeeAlso id="help-see-also" title={t("См. также в справочнике")} links={spravForHelp(article.slug)} className="mt-12" />
 
             <nav aria-label={t("Другие статьи")} className="mt-12 grid gap-3 border-t border-line pt-6 sm:grid-cols-2">
               {prev ? (

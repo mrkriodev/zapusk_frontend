@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Atom, Bell, Box, Brain, Building2, CreditCard, Factory, History, Library, Lightbulb, Settings, ShoppingBag, Store, Users } from "lucide-react";
+import { Atom, Bell, BookMarked, BookOpen, Box, Brain, Building2, CodeXml, CreditCard, Factory, FileText, History, Info, Library, Lightbulb, Settings, ShoppingBag, Store, Tags, Users } from "lucide-react";
 
 /** Пункты главного меню (общие для развёрнутой и свёрнутой панели) */
 export const navItems = [
@@ -39,15 +39,27 @@ const matches = (pathname: string, path: string) =>
 
 /**
  * Название пункта, подсвеченного в развёрнутом меню для этого адреса (непереведённое), или null.
- * Берётся самый длинный совпавший путь; «Документы», «Открытое ПО», «Инструкция», «Тарифы», «О компании» и «Справочник» — ссылки внизу меню.
+ * Берётся самый длинный совпавший путь. Кроме пунктов меню — служебные разделы (footerPages): в меню из них только
+ * «Открытое ПО» (за флагом), остальные — ссылки футера главной (#225); подпись и значок нужны для шапки на телефоне.
  */
 export function activeNavLabel(pathname: string): string | null {
   return activeNavItem(pathname)?.label ?? null;
 }
 
-/** Подсвеченный пункт меню: подпись и значок (у ссылок внизу меню значка нет) — для шапки на телефоне */
+/** Служебные разделы вне главного меню. Значок — в шапке на телефоне, когда своё название страницы не входит
+ *  (например, «Политика обработки персональных данных» на /legal/privacy), иначе шапка пустая */
+const footerPages: { path: string; label: string; icon: LucideIcon }[] = [
+  { path: "/legal", label: "Документы", icon: FileText },
+  { path: "/open-source", label: "Открытое ПО", icon: CodeXml },
+  { path: "/help", label: "Инструкция", icon: BookOpen },
+  { path: "/pricing", label: "Тарифы", icon: Tags },
+  { path: "/about", label: "О компании", icon: Info },
+  { path: "/spravochnik", label: "Справочник", icon: BookMarked },
+];
+
+/** Подсвеченный пункт меню или служебный раздел: подпись и значок — для шапки на телефоне */
 export function activeNavItem(pathname: string): { label: string; icon?: LucideIcon } | null {
-  const items: { path: string; label: string; icon?: LucideIcon }[] = isAccountPath(pathname) ? accountSections.flatMap((section) => section.items) : [...navItems, { path: "/legal", label: "Документы" }, { path: "/open-source", label: "Открытое ПО" }, { path: "/help", label: "Инструкция" }, { path: "/pricing", label: "Тарифы" }, { path: "/about", label: "О компании" }, { path: "/spravochnik", label: "Справочник" }];
+  const items: { path: string; label: string; icon?: LucideIcon }[] = isAccountPath(pathname) ? accountSections.flatMap((section) => section.items) : [...navItems, ...footerPages];
   const hit = items.filter((item) => matches(pathname, item.path)).sort((a, b) => b.path.length - a.path.length)[0];
   return hit ?? null;
 }

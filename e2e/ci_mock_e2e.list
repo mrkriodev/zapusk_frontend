@@ -84,6 +84,8 @@ site_modelplace_filters_panel.py
 site_landing.py
 site_lab_start.py
 site_landing_prompt.py
+site_landing_prompt_scrollbar.py
 site_seo_i18n.py
 site_lab_empty_account.py
 site_lab_not_found.py
+site_seo_links.py

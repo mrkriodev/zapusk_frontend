@@ -5,7 +5,7 @@
 
 360 и 390 px, гость и вошедший, ru/en/zh. Название раздела (как пункт меню) в шапке либо видно целиком
 (18 или 15 px, без многоточия), либо скрыто — и тогда на его месте значок раздела с той же подписью
-в aria-label. Значок не заходит под кнопки шапки. Название объекта — так же (smoke #226), см. site_lab_empty_account.py.
+в aria-label. Значок не заходит под кнопки шапки. /legal/*: своё название документа, скрытое — значок «Документы». Название объекта — так же (smoke #226), см. site_lab_empty_account.py.
 """
 import json
 import os
@@ -22,7 +22,7 @@ BASE = os.environ.get("BASE", "http://localhost:4173")
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e/out/header-title-fit")
 OUT.mkdir(parents=True, exist_ok=True)
 STL = str(Path(__file__).parent / "fixtures/test_chamber.stl")
-PATHS = ["/lab", "/modelplace", "/knowledge", "/factory", "/account/activity", "/account/plan", "/account/notifications"]
+PATHS = ["/lab", "/modelplace", "/knowledge", "/factory", "/account/activity", "/account/plan", "/account/notifications", "/legal/privacy", "/legal/offer"]
 CONV = re.compile(r"/api/conversations(\?.*)?$")
 
 READ = """() => {
