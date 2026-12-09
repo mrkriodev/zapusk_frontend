@@ -104,7 +104,8 @@ def run(browser, width, theme, authed):
 
 
 with sync_playwright() as p:
-    browser = p.chromium.launch(args=ARGS + ["--disable-features=OverlayScrollbar"])
+    # Playwright по умолчанию скрывает полосы (--hide-scrollbars) — возвращаем их, иначе дефект не виден
+    browser = p.chromium.launch(args=ARGS + ["--disable-features=OverlayScrollbar"], ignore_default_args=["--hide-scrollbars"])
     for theme in ("light", "dark"):
         for width in (1024, 1420, 1440, 390):
             for authed in (True, False):
