@@ -86,10 +86,10 @@ export default function Creating() {
   // Переход из «Ядра знаний»: открыть созданный чат и подставить вопрос
   const location = useLocation();
   const navigate = useNavigate();
-  const [handoff] = useState(() => location.state as { chatId?: string; prefill?: string; openCreate?: boolean } | null);
+  const [handoff] = useState(() => location.state as { chatId?: string; prefill?: string; openCreate?: boolean; newProject?: boolean } | null);
   const [selectedChat, setActiveChat] = useState<string | null>(handoff?.chatId ?? null);
-  // Переход из справочника с готовым запросом (state.prefill): текст встаёт в последний объект — см. ниже
-  const [prefillToLast, setPrefillToLast] = useState(() => Boolean(handoff?.prefill && !handoff.chatId));
+  // Переход из справочника с готовым запросом (state.prefill без newProject): текст встаёт в последний объект — см. ниже
+  const [prefillToLast, setPrefillToLast] = useState(() => Boolean(handoff?.prefill && !handoff.newProject && !handoff.chatId));
   // Ссылка из уведомления: /?conversation={id}&version={n} — открыть диалог и прокрутить к версии CAD
   // null — адрес ещё не разбирали (первый рендер): объект из handoff.chatId не сбрасываем
   const [deepSearch, setDeepSearch] = useState<string | null>(null);
@@ -109,8 +109,8 @@ export default function Creating() {
     }
   }
   // 09.12 (Игорь): /lab открывает стартовую страницу Лаборатории, а не последний объект. Объект открывается только по
-  // ?conversation, handoff.chatId или явному выбору. Исключение — переход из справочника с готовым запросом (state.prefill):
-  // как раньше, текст встаёт в последний объект.
+  // ?conversation, handoff.chatId или явному выбору. Исключение — переход из справочника с готовым запросом (state.prefill
+  // без newProject): как раньше, текст встаёт в последний объект.
   // Срабатывает один раз (ревью #221): как только список объектов пришёл, последний объект становится обычным выбранным,
   // а дальше /lab ведёт себя как всегда — пункт меню «Лаборатория» и удаление открытого объекта дают стартовую страницу.
   if (prefillToLast && (selectedChat || chats.length)) {
@@ -169,7 +169,8 @@ export default function Creating() {
   const followMessages = useRef(true);
   const previousChat = useRef(activeChat);
 
-  const [input, setInput] = useState(handoff?.prefill ?? ""); // стейт для строки ввода
+  // С лендинга (newProject) текст ждёт создания нового объекта и в поле открытого сейчас объекта не попадает
+  const [input, setInput] = useState(handoff?.newProject ? "" : handoff?.prefill ?? ""); // стейт для строки ввода
   const [mobileView, setMobileView] = useState<"dialog" | "spec">("dialog"); // переключатель «Диалог / Спецификация» до lg
   // T169: «Спецификацию» можно закрыть крестиком. Панель только прячется (CSS), поэтому правка в ней не теряется.
   const [specOpen, setSpecOpen] = useState(true);
@@ -375,6 +376,26 @@ export default function Creating() {
       console.error("Ошибка создания чата:", error);
     }
   };
+  // 09.12 (Игорь): «Опишите деталь» на лендинге открывает НОВЫЙ объект — тот же запрос, что у «Новый объект», с названием
+  // по умолчанию; текст встаёт в поле ввода нового объекта и не отправляется. Старые объекты не меняются. Если создать не
+  // удалось — окно «Новый объект» (можно повторить), текст остаётся в поле. Один раз на переход (ref — от двойного эффекта)
+  const newProjectStarted = useRef(false);
+  const hideDialog = useRef(dialog.hideForNavigation);
+  useEffect(() => { hideDialog.current = dialog.hideForNavigation; });
+  const startNewProject = useCallback(async (text: string) => {
+    if (newProjectStarted.current) return;
+    newProjectStarted.current = true;
+    try {
+      const created = await createConversation({ title: t("Новый объект") }).unwrap();
+      hideDialog.current();
+      setActiveChat(created.id);
+      setIsSidebarOpen(false);
+    } catch (error) {
+      console.error("Ошибка создания чата:", error);
+      setIsModalCreate(true);
+    }
+    setInput(text);
+  }, [createConversation]);
   // коллбек отмены создания чата
   // T180: после входа — к начатому действию: окно создания с названием или объект с набранным текстом
   useEffect(() => {
@@ -385,12 +406,15 @@ export default function Creating() {
         setNewChatName(created.data ?? "");
         setIsModalCreate(true);
       }
+      // С лендинга: вошедший — state.newProject, гость после входа — отложенное действие lab_new
+      const fresh = handoff?.newProject ? { data: handoff.prefill } : takeIntent<string>("lab_new");
+      if (fresh) void startNewProject(fresh.data ?? "");
       const [chat, text] = takeIntent<[string | null, string]>("lab_prompt")?.data ?? [];
       if (chat) setActiveChat(chat);
       if (text) setInput(text);
     });
     return () => window.clearTimeout(timer);
-  }, [token]);
+  }, [token, handoff, startNewProject]);
   const handleCancelCreateChat = () => {
     setNewChatName("");
     setIsModalCreate(false);

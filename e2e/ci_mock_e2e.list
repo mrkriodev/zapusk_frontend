@@ -81,4 +81,5 @@ site_help_toc.py
 site_modelplace_filters_panel.py
 site_landing.py
 site_lab_start.py
+site_landing_prompt.py
 site_seo_i18n.py

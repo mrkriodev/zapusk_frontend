@@ -13,7 +13,7 @@
   2. редиректы: /?conversation=…&version=…#h → /lab с теми же query и hash; /?lang=en и /?utm_source=… остаются на «/»;
      /lab гостю — Лаборатория с окном входа по действию (T180), без перехода на «/»;
   3. «Опишите деталь» → гостю окно регистрации; после входа — /lab, текст в поле ввода Лаборатории;
-     вошедшему — сразу /lab с текстом;
+     вошедшему — сразу /lab с текстом (новый объект и компактное поле — e2e/site_landing_prompt.py);
   4. форма «Производителям»: без компании, с неверной почтой и без согласия — ошибки; заполненная → окно регистрации, после
      входа /factory/join с подставленными компанией, почтой и технологией; на сервер до заявки ничего не уходит;
   4а. FAQ: «Оставьте заявку» — ссылка на /factory (ru/en/zh); бренд в сайдбаре на en/zh — ZAPUSK;
@@ -54,10 +54,23 @@ def check(cond, msg):
 
 
 class Mock(SiteMock):
+    made = None
+
+    def convs(self):
+        return ([self.made] if self.made else []) + super().convs()
+
     def handle(self, route):
         path = re.sub(r"^/api", "", urlparse(route.request.url).path)
         if path == "/auth/register" and route.request.method == "POST":
             return self.ok(route, {"token": "site-token", "expires_at": "2099-01-01T00:00:00Z", "user": USER, "claimed_conversations": 0})
+        # Переход с «Опишите деталь» создаёт новый объект (подробно — site_landing_prompt.py)
+        if path == "/conversations" and route.request.method == "POST":
+            self.made = {**SiteMock.convs(self)[0], "id": "c-new", "title": "Новый объект", "current_version": 0, "message_count": 0}
+            return self.ok(route, self.made)
+        if path == "/conversations/c-new" and route.request.method == "GET":
+            return self.ok(route, {**self.made, "messages": [], "current_cad": None, "dialog_state": None})
+        if path == "/conversations/c-new/cad":
+            return self.ok(route, {"items": [], "current_version": 0})
         if path == "/factory/my/orgs":
             return self.ok(route, [])
         if path == "/factory/catalog":
