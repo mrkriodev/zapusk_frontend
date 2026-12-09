@@ -380,6 +380,9 @@ export default function Creating() {
   // по умолчанию; текст встаёт в поле ввода нового объекта и не отправляется. Старые объекты не меняются. Если создать не
   // удалось — окно «Новый объект» (можно повторить), текст остаётся в поле. Один раз на переход (ref — от двойного эффекта)
   const newProjectStarted = useRef(false);
+  // Нужен фокус после создания объекта с лендинга: "catalog" — ещё не ставили, "input" — каталог уже в фокусе, ждём поле
+  // (ref: эффект ниже перезапускается по готовности каталога и поля — activeChat, catalogReady, isInputDisabled)
+  const focusPending = useRef<"catalog" | "input" | null>(null);
   const hideDialog = useRef(dialog.hideForNavigation);
   useEffect(() => { hideDialog.current = dialog.hideForNavigation; });
   const startNewProject = useCallback(async (text: string) => {
@@ -395,6 +398,9 @@ export default function Creating() {
       setIsModalCreate(true);
     }
     setInput(text);
+    // Фокус — в поле ввода нового объекта (ревью #221). Пока изделие не выбрано, поле закрыто — тогда фокус на первом
+    // изделии каталога, а в поле он переходит, как только оно откроется (эффект ниже, по готовности каталога и поля)
+    focusPending.current = "catalog";
   }, [createConversation]);
   // коллбек отмены создания чата
   // T180: после входа — к начатому действию: окно создания с названием или объект с набранным текстом
@@ -463,6 +469,25 @@ export default function Creating() {
   );
   const isGeneratingModel = Boolean(activeJob);
   const isInputBusy = cadBusy || fem.busy;
+  const isInputDisabled = isInputBusy || !activeChat || !selection.canEnter || dialog.stopped;
+  // Каталог изделий нового объекта отрисован (те же условия, что у CatalogWelcome с кнопками)
+  const catalogReady = Boolean(activeChat && messages.length === 0 && !currentCad && selection.canChoose && !dialog.busy
+    && !capabilities.isError && capabilities.data?.products?.length);
+  useEffect(() => {
+    if (!focusPending.current) return;
+    const field = document.getElementById("lab-chat-input") as HTMLInputElement | null;
+    if (field && !isInputDisabled) {
+      focusPending.current = null;
+      field.focus({ preventScroll: true });
+      return;
+    }
+    if (focusPending.current === "catalog" && catalogReady) {
+      const first = document.querySelector("button[aria-pressed]") as HTMLButtonElement | null;
+      if (!first) return;
+      focusPending.current = "input";
+      first.focus({ preventScroll: true });
+    }
+  }, [isInputDisabled, activeChat, catalogReady]);
 
   // T180: генерация и диалог — только в аккаунте; объект и набранный текст сохраняются до входа
   const signedIn = () => requireAuth("lab_prompt", [activeChat, input]);
@@ -928,7 +953,7 @@ export default function Creating() {
               isAssistantDisabled={
                 isInputBusy || !activeChat || !selection.canEnter || !input.trim()
               }
-              isInputDisabled={isInputBusy || !activeChat || !selection.canEnter || dialog.stopped}
+              isInputDisabled={isInputDisabled}
               needsAssistantPrompt={messages.length === 0}
               canViewModelParams={Boolean(currentCad?.files.model_params)}
               canStartFem={fem.canStart}

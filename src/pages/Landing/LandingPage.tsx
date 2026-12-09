@@ -47,14 +47,16 @@ function EngineArt() {
  *  Гость: окно регистрации, после входа то же самое через отложенное действие lab_new (T180). Пустой ввод — тоже новый объект.
  *  Поле компактное, как строка запроса ИИ-сервисов (09.12): одна строка, растёт по тексту до ~7 строк, кнопка внутри справа.
  *  Высоту задаёт невидимая копия текста в той же ячейке сетки (только CSS — без inline-стилей и замеров). Пока поле пустое,
- *  копия и есть видимая подсказка: короткая на телефоне и на 1024–1279 (узкая колонка рядом с двигателем), иначе полная (у textarea свой placeholder прозрачный — для чтения с экрана). */
+ *  копия и есть видимая подсказка. Пороги — по ширине самой формы (container query), а не окна:
+ *  от 656 px полная подсказка, уже — короткая (иначе рядом с кнопкой три строки, ревью #221: 1280 и 640) (у textarea свой placeholder прозрачный — для чтения с экрана). */
 function PromptForm() {
   const { token } = useAuth();
   const navigate = useNavigate();
   const [text, setText] = useState("");
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const prompt = text.trim();
+    // В Лаборатории поле ввода однострочное — переносы строк становятся пробелами, слова не слипаются
+    const prompt = text.replace(/\s*\n\s*/g, " ").trim();
     if (token) {
       navigate("/lab", { state: { newProject: true, prefill: prompt } });
       return;
@@ -65,11 +67,11 @@ function PromptForm() {
   const label = token ? t("Перейти в Лабораторию") : t("Попробовать бесплатно");
   const hint = t("Опишите деталь: например, кронштейн из Д16Т под нагрузку 2 кН, габарит 120 × 60 мм");
   return (
-    <form onSubmit={submit} data-testid="landing-prompt-form" className="mt-7 flex items-end gap-2 rounded-[26px] bg-card p-1.5 pl-4 shadow-[0_8px_28px_rgb(10_116_214/0.09)] ring-1 ring-line-strong focus-within:ring-2 focus-within:ring-accent sm:mt-8">
+    <form onSubmit={submit} data-testid="landing-prompt-form" className="@container mt-7 flex items-end gap-2 rounded-[26px] bg-card p-1.5 pl-4 shadow-[0_8px_28px_rgb(10_116_214/0.09)] ring-1 ring-line-strong focus-within:ring-2 focus-within:ring-accent sm:mt-8">
       <label htmlFor="landing-prompt" className="sr-only">{t("Опишите деталь")}</label>
       <div className="lp-grow grid min-w-0 flex-1">
         <div aria-hidden="true" data-testid="landing-prompt-hint" className={`lp-grow-copy ${text ? "invisible" : "text-subtle"}`}>
-          {text ? `${text} ` : <><span className="sm:max-lg:hidden xl:hidden">{t("Опишите деталь: например, кронштейн из Д16Т")}</span><span className="max-sm:hidden lg:max-xl:hidden">{hint}</span></>}
+          {text ? `${text} ` : <><span className="@min-[41rem]:hidden">{t("Опишите деталь: например, кронштейн из Д16Т")}</span><span className="@max-[41rem]:hidden">{hint}</span></>}
         </div>
         <textarea id="landing-prompt" data-testid="landing-prompt" value={text} onChange={(e) => setText(e.target.value)} rows={1} maxLength={3000}
           placeholder={hint}
@@ -77,10 +79,10 @@ function PromptForm() {
           className="lp-grow-field thin-scroll resize-none bg-transparent text-ink placeholder:text-transparent focus:outline-none" />
       </div>
       {/* Ссылки «Как это работает» в поле ввода нет (08.12, Игорь): блок «Как это работает» — ниже на странице.
-          До 640 px и на 1024–1279 (узкая колонка) кнопка — круглая стрелка 44 px, подпись остаётся для чтения с экрана и в title */}
+          Форма уже 464 px (телефон, колонка рядом с двигателем на 1024–1150) — кнопка круглая стрелка 44 px, подпись остаётся для чтения с экрана и в title */}
       <button type="submit" data-testid="landing-start" title={label}
-        className={`${primary} h-11 shrink-0 max-sm:w-11 max-sm:px-0 lg:max-xl:w-11 lg:max-xl:px-0`}>
-        <span className="max-sm:sr-only lg:max-xl:sr-only">{label}</span><ArrowRight className="h-4 w-4 max-sm:h-5 max-sm:w-5 lg:max-xl:h-5 lg:max-xl:w-5" strokeWidth={1.8} aria-hidden="true" />
+        className={`${primary} h-11 shrink-0 @max-[29rem]:w-11 @max-[29rem]:px-0`}>
+        <span className="@max-[29rem]:sr-only">{label}</span><ArrowRight className="h-4 w-4 @max-[29rem]:h-5 @max-[29rem]:w-5" strokeWidth={1.8} aria-hidden="true" />
       </button>
     </form>
   );

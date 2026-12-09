@@ -3,15 +3,17 @@
     BASE=http://localhost:4173 python3 e2e/site_landing_prompt.py [OUT_DIR]
 
 Проверки:
-  1. Поле: пустое — одна-две строки (не выше 84 px), кнопка внутри справа; до 640 px и на 1024–1279 — круглая стрелка 44 px
+  1. Поле: пустое — одна-две строки (не выше 84 px), кнопка внутри справа; форма уже 464 px — круглая стрелка 44 px
      с подписью для чтения с экрана; растёт по тексту до ~7 строк, дальше прокрутка внутри; форма в колонке заголовка,
-     не заходит на двигатель; без горизонтальной прокрутки — 1440/1024/390/360, ru/en/zh, светлая и тёмная тема.
+     не заходит на двигатель; без горизонтальной прокрутки — 360/390/640/768/1024/1280/1440/1920, ru/en/zh, обе темы.
   2. Вошедший: текст → «Перейти в Лабораторию» → POST /conversations (как «Новый объект»), открыт новый объект
-     (?conversation=c-new), текст в поле ввода, не отправлен; старый объект не изменён (сообщений в /chat нет).
+     (?conversation=c-new), текст в поле ввода и фокус в нём, не отправлен; старый объект не изменён (в /chat ничего).
+     Переносы строк — пробелы (поле Лаборатории однострочное), повторы схлопываются.
      Пустое поле — тоже новый объект, поле ввода пустое. Ctrl+Enter — то же, что кнопка.
   3. Гость: текст → окно регистрации → вход → новый объект с текстом (POST /conversations с Bearer, /chat не уходит).
   4. Переход из справочника с готовым запросом — по-прежнему в последний объект, нового не создаёт.
 Скриншоты: OUT_DIR/prompt-<lang>-<width>-<theme>.png, prompt-grow-390.png, lab-new-1440.png, lab-new-guest-390.png.
+Стартовая страница /lab — в site_lab_start.py.
 """
 import json
 import os
@@ -75,10 +77,16 @@ class LandingMock(GuardMock):
         return [e for e in self.log if e[0] == "POST" and e[1].endswith("/chat")]
 
 
+_browser = None
+
+
 def context(p, *, width=1440, theme="light", lang="ru", authed=False):
+    """Один Chromium на весь прогон (песочница CI перегружена), у каждого сценария свой контекст"""
+    global _browser
     mobile = width < 600
-    browser = p.chromium.launch(args=ARGS)
-    ctx = browser.new_context(viewport={"width": width, "height": 844 if mobile else 900}, locale="ru-RU", base_url=BASE,
+    if _browser is None:
+        _browser = p.chromium.launch(args=ARGS)
+    ctx = _browser.new_context(viewport={"width": width, "height": 844 if mobile else 900}, locale="ru-RU", base_url=BASE,
                               has_touch=mobile, is_mobile=mobile)
     init = {"zapusk.lang": lang, "zapusk.theme": theme, "zapusk.cookieConsent": "necessary"}
     if authed:
@@ -91,7 +99,7 @@ def context(p, *, width=1440, theme="light", lang="ru", authed=False):
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     page.mock = LandingMock()
     page.route(re.compile(r"^https://zapusk\.io/api/.*"), page.mock.handle)
-    return browser, page
+    return ctx, page
 
 
 def rect(page, q):
@@ -101,8 +109,8 @@ def rect(page, q):
 
 def layout(p, width, theme, lang):
     tag = f"{lang} {width} {theme}"
-    browser, page = context(p, width=width, theme=theme, lang=lang)
-    page.set_viewport_size({"width": width, "height": 844 if width < 600 else (768 if width < 1280 else 900)})
+    ctx, page = context(p, width=width, theme=theme, lang=lang)
+    page.set_viewport_size({"width": width, "height": 844 if width < 600 else (768 if width < 1280 else (1080 if width >= 1920 else 900))})
     page.goto("/")
     expect(page.get_by_test_id("landing-prompt-form")).to_be_visible(timeout=20000)
     page.evaluate("() => document.fonts.ready")
@@ -113,9 +121,10 @@ def layout(p, width, theme, lang):
     check(btn["l"] >= form["l"] and btn["r"] <= form["r"] + 0.5 and btn["t"] >= form["t"] and btn["b"] <= form["b"] + 0.5 and form["r"] - btn["r"] <= 12,
           f"{tag}: кнопка внутри поля справа ({btn}, {form})")
     check(btn["h"] >= 44 and form["l"] >= h1["l"] - 0.5 and form["r"] <= h1["r"] + 0.5, f"{tag}: кнопка не меньше 44 px, форма в колонке заголовка")
-    icon = width < 640 or 1024 <= width < 1280
-    if icon:
-        check(abs(btn["w"] - 44) < 1, f"{tag}: кнопка — круглая стрелка 44 px ({btn['w']:.0f})")
+    if form["w"] < 464:
+        check(abs(btn["w"] - 44) < 1, f"{tag}: узкая форма — кнопка круглая стрелка 44 px ({btn['w']:.0f})")
+    else:
+        check(btn["w"] > 60, f"{tag}: кнопка с подписью ({btn['w']:.0f})")
     name = page.get_by_test_id("landing-start").evaluate("(b) => b.textContent.trim()")
     if LABEL.get(lang):
         check(name == LABEL[lang][0], f"{tag}: подпись кнопки «{name}» (для чтения с экрана — и у стрелки)")
@@ -140,7 +149,7 @@ def layout(p, width, theme, lang):
         if width == 390:
             page.screenshot(path=str(OUT / "prompt-grow-390.png"))
     check(not page.errors, f"{tag}: без ошибок JS ({page.errors[:2]})")
-    browser.close()
+    ctx.close()
 
 
 def lab_input(page, value):
@@ -153,7 +162,7 @@ def conversation(page):
 
 def authed_flow(p):
     # Старый объект: открываем его по адресу (/lab без адреса — стартовая страница), поле пустое
-    browser, page = context(p, authed=True)
+    ctx, page = context(p, authed=True)
     page.goto(f"/lab?conversation={CONV}")
     lab_input(page, "")
     before = len(page.mock.messages)
@@ -163,6 +172,12 @@ def authed_flow(p):
     page.get_by_test_id("landing-start").click()
     page.wait_for_url(re.compile(rf"/lab\?.*conversation={NEW}"), timeout=15000)
     lab_input(page, PROMPT)
+    # Изделие ещё не выбрано — поле закрыто, фокус на первом изделии каталога; после выбора — в поле ввода
+    expect(page.locator("button[aria-pressed]").first).to_be_focused(timeout=5000)
+    page.keyboard.press("Enter")
+    expect(page.locator("#lab-chat-input")).to_be_focused(timeout=10000)
+    expect(page.locator("#lab-chat-input")).to_have_value(PROMPT)
+    check(True, "вошедший: фокус на каталоге, после выбора изделия — в поле ввода нового объекта, текст на месте")
     posts = page.mock.posts("/conversations")
     check(len(posts) == 1 and posts[0][3] and posts[0][2].get("title") == "Новый объект",
           f"вошедший: создан один новый объект, как «Новый объект» ({posts})")
@@ -180,10 +195,11 @@ def authed_flow(p):
     check(len(page.mock.posts("/conversations")) == 2, "вошедший: пустое поле — тоже новый объект")
     page.mock.created.clear()
     page.goto("/")
-    page.get_by_test_id("landing-prompt").fill("Корпус насоса")
+    page.get_by_test_id("landing-prompt").fill("Корпус насоса\nСтрока 2\n\n  Строка 3")
     page.get_by_test_id("landing-prompt").press("Control+Enter")
     page.wait_for_url(re.compile(rf"/lab\?.*conversation={NEW}"), timeout=15000)
-    lab_input(page, "Корпус насоса")
+    lab_input(page, "Корпус насоса Строка 2 Строка 3")
+    check(True, "переносы строк → пробелы, повторы схлопнуты")
     check(len(page.mock.posts("/conversations")) == 3 and not page.mock.chat_posts(), "Ctrl+Enter: новый объект с текстом, без отправки")
     check(not page.errors, f"вошедший: без ошибок JS ({page.errors[:2]})")
     # Справочник с готовым запросом — прежний переход: текст в открытый объект, нового объекта нет
@@ -198,11 +214,11 @@ def authed_flow(p):
     lab_input(page, text)
     page.wait_for_timeout(800)
     check(len(page.mock.posts("/conversations")) == n and conversation(page) == CONV, f"справочник: нового объекта нет, открыт последний ({page.url})")
-    browser.close()
+    ctx.close()
 
 
 def guest_flow(p):
-    browser, page = context(p, width=390)
+    ctx, page = context(p, width=390)
     page.goto("/")
     expect(page.get_by_test_id("landing-prompt-form")).to_be_visible(timeout=20000)
     page.get_by_test_id("landing-prompt").fill(PROMPT)
@@ -224,16 +240,18 @@ def guest_flow(p):
     check(page.evaluate("() => sessionStorage.getItem('zapusk.authIntent')") in (None, "null"), "гость: отложенное действие израсходовано")
     page.screenshot(path=str(OUT / "lab-new-guest-390.png"))
     check(not page.errors, f"гость: без ошибок JS ({page.errors[:2]})")
-    browser.close()
+    ctx.close()
 
 
 def run(p):
     for theme in ("light", "dark"):
         for lang in ("ru", "en", "zh"):
-            for width in (1440, 1024, 390, 360):
+            for width in (360, 390, 640, 768, 1024, 1280, 1440, 1920):
                 layout(p, width, theme, lang)
     authed_flow(p)
     guest_flow(p)
+    if _browser:
+        _browser.close()
 
 
 if __name__ == "__main__":
