@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { useLocation, useParams } from "react-router-dom";
 import Layout from "../../components/Layout";
+import Breadcrumbs from "../../components/Breadcrumbs";
 import { t } from "../../i18n/i18n";
 import { LEGAL_DOCS } from "../../constants/legal";
 import RussianOnlyNote from "./RussianOnlyNote";
@@ -93,10 +93,7 @@ export default function LegalDoc() {
     <Layout title={doc ? t(doc.title) : t("Документы")}>
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-6">
         <div className="mx-auto max-w-3xl pt-6 sm:pt-8">
-          <Link to="/legal" className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink">
-            <ArrowLeft className="h-4 w-4" strokeWidth={1.7} />
-            {t("Все документы")}
-          </Link>
+          {doc && <Breadcrumbs ld items={[{ name: "Документы", path: "/legal" }, { name: doc.title, path: `/legal/${doc.slug}` }]} />}
           {/* Название документа уже стоит в шапке и первой строкой текста; <h1> нужен поисковикам и скринридерам (SEO этап 1) */}
           <h1 className="sr-only">{doc ? t(doc.title) : t("Документы")}</h1>
           {doc && !doc.final && <DraftNote className="mt-4" />}

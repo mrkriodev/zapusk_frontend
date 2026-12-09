@@ -2,6 +2,8 @@ import { useCallback, useMemo, useState, type ComponentType } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowRight, CalendarDays } from "lucide-react";
 import Layout from "../../components/Layout";
+import SeeAlso from "../../components/SeeAlso";
+import { helpForSprav } from "../../seo/crosslinks";
 import Seo from "../../seo/Seo";
 import JsonLd from "../../seo/JsonLd";
 import { brandName, getLocale, t } from "../../i18n/i18n";
@@ -72,6 +74,7 @@ function Article({ section, slug }: { section?: string; slug: string }) {
               return null;
             }} />
           </div>
+          <SeeAlso id="sprav-see-also" title={t("См. также в Инструкции")} links={helpForSprav(page.path)} className="mt-12 max-w-3xl" />
           {related.length > 0 && (
             <nav aria-labelledby="sprav-related" className="mt-12 max-w-3xl">
               <h2 id="sprav-related" className="text-lg font-semibold tracking-tight text-ink">{t("Ещё в разделе «{section}»", { section: t(sectionById(page.section)!.title) })}</h2>
