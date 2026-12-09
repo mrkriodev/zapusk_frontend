@@ -151,16 +151,17 @@ def run(p, theme, width):
     copied = page.evaluate("navigator.clipboard.readText()")
     assert "ИНН: 9706062260" in copied and "ОГРН: 1267700116914" in copied, copied
 
-    # ссылки в подвале меню
+    # 09.12: «Тарифы» и «О компании» в меню нет — только в футере главной
     if mobile:
         page.get_by_role("button", name="Открыть панель").click()
         page.wait_for_timeout(400)
-    page.get_by_test_id("footer-pricing").locator("visible=true").click()
+    for tid in ("footer-help", "footer-pricing", "footer-about", "footer-legal", "footer-spravochnik", "footer-cookie-settings"):
+        expect(page.get_by_test_id(tid)).to_have_count(0)
+    page.goto(BASE + "/")
+    page.get_by_test_id("site-footer").get_by_test_id("footer-pricing").click()
     expect(page).to_have_url(BASE + "/pricing", timeout=15000)
-    if mobile:
-        page.get_by_role("button", name="Открыть панель").click()
-        page.wait_for_timeout(400)
-    page.get_by_test_id("footer-about").locator("visible=true").click()
+    page.goto(BASE + "/")
+    page.get_by_test_id("site-footer").get_by_test_id("footer-about").click()
     expect(page).to_have_url(BASE + "/about", timeout=15000)
     assert not errors, errors
     browser.close()

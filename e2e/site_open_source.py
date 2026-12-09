@@ -129,7 +129,9 @@ def main():
         page, errors = new_page(browser, mock)
         page.goto(BASE + "/legal")
         link = page.locator("[data-testid=footer-open-source]:visible")
-        expect(page.get_by_role("link", name="Документы", exact=True)).to_be_visible(timeout=15000)
+        expect(page.get_by_role("heading", level=1)).to_be_visible(timeout=15000)
+        # 09.12: «Документы» и др. в меню нет — только в футере главной
+        expect(page.locator("[data-testid=footer-legal]")).to_have_count(0)
         if SHOW:
             expect(link).to_have_text("Открытое ПО")
             link.click()
@@ -220,7 +222,8 @@ def main():
                 expect(link).to_be_visible(timeout=15000)
                 link.click()
             else:
-                expect(page.get_by_test_id("footer-help").locator("visible=true")).to_be_visible(timeout=15000)
+                expect(page.get_by_role("link", name="Фабрика").locator("visible=true").first).to_be_visible(timeout=15000)
+                expect(page.get_by_test_id("footer-help")).to_have_count(0)
                 expect(page.locator("[data-testid=footer-open-source]")).to_have_count(0)
                 page.goto(BASE + "/open-source")
             expect(page).to_have_url(re.compile(r"/open-source$"))

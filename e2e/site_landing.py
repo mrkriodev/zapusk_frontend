@@ -190,6 +190,9 @@ def page_checks(page, width, theme):
     hrefs = foot.evaluate("(f) => [...f.querySelectorAll('a')].map((a) => a.getAttribute('href'))")
     check(all(h in hrefs for h in ("/help", "/pricing", "/spravochnik", "/about", "/legal")), f"{tag}: ссылки в футере ({hrefs})")
     check(page.locator("[data-testid=footer-help]").count() == 1, f"{tag}: «Инструкция» без дубля в сайдбаре")
+    # 09.12: вне футера главной ссылки на /help нет (ни в «Как это работает», ни в меню)
+    n_help = page.locator("a[href='/help']").count()
+    check(n_help == 1, f"{tag}: /help только в футере ({n_help})")
     check(re.match(r"^© 20\d\d АО «ЗАПУСК»$", page.get_by_test_id("footer-copyright").inner_text().strip()) is not None, f"{tag}: © АО «ЗАПУСК»")
     bg = foot.evaluate("(e) => getComputedStyle(e).backgroundColor + ' ' + getComputedStyle(e).borderTopWidth")
     check(bg.startswith("rgba(0, 0, 0, 0)") and bg.endswith("1px"), f"{tag}: футер без плашки, линия сверху ({bg})")
@@ -222,11 +225,13 @@ def run(p):
             check(not page.errors, f"{width} {theme}: без ошибок JS ({page.errors[:2]})")
             ctx.close()
 
-    # На других страницах сайдбар прежний: ссылки внизу на месте
+    # 09.12: на других страницах этих ссылок нет ни в меню, ни в футере — только в футере главной
     ctx, page = new_page(browser)
     page.goto("/pricing")
-    expect(page.locator("[data-testid=footer-help]:visible")).to_have_count(1, timeout=15000)
-    check(page.get_by_test_id("site-footer").count() == 0, "/pricing: ссылки в сайдбаре, футера главной нет")
+    expect(page.get_by_role("heading", level=1).first).to_be_visible(timeout=15000)
+    page.wait_for_timeout(800)
+    check(page.locator("[data-testid^=footer-]:not([data-testid=footer-open-source])").count() == 0, "/pricing: ссылок футера главной в меню нет")
+    check(page.get_by_test_id("site-footer").count() == 0, "/pricing: футера главной нет")
     ctx.close()
     # Футер на en/zh
     for lang, legal, copy in (("en", "Legal", "© {} ZAPUSK JSC"), ("zh", "法律信息", "© {} ZAPUSK 股份公司")):
