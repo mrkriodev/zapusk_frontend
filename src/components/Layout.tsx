@@ -193,6 +193,8 @@ function useTitleFit(title: string | null, ref: RefObject<HTMLDivElement | null>
     check();
     const observer = new ResizeObserver(check);
     observer.observe(box);
+    // И сам текст: его ширина меняется без изменения блока (шрифт догрузился, подпись сменилась) — CI #234, en 390
+    observer.observe(span);
     mobile.addEventListener("change", check);
     // Inter может догрузиться после первого замера: ширина текста меняется, а блок — нет, поэтому меряем ещё раз
     let alive = true;
