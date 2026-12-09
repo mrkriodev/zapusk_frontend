@@ -13,7 +13,7 @@ import { Markdown } from "../../spravochnik/markdown";
 import { sectionById } from "../../spravochnik/sections";
 import NotFound from "../NotFound/NotFound";
 import SpravochnikIndex from "./SpravochnikIndex";
-import { articleLd, breadcrumbLd, crumbsFor, faqLd } from "./ld";
+import { articleLd, crumbsFor, faqLd } from "./ld";
 import { Breadcrumbs, LabCta, ReviewBanner, RussianOnly } from "./parts";
 import type { CalcProps, LabVars } from "./calculators/types";
 import DeflectionCalc from "./calculators/DeflectionCalc";
@@ -53,12 +53,11 @@ function Article({ section, slug }: { section?: string; slug: string }) {
     <Layout>
       <Seo title={`${page.title} | ${brandName()}`} description={page.description} noindex={!page.reviewed} type="article" />
       <JsonLd id="article" data={articleLd(page)} />
-      <JsonLd id="breadcrumbs" data={breadcrumbLd(crumbs)} />
       {page.faq.length > 0 && <JsonLd id="faq" data={faqLd(page.faq)} />}
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-6">
         <article data-testid="sprav-page" data-reviewed={page.reviewed} className="mx-auto max-w-4xl pt-5 sm:pt-8">
           {!page.reviewed && <ReviewBanner className="mb-4" />}
-          <Breadcrumbs items={crumbs} />
+          <Breadcrumbs ld items={crumbs} />
           <h1 className="mt-3 text-[26px] font-medium leading-tight tracking-tight text-ink text-balance sm:text-[34px]">{page.h1}</h1>
           <p className="mt-3 max-w-3xl text-[16px] leading-relaxed text-ink-2 sm:text-[17px]">{page.description}</p>
           {updated && (

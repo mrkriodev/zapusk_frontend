@@ -4,7 +4,8 @@
 
 Проверки (1440 и 390, ru и en): адрес без ?conversation, стартовая страница с кнопкой «Новый объект», уведомление
 role=status «Объект не найден» / «Object not found»; поля ввода нет, /chat не уходит. Аккаунт с объектами и пустой.
-Открыли другой объект — уведомление снято. Скриншоты: OUT_DIR/not-found-<lang>-<width>.png
+Открыли другой объект — уведомление снято. Смена языка в шапке на лету (RU → EN → 中 → RU) — уведомление
+остаётся; ушли на другую страницу и вернулись — снято. Скриншоты: OUT_DIR/not-found-<lang>-<width>.png
 """
 import re
 import sys
@@ -52,6 +53,30 @@ def run(p):
                 check(conversation(page) is None, f"{tag}: адрес без ?conversation ({page.url})")
                 check(page.locator("#lab-chat-input").count() == 0, f"{tag}: поля ввода нет — стартовая страница")
                 check(not [e for e in page.mock.log if e[1].endswith("/chat")], f"{tag}: /chat не уходит")
+                if lang == "ru":
+                    # Смена языка на лету (smoke #229): дерево пересоздаётся, уведомление остаётся — RU → EN → 中 → RU
+                    lang_btn = page.locator("header [data-header-actions] button[aria-label*='Язык'], header [data-header-actions] button[aria-label*='language'], header [data-header-actions] button[aria-label*='语言']")
+                    for expect_text, code in (("Object not found", "en"), ("未找到对象", "zh"), ("Объект не найден", "ru")):
+                        lang_btn.first.click()
+                        page.wait_for_function("c => document.documentElement.lang === c || localStorage.getItem('zapusk.lang') === c", arg=code, timeout=5000)
+                        expect(page.get_by_test_id("lab-not-found")).to_have_text(expect_text, timeout=5000)
+                        check(True, f"{tag}: после смены языка на {code} уведомление на месте")
+                        if code == "en" and kind == "objects":
+                            page.screenshot(path=str(OUT / f"not-found-lang-en-{width}.png"))
+                    check(conversation(page) is None and page.get_by_test_id("lab-start-new").is_visible(), f"{tag}: после смены языка — стартовая")
+                if kind == "empty" and lang == "ru":
+                    # Ушли со страницы и вернулись — уведомления нет
+                    if width < 600:
+                        page.get_by_role("button", name="Открыть панель").first.click()
+                        page.wait_for_timeout(500)
+                    page.get_by_role("link", name="Моделплейс").locator("visible=true").first.click()
+                    page.wait_for_url(re.compile(r"/modelplace"), timeout=15000)
+                    # Моделплейс — отдельный чанк: пока грузится, на экране ещё Лаборатория
+                    expect(page.get_by_test_id("lab-start-new")).to_have_count(0, timeout=15000)
+                    page.go_back()
+                    expect(page.get_by_test_id("lab-start-new")).to_be_visible(timeout=15000)
+                    page.wait_for_timeout(300)
+                    check(page.get_by_test_id("lab-not-found").count() == 0, f"{tag}: ушли и вернулись — уведомления нет")
                 if kind == "objects" and lang == "ru":
                     page.screenshot(path=str(OUT / f"not-found-{lang}-{width}.png"))
                     # Открыли существующий объект — уведомления нет

@@ -70,6 +70,9 @@ const LocalDocumentReader = import.meta.env.VITE_ENABLE_KOMPAS_LAB === "1"
   ? lazy(() => import("./components/local-docs/LocalDocumentReader"))
   : null;
 
+/** «Объект не найден» между пересозданиями Creating при смене языка */
+const notFoundMemo = { value: false };
+
 export default function Creating() {
   const dispatch = useDispatch<AppDispatch>();
   // гет и мемо список чатов; гостю список проектов не запрашиваем и «Недавние проекты» не показываем (T183)
@@ -134,7 +137,14 @@ export default function Creating() {
   const { currentData: conversationsIdData, refetch: refetchConversation, error: conversationError } = useGetConservationByIdQuery(activeChat ?? skipToken);
   // Объекта X нет (удалён или чужая ссылка): GET /conversations/X = 404 — стартовая /lab и короткое «Объект не найден».
   // Уведомление снимается, как только открыт или создан другой объект
-  const [notFound, setNotFound] = useState(false);
+  // Смена языка пересоздаёт дерево (I18nProvider, key={lang}) — уведомление переживает её через notFoundMemo (smoke #229);
+  // уход со страницы (размонтирование без смены языка) и новый объект его снимают
+  const [notFound, setNotFound] = useState(() => notFoundMemo.value);
+  useEffect(() => { notFoundMemo.value = notFound; }, [notFound]);
+  useEffect(() => {
+    const mountedLang = getLang();
+    return () => { if (getLang() === mountedLang) notFoundMemo.value = false; };
+  }, []);
   // Объект из загруженного списка не считаем пропавшим: 404 тогда — сбой ответа, а не удалённый объект
   const missing = Boolean(activeChat && conversationError && "status" in conversationError && conversationError.status === 404
     && !chats.some((chat) => chat.id === activeChat));
@@ -859,7 +869,7 @@ export default function Creating() {
           <p className="mt-3 text-base text-muted sm:text-lg">{t("Опишите деталь и получите готовый STL-файл")}</p>
           {notFound && <p role="status" data-testid="lab-not-found" className="mt-6 rounded-2xl bg-warning-soft px-4 py-2.5 text-sm text-ink">{t("Объект не найден")}</p>}
           {/* T183: гостю фраза про чаты не нужна — у него нет списка проектов */}
-          {token && !hasChats && <p className="mt-8 max-w-md text-sm leading-relaxed text-ink-2">{t("У вас пока нет чатов, создайте новый и начните генерировать!")}</p>}
+          {token && !hasChats && <p className="mt-8 max-w-md text-sm leading-relaxed text-ink-2">{t("У вас пока нет объектов, создайте новый и начните генерировать!")}</p>}
           <button type="button" onClick={() => setIsModalCreate(true)} data-testid="lab-start-new" className={`${token && !hasChats ? "mt-5" : "mt-8"} flex items-center gap-2 rounded-full bg-accent-strong px-5 py-2.5 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active`}>
             <Plus className="h-4 w-4" />
             {t("Новый объект")}

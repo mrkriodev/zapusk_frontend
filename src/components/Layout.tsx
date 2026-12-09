@@ -90,9 +90,11 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
       </aside>
 
       <div className="relative flex min-w-0 flex-1 flex-col">
+        {/* До 400 px (smoke #229): в Лаборатории у вошедшего пять кнопок справа, под название оставалось 84 px — даже
+            «Корпус_насоса_v3.step» скрывался. Отступы уже — под название ~120 px, кнопки прежнего размера (36–44 px) */}
         {/* Шапка прозрачная, без фона и линии (08.12, Игорь): лежит поверх контента и клики не перехватывает —
             pointer-events только у кнопок; у кнопок свой фон, чтобы читались поверх текста и картинок */}
-        <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex h-16 items-center gap-3 px-4 lg:px-6">
+        <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex h-16 items-center gap-3 px-4 max-[400px]:gap-2 max-[400px]:px-3 lg:px-6">
           <button type="button" onClick={() => setMobileOpen(true)} aria-label={t("Открыть панель")} className="pointer-events-auto rounded-lg bg-surface p-1.5 text-ink-2 hover:bg-panel-2 lg:hidden">
             <PanelLeft className="h-5 w-5" strokeWidth={1.6} />
           </button>
@@ -104,7 +106,7 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
                 <SectionIcon className="h-5 w-5" strokeWidth={1.6} aria-hidden />
               </span>
             )}</div>
-          <div ref={actionsRef} data-header-actions className="pointer-events-auto flex shrink-0 items-center gap-3">
+          <div ref={actionsRef} data-header-actions className="pointer-events-auto flex shrink-0 items-center gap-3 max-[400px]:gap-1.5">
             {actions}
             <NotificationBell />
             <IdeaLamp />

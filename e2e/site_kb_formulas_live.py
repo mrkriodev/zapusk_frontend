@@ -271,7 +271,7 @@ def run_lab(p, theme="light", width=1440, ask=True):
         box = page.get_by_placeholder("Опишите нужную вам деталь")
         box.wait_for(timeout=30_000)
         if ask:
-            if page.get_by_text("У вас пока нет чатов").count():
+            if page.get_by_text("У вас пока нет объектов").count():
                 page.get_by_role("button", name="Новый объект").last.click()
                 page.get_by_placeholder("Введите название").fill("Формулы ядра")
                 page.get_by_role("button", name="Создать").click()

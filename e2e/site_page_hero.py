@@ -70,10 +70,10 @@ def measure(browser, width, height, theme, user):
         expect(h1).to_be_visible(timeout=15000)
         if name == "lab_empty":
             # T183: гостю фразу про чаты не показываем, кнопка «Новый объект» остаётся
-            expect(page.get_by_text("У вас пока нет чатов")).to_have_count(1 if user else 0)
+            expect(page.get_by_text("У вас пока нет объектов")).to_have_count(1 if user else 0)
             expect(page.get_by_role("button", name="Новый объект").locator("visible=true").first).to_be_visible()
         if name == "lab_chat":
-            expect(page.get_by_text("У вас пока нет чатов")).to_have_count(0)
+            expect(page.get_by_text("У вас пока нет объектов")).to_have_count(0)
         page.wait_for_timeout(300)
         tops[name] = page.evaluate(TOP)
         assert page.evaluate(HIT) == 0, (name, width, "h1 заезжает под кнопки шапки")
