@@ -38,6 +38,10 @@ READ = """() => {
     cut: box.scrollWidth > box.clientWidth + 1 || r(span).right > r(box).right + 1,
     icon: icon ? { label: icon.getAttribute('aria-label'), visible: getComputedStyle(icon).visibility === 'visible' && r(icon).width > 0, right: r(icon).right } : null,
     actionsLeft: actions.left,
+    // для разбора падений: размеры блока и строк названия
+    dbg: { sw: box.scrollWidth, cw: box.clientWidth, sh: box.scrollHeight, ch: box.clientHeight, box: [r(box).left, r(box).right],
+           lines: [...span.getClientRects()].map((x) => [Math.round(x.left * 10) / 10, Math.round(x.right * 10) / 10, Math.round(x.top), Math.round(x.bottom)]),
+           cls: box.className.replace(/.*truncate/, '').trim(), font: document.fonts.status, spans: span.textContent.length },
   };
 }"""
 
@@ -82,7 +86,8 @@ with sync_playwright() as p:
                         if lang == "ru" and mode == "user":
                             page.screenshot(path=str(OUT / f"{path.strip('/').replace('/', '-')}-{width}.png"), clip={"x": 0, "y": 0, "width": width, "height": 72})
                     elif info["visible"] and info["cut"]:
-                        bad.append(("обрезано", *where))
+                        bad.append(("обрезано", *where, info["dbg"]))
+                        page.screenshot(path=str(OUT / f"cut-{lang}-{mode}-{width}-{path.strip('/').replace('/', '-')}.png"), clip={"x": 0, "y": 0, "width": width, "height": 72})
                     print("BAD" if bad and bad[-1][1:7] == where else "ok ", *where, flush=True)
                 ctx.close()
     browser.close()
