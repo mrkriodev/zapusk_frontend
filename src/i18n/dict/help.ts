@@ -4,6 +4,9 @@ import type { DictPart } from ".";
 const help: DictPart = {
   en: {
     "Инструкция": "Guide",
+    /* Блок «См. также» (src/seo/crosslinks.ts): статья «Инструкции» ↔ страницы справочника */
+    "См. также в справочнике": "See also in the reference",
+    "См. также в Инструкции": "See also in the guide",
     "Инструкция доступна на русском языке.": "The guide is available in Russian only.",
     "Поиск по инструкции": "Search the guide",
     "Найдено: {n}": "Found: {n}",
@@ -18,6 +21,8 @@ const help: DictPart = {
     "Ссылка на раздел «{name}»": "Link to section “{name}”",
   },
   zh: {
+    "См. также в справочнике": "另见手册",
+    "См. также в Инструкции": "另见使用指南",
     "Инструкция": "使用指南",
     "Инструкция доступна на русском языке.": "使用指南仅提供俄语版本。",
     "Поиск по инструкции": "搜索指南",

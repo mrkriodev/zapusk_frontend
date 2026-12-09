@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { Atom, ChevronRight, Languages, MessageSquareText, ShieldAlert } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Atom, Languages, MessageSquareText, ShieldAlert } from "lucide-react";
 import { getLang, t } from "../../i18n/i18n";
 import type { SpravPage } from "../../spravochnik/content";
 import type { LabVars } from "./calculators/types";
 import { Inline } from "../../spravochnik/markdown";
-import { fillPrompt, type Crumb } from "./ld";
+import { fillPrompt } from "./ld";
 
 /** Плашка на страницах, которые ещё не проверил инженер (reviewed: false) */
 export function ReviewBanner({ className = "" }: { className?: string }) {
@@ -31,22 +31,8 @@ export function RussianOnly({ className = "" }: { className?: string }) {
   );
 }
 
-export function Breadcrumbs({ items }: { items: Crumb[] }) {
-  return (
-    <nav aria-label={t("Навигационная цепочка")} className="text-sm text-muted">
-      <ol className="flex flex-wrap items-center gap-x-1 gap-y-0.5">
-        {items.map((c, i) => (
-          <li key={c.path} className="flex min-w-0 items-center gap-1">
-            {i > 0 && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-subtle" />}
-            {i < items.length - 1
-              ? <Link to={c.path} className="hover:text-ink hover:underline">{t(c.name)}</Link>
-              : <span aria-current="page" className="truncate text-ink-2">{t(c.name)}</span>}
-          </li>
-        ))}
-      </ol>
-    </nav>
-  );
-}
+/** Цепочка — общий компонент (src/components/Breadcrumbs): тот же вид на /help/* и /legal/* */
+export { default as Breadcrumbs } from "../../components/Breadcrumbs";
 
 const primary = "inline-flex items-center justify-center gap-1.5 rounded-full bg-accent-strong px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-accent-strong-hover active:bg-accent-strong-active";
 const secondary = "inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-sm font-medium text-ink ring-1 ring-line-strong transition-colors hover:bg-panel-3";
