@@ -35,13 +35,15 @@ def run(p, theme, width):
     SiteMock("/tmp/test_chamber.stl").install(page)
     tag = f"{width}_{theme}"
 
-    # ссылка «Инструкция» в подвале меню
+    # 09.12: в меню ссылки «Инструкция» нет, она только в футере главной
     page.goto(BASE + "/open-source")
     expect(page.get_by_role("heading", level=1)).to_be_visible(timeout=15000)
     if mobile:
         page.get_by_role("button", name="Открыть панель").click()
         page.wait_for_timeout(400)
-    page.get_by_test_id("footer-help").locator("visible=true").click()
+    expect(page.get_by_test_id("footer-help")).to_have_count(0)
+    page.goto(BASE + "/")
+    page.get_by_test_id("site-footer").get_by_test_id("footer-help").click()
     expect(page).to_have_url(BASE + "/help", timeout=15000)
     expect(page).to_have_title("Инструкция по работе с платформой | ЗАПУСК")
     cards = page.get_by_test_id("help-articles").get_by_role("link")

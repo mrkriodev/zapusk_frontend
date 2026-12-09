@@ -39,6 +39,8 @@ import { selectCls } from "../../components/selectCls";
 import { Badge, Button, Card, Empty, ErrorBox, Field, inputCls, KV, Modal, PageHeader, Spinner, Table, td } from "../../components/ui";
 import { BarList, JobStatusBadge, KnowledgeTabs, LineChart, SourceStatusBadge, Tile } from "./common";
 import JobPanel, { NoveltyNote } from "./JobPanel";
+import { CollectSourceBlock } from "./Collect";
+import { addedByLabel } from "../../collect";
 
 type Tab = "info" | "jobs" | "impact";
 const TABS: [Tab, string][] = [
@@ -510,6 +512,12 @@ export default function SourceCard() {
                         <a key="l" href={s.license_url} target="_blank" rel="noreferrer" className="break-all text-accent-text hover:underline">
                           {s.license_url}
                         </a>
+                      ) : s.collect?.license ? (
+                        // T201: у источников «Сбора» ссылки на лицензию может не быть — показываем лицензию из карточки каталога
+                        <span key="l" className="[overflow-wrap:anywhere]" data-testid="source-license-collect">
+                          {s.collect.license}
+                          <span className="block text-xs text-muted">по карточке каталога («Сбор»)</span>
+                        </span>
                       ) : (
                         "—"
                       ),
@@ -530,6 +538,7 @@ export default function SourceCard() {
               <Section title="История">
                 <KV
                   items={[
+                    ...(s.added_by ? ([["Добавил", <span key="ab" data-testid="source-added-by">{addedByLabel(s.added_by)}</span>]] as [string, ReactNode][]) : []),
                     ["Загрузил", personLabel(s.uploaded_by)],
                     ["Добавлен", fmtDateTime(s.created_at)],
                     ["Активирован", fmtDateTime(s.activated_at)],
@@ -538,6 +547,11 @@ export default function SourceCard() {
                   ]}
                 />
               </Section>
+              {s.collect && (
+                <Section title="Сбор" hint="Откуда аналитик взял источник и почему его можно загрузить">
+                  <CollectSourceBlock m={s.collect} />
+                </Section>
+              )}
               <Section title="Контрольные запросы">
                 {s.probe_queries?.length ? (
                   <ol className="list-decimal space-y-1 pl-5 text-sm text-ink">

@@ -9,6 +9,8 @@ import { selectCls } from "../../../components/selectCls";
 import { FilterSearch } from "../common";
 import Crumbs from "../../../components/Crumbs";
 import { Button, Card, Empty, ErrorBox, PageHeader, Spinner, Table, td } from "../../../components/ui";
+import { runCollect } from "../../../collect";
+import { CollectSection } from "../../knowledge/Collect";
 import { NoticeBar, RunButton, RunLine, RunStatusBadge, RunnerSummary, type Notice } from "./parts";
 
 const norm = (s: string) => s.toLocaleLowerCase("ru-RU").replace(/ё/g, "е");
@@ -19,7 +21,24 @@ export default function RunnerCard() {
   const { key = "" } = useParams();
   const { data: r, error, loading, reload } = useApi<RunnerDetail>(`/admin/agents/${encodeURIComponent(key)}/runner`);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [qs, set] = useQueryState(["status", "trigger", "q"] as const);
+  const [qs, set] = useQueryState(["status", "trigger", "q", "collect"] as const);
+  // T201: «Сбор» аналитика ядра — из details.collect; по умолчанию последний запуск с разделом
+  const collectRuns = useMemo(() => (r?.runs ?? []).filter((x) => runCollect(x)), [r]);
+  const collectRun = collectRuns.find((x) => x.id === qs.collect) ?? collectRuns[0];
+  // #185: полный раздел — только у последнего запуска; у прошлых сводка (summary_only), подробности — по ?run_id=
+  const brief = collectRun ? runCollect(collectRun) : null;
+  const full = useApi<RunnerDetail>(brief?.summary_only ? `/admin/agents/${encodeURIComponent(key)}/runner?run_id=${encodeURIComponent(collectRun!.id)}` : null);
+  const fullRun = full.data?.runs.find((x) => x.id === collectRun?.id);
+  const fullCollect = fullRun && !runCollect(fullRun)?.summary_only ? runCollect(fullRun) : null;
+  const collect = fullCollect ?? brief;
+  const collectNote = !brief?.summary_only || fullCollect ? null : full.error ? (
+    <span role="alert" className="text-danger">
+      {"code" in full.error && full.error.code === "run_not_found" ? "Подробностей нет: запуск уже не входит в последние 20" : `Не удалось загрузить подробности: ${runnerErrorText(full.error)}`}
+      {!("code" in full.error && full.error.code === "run_not_found") && <Button size="sm" className="ml-2" onClick={full.reload}>Повторить</Button>}
+    </span>
+  ) : (
+    <span className="inline-flex items-center gap-2"><RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden /> Сводка запуска; загружаем подробности…</span>
+  );
   const runs = useMemo(() => {
     const q = norm(qs.q.trim());
     return (r?.runs ?? []).filter((x) => (!qs.status || x.status === qs.status) && (!qs.trigger || x.trigger === qs.trigger) && (!q || runText(x).includes(q)));
@@ -99,6 +118,24 @@ export default function RunnerCard() {
           )}
         </Card>
       </div>
+      {collectRun && (
+        <div data-testid="runner-collect">
+          <CollectSection
+            c={collect}
+            note={collectNote}
+            title="Сбор источников"
+            actions={
+              collectRuns.length > 1 ? (
+                <select aria-label="Запуск для раздела «Сбор»" className={`${selectCls} sm:w-64`} value={collectRun.id} onChange={(e) => set({ collect: e.target.value === collectRuns[0].id ? "" : e.target.value })}>
+                  {collectRuns.map((x) => <option key={x.id} value={x.id}>Запуск {fmtDateTime(x.started_at)}</option>)}
+                </select>
+              ) : (
+                <span className="text-xs text-muted">запуск {fmtDateTime(collectRun.started_at)}</span>
+              )
+            }
+          />
+        </div>
+      )}
     </>
   );
 }

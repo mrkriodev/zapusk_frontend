@@ -43,7 +43,7 @@ export function subscribeConsent(cb: () => void) {
 
 export const useConsent = () => useSyncExternalStore(subscribeConsent, getConsent, () => null);
 
-// Баннер можно открыть повторно ссылкой «Настройки cookie» в подвале бокового меню
+// Баннер можно открыть повторно ссылкой «Настройки cookie» в футере главной (SiteFooter)
 let reopened = false;
 const bannerListeners = new Set<() => void>();
 const setReopened = (v: boolean) => {

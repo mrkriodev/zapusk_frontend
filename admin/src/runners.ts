@@ -1,5 +1,6 @@
 import { ApiError } from "./api";
 import type { AgentMode, AgentStatus } from "./agents";
+import type { Collect } from "./collect";
 
 /**
  * Исполнители агентов этапа 1 (T147): support_l1, knowledge_analyst, lab_engineer.
@@ -22,6 +23,9 @@ export type RunOut = {
   summary: string | null;
   error: RunError | null;
   skipped_reason: string | null;
+  /** T201: раздел «Сбор» у knowledge_analyst (details.collect); бэкенд может отдать полем или в details */
+  collect?: Collect | null;
+  details?: { collect?: Collect | null } | null;
 };
 
 /** Флаг задаётся в env сервера (AGENT_*_ENABLED), из админки не переключается */
@@ -60,6 +64,8 @@ export type ReportOut = {
   /** источники, которые не находятся по своим же контрольным вопросам */
   sources_missing: { source_id: string; title: string; probes_total: number; probes_missed: number }[];
   unanswered_by_domain: Record<string, { total: number; empty: number }>;
+  /** T201: раздел «Сбор»; null — флаг AGENT_KNOWLEDGE_ANALYST_COLLECT выключен */
+  collect?: Collect | null;
 };
 
 /** Замечания lab_engineer к генерации: generation_report.agent_review версии */

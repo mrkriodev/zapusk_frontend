@@ -5,6 +5,7 @@ import { fmtDate, fmtDateTime, fmtNum } from "../../../format";
 import { PRIORITY, REPORT_AGENT, runnerErrorText, safeHref, type ReportOut, type ReportPriority } from "../../../runners";
 import Crumbs from "../../../components/Crumbs";
 import { KnowledgeTabs } from "../../knowledge/common";
+import { CollectSection } from "../../knowledge/Collect";
 import { Badge, Button, Card, Empty, ErrorBox, PageHeader, Spinner } from "../../../components/ui";
 
 const ORDER: Record<ReportPriority, number> = { high: 0, medium: 1, low: 2 };
@@ -125,6 +126,7 @@ export default function AnalystReport({ from = "agents" }: { from?: "agents" | "
           })}
         </ol>
       )}
+      <CollectSection c={rep.collect} title="Сбор источников под пробелы" />
     </>
   );
 }

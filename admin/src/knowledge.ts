@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { API_BASE, ApiError, api } from "./api";
 import { session } from "./session";
+import type { CollectMeta } from "./collect";
 
 export type KDomain = "auto" | "general" | "structural" | "thermodynamics" | "hydraulics" | "geometry";
 export type KSourceStatus = "queued" | "processing" | "active" | "failed" | "disabled" | "needs_ocr" | "legacy";
@@ -42,6 +43,10 @@ export type KSource = {
   tags?: string[] | null;
   probe_queries?: string[] | null;
   uploaded_by?: Person;
+  /** T201: ключ агента, загрузившего источник (knowledge_analyst — «Сбор»); у загруженных человеком — null */
+  added_by?: string | null;
+  /** T201: карточка «Сбора» (collect_meta) */
+  collect?: CollectMeta | null;
   created_at?: string | null;
   activated_at?: string | null;
   disabled_at?: string | null;

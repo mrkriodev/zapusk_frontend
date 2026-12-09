@@ -206,7 +206,6 @@ const eyebrowHero = "mb-5 text-balance font-mono text-[22px] font-medium upperca
 /** «ИИ-агент» не рвётся по дефису: «ИИ-» / «агентов» на разных строках читается плохо */
 const nbHyphen = (s: string) => s.replace(/ИИ-/g, "ИИ\u2011");
 const lead = "mt-4 max-w-[40rem] text-pretty text-[17px] leading-relaxed text-ink-2 sm:text-[19px]";
-const more = "inline-flex items-center gap-1.5 text-[15px] font-medium text-accent-text hover:underline";
 
 /** Блок лендинга: крупный заголовок, одна фраза, одно действие. Без карточек и рамок — ритм задают отступы и тонкая линия */
 function Section({ id, title, text, action, children, testId }: { id: string; title: string; text?: string; action?: ReactNode; children?: ReactNode; testId: string }) {
@@ -245,8 +244,7 @@ export default function LandingPage() {
 
           {/* 2. Как это работает: четыре шага крупным словом */}
           <Section id="how" title={t("Как это работает")} testId="landing-how"
-            text={t("Платформа предлагает геометрию и параметры, вы правите и уточняете.")}
-            action={<Link to="/help" className={more}>{t("Инструкция")}<ArrowRight className="h-4 w-4" strokeWidth={1.8} /></Link>}>
+            text={t("Платформа предлагает геометрию и параметры, вы правите и уточняете.")}>
             <ol className="mt-10 grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-4">
               {STEPS.map((s, i) => (
                 <li key={s} className="min-w-0">
