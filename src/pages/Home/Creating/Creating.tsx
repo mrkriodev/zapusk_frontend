@@ -133,6 +133,15 @@ export default function Creating() {
   }, [activeChat, location.search, location.pathname, location.state, navigate]);
   const { currentData: conversationsIdData, refetch: refetchConversation } = useGetConservationByIdQuery(activeChat ?? skipToken);
   const messages = useMemo(() => conversationsIdData?.messages ?? [], [conversationsIdData?.messages]);
+  // Hotfix (prod после #223): открытого объекта может не быть в загруженном списке — список пришёл до POST /conversations
+  // (пустой аккаунт, переход с главной, «Новый объект») или объект старше первых 50. Тогда он берётся из GET /conversations/<id>
+  // и стоит первым в «Недавних», а экран объекта не зависит от того, успел ли обновиться список.
+  const openDetail = conversationsIdData && conversationsIdData.id === activeChat ? conversationsIdData : null;
+  const listedChats = useMemo<Chat[]>(() => {
+    if (!token || !openDetail || chats.some((chat) => chat.id === openDetail.id)) return chats;
+    const { id, user_id, title, current_version, message_count, created_at, updated_at } = openDetail;
+    return [{ id, user_id, title, current_version, message_count, created_at, updated_at }, ...chats];
+  }, [token, openDetail, chats]);
   const { currentData: cadVersionsData } = useGetCadVersionsQuery(activeChat ?? skipToken);
 
   const capabilities = useLocalizedCapabilities();
@@ -357,6 +366,9 @@ export default function Creating() {
   const [isModalCreate, setIsModalCreate] = useState<boolean>(() => Boolean(handoff?.openCreate)); // стейт показа модалки создания чата 
   const [newChatName, setNewChatName] = useState(""); // стейт имя нового чата
 
+  // Нужен фокус после создания объекта с лендинга: "catalog" — ещё не ставили, "input" — каталог уже в фокусе, ждём поле
+  // (ref: эффект ниже перезапускается по готовности каталога и поля — activeChat, catalogReady, isInputDisabled)
+  const focusPending = useRef<"catalog" | "input" | null>(null);
   // коллбек создания чата
   const handleCreateChat = async () => {
     // T180: объекты — только в аккаунте; название сохраняется до входа
@@ -368,6 +380,8 @@ export default function Creating() {
 
       dialog.hideForNavigation();
       setActiveChat(newConversation.id);
+      // Hotfix: фокус, как при переходе с главной — каталог изделий, после выбора изделия поле ввода
+      focusPending.current = "catalog";
 
       setNewChatName("");
       setIsModalCreate(false);
@@ -380,9 +394,6 @@ export default function Creating() {
   // по умолчанию; текст встаёт в поле ввода нового объекта и не отправляется. Старые объекты не меняются. Если создать не
   // удалось — окно «Новый объект» (можно повторить), текст остаётся в поле. Один раз на переход (ref — от двойного эффекта)
   const newProjectStarted = useRef(false);
-  // Нужен фокус после создания объекта с лендинга: "catalog" — ещё не ставили, "input" — каталог уже в фокусе, ждём поле
-  // (ref: эффект ниже перезапускается по готовности каталога и поля — activeChat, catalogReady, isInputDisabled)
-  const focusPending = useRef<"catalog" | "input" | null>(null);
   const hideDialog = useRef(dialog.hideForNavigation);
   useEffect(() => { hideDialog.current = dialog.hideForNavigation; });
   const startNewProject = useCallback(async (text: string) => {
@@ -459,8 +470,8 @@ export default function Creating() {
   }, [modelsPopoverChatId]);
 
   // чат для которого тнужно найти все кады
-  const modelsPopoverChat = chats.find((chat) => chat.id === modelsPopoverChatId);
-  const hasChats = chats.length > 0;
+  const modelsPopoverChat = listedChats.find((chat) => chat.id === modelsPopoverChatId);
+  const hasChats = listedChats.length > 0;
 
   // флаги для поллинга 
   const isWaitingForMessage = Boolean(
@@ -635,8 +646,10 @@ export default function Creating() {
     },
   };
 
-  // Стартовая страница: объектов нет или ни один не открыт (09.12). Пока создаётся объект с лендинга — тоже она
-  const showEmptyChatsState = !conversationsLoading && !conversationsError && (!hasChats || !activeChat);
+  // Стартовая страница: ни один объект не открыт (09.12). Пока создаётся объект с лендинга — тоже она.
+  // Hotfix: открытый объект (?conversation=X) показывается всегда, даже если списка нет или в нём X нет — раньше
+  // при пустом списке (!hasChats) экран оставался стартовым, хотя объект уже создан и открыт. Гостю объектов нет (T180) — старт
+  const showEmptyChatsState = (!activeChat || !token) && !conversationsLoading && !conversationsError;
   const inputPlaceholder = isGeneratingModel ? `${t("Идет генерация модели")}${jobPercent && !activeJob?.paused ? ` · ${jobPercent.estimated && jobPercent.value > 0 ? "≈" : ""}${jobPercent.value}%` : ""}` : t("Опишите нужную вам деталь");
 
   const saveBlob = (blob: Blob, fileName: string) => {
@@ -783,7 +796,7 @@ export default function Creating() {
   });
 };
 
-  const activeChatTitle = chats.find((chat) => chat.id === activeChat)?.title;
+  const activeChatTitle = listedChats.find((chat) => chat.id === activeChat)?.title;
   const centered = "px-[max(1rem,calc((100%_-_760px)/2))]";
   // T177: читатель КОМПАС и PDF включается флагом сборки VITE_ENABLE_KOMPAS_LAB (test и prod), без привязки к домену
   // T183: гостю значок папки (читатель документов) не показываем — объекты доступны только в аккаунте
@@ -800,7 +813,7 @@ export default function Creating() {
     <ul className="space-y-0.5">
       {conversationsLoading && <li className="px-2.5 py-1.5 text-[13px] text-muted">{t("Загрузка чатов...")}</li>}
       {conversationsError && <li className="px-2.5 py-1.5 text-[13px] text-danger">{t("Ошибка загрузки чатов")}</li>}
-      {chats.map((item) => (
+      {listedChats.map((item) => (
         <ChatItem
           key={item.id}
           item={item}
@@ -1034,7 +1047,7 @@ export default function Creating() {
         <LazyStudioViewer
           conversationId={viewTarget.conversationId}
           version={viewTarget.version}
-          title={(chats.find((chat) => chat.id === viewTarget.conversationId)?.title?.trim() || t("Без названия"))}
+          title={(listedChats.find((chat) => chat.id === viewTarget.conversationId)?.title?.trim() || t("Без названия"))}
           onClose={() => setViewTarget(null)}
           onDownload={(format) => void handleDownloadCadFile({ id: `view-${viewTarget.version}-${format}`, conversationId: viewTarget.conversationId, version: viewTarget.version, format, fileName: `model-v${viewTarget.version}.${format}` })}
         />
