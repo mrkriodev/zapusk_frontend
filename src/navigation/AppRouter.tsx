@@ -8,6 +8,7 @@ import PageMeta from '../seo/PageMeta';
 import MetrikaRouteTracker from '../analytics/MetrikaRouteTracker';
 import CookieBanner from '../analytics/CookieBanner';
 import RouteFallback from './RouteFallback';
+import { HelpArticle, HelpIndex, SpravochnikIndex, SpravochnikPage } from './routeChunks';
 
 // S17: редко открываемые разделы грузятся по требованию, отдельными чанками.
 // Кабинет и разделы-заглушки — отдельными чанками (T75): в главном остаются лендинг «/», Лаборатория и 404.
@@ -39,13 +40,10 @@ const LegalIndex = lazy(() => import("../pages/Legal/LegalIndex"));
 const LegalDoc = lazy(() => import("../pages/Legal/LegalDoc"));
 const OpenSourcePage = lazy(() => import("../pages/OpenSource/OpenSourcePage"));
 // «Инструкция»: статьи из src/help/content/*.md
-const HelpIndex = lazy(() => import("../pages/Help/HelpIndex"));
-const HelpArticle = lazy(() => import("../pages/Help/HelpArticle"));
+// (HelpIndex, HelpArticle — в routeChunks.ts)
 const PricingPage = lazy(() => import("../pages/Pricing/PricingPage"));
 const AboutPage = lazy(() => import("../pages/About/AboutPage"));
-// Инженерный справочник: главная, раздел и страница — один ленивый чанк (материалы, KaTeX, калькуляторы)
-const SpravochnikIndex = lazy(() => import("../pages/Spravochnik/SpravochnikIndex"));
-const SpravochnikPage = lazy(() => import("../pages/Spravochnik/SpravochnikPage"));
+// SpravochnikIndex, SpravochnikPage — в routeChunks.ts (предзагрузка до первого рендера)
 
 
 /** Параметры и state, с которыми на «/» приходили в Лабораторию (до 07.12 она была на главной).
