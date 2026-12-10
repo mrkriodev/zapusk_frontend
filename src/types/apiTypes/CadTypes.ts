@@ -175,7 +175,8 @@ export interface CadState {
 
 /** T175: ядро построения варианта модели */
 export type CadVariantEngine = "cadquery" | "picogk" | string;
-export type CadVariantStatus = "building" | "ready" | "failed" | "expired";
+/** pending — вариант поставлен в очередь, но ещё не строится (T208: опрашиваем так же, как building) */
+export type CadVariantStatus = "pending" | "building" | "ready" | "failed" | "expired";
 
 /** T175: вариант модели одного ядра; метрики null — сервер их не посчитал */
 export interface CadVariant {

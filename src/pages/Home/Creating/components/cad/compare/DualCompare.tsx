@@ -6,10 +6,14 @@ import { useTheme } from "../../../../../../theme/theme";
 import LazyStlViewer from "../../../../../../viewer/LazyStlViewer";
 import { useDispatch } from "react-redux";
 import { baseApi } from "../../../../../../api/baseApi";
+import { serverNow } from "../../../../../../api/serverClock";
+import { variantsPending } from "./variantsWatch";
 import { fetchVariantStl, useGetCadVariantsQuery, useSelectCadVariantMutation, variantThumbnail, type MeshFormat } from "./compareApi";
 
 /** Пока PicoGK (или CadQuery) строится, перечитываем варианты раз в 5 с */
 const POLL_MS = 5000;
+/** T208: у свежей карточки сравнения ещё нет (404) — раз в 10 с, пока не выйдет срок ожидания */
+const POLL_SLOW_MS = 10_000;
 
 const ENGINE_LABELS: Record<string, string> = { cadquery: "CadQuery", picogk: "PicoGK" };
 const engineLabel = (engine: string) => ENGINE_LABELS[engine] ?? engine;
@@ -102,30 +106,52 @@ function Metric({ label, value, tone }: { label: string; value: string; tone?: "
  * T175: две модели одной версии (CadQuery и PicoGK) рядом — превью, «Просмотр 3D», время, размер STL, замкнутость сетки
  * и отличия по геометрии; «Выбрать этот вариант» делает вариант версией модели. Ленивый чанк карточки CAD.
  */
-export default function DualCompare({ cad, conversationId, title }: { cad: CadState; conversationId: string; title: string }) {
+export default function DualCompare({ cad, conversationId, title, watchUntil = null, onLive }: {
+  cad: CadState; conversationId: string; title: string;
+  /** T208: свежая карточка — ждём варианты до этого момента (часы сервера, мс), даже если в cad.compare их ещё нет */
+  watchUntil?: number | null;
+  /** T208: сравнение пришло опросом — карточка прячет одиночное превью */
+  onLive?: (live: boolean) => void;
+}) {
   const version = cad.version;
-  const initial = cad.compare as CadCompare;
-  // Опрос …/variants — только пока по данным cad.compare что-то строится; после «Выбрать» /cad перечитывается сам.
-  // 404 compare_not_found — остаёмся на данных cad.compare.
-  const initialBuilding = initial.items.some((v) => v.status === "building");
+  const initial = cad.compare?.enabled === true ? cad.compare : null;
+  // Опрос …/variants — пока по данным cad.compare что-то строится или (T208) у свежей карточки сравнения ещё нет;
+  // после «Выбрать» /cad перечитывается сам. 404 compare_not_found — остаёмся на данных cad.compare.
+  const initialBuilding = variantsPending(initial);
+  const [watchOver, setWatchOver] = useState(() => watchUntil == null || serverNow() >= watchUntil);
+  useEffect(() => {
+    if (watchUntil == null || watchOver) return;
+    const id = window.setTimeout(() => setWatchOver(true), Math.max(watchUntil - serverNow(), 0));
+    return () => window.clearTimeout(id);
+  }, [watchUntil, watchOver]);
+  const watching = watchUntil != null && !watchOver;
   const [pollMs, setPollMs] = useState(POLL_MS);
-  const { data, error: loadError } = useGetCadVariantsQuery({ conversationId, version }, { pollingInterval: pollMs, skip: !initialBuilding });
-  const fresh = initialBuilding && !(loadError && (loadError as { status?: number }).status === 404) ? data ?? null : null;
+  const { data, error: loadError } = useGetCadVariantsQuery({ conversationId, version }, { pollingInterval: pollMs, skip: !initialBuilding && !watching });
+  const notFound = Boolean(loadError && (loadError as { status?: number }).status === 404);
+  const fresh = (initialBuilding || watchUntil != null) && !notFound && data?.enabled !== false ? data ?? null : null;
   const compare = fresh ?? initial;
-  const building = compare.items.some((v) => v.status === "building");
-  // Достроилось — опрос не нужен (меняем в рендере по данным, без эффекта)
-  if (pollMs && (!building || (loadError && (loadError as { status?: number }).status === 404))) setPollMs(0);
+  const building = compare ? variantsPending(compare) : watching;
+  // Достроилось, сравнения нет (404) или (T208) вышел срок ожидания — опрос не нужен (меняем в рендере по данным, без эффекта)
+  // 404 у свежей карточки — вариант ещё не записан: перечитываем реже, раз в 10 с
+  if (pollMs === POLL_MS && notFound && watching) setPollMs(POLL_SLOW_MS);
+  if (pollMs === POLL_SLOW_MS && compare) setPollMs(POLL_MS);
+  if (pollMs && (!building || (notFound && !watching) || (watchUntil != null && watchOver && !initialBuilding))) setPollMs(0);
+  const live = Boolean(fresh && !initial);
+  useEffect(() => { onLive?.(live); }, [live, onLive]);
   const [select, { isLoading: selecting }] = useSelectCadVariantMutation();
   const dispatch = useDispatch();
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<number | null>(null);
   const [viewing, setViewing] = useState<CadVariant | null>(null);
-  const items = useMemo(() => [...compare.items].sort((a, b) => engineOrder(a.engine) - engineOrder(b.engine)), [compare.items]);
-  const shown = items.filter((v) => v.status === "ready" || v.status === "building");
+  const items = useMemo(() => [...(compare?.items ?? [])].sort((a, b) => engineOrder(a.engine) - engineOrder(b.engine)), [compare?.items]);
+  const isBuilding = (v: CadVariant) => v.status === "building" || v.status === "pending";
+  const shown = items.filter((v) => v.status === "ready" || isBuilding(v));
+  const pendingEngines = items.filter(isBuilding).map((v) => engineLabel(v.engine));
+  const readyEngines = items.filter((v) => v.status === "ready").map((v) => engineLabel(v.engine));
   const failed = items.filter((v) => v.status === "failed" || v.status === "expired");
-  const selectedId = compare.selected_variant_id ?? null;
+  const selectedId = compare?.selected_variant_id ?? null;
   // После перезагрузки номер новой версии — из compare.selected_version (сервер T175)
-  const newVersion = created ?? (compare.selected_version != null && compare.selected_version !== version ? compare.selected_version : null);
+  const newVersion = created ?? (compare?.selected_version != null && compare.selected_version !== version ? compare.selected_version : null);
   const canChoose = !selectedId && shown.length > 1;
   const [a, b] = shown;
   const bothReady = shown.length === 2 && a.status === "ready" && b.status === "ready";
@@ -143,8 +169,16 @@ export default function DualCompare({ cad, conversationId, title }: { cad: CadSt
       if (code !== "already_selected") setError(t(SELECT_ERRORS[code] ?? "Не удалось выбрать вариант. Попробуйте ещё раз."));
     }
   };
+  // Сравнения пока нет (ждём первый ответ или 404) — карточка остаётся прежней
+  if (!compare) return null;
+  const stale = watchUntil != null && watchOver && !initialBuilding && pendingEngines.length > 0;
   return <section data-cad-compare className="mt-3" aria-label={t("Сравнение моделей CadQuery и PicoGK")}>
-    {(shown.length > 1 || selectedId) && <p className="text-xs text-muted">{newVersion != null ? t("Вариант выбран: создана версия v{version}.", { version: newVersion }) : selectedId ? t("Вариант выбран и стал версией модели.") : shown.length > 1 ? t("Модель построена двумя ядрами. Сравните варианты и выберите один — он станет версией модели.")  : ""}</p>}
+    {(shown.length > 1 || selectedId) && <p className="text-xs text-muted">{newVersion != null ? t("Вариант выбран: создана версия v{version}.", { version: newVersion }) : selectedId ? t("Вариант выбран и стал версией модели.") : shown.length > 1 && pendingEngines.length > 0 && readyEngines.length > 0 ? t("Модель строится двумя ядрами: {ready} готов, {pending} — в процессе.", { ready: readyEngines.join(", "), pending: pendingEngines.join(", ") })
+      : shown.length > 1 ? t("Модель построена двумя ядрами. Сравните варианты и выберите один — он станет версией модели.")  : ""}</p>}
+    {pendingEngines.length > 0 && !selectedId && <p role="status" data-variant-pending className="mt-2 flex items-center gap-2 rounded-lg bg-panel-2 px-2.5 py-1.5 text-xs text-ink-2 ring-1 ring-line/70">
+      <Loader2 className={`h-3.5 w-3.5 shrink-0 ${stale ? "" : "animate-spin"}`} strokeWidth={1.8} />
+      <span>{t("{engine} строится…", { engine: pendingEngines.join(", ") })}{stale ? ` ${t("Обновите страницу позже, чтобы сравнить варианты.")}` : ` ${t("Сравнение появится здесь, как только модель будет готова.")}`}</span>
+    </p>}
     {failed.map((v) => <div key={v.id} role="note" data-variant-failed={v.engine} className="mt-2 flex gap-2 rounded-lg border border-warning/30 bg-warning-soft p-2 text-xs text-warning">
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.8} />
       <div className="min-w-0"><p><strong>{v.status === "expired" && selectedId ? t("Вариант {engine} не выбран.", { engine: engineLabel(v.engine) }) : v.status === "expired" ? t("Вариант {engine} удалён.", { engine: engineLabel(v.engine) }) : t("Вариант {engine} не построен.", { engine: engineLabel(v.engine) })}</strong> {v.status === "expired" && selectedId ? t("Его файлы удалены.") : failureReason(v)}{shown[0] ? ` ${t("Показана модель {engine}.", { engine: engineLabel(shown[0].engine) })}` : ""}</p>
@@ -158,7 +192,7 @@ export default function DualCompare({ cad, conversationId, title }: { cad: CadSt
         return <article key={v.id} data-variant={v.engine} data-status={v.status} className={`min-w-0 rounded-xl p-3 ring-1 ${isSelected ? "bg-accent-soft/40 ring-accent/50" : selectedId ? "bg-card ring-line/70 opacity-80" : "bg-card ring-line/70"}`}>
           <header className="mb-2 flex items-center justify-between gap-2"><h4 className="text-[14px] font-semibold text-ink">{label}{v.voxel_mm != null && <span className="ml-1.5 text-xs font-normal text-muted">{t("воксель {n} мм", { n: num(v.voxel_mm, 2) })}</span>}</h4>
             {isSelected ? <span className="flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-medium text-accent-text ring-1 ring-accent/30"><Check className="h-3.5 w-3.5" strokeWidth={2} />{t("Выбран")}</span>
-              : v.status === "building" ? <span className="flex items-center gap-1 rounded-full bg-panel-2 px-2.5 py-0.5 text-xs font-medium text-ink-2 ring-1 ring-line"><Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.8} />{t("Строится")}</span>
+              : isBuilding(v) ? <span className="flex items-center gap-1 rounded-full bg-panel-2 px-2.5 py-0.5 text-xs font-medium text-ink-2 ring-1 ring-line"><Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.8} />{t("Строится")}</span>
               : <span className="rounded-full bg-panel-2 px-2.5 py-0.5 text-xs font-medium text-ink-2 ring-1 ring-line">{t("Готово")}</span>}
           </header>
           {v.status === "ready" && meshFormat(v, compare, version) ? <Thumbnail args={{ conversationId, version, variantId: v.id, ...meshFormat(v, compare, version)! }} title={vTitle} onOpen={() => setViewing(v)} />
