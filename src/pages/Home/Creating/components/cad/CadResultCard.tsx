@@ -1,4 +1,5 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useState } from 'react';
+import { variantsWatchUntil } from './compare/variantsWatch';
 import type { CapabilityField, ProductCapability } from '../../../../../types/apiTypes/CapabilityTypes';
 import type { GenerationMismatch } from '../../../../../types/apiTypes/CadTypes';
 import { FileBox, Rotate3d } from 'lucide-react';
@@ -71,9 +72,11 @@ function UncheckedNote({ error }: { error: string | null }) {
     {error && <details className="mt-1 text-xs"><summary className="cursor-pointer">{t('Подробности ошибки')}</summary><p className="mt-0.5 break-words font-mono">{error}</p></details>}
   </div>;
 }
-export default function CadResultCard({ presentation, products, detailsOpen = false, onView, conversationId }: {
+export default function CadResultCard({ presentation, products, detailsOpen = false, onView, conversationId, latest = false }: {
   presentation: CadPresentation;
   conversationId?: string;
+  /** T208: последняя версия диалога — свежей карточке ждём варианты ядер (опрос …/variants) */
+  latest?: boolean;
   onView?: () => void;
   products?: ProductCapability[];
   detailsOpen?: boolean;
@@ -91,7 +94,12 @@ export default function CadResultCard({ presentation, products, detailsOpen = fa
   const verdict = cadVerdict(presentation);
   const status: CardStatus = verdict.kind === 'fail' ? 'fail' : verdict.kind === 'unchecked' ? 'unchecked' : deviated ? 'deviated' : verdict.kind === 'warn' ? 'warn' : 'ok';
   const previewId = cad.conversation_id || conversationId;
-  const compare = cad.compare?.enabled === true && previewId ? previewId : null;
+  // T208: срок ожидания вариантов фиксируется при первом показе (по часам сервера); у старых версий его нет
+  const [watchUntil] = useState(() => variantsWatchUntil(cad, latest));
+  // Сравнение пришло опросом, а в cad.compare его ещё нет
+  const [liveCompare, setLiveCompare] = useState(false);
+  const watching = watchUntil != null && latest;
+  const compare = (cad.compare?.enabled === true || liveCompare) && previewId ? previewId : null;
   const hasPreview = Boolean(!compare && onView && cad.files?.stl && previewId);
   const previewTitle = product ? `CAD v${cad.version} · ${product.label}` : `CAD v${cad.version}`;
   const principal = ['thrust_N', 'Pc_MPa', 'fuel', 'oxidizer', 'expansion_ratio'];
@@ -105,7 +113,7 @@ export default function CadResultCard({ presentation, products, detailsOpen = fa
       <ModelThumbnail conversationId={previewId} version={cad.version} title={previewTitle} />
       <span className="absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-card/90 px-2.5 py-1 text-xs font-medium text-ink shadow-sm ring-1 ring-line/70 transition-colors group-hover:bg-accent-strong group-hover:text-white group-hover:ring-accent"><Rotate3d className="h-3.5 w-3.5" strokeWidth={1.8} />{t('Просмотр 3D')}</span>
     </button>}
-    {compare && <Suspense fallback={null}><DualCompare cad={cad} conversationId={compare} title={previewTitle} /></Suspense>}
+    {(compare || (watching && previewId)) && <Suspense fallback={null}><DualCompare cad={cad} conversationId={(compare || previewId)!} title={previewTitle} watchUntil={watching ? watchUntil : null} onLive={setLiveCompare} /></Suspense>}
     {material.applied != null && <p className="mt-2">{t('Материал:')} <strong>{scalar(material.applied)}</strong></p>}
     {material.differs && <p role="alert" className="mt-2 rounded-lg border border-warning/30 bg-warning-soft p-2 text-warning">{t('Материал отличается от запрошенного: {requested} → {applied}.', { requested: scalar(material.requested), applied: scalar(material.applied) })}</p>}
     <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">{principal.map((key) => {
