@@ -6,6 +6,8 @@
 //   /            → dist/index.html
 //   /factory     → dist/factory/index.html  (nginx: try_files $uri $uri/index.html)
 //   неизвестный  → dist/404.html            (nginx: error_page 404)
+//   /spravochnik/…?lang=en|zh → dist/spravochnik/…/index.en.html, index.zh.html — версии справочника на языке
+//                  (html lang, title, canonical, hreflang, JSON-LD на этом языке; nginx: map $arg_lang в nginx.conf)
 // Исходная оболочка SPA без контента сохраняется как dist/spa.html — её nginx отдаёт приватным маршрутам
 // (/profile, /account/*, /studio, /factory/vendor*) и карточкам /modelplace/:id (они рендерятся в браузере).
 // Приложение монтируется через createRoot и просто перерисовывает готовую разметку — гидратации нет, рассинхрона тоже.
@@ -86,7 +88,11 @@ async function proxyApi(req) {
 }
 const apiFailures = new Set();
 
-async function render(route, expectedTitle) {
+// Версия справочника на en/zh: ждём, пока h1 и title переведутся (словарь и чанк перевода грузятся лениво)
+const CYRILLIC = /[А-Яа-яЁё]/;
+const translatedReady = () => !/[А-Яа-яЁё]/.test(document.title + (document.querySelector("h1")?.textContent || ""));
+
+async function render(route, expectedTitle, lang = "ru") {
   const page = await browser.newPage();
   await page.setViewport({ width: 1280, height: 900 });
   await page.evaluateOnNewDocument(() => {
@@ -106,17 +112,18 @@ async function render(route, expectedTitle) {
 
   await page.goto(origin + route, { waitUntil: "networkidle0", timeout: 60_000 });
   await page.waitForSelector("h1", { timeout: 30_000 });
-  await page.waitForFunction((t) => document.title === t, { timeout: 15_000 }, expectedTitle).catch(() => {});
+  if (lang === "ru") await page.waitForFunction((t) => document.title === t, { timeout: 15_000 }, expectedTitle).catch(() => {});
+  else await page.waitForFunction(translatedReady, { timeout: 15_000 }).catch(() => {});
   // Ждём, пока уйдут индикаторы загрузки (документы /legal/*, данные каталога); не дождались — сохраняем как есть
   await page.waitForFunction(() => !/Загрузка…|Загружаем…/.test(document.body.innerText) && !document.querySelector('[aria-busy="true"]'), { timeout: 15_000 })
     .catch(() => console.warn(`[prerender] ${route}: индикатор загрузки не исчез за 15 с`));
   // Даём дорисоваться ленивым блокам и данным
   await new Promise((r) => setTimeout(r, 300));
 
-  let html = await page.evaluate(() => {
+  let html = await page.evaluate((lang) => {
     const doc = document.documentElement.cloneNode(true);
     doc.removeAttribute("data-theme");
-    doc.setAttribute("lang", "ru");
+    doc.setAttribute("lang", lang);
     // Скрипты, вставленные в рантайме (кроме исходных из index.html и JSON-LD), не сохраняем — их снова подключит приложение
     doc.querySelectorAll("script").forEach((s) => {
       const src = s.getAttribute("src") || "";
@@ -126,7 +133,7 @@ async function render(route, expectedTitle) {
       if (!original) s.remove();
     });
     return "<!doctype html>\n" + doc.outerHTML;
-  });
+  }, lang);
   const title = await page.title();
   // Vite вставляет modulepreload ленивых чанков с полным адресом локального сервера — делаем пути относительными
   html = html.split(origin).join("");
@@ -141,10 +148,12 @@ try {
   // Статьи «Инструкции» — как публичные страницы: заголовок вкладки из frontmatter (scripts/help-articles.mjs)
   const help = await helpSeoPages(seo.brand);
   // Страницы, скрытые флагом (например, /open-source), пререндерим всё равно: по прямой ссылке — 200, в sitemap их нет, robots=noindex
-  const jobs = [...seo.pages, ...help, ...sprav].map((p) => [p.path, p.title]).concat([[NOT_FOUND, NOT_FOUND_TITLE]]);
-  for (const [route, expected] of jobs) {
+  const jobs = [...seo.pages, ...help, ...sprav].map((p) => [p.path, p.title, "ru"]).concat([[NOT_FOUND, NOT_FOUND_TITLE, "ru"]]);
+  // Справочник на en/zh: только страницы с переводом (как hreflang); заголовок проверяем на отсутствие кириллицы
+  for (const p of sprav) for (const lang of p.langs) jobs.push([p.path, null, lang]);
+  for (const [route, expected, lang] of jobs) {
     try {
-      results.push({ route, expected, ...(await render(route, expected)) });
+      results.push({ route, expected, lang, ...(await render(lang === "ru" ? route : `${route}?lang=${lang}`, expected, lang)) });
     } catch (e) {
       console.error(`[prerender] FAIL ${route}: ${e.message}`);
       failed = true;
@@ -157,13 +166,15 @@ try {
 
 for (const r of results) {
   const h1 = (r.html.match(/<h1[\s>]/g) || []).length;
-  const ok = h1 >= 1 && r.title === r.expected;
+  const h1Text = (/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(r.html) || [])[1] || "";
+  const ok = h1 >= 1 && (r.lang === "ru" ? r.title === r.expected : !CYRILLIC.test(r.title + h1Text.replace(/<[^>]+>/g, "")));
   if (!ok) failed = true;
-  const file = r.route === NOT_FOUND ? "404.html" : r.route === "/" ? "index.html" : path.join(r.route.slice(1), "index.html");
+  const index = r.lang === "ru" ? "index.html" : `index.${r.lang}.html`;
+  const file = r.route === NOT_FOUND ? "404.html" : r.route === "/" ? "index.html" : path.join(r.route.slice(1), index);
   const target = path.join(dist, file);
   await mkdir(path.dirname(target), { recursive: true });
   await writeFile(target, r.html);
-  console.log(`[prerender] ${ok ? "ok  " : "FAIL"} ${r.route.padEnd(26)} → dist/${file}  h1=${h1}  title="${r.title}"${ok ? "" : `  (ожидали "${r.expected}")`}`);
+  console.log(`[prerender] ${ok ? "ok  " : "FAIL"} ${r.route.padEnd(26)} → dist/${file}  h1=${h1}  title="${r.title}"${ok ? "" : r.lang === "ru" ? `  (ожидали "${r.expected}")` : `  (ожидали ${r.lang} без кириллицы)`}`);
 }
 if (failed) {
   console.error("[prerender] часть страниц собралась без <h1> или с неверным <title> — сборка остановлена");

@@ -15,3 +15,6 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+/** Переведённые статьи справочника по языкам: ["<раздел>/<slug>", …] — vite.config.ts (spravTranslations) */
+declare const __SPRAV_TRANSLATIONS__: Record<"en" | "zh", string[]>;

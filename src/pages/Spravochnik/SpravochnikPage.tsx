@@ -8,7 +8,7 @@ import Seo from "../../seo/Seo";
 import JsonLd from "../../seo/JsonLd";
 import { brandName, getLocale, t } from "../../i18n/i18n";
 import { findPage, pagesOf, type CalculatorId } from "../../spravochnik/content";
-import { useSpravLocalize } from "../../spravochnik/translations";
+import { spravLangs, useSpravLocalize } from "../../spravochnik/translations";
 import { parseBlocks } from "../../spravochnik/blocks";
 import { Markdown } from "../../spravochnik/markdown";
 import { sectionById } from "../../spravochnik/sections";
@@ -57,7 +57,7 @@ function Article({ section, slug }: { section?: string; slug: string }) {
 
   return (
     <Layout>
-      <Seo title={`${page.title} | ${brandName()}`} description={page.description} noindex={!page.reviewed} type="article" alternates />
+      <Seo title={`${page.title} | ${brandName()}`} description={page.description} noindex={!page.reviewed} type="article" alternates={spravLangs(page)} />
       <JsonLd id="article" data={articleLd(page, page.translated ? lang : "ru")} />
       {page.faq.length > 0 && <JsonLd id="faq" data={faqLd(page.faq)} />}
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-6">
