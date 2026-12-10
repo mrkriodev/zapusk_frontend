@@ -8,7 +8,7 @@
 кроме имён собственных (ЗАПУСК); нет плашки «доступны на русском»; BreadcrumbList на языке, последний элемент = h1;
 Article.inLanguage и @id с ?lang=; hreflang ru/en/zh/x-default, canonical и og:url с ?lang=; robots noindex не изменился;
 запрос в Лабораторию из калькулятора без кириллицы. Скриншоты en и zh: 1440 и 390, светлая и тёмная.
-Ревью #236: hreflang статьи — только на языки, где есть перевод; сбой загрузки чанка перевода — повторы и русский текст
+Ревью #236: hreflang статьи — только на языки, где есть перевод; сбой загрузки перевода — повторы и русский текст
 с плашкой, а не пустая статья; пререндер ?lang=en|zh (dist/…/index.<lang>.html) — canonical, hreflang и html lang на языке.
 """
 import json
@@ -163,12 +163,11 @@ def check_prerender():
 
 
 def check_chunk_failure(browser):
-    """Чанк перевода не грузится: повторы, затем статья по-русски с плашкой, а не пустая страница"""
-    zh = [f for f in (DIST / "assets").glob("*.js") if "相当于 AISI 321" in f.read_text(encoding="utf-8", errors="ignore")]
-    if not zh:
-        print("сбой чанка: нет собранного чанка content-zh в", DIST / "assets", "— пропуск")
+    """Тексты перевода не грузятся: повторы, затем статья по-русски с плашкой, а не пустая страница"""
+    md = list((DIST / "assets").glob("*.md"))
+    if not md:
+        print("сбой загрузки: нет файлов переводов .md в", DIST / "assets", "— пропуск")
         return
-    name = zh[0].name
     ctx = browser.new_context(viewport={"width": 1440, "height": 900}, locale="ru-RU")
     page = ctx.new_page()
     SiteMock("/tmp/test_chamber.stl").install(page)
@@ -177,16 +176,22 @@ def check_chunk_failure(browser):
     def fail(route):
         hits.append(route.request.url)
         route.abort()
-    page.route(f"**/assets/{name}", fail)
+    pattern = re.compile(r"/assets/[^/?]+\.md(\?|$)")
+    page.route(pattern, fail)
     page.goto(BASE + url(ARTICLES[0], "zh"))
     expect(page.get_by_test_id("sprav-russian-only")).to_be_visible(timeout=20000)
     expect(page.get_by_test_id("sprav-page")).to_be_visible()
     expect(page.get_by_role("heading", level=1)).to_have_text(CYR)
     assert page.get_by_test_id("sprav-loading").count() == 0
-    assert len(hits) >= 2, f"чанк {name}: попыток {len(hits)}"
-    print(f"сбой чанка ok: {len(hits)} попыток, статья по-русски с плашкой")
+    tried = {}
+    for h in hits:
+        base = h.split("?")[0]  # повторы — с ?r=n (cache-busting)
+        tried[base] = tried.get(base, 0) + 1
+    assert tried and max(tried.values()) >= 3, f"повторов загрузки нет: {tried}"
+    assert any("?r=" in h for h in hits), f"повторы без ?r=: {hits[:3]}"
+    print(f"сбой загрузки ok: {len(hits)} запросов, по {max(tried.values())} на файл, статья по-русски с плашкой")
     # Сеть вернулась: переход на соседнюю статью внутри приложения (тот же компонент) снова грузит перевод
-    page.unroute(f"**/assets/{name}")
+    page.unroute(pattern)
     nxt = page.locator(f'main a[href^="{ARTICLES[1]}"]').first
     expect(nxt).to_be_visible()
     nxt.click()
