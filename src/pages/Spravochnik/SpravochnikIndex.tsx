@@ -20,7 +20,7 @@ export default function SpravochnikIndex({ section }: { section?: string }) {
   const one = sectionById(section);
   const list = one ? [one] : SECTIONS;
   const crumbs: Crumb[] = [{ name: "Справочник", path: "/spravochnik" }, ...(one ? [{ name: one.title, path: `/spravochnik/${one.id}` }] : [])];
-  const { ready, localize, lang } = useSpravLocalize();
+  const { localize, lang } = useSpravLocalize();
   const pages = SPRAV_PAGES.map(localize);
   const query = lang === "ru" ? "" : `?lang=${lang}`;
   const untranslated = pages.some((p) => !p.translated && (!one || p.section === one.id));
@@ -35,7 +35,7 @@ export default function SpravochnikIndex({ section }: { section?: string }) {
   return (
     <Layout>
       <Seo title={title} description={description} noindex={one ? true : !anyReviewed()} alternates />
-      {!one && ready && <JsonLd id="collection" data={{
+      {!one && <JsonLd id="collection" data={{
         "@context": "https://schema.org", "@type": "CollectionPage", name: hubName(lang), url: `${SITE}/spravochnik${query}`, inLanguage: lang,
         hasPart: pages.map((p) => ({ "@type": "Article", headline: p.h1, url: SITE + p.path + (p.translated ? query : "") })),
       }} />}
@@ -52,7 +52,7 @@ export default function SpravochnikIndex({ section }: { section?: string }) {
           <p className="mt-3 max-w-3xl text-[16px] leading-relaxed text-ink-2 sm:text-[17px]">
             {one ? t(one.description) : t("Формулы, свойства материалов и калькуляторы с примерами расчёта. Сложные случаи — в Лаборатории ЗАПУСК.")}
           </p>
-          {ready && untranslated && <RussianOnly className="mt-4" />}
+          {untranslated && <RussianOnly className="mt-4" />}
           {list.map((s) => (
             <section key={s.id} aria-labelledby={`sec-${s.id}`} className="mt-8">
               <div className="flex items-baseline justify-between gap-3">
@@ -61,7 +61,7 @@ export default function SpravochnikIndex({ section }: { section?: string }) {
                 </h2>
               </div>
               <ul className="mt-3 grid gap-3 sm:grid-cols-2" data-testid={`sprav-section-${s.id}`}>
-                {ready && pagesOf(s.id).map(localize).map((p) => (
+                {pagesOf(s.id).map(localize).map((p) => (
                   <li key={p.slug}>
                     <Link to={p.path} className="group flex h-full items-start gap-3.5 rounded-2xl bg-panel p-4 ring-1 ring-line/70 transition-colors hover:bg-panel-2 sm:p-5">
                       {p.calculator && (

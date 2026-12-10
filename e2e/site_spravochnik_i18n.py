@@ -162,6 +162,50 @@ def check_prerender():
     print("пререндер en/zh ok:", count, "файлов")
 
 
+def check_lazy(browser):
+    """Статья грузит только свой .md; пока он грузится — русская статья с индикатором, не пустая; zh-таблица не обрезана"""
+    md = list((DIST / "assets").glob("*.md"))
+    if not md:
+        print("ленивая загрузка: нет файлов .md — пропуск")
+        return
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900}, locale="ru-RU")
+    page = ctx.new_page()
+    SiteMock("/tmp/test_chamber.stl").install(page)
+    pattern = re.compile(r"/assets/[^/?]+\.md(\?|$)")
+    hits, held = [], []
+    page.route(pattern, lambda route: (hits.append(route.request.url), held.append(route)))
+    page.goto(BASE + url(ARTICLES[0], "zh"))
+    expect(page.get_by_test_id("sprav-loading")).to_be_visible(timeout=15000)
+    expect(page.get_by_test_id("sprav-page")).to_have_attribute("aria-busy", "true")
+    expect(page.get_by_role("heading", level=1)).to_have_text(CYR)
+    body = page.get_by_test_id("sprav-body").inner_text()
+    assert len(body) > 500, f"во время загрузки область статьи пуста: {len(body)} символов"
+    assert page.get_by_test_id("sprav-russian-only").count() == 0
+    page.wait_for_timeout(400)
+    assert len(hits) == 1 and "progib-balki" in hits[0], f"запросы .md: {hits}"
+    page.unroute(pattern)
+    for r in held:
+        r.continue_()
+    expect(page.get_by_role("heading", level=1)).not_to_have_text(CYR, timeout=15000)
+    expect(page.get_by_test_id("sprav-loading")).to_have_count(0)
+    expect(page.get_by_test_id("sprav-page")).to_have_attribute("aria-busy", "false")
+    print(f"ленивая загрузка ok: 1 запрос .md на статью, во время загрузки русский текст ({len(body)} символов) с индикатором")
+    # zh: таблица «poteri-davleniya» помещается (ячейки переносятся), колонка «来源» не обрезана
+    pipe = next(a for a in ARTICLES if "poteri-davleniya" in a)
+    for width in (1440, 390):
+        page.set_viewport_size({"width": width, "height": 900})
+        page.goto(BASE + url(pipe, "zh"))
+        expect(page.get_by_role("heading", level=1)).not_to_have_text(CYR, timeout=15000)
+        wrap = page.get_by_test_id("sprav-body").locator("table").first.locator("xpath=..")
+        sw, cw = wrap.evaluate("e => [e.scrollWidth, e.clientWidth]")
+        if width == 1440:
+            assert sw <= cw + 1, f"zh {pipe} 1440: таблица шире области {sw} > {cw}"
+        else:
+            assert wrap.evaluate("e => getComputedStyle(e).overflowX") == "auto", "390: у таблицы нет горизонтального скролла"
+    print("таблица zh ok: на 1440 помещается, на 390 — горизонтальный скролл")
+    ctx.close()
+
+
 def check_chunk_failure(browser):
     """Тексты перевода не грузятся: повторы, затем статья по-русски с плашкой, а не пустая страница"""
     md = list((DIST / "assets").glob("*.md"))
@@ -249,6 +293,7 @@ def main():
             expect(page2.get_by_role("heading", level=1)).to_have_text(titles[("en", ARTICLES[0])], timeout=15000)
             assert not errors, errors
             ctx.close()
+            check_lazy(browser)
             check_chunk_failure(browser)
             # Скриншоты en и zh
             for lang, width in [(lang, w) for lang in ("en", "zh") for w in (1440, 390)]:

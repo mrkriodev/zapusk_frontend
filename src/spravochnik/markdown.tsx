@@ -80,14 +80,15 @@ function renderBlock(b: Block, key: number | string, opts: RenderOpts = {}): Rea
     }
     case "table":
       return (
-        <div key={key} className="mt-4 overflow-x-auto rounded-xl ring-1 ring-line/70">
-          <table className="w-full min-w-max border-collapse text-sm">
+        <div key={key} className="thin-scroll mt-4 overflow-x-auto rounded-xl ring-1 ring-line/70">
+          {/* Ячейки переносятся (в т. ч. иероглифы и ссылки-источники), не уже 7rem; не помещается — горизонтальный скролл */}
+          <table className="w-full border-collapse text-sm">
             <thead className="bg-panel-2 text-left text-ink">
-              <tr>{b.head.map((c, j) => <th key={j} className="px-3 py-2 font-semibold"><Inline text={c} /></th>)}</tr>
+              <tr>{b.head.map((c, j) => <th key={j} className="min-w-28 px-3 py-2 font-semibold"><Inline text={c} /></th>)}</tr>
             </thead>
             <tbody className="text-ink-2">
               {b.rows.map((r, j) => (
-                <tr key={j} className="border-t border-line">{r.map((c, n) => <td key={n} className="px-3 py-2 align-top"><Inline text={c} /></td>)}</tr>
+                <tr key={j} className="border-t border-line">{r.map((c, n) => <td key={n} className="min-w-28 break-words px-3 py-2 align-top"><Inline text={c} /></td>)}</tr>
               ))}
             </tbody>
           </table>

@@ -15,7 +15,7 @@ import { sectionById } from "../../spravochnik/sections";
 import NotFound from "../NotFound/NotFound";
 import SpravochnikIndex from "./SpravochnikIndex";
 import { articleLd, crumbsFor, faqLd } from "./ld";
-import { Breadcrumbs, LabCta, ReviewBanner, RussianOnly } from "./parts";
+import { Breadcrumbs, LabCta, ReviewBanner, RussianOnly, TranslationLoading } from "./parts";
 import type { CalcProps, LabVars } from "./calculators/types";
 import DeflectionCalc from "./calculators/DeflectionCalc";
 import StrengthCalc from "./calculators/StrengthCalc";
@@ -41,15 +41,14 @@ export default function SpravochnikPage() {
 
 function Article({ section, slug }: { section?: string; slug: string }) {
   const found = findPage(section, slug);
-  // Перевод (en/zh) — отдельный чанк: пока грузится, статью не показываем, чтобы не мелькал русский текст
-  const { ready, localize, lang } = useSpravLocalize();
-  const page = found && ready ? localize(found) : null;
+  // Перевод (en/zh) — отдельный файл: пока грузится, показываем русскую статью с индикатором (status: "loading")
+  const { page, status, localize, lang } = useSpravLocalize(found);
+  const busy = status === "loading";
   const body = page?.body;
   const blocks = body ? parseBlocks(body) : []; // мемоизирует React Compiler
   const [vars, setVars] = useState<LabVars>([]);
   const onLabVars = useCallback((v: LabVars) => setVars(v), []);
-  if (!found) return <NotFound />;
-  if (!page) return <Layout><main data-testid="sprav-loading" aria-busy="true" className="min-h-0 flex-1" /></Layout>;
+  if (!page) return <NotFound />;
   const Calc = page.calculator ? CALCULATORS[page.calculator] : null;
   const crumbs = crumbsFor(page);
   const related = pagesOf(page.section).filter((p) => p.slug !== page.slug).map(localize);
@@ -61,7 +60,7 @@ function Article({ section, slug }: { section?: string; slug: string }) {
       <JsonLd id="article" data={articleLd(page, page.translated ? lang : "ru")} />
       {page.faq.length > 0 && <JsonLd id="faq" data={faqLd(page.faq)} />}
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-6">
-        <article data-testid="sprav-page" data-reviewed={page.reviewed} className="mx-auto max-w-4xl pt-5 sm:pt-8">
+        <article data-testid="sprav-page" data-reviewed={page.reviewed} aria-busy={busy} className="mx-auto max-w-4xl pt-5 sm:pt-8">
           {!page.reviewed && <ReviewBanner className="mb-4" />}
           <Breadcrumbs ld items={crumbs} />
           <h1 className="mt-3 text-[26px] font-medium leading-tight tracking-tight text-ink text-balance sm:text-[34px]">{page.h1}</h1>
@@ -71,7 +70,7 @@ function Article({ section, slug }: { section?: string; slug: string }) {
               <CalendarDays className="h-4 w-4" strokeWidth={1.8} />{t("Обновлено {date}", { date: updated })}
             </p>
           )}
-          {!page.translated && <RussianOnly className="mt-4" />}
+          {busy ? <TranslationLoading className="mt-4" /> : !page.translated && <RussianOnly className="mt-4" />}
           <div data-testid="sprav-body" className="mt-2 [&>:not([data-wide])]:max-w-3xl">
             <Markdown blocks={blocks} directive={(name) => {
               if (name === "calculator" && Calc) return <div data-wide><Calc onLabVars={onLabVars} /></div>;

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Atom, Languages, MessageSquareText, ShieldAlert } from "lucide-react";
+import { Atom, Languages, Loader2, MessageSquareText, ShieldAlert } from "lucide-react";
 import { getLang, t } from "../../i18n/i18n";
 import type { SpravPage } from "../../spravochnik/content";
 import type { LabVars } from "./calculators/types";
@@ -27,6 +27,16 @@ export function RussianOnly({ className = "" }: { className?: string }) {
     <p data-testid="sprav-russian-only" className={`flex items-start gap-2 rounded-xl bg-accent-soft px-3 py-2.5 text-sm text-ink-2 ${className}`}>
       <Languages className="mt-0.5 h-4 w-4 shrink-0 text-accent" strokeWidth={1.8} />
       {t("Материалы справочника доступны на русском языке.")}
+    </p>
+  );
+}
+
+/** Перевод статьи ещё загружается: русский текст пререндера остаётся на месте, сверху — индикатор */
+export function TranslationLoading({ className = "" }: { className?: string }) {
+  return (
+    <p data-testid="sprav-loading" role="status" className={`flex items-center gap-2 rounded-xl bg-panel px-3 py-2.5 text-sm text-ink-2 ring-1 ring-line/70 ${className}`}>
+      <Loader2 aria-hidden="true" className="h-4 w-4 shrink-0 animate-spin text-accent motion-reduce:animate-none" strokeWidth={1.8} />
+      {t("Загружаем перевод…")}
     </p>
   );
 }

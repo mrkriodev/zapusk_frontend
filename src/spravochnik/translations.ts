@@ -5,41 +5,48 @@ import { textOf, type SpravPage, type SpravText } from "./content";
 
 /**
  * Переводы статей справочника (en, zh): src/spravochnik/content-<lang>/<раздел>/<slug>.md.
- * Каждая статья — отдельный файл в /assets (?url), тексты языка загружаются fetch при первом открытии справочника на нём.
+ * Заголовок, описание и h1 всех статей (?meta, несколько КБ) — в бандле: списки, «Ещё в разделе», ссылки из Инструкции.
+ * Полный текст — отдельный файл в /assets (?url): fetch только статьи, которую открыли (не все файлы языка).
+ * Пока текст грузится — русская статья с индикатором «Загружаем перевод…» (aria-busy), не пустая область.
  * Нет перевода страницы — она показывается по-русски с плашкой «Материалы доступны на русском» (RussianOnly).
- * Файл не загрузился (сеть, новая выкладка) — ещё две попытки, затем русский текст с той же плашкой, а не пустая статья;
- * при переходе на другую страницу (в том числе соседнюю статью — компонент тот же) загрузка повторяется.
+ * Файл не загрузился (сеть, новая выкладка) — ещё две попытки, затем русский текст с той же плашкой;
+ * при переходе на другую страницу (в том числе соседнюю статью — компонент тот же) и обратно загрузка повторяется.
  * fetch, а не import(): неудачный import() чанка запоминают в module map Chrome до 156 (октябрь 2026), Firefox до 155 и Safari —
  * повтор не идёт в сеть.
- * Файлы грузятся независимо: не загрузился один — по-русски только эта статья, остальные переведены; недостающие
- * догружаются при следующем переходе.
  */
 type Other = Exclude<Lang, "ru">;
 const FILES: Record<Other, Record<string, string>> = {
-  en: import.meta.glob("./content-en/*/*.md", { query: "?url", import: "default", eager: true }),
-  zh: import.meta.glob("./content-zh/*/*.md", { query: "?url", import: "default", eager: true }),
+  en: import.meta.glob<string>("./content-en/*/*.md", { query: "?url", import: "default", eager: true }),
+  zh: import.meta.glob<string>("./content-zh/*/*.md", { query: "?url", import: "default", eager: true }),
+};
+const META_RAW: Record<Other, Record<string, string>> = {
+  en: import.meta.glob<string>("./content-en/*/*.md", { query: "?meta", import: "default", eager: true }),
+  zh: import.meta.glob<string>("./content-zh/*/*.md", { query: "?meta", import: "default", eager: true }),
 };
 /** Паузы перед повторами загрузки, мс */
 const RETRY_DELAYS = [500, 1500];
 
 const keyOf = (section: string, slug: string) => `${section}/${slug}`;
 const keyOfFile = (file: string) => /\/([^/]+)\/([^/]+)\.md$/.exec(file)?.slice(1, 3).join("/") ?? null;
+const byKey = (files: Record<string, string>) =>
+  new Map(Object.entries(files).flatMap(([file, v]) => { const k = keyOfFile(file); return k ? [[k, v] as const] : []; }));
 
-/** Какие статьи переведены — известно до загрузки текстов: для hreflang */
-const TRANSLATED: Record<Other, ReadonlySet<string>> = {
-  en: new Set(Object.keys(FILES.en).map(keyOfFile).filter((k) => k !== null)),
-  zh: new Set(Object.keys(FILES.zh).map(keyOfFile).filter((k) => k !== null)),
+const URLS: Record<Other, Map<string, string>> = { en: byKey(FILES.en), zh: byKey(FILES.zh) };
+type SpravMeta = Pick<SpravPage, "title" | "description" | "h1">;
+const metaOf = (raw: string): SpravMeta => { const { title, description, h1 } = textOf(raw); return { title, description, h1 }; };
+const META: Record<Other, Map<string, SpravMeta>> = {
+  en: new Map([...byKey(META_RAW.en)].map(([k, raw]) => [k, metaOf(raw)])),
+  zh: new Map([...byKey(META_RAW.zh)].map(([k, raw]) => [k, metaOf(raw)])),
 };
 
-/** Языки, на которых есть статья (ru — всегда) */
+/** Языки, на которых есть статья (ru — всегда): для hreflang */
 export const spravLangs = (page: Pick<SpravPage, "section" | "slug">): Lang[] =>
-  ["ru", ...(["en", "zh"] as const).filter((l) => TRANSLATED[l].has(keyOf(page.section, page.slug)))];
+  ["ru", ...(["en", "zh"] as const).filter((l) => URLS[l].has(keyOf(page.section, page.slug)))];
 
-const cache: Partial<Record<Other, Map<string, SpravText>>> = {};
-const failed: Partial<Record<Other, boolean>> = {};
-/** Не все файлы языка загрузились — при переходе догружаем недостающие */
-const partial: Partial<Record<Other, boolean>> = {};
-const loading: Partial<Record<Other, Promise<void>>> = {};
+/** Загруженные тексты и неудачи — по файлу: `${lang}:${section}/${slug}` */
+const texts = new Map<string, SpravText>();
+const failed = new Set<string>();
+const loading = new Map<string, Promise<void>>();
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -57,44 +64,59 @@ async function fetchText(url: string): Promise<string> {
   }
 }
 
-function load(lang: Other): Promise<void> {
-  const have = cache[lang];
-  const todo = Object.entries(FILES[lang]).filter(([file]) => { const key = keyOfFile(file); return key !== null && !have?.has(key); });
-  loading[lang] ??= Promise.allSettled(todo.map(async ([file, url]) => [keyOfFile(file)!, await fetchText(url)] as const))
-    .then((results) => {
-      const map = new Map(have);
-      for (const r of results) if (r.status === "fulfilled") map.set(r.value[0], textOf(r.value[1]));
-      const missing = results.some((r) => r.status === "rejected");
-      partial[lang] = missing;
-      // Ни одного файла — как раньше: русский текст с плашкой (ready), кэша нет — следующий переход повторит
-      if (map.size) cache[lang] = map;
-      failed[lang] = map.size === 0;
-    }).finally(() => {
-      loading[lang] = undefined;
-    });
-  return loading[lang]!;
+function load(id: string, url: string): Promise<void> {
+  let p = loading.get(id);
+  if (!p) {
+    failed.delete(id);
+    p = fetchText(url)
+      .then((raw) => { texts.set(id, textOf(raw)); }, () => { failed.add(id); })
+      .finally(() => { loading.delete(id); });
+    loading.set(id, p);
+  }
+  return p;
 }
 
 export type Localize = (page: SpravPage) => SpravPage & { translated: boolean };
+/** Статья: ready — текст на языке интерфейса (или перевода нет / не загрузился — русский с плашкой); loading — грузится */
+export type SpravStatus = "ready" | "loading";
 
 /**
- * Страницы на языке интерфейса. ready: false — перевод ещё грузится (показывать статью рано: мелькнёт русский текст).
- * На ru — исходные страницы (translated: true: перевод не нужен). Перевод не загрузился — ready: true, страницы русские.
+ * localize — заголовок, описание и h1 на языке интерфейса (для списков и ссылок; полный текст — у загруженной статьи).
+ * article — открытая статья: её текст загружается; пока идёт загрузка — русская страница и status: "loading".
+ * На ru — исходные страницы (translated: true: перевод не нужен).
  */
-export function useSpravLocalize(): { ready: boolean; localize: Localize; lang: Lang } {
+export function useSpravLocalize(article?: SpravPage | null): {
+  localize: Localize;
+  lang: Lang;
+  page: (SpravPage & { translated: boolean }) | null;
+  status: SpravStatus;
+} {
   const lang = useSyncExternalStore(subscribeLang, getLang);
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const other = lang === "ru" ? null : lang;
-  const map = other ? cache[other] : undefined;
+  const key = article ? keyOf(article.section, article.slug) : null;
+  const url = other && key ? URLS[other].get(key) : undefined;
+  const id = other && key ? `${other}:${key}` : "";
   // pathname в зависимостях: после сбоя соседняя статья открывается в том же компоненте — повторяем загрузку
   const { pathname } = useLocation();
   useEffect(() => {
-    if (other && (!cache[other] || partial[other])) void load(other).then(rerender);
-  }, [other, pathname]);
+    if (url && !texts.has(id)) {
+      const retry = failed.has(id);
+      void load(id, url).then(rerender);
+      if (retry) rerender(); // повтор после сбоя: вместо плашки — снова индикатор загрузки
+    }
+  }, [id, url, pathname]);
   const localize: Localize = (page) => {
     if (!other) return { ...page, translated: true };
-    const text = map?.get(keyOf(page.section, page.slug));
-    return text ? { ...page, ...text, translated: true } : { ...page, translated: false };
+    const k = keyOf(page.section, page.slug);
+    const meta = texts.get(`${other}:${k}`) ?? META[other].get(k);
+    return meta ? { ...page, ...meta, translated: true } : { ...page, translated: false };
   };
-  return { ready: !other || Boolean(map) || Boolean(failed[other]), localize, lang };
+  if (!article) return { localize, lang, page: null, status: "ready" };
+  if (!other) return { localize, lang, page: { ...article, translated: true }, status: "ready" };
+  const text = texts.get(id);
+  if (text) return { localize, lang, page: { ...article, ...text, translated: true }, status: "ready" };
+  // Загрузка ещё не началась (первый рендер) или идёт — русская статья с индикатором; не загрузилась — с плашкой
+  const busy = Boolean(url) && !failed.has(id);
+  return { localize, lang, page: { ...article, translated: false }, status: busy ? "loading" : "ready" };
 }
