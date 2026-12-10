@@ -41,6 +41,24 @@ export function extractFaq(body: string): FaqItem[] {
     .map((x) => ({ q: x[1].trim(), a: x[2].trim() }));
 }
 
+/** Тексты страницы — то, что переводится (content-en, content-zh); остальное (раздел, порядок, reviewed…) — из русского файла */
+export type SpravText = Pick<SpravPage, "title" | "description" | "h1" | "labPrompt" | "labNote" | "ask" | "body" | "faq">;
+
+export function textOf(raw: string): SpravText {
+  const { data, body: rawBody } = parseFrontmatter(raw);
+  const body = stripReviewMarks(rawBody);
+  return {
+    title: data.title ?? "",
+    description: data.description ?? "",
+    h1: data.h1 ?? data.title ?? "",
+    labPrompt: stripReviewMarks(data.lab_prompt ?? ""),
+    labNote: stripReviewMarks(data.lab_note ?? ""),
+    ask: stripReviewMarks(data.ask ?? ""),
+    body,
+    faq: extractFaq(body),
+  };
+}
+
 function toPage(file: string, raw: string): SpravPage {
   const { data, body: rawBody } = parseFrontmatter(raw);
   const [, section, slug] = /\.\/content\/([^/]+)\/([^/]+)\.md$/.exec(file) ?? [];

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { t } from "../../../i18n/i18n";
+import { getLang, t } from "../../../i18n/i18n";
 import { PA_PER_M_WATER, pipeLoss, WATER_20 } from "../../../spravochnik/calc/pipe";
 import { CalcFrame, Formula, Full, Invalid, NumField, Result, ResultGrid, Segmented, SelectField, Warning } from "./ui";
 import { fmt, fmtSig, numIn, parseNum, texNum } from "./num";
@@ -10,6 +10,9 @@ import type { CalcProps } from "./types";
  * Потери давления в трубопроводе (ТЗ: черновик 03). Среды: вода 20 °C или своя (ρ, ν) — свойства воды при других
  * температурах и воздуха в материале не приведены. Шероховатость — значения из таблицы материала.
  */
+
+/** Индексы Δp в формулах: по-русски тр и м, на en/zh — fr и loc (как в переводах статьи) */
+const subs = () => (getLang() === "ru" ? { friction: "тр", local: "м" } : { friction: "fr", local: "loc" });
 
 const ROUGHNESS = [
   { value: "welded", label: "Сталь сварная новая, 0,05 мм", d: "0.05" },
@@ -54,13 +57,15 @@ export default function PipeCalc({ onLabVars }: CalcProps) {
   useEffect(() => {
     if (!res) return;
     onLabVars?.([
-      ["{среда}", medium === "water20" ? "вода 20 °C" : `ρ = ${rho} кг/м³, ν = ${nu} мм²/с`],
-      ["{Q}", `${fmtSig(res.Q, 4)} м³/ч`],
-      ["{участки с длинами и диаметрами}", `труба d = ${d} мм (внутренний), L = ${L} м, Δ = ${delta} мм`],
-      ...(rows.length ? [["{список}", rows.map((r) => `${r.count} шт. ζ = ${r.zeta}`).join("; ")] as [string, string]] : []),
+      // на языке статьи; ключи {…} — те же, что в lab_prompt её перевода
+      [t("{среда}"), medium === "water20" ? t("вода 20 °C") : `ρ = ${rho} ${t("кг/м³")}, ν = ${nu} ${t("мм²/с")}`],
+      ["{Q}", `${fmtSig(res.Q, 4)} ${t("м³/ч")}`],
+      [t("{участки с длинами и диаметрами}"), t("труба d = {d} мм (внутренний), L = {L} м, Δ = {delta} мм", { d, L, delta })],
+      ...(rows.length ? [[t("{список}"), rows.map((r) => `${r.count} ${t("шт.")} ζ = ${r.zeta}`).join("; ")] as [string, string]] : []),
     ]);
   }, [res, medium, rho, nu, d, L, delta, rows, onLabVars]);
 
+  const SUB = subs();
   const regimeLabel = res ? { laminar: t("ламинарный"), transition: t("переходный"), turbulent: t("турбулентный") }[res.regime] : "";
 
   return (
@@ -117,8 +122,8 @@ export default function PipeCalc({ onLabVars }: CalcProps) {
           <Result label={t("На 1 м трубы")} value={fmt(res.perMeter, 1)} unit={t("Па/м")} testId="calc-per-m" />
         </ResultGrid>
         {res.regime === "transition" && <Warning testId="calc-transition">{t("Переходная зона (2300 ≤ Re ≤ 4000), результат ненадёжен.")}</Warning>}
-        <Formula testId="calc-formula" tex={`\\begin{aligned}\\mathrm{Re} &= \\dfrac{v d}{\\nu} = ${texNum(res.Re, 5)} \\\\ \\lambda &= ${texNum(res.lambda, 3)} \\\\ \\Delta p_{тр} &= \\lambda\\,\\dfrac{L}{d}\\,\\dfrac{\\rho v^2}{2} = ${texNum(res.dpFriction, 4)}\\ \\text{Па}\\end{aligned}`} />
-        {zetaSum > 0 && <Formula tex={`\\begin{aligned}\\Delta p_{м} &= \\textstyle\\sum\\zeta\\,\\dfrac{\\rho v^2}{2} \\\\ &= ${texNum(zetaSum, 3)}\\cdot ${texNum(((vals.rho ?? 0) * res.v ** 2) / 2, 4)} = ${texNum(res.dpLocal, 4)}\\ \\text{Па}\\end{aligned}`} />}
+        <Formula testId="calc-formula" tex={`\\begin{aligned}\\mathrm{Re} &= \\dfrac{v d}{\\nu} = ${texNum(res.Re, 5)} \\\\ \\lambda &= ${texNum(res.lambda, 3)} \\\\ \\Delta p_{${SUB.friction}} &= \\lambda\\,\\dfrac{L}{d}\\,\\dfrac{\\rho v^2}{2} = ${texNum(res.dpFriction, 4)}\\ \\text{${t("Па")}}\\end{aligned}`} />
+        {zetaSum > 0 && <Formula tex={`\\begin{aligned}\\Delta p_{${SUB.local}} &= \\textstyle\\sum\\zeta\\,\\dfrac{\\rho v^2}{2} \\\\ &= ${texNum(zetaSum, 3)}\\cdot ${texNum(((vals.rho ?? 0) * res.v ** 2) / 2, 4)} = ${texNum(res.dpLocal, 4)}\\ \\text{${t("Па")}}\\end{aligned}`} />}
         <p className="text-xs text-muted">{t("Несжимаемая среда, круглая труба постоянного сечения. Для газа при потерях больше 10 % от абсолютного давления нужен расчёт сжимаемого течения.")}</p>
       </>}
     />

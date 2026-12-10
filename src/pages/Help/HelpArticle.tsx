@@ -5,6 +5,8 @@ import Layout from "../../components/Layout";
 import Breadcrumbs from "../../components/Breadcrumbs";
 import SeeAlso from "../../components/SeeAlso";
 import { spravForHelp } from "../../seo/crosslinks";
+import { SPRAV_PAGES } from "../../spravochnik/content";
+import { useSpravLocalize } from "../../spravochnik/translations";
 import Seo from "../../seo/Seo";
 import { getLang, getLocale, t } from "../../i18n/i18n";
 import { findArticle, formatHelpDate, helpArticles, helpPath } from "../../help/articles";
@@ -45,6 +47,7 @@ export default function HelpArticle() {
   const article = findArticle(slug);
   const main = useRef<HTMLElement>(null);
   useHashScroll(main, slug ?? "");
+  const { ready, localize } = useSpravLocalize();
   const toc = article ? article.blocks.flatMap((b) => (b.type === "heading" && b.level === 2 ? [{ id: b.id, text: b.text }] : [])) : [];
   const { active, select } = useActiveHeading(main, toc.map((x) => x.id), slug ?? "");
   if (!article) return <NotFound />;
@@ -100,7 +103,7 @@ export default function HelpArticle() {
               <Markdown blocks={article.blocks} />
             </div>
 
-            <SeeAlso id="help-see-also" title={t("См. также в справочнике")} links={spravForHelp(article.slug)} className="mt-12" />
+            <SeeAlso id="help-see-also" title={t("См. также в справочнике")} links={spravForHelp(article.slug).map((l) => { const p = ready ? SPRAV_PAGES.find((x) => x.path === l.path) : undefined; return p ? { ...l, title: localize(p).h1 } : l; })} className="mt-12" />
 
             <nav aria-label={t("Другие статьи")} className="mt-12 grid gap-3 border-t border-line pt-6 sm:grid-cols-2">
               {prev ? (

@@ -27,12 +27,14 @@ export function fmtSig(n: number, digits = 4) {
   return fmt(n, Math.min(frac, 10));
 }
 
-/** Число для формулы KaTeX: запятая {,}, большие и малые — через 10^k */
+/** Число для формулы KaTeX: запятая {,} (на en/zh — точка), большие и малые — через 10^k */
 export function texNum(n: number, digits = 4): string {
   if (n === 0) return "0";
   const abs = Math.abs(n);
   const exp = Math.floor(Math.log10(abs));
-  const ru = (s: string) => s.replace(".", "{,}");
+  // десятичная запятая — по-русски, на en/zh точка (как у fmt)
+  const comma = getLocale().startsWith("ru");
+  const ru = (s: string) => (comma ? s.replace(".", "{,}") : s);
   if (exp >= 5 || exp <= -4) {
     const mant = Number((n / 10 ** exp).toPrecision(Math.min(digits, 4)));
     return `${mant === 1 ? "" : `${ru(String(mant))}\\cdot`}10^{${exp}}`;
@@ -40,5 +42,5 @@ export function texNum(n: number, digits = 4): string {
   const v = Number(n.toPrecision(digits));
   const [int, frac] = String(v).split(".");
   const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, "\\,");
-  return frac ? `${grouped}{,}${frac}` : grouped;
+  return frac ? `${grouped}${comma ? "{,}" : "."}${frac}` : grouped;
 }

@@ -211,11 +211,12 @@ def main():
     with sync_playwright() as p:
         for theme, width in (("light", 1440), ("dark", 1440), ("light", 390), ("dark", 390)):
             run(p, theme, width)
-        # en: материалы — на русском, интерфейс калькулятора переведён
+        # en: статья и калькулятор переведены (10.12); подробно — e2e/site_spravochnik_i18n.py
         browser, page, errors = context(p, 1440, "light")
         page.add_init_script("localStorage.setItem('zapusk.lang','en');")
         open_page(page, "/spravochnik/raschety/progib-balki")
-        expect(page.get_by_text("Reference materials are available in Russian.")).to_be_visible()
+        expect(page.get_by_role("heading", level=1)).to_contain_text("Beam deflection")
+        expect(page.get_by_test_id("sprav-russian-only")).to_have_count(0)
         expect(page.get_by_test_id("calc-deflection")).to_contain_text("Deflection f")
         assert not errors, errors
         browser.close()

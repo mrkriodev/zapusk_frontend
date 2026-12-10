@@ -20,11 +20,11 @@ export function ReviewBanner({ className = "" }: { className?: string }) {
   );
 }
 
-/** На en/zh: материалы справочника опубликованы только на русском */
+/** На en/zh, если перевода страницы (или части страниц списка) ещё нет: материал показан по-русски */
 export function RussianOnly({ className = "" }: { className?: string }) {
   if (getLang() === "ru") return null;
   return (
-    <p className={`flex items-start gap-2 rounded-xl bg-accent-soft px-3 py-2.5 text-sm text-ink-2 ${className}`}>
+    <p data-testid="sprav-russian-only" className={`flex items-start gap-2 rounded-xl bg-accent-soft px-3 py-2.5 text-sm text-ink-2 ${className}`}>
       <Languages className="mt-0.5 h-4 w-4 shrink-0 text-accent" strokeWidth={1.8} />
       {t("Материалы справочника доступны на русском языке.")}
     </p>

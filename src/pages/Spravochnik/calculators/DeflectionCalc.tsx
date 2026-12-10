@@ -49,16 +49,17 @@ export default function DeflectionCalc({ onLabVars }: CalcProps) {
     [valid, scheme, load, vals.value, vals.L, vals.E, vals.I, req, vals.n],
   );
 
-  const sectionLabel = mode === "gost" ? `двутавр №${beam} по ГОСТ 8239-89` : `I = ${fmtSig(vals.I ?? 0)} см⁴`;
-  const materialLabel = material === "custom" ? `E = ${E} ГПа` : material === "steel" ? "сталь, E = 206 ГПа" : "Д16Т, E = 72 ГПа";
+  // Подписи для запроса в Лабораторию — на языке статьи; ключи {…} — те же, что в lab_prompt её перевода
+  const sectionLabel = mode === "gost" ? t("двутавр №{no} по ГОСТ 8239-89", { no: beam }) : `I = ${fmtSig(vals.I ?? 0)} ${t("см⁴")}`;
+  const materialLabel = material === "custom" ? `E = ${E} ${t("ГПа")}` : material === "steel" ? t("сталь, E = 206 ГПа") : t("Д16Т, E = 72 ГПа");
   useEffect(() => {
     if (!valid) return;
     onLabVars?.([
-      ["{схема}", scheme === "simple" ? "шарнирная балка" : "консоль"],
+      [t("{схема}"), scheme === "simple" ? t("шарнирная балка") : t("консоль")],
       ["{L}", L],
-      ["{q} кН/м", load === "q" ? `${value} кН/м` : `${value} кН (сила ${scheme === "simple" ? "посередине пролёта" : "на конце консоли"})`],
-      ["{сечение}", sectionLabel],
-      ["{материал}", materialLabel],
+      [t("{q} кН/м"), load === "q" ? `${value} ${t("кН/м")}` : `${value} ${t("кН")} (${scheme === "simple" ? t("сила посередине пролёта") : t("сила на конце консоли")})`],
+      [t("{сечение}"), sectionLabel],
+      [t("{материал}"), materialLabel],
     ]);
   }, [valid, scheme, L, load, value, sectionLabel, materialLabel, onLabVars]);
 
@@ -89,7 +90,7 @@ export default function DeflectionCalc({ onLabVars }: CalcProps) {
           <NumField label="I" unit={t("см⁴")} value={I} onChange={setI} min={0.001} max={1e7} testId="calc-I"
             hint={mode === "section" ? t("Значение из калькулятора момента инерции") : t("Относительно оси изгиба")} />
         )}
-        {mode === "gost" && <Full><p className="text-xs text-muted">{t("Табличные значения: {source}.", { source: IBEAM_SOURCE })}</p></Full>}
+        {mode === "gost" && <Full><p className="text-xs text-muted">{t("Табличные значения: {source}.", { source: t(IBEAM_SOURCE) })}</p></Full>}
         <Full><SelectField label={t("Требование к прогибу")} value={req} onChange={(v) => setReq(v as ReqKey)} testId="calc-req"
           options={[
             { value: "sp20", label: t("СП 20, табл. Д.1 (интерполяция)") },
@@ -127,5 +128,5 @@ function formulaTex(scheme: Scheme, load: LoadKind, value: number, L: number, E:
   const pow = load === "q" ? 4 : 3;
   const head = `${num === 1 ? "" : `${num}\\,`}${F}\\,L^${pow}`;
   const numbers = `${num === 1 ? "" : `${num}\\cdot `}${texNum(value * 1e3)}\\cdot ${texNum(L)}^${pow}`;
-  return `\\begin{aligned}f &= \\dfrac{${head}}{${den}\\,E\\,I} \\\\ &= \\dfrac{${numbers}}{${den}\\cdot ${texNum(E * 1e9)}\\cdot ${texNum(I * 1e-8)}} \\\\ &= ${texNum(f / 1e3, 3)}\\ \\text{м} = ${texNum(f, 3)}\\ \\text{мм}\\end{aligned}`;
+  return `\\begin{aligned}f &= \\dfrac{${head}}{${den}\\,E\\,I} \\\\ &= \\dfrac{${numbers}}{${den}\\cdot ${texNum(E * 1e9)}\\cdot ${texNum(I * 1e-8)}} \\\\ &= ${texNum(f / 1e3, 3)}\\ \\text{${t("м")}} = ${texNum(f, 3)}\\ \\text{${t("мм")}}\\end{aligned}`;
 }

@@ -56,10 +56,12 @@ export default function SectionCalc({ onLabVars }: CalcProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shapeKey, error, kind, beam]);
 
-  const kindLabel = { rect: "прямоугольник", circle: "круг", tube: "труба круглая", rectTube: "труба профильная", gost: `двутавр №${beam} ГОСТ 8239-89`, ibeam: "двутавр" }[kind];
-  const dims = kind === "rect" ? `${f.b}×${f.h} мм` : kind === "circle" ? `d = ${f.d} мм` : kind === "tube" ? `${f.D}×${f.t} мм` : kind === "rectTube" ? `${f.B}×${f.H}×${f.tr} мм` : kind === "ibeam" ? `h = ${f.ih}, b = ${f.ib}, s = ${f.is}, t = ${f.it} мм` : "";
+  // Подписи для запроса в Лабораторию — на языке статьи; ключ {…} — тот же, что в lab_prompt её перевода
+  const kindLabel = { rect: t("прямоугольник"), circle: t("круг"), tube: t("труба круглая"), rectTube: t("труба профильная"), gost: t("двутавр №{no} по ГОСТ 8239-89", { no: beam }), ibeam: t("двутавр") }[kind];
+  const mm = t("мм");
+  const dims = kind === "rect" ? `${f.b}×${f.h} ${mm}` : kind === "circle" ? `d = ${f.d} ${mm}` : kind === "tube" ? `${f.D}×${f.t} ${mm}` : kind === "rectTube" ? `${f.B}×${f.H}×${f.tr} ${mm}` : kind === "ibeam" ? `h = ${f.ih}, b = ${f.ib}, s = ${f.is}, t = ${f.it} ${mm}` : "";
   useEffect(() => {
-    if (res) onLabVars?.([["{эскиз или размеры}", `${kindLabel}${dims ? ` ${dims}` : ""}`], ["\\(I_x\\)", "Ix"], ["\\(I_y\\)", "Iy"], ["\\(W\\)", "W"]]);
+    if (res) onLabVars?.([[t("{эскиз или размеры}"), `${kindLabel}${dims ? ` ${dims}` : ""}`], ["\\(I_x\\)", "Ix"], ["\\(I_y\\)", "Iy"], ["\\(W\\)", "W"]]);
   }, [res, kindLabel, dims, onLabVars]);
 
   const u = UNIT_DIV[unit];
@@ -102,7 +104,7 @@ export default function SectionCalc({ onLabVars }: CalcProps) {
         <Segmented label={t("Единицы")} value={unit} onChange={(x) => setUnit(x as Unit)} testId="calc-unit" options={[{ value: "mm", label: t("мм⁴") }, { value: "cm", label: t("см⁴") }, { value: "m", label: t("м⁴") }]} />
         <Full>
           <p className="text-xs text-muted">
-            {kind === "gost" ? t("Табличные значения: {source}.", { source: IBEAM_SOURCE }) : kind === "ibeam" ? t("Упрощённо: три прямоугольника без уклона полок и скруглений, с теоремой Штейнера.") : t("Швеллер, уголок и тавр — в следующей версии; пока их можно посчитать в Лаборатории.")}
+            {kind === "gost" ? t("Табличные значения: {source}.", { source: t(IBEAM_SOURCE) }) : kind === "ibeam" ? t("Упрощённо: три прямоугольника без уклона полок и скруглений, с теоремой Штейнера.") : t("Швеллер, уголок и тавр — в следующей версии; пока их можно посчитать в Лаборатории.")}
           </p>
         </Full>
         {error && <Full><Warning testId="calc-error">{t(error)}</Warning></Full>}
