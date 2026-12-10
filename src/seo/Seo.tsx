@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import seo from "./pages.json";
-import { getLang } from "../i18n/i18n";
+import { getLang, type Lang } from "../i18n/i18n";
 
 /** Мета-теги страницы: title, description, canonical, robots, Open Graph и Twitter.
  *  В браузере ставятся в рантайме; при сборке scripts/prerender.mjs снимает готовый DOM — и они попадают в статический HTML. */
@@ -15,17 +15,21 @@ export type SeoProps = {
   /** og:type, по умолчанию website */
   type?: string;
   /** Страница есть на ru/en/zh по адресам ?lang=: ссылки hreflang (ru — без параметра, он же x-default),
-   *  canonical и og:url — на версию текущего языка */
-  alternates?: boolean;
+   *  canonical и og:url — на версию текущего языка. Список языков — hreflang только на них (статья справочника без
+   *  перевода на zh — без hreflang zh); если текущего языка в списке нет, canonical — на русскую версию */
+  alternates?: boolean | readonly Lang[];
 };
 
 const HREFLANGS = [["ru", ""], ["en", "?lang=en"], ["zh", "?lang=zh"], ["x-default", ""]] as const;
 
+const ALL_LANGS: readonly Lang[] = ["ru", "en", "zh"];
+
 /** link rel=alternate hreflang: снимаем прежние и ставим заново (или только снимаем, если base = null) */
-function alternateLinks(base: string | null) {
+function alternateLinks(base: string | null, langs: readonly Lang[]) {
   document.head.querySelectorAll('link[rel="alternate"][hreflang]').forEach((el) => el.remove());
   if (base === null) return;
   for (const [lang, query] of HREFLANGS) {
+    if (lang !== "x-default" && !langs.includes(lang)) continue;
     const el = Object.assign(document.createElement("link"), { rel: "alternate", href: base + query });
     el.setAttribute("hreflang", lang);
     document.head.appendChild(el);
@@ -66,11 +70,14 @@ const canonical = (href: string | null) =>
 
 export default function Seo({ title, description, noindex = false, image = DEFAULT_OG_IMAGE, type = "website", alternates = false }: SeoProps) {
   const { pathname } = useLocation();
+  // Строка, а не массив: новый массив на каждом рендере не должен перезапускать эффект
+  const langsKey = (alternates === true ? ALL_LANGS : alternates || []).join();
   useEffect(() => {
     const lang = getLang();
-    const self = canonicalUrl(pathname) + (alternates && lang !== "ru" ? `?lang=${lang}` : "");
+    const langs = langsKey ? (langsKey.split(",") as Lang[]) : [];
+    const self = canonicalUrl(pathname) + (langs.includes(lang) && lang !== "ru" ? `?lang=${lang}` : "");
     const url = noindex ? null : self;
-    alternateLinks(alternates ? canonicalUrl(pathname) : null);
+    alternateLinks(langsKey ? canonicalUrl(pathname) : null, langs);
     document.title = title;
     metaName("description", description);
     metaName("robots", noindex ? "noindex" : null);
@@ -84,6 +91,6 @@ export default function Seo({ title, description, noindex = false, image = DEFAU
     metaName("twitter:title", title);
     metaName("twitter:description", description);
     metaName("twitter:image", image);
-  }, [pathname, title, description, noindex, image, type, alternates]);
+  }, [pathname, title, description, noindex, image, type, langsKey]);
   return null;
 }

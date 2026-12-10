@@ -1,7 +1,7 @@
 // Страницы справочника для пререндера и sitemap: читаем frontmatter src/spravochnik/content/<раздел>/<slug>.md.
 // Разбор frontmatter — тот же, что в src/spravochnik/frontmatter.ts; заголовок — как у <Seo> на странице.
 // Главная справочника и разделы считаются проверенными, когда проверена хотя бы одна их страница.
-import { readdir, readFile } from "node:fs/promises";
+import { access, readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -29,7 +29,11 @@ function frontmatter(raw) {
 export const hubTitle = `Инженерный справочник: расчёты, свойства, формулы, материалы | ${BRAND}`;
 export const sectionTitle = (name) => `${name} — инженерный справочник | ${BRAND}`;
 
-/** [{ path, title, reviewed, updated, indexable }] — главная, разделы и все страницы */
+// Переводы статей: src/spravochnik/content-<lang>/<раздел>/<slug>.md (главная и разделы переведены всегда — словарь интерфейса)
+const OTHER_LANGS = ["en", "zh"];
+const exists = (file) => access(file).then(() => true, () => false);
+
+/** [{ path, title, reviewed, updated, indexable, langs }] — главная, разделы и все страницы; langs — языки, кроме ru, с переводом */
 export async function spravochnikPages() {
   const pages = [];
   for (const section of Object.keys(SECTIONS)) {
@@ -37,15 +41,17 @@ export async function spravochnikPages() {
     for (const f of files) {
       const data = frontmatter(await readFile(path.join(contentDir, section, f), "utf8"));
       const slug = f.replace(/\.md$/, "");
-      pages.push({ path: `/spravochnik/${section}/${slug}`, section, title: `${data.title} | ${BRAND}`, reviewed: data.reviewed === "true", updated: data.updated || "", indexable: true });
+      const langs = [];
+      for (const l of OTHER_LANGS) if (await exists(path.join(root, `src/spravochnik/content-${l}`, section, f))) langs.push(l);
+      pages.push({ path: `/spravochnik/${section}/${slug}`, section, title: `${data.title} | ${BRAND}`, reviewed: data.reviewed === "true", updated: data.updated || "", indexable: true, langs });
     }
   }
   const latest = (list) => list.filter((p) => p.reviewed).map((p) => p.updated).sort().pop() || "";
-  const hub = { path: "/spravochnik", title: hubTitle, reviewed: pages.some((p) => p.reviewed), updated: latest(pages), indexable: true };
+  const hub = { path: "/spravochnik", title: hubTitle, reviewed: pages.some((p) => p.reviewed), updated: latest(pages), indexable: true, langs: OTHER_LANGS };
   // Разделы — служебные списки (хлебные крошки), в sitemap не идут: на главной справочника те же ссылки
   const sections = Object.entries(SECTIONS).map(([id, name]) => {
     const own = pages.filter((p) => p.section === id);
-    return { path: `/spravochnik/${id}`, title: sectionTitle(name), reviewed: own.some((p) => p.reviewed), updated: latest(own), indexable: false };
+    return { path: `/spravochnik/${id}`, title: sectionTitle(name), reviewed: own.some((p) => p.reviewed), updated: latest(own), indexable: false, langs: OTHER_LANGS };
   });
   return [hub, ...sections, ...pages];
 }

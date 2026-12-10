@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { readdirSync } from 'node:fs'
 
 /** SEO: мета-теги подтверждения прав в Яндекс Вебмастере и Google Search Console.
  *  Коды — из VITE_YANDEX_VERIFICATION и VITE_GOOGLE_SITE_VERIFICATION при сборке; пусто — тег не добавляется. */
@@ -13,6 +14,18 @@ function siteVerification(env: Record<string, string>): Plugin {
     name: 'zapusk-site-verification',
     transformIndexHtml: () => tags.map(([name, content]) => ({ tag: 'meta', attrs: { name, content: content.trim() }, injectTo: 'head' as const })),
   }
+}
+
+/** Справочник: какие статьи переведены — src/spravochnik/content-<lang>/<раздел>/<slug>.md → ["<раздел>/<slug>"].
+ *  Нужен до загрузки чанка перевода: hreflang статьи — только на языки, где перевод есть (src/spravochnik/translations.ts). */
+function spravTranslations(): Record<'en' | 'zh', string[]> {
+  const list = (lang: string) => {
+    const dir = `src/spravochnik/content-${lang}`
+    return readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory())
+      .flatMap((d) => readdirSync(`${dir}/${d.name}`).filter((f) => f.endsWith('.md')).map((f) => `${d.name}/${f.slice(0, -3)}`))
+      .sort()
+  }
+  return { en: list('en'), zh: list('zh') }
 }
 
 // https://vite.dev/config/
@@ -29,5 +42,6 @@ export default defineConfig(({ mode }) => {
       sourcemap: false,
     },
     base: '/',
+    define: { __SPRAV_TRANSLATIONS__: JSON.stringify(spravTranslations()) },
   }
 })
