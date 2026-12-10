@@ -1,29 +1,32 @@
 import { useEffect, useReducer, useSyncExternalStore } from "react";
+import { useLocation } from "react-router-dom";
 import { getLang, subscribeLang, type Lang } from "../i18n/i18n";
 import { textOf, type SpravPage, type SpravText } from "./content";
 
 /**
  * Переводы статей справочника (en, zh): src/spravochnik/content-<lang>/<раздел>/<slug>.md.
- * Каждый язык — отдельный чанк, грузится при первом открытии справочника на этом языке.
+ * Каждая статья — отдельный файл в /assets (?url), тексты языка загружаются fetch при первом открытии справочника на нём.
  * Нет перевода страницы — она показывается по-русски с плашкой «Материалы доступны на русском» (RussianOnly).
- * Чанк не загрузился (сеть, новая выкладка) — ещё две попытки, затем русский текст с той же плашкой, а не пустая статья;
- * при следующем открытии справочника загрузка повторяется.
+ * Файл не загрузился (сеть, новая выкладка) — ещё две попытки, затем русский текст с той же плашкой, а не пустая статья;
+ * при переходе на другую страницу (в том числе соседнюю статью — компонент тот же) загрузка повторяется.
+ * fetch, а не import(): неудачный import() чанка часть браузеров запоминает (Chromium до ~2025), и повтор не идёт в сеть.
  */
 type Other = Exclude<Lang, "ru">;
-const LOADERS: Record<Other, () => Promise<Record<string, string>>> = {
-  en: () => import("./content-en").then((m) => m.default),
-  zh: () => import("./content-zh").then((m) => m.default),
+const FILES: Record<Other, Record<string, string>> = {
+  en: import.meta.glob("./content-en/*/*.md", { query: "?url", import: "default", eager: true }),
+  zh: import.meta.glob("./content-zh/*/*.md", { query: "?url", import: "default", eager: true }),
 };
-/** Паузы перед повторами загрузки чанка, мс */
+/** Паузы перед повторами загрузки, мс */
 const RETRY_DELAYS = [500, 1500];
 
 const keyOf = (section: string, slug: string) => `${section}/${slug}`;
+const keyOfFile = (file: string) => /\/([^/]+)\/([^/]+)\.md$/.exec(file)?.slice(1, 3).join("/") ?? null;
 
-/** Какие статьи переведены — известно при сборке (vite.config.ts), до загрузки чанка: для hreflang */
-const TRANSLATED: Record<Other, ReadonlySet<string>> = (() => {
-  const list = typeof __SPRAV_TRANSLATIONS__ === "undefined" ? { en: [], zh: [] } : __SPRAV_TRANSLATIONS__;
-  return { en: new Set(list.en), zh: new Set(list.zh) };
-})();
+/** Какие статьи переведены — известно до загрузки текстов: для hreflang */
+const TRANSLATED: Record<Other, ReadonlySet<string>> = {
+  en: new Set(Object.keys(FILES.en).map(keyOfFile).filter((k) => k !== null)),
+  zh: new Set(Object.keys(FILES.zh).map(keyOfFile).filter((k) => k !== null)),
+};
 
 /** Языки, на которых есть статья (ru — всегда) */
 export const spravLangs = (page: Pick<SpravPage, "section" | "slug">): Lang[] =>
@@ -35,10 +38,13 @@ const loading: Partial<Record<Other, Promise<void>>> = {};
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function fetchWithRetry(lang: Other): Promise<Record<string, string>> {
+async function fetchText(url: string): Promise<string> {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await LOADERS[lang]();
+      // Повтор — по другому адресу (?r=n) и мимо HTTP-кэша: ни браузер, ни прокси не отдадут прежнюю ошибку
+      const res = await fetch(attempt ? `${url}?r=${attempt}` : url, attempt ? { cache: "reload" } : undefined);
+      if (!res.ok) throw new Error(`${res.status} ${url}`);
+      return await res.text();
     } catch (e) {
       if (attempt >= RETRY_DELAYS.length) throw e;
       await wait(RETRY_DELAYS[attempt]);
@@ -47,19 +53,17 @@ async function fetchWithRetry(lang: Other): Promise<Record<string, string>> {
 }
 
 function load(lang: Other): Promise<void> {
-  loading[lang] ??= fetchWithRetry(lang).then((files) => {
-    const map = new Map<string, SpravText>();
-    for (const [file, raw] of Object.entries(files)) {
-      const m = /^\.\/([^/]+)\/([^/]+)\.md$/.exec(file);
-      if (m) map.set(keyOf(m[1], m[2]), textOf(raw));
-    }
-    cache[lang] = map;
-    failed[lang] = false;
-  }).catch(() => {
-    failed[lang] = true;
-  }).finally(() => {
-    loading[lang] = undefined;
-  });
+  loading[lang] ??= Promise.all(Object.entries(FILES[lang]).map(async ([file, url]) => [keyOfFile(file), await fetchText(url)] as const))
+    .then((files) => {
+      const map = new Map<string, SpravText>();
+      for (const [key, raw] of files) if (key) map.set(key, textOf(raw));
+      cache[lang] = map;
+      failed[lang] = false;
+    }).catch(() => {
+      failed[lang] = true;
+    }).finally(() => {
+      loading[lang] = undefined;
+    });
   return loading[lang]!;
 }
 
@@ -74,9 +78,11 @@ export function useSpravLocalize(): { ready: boolean; localize: Localize; lang: 
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const other = lang === "ru" ? null : lang;
   const map = other ? cache[other] : undefined;
+  // pathname в зависимостях: после сбоя соседняя статья открывается в том же компоненте — повторяем загрузку
+  const { pathname } = useLocation();
   useEffect(() => {
     if (other && !cache[other]) void load(other).then(rerender);
-  }, [other]);
+  }, [other, pathname]);
   const localize: Localize = (page) => {
     if (!other) return { ...page, translated: true };
     const text = map?.get(keyOf(page.section, page.slug));
