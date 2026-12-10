@@ -1,4 +1,4 @@
-import { lazy, type ComponentType } from "react";
+import { lazy, useState, type ComponentType } from "react";
 
 /**
  * React.lazy с предзагрузкой: preload() начинает загрузку чанка заранее (main.tsx — до первого рендера),
@@ -16,7 +16,9 @@ export function lazyRoute<P extends object>(load: () => Promise<{ default: Compo
   ));
   const Lazy = lazy(preload);
   function Route(props: P) {
-    const Page = loaded;
+    // Выбор фиксируется при монтировании: иначе после загрузки чанка перерисовка сменила бы <Lazy> на <Page>
+    // и страница смонтировалась бы заново (потеря состояния калькулятора и т. п.)
+    const [Page] = useState(() => loaded);
     return Page ? <Page {...props} /> : <Lazy {...props} />;
   }
   return Object.assign(Route, { preload });

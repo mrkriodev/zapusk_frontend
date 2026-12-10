@@ -234,9 +234,18 @@ def check_layout(browser):
 
 def check_no_blank_frame(browser):
     """smoke #245: прямое открытие на медленной сети — пререндер сменяется страницей без кадра без h1 (чанк предзагружен)"""
+    # Сборка без пререндера (CI): документ подменяется снимком DOM готовой русской страницы — как статический HTML
+    snapshots = {}
     if not (DIST / "spravochnik" / "index.html").exists():
-        print("пустой кадр: сборка без пререндера — пропуск")
-        return
+        ctx = browser.new_context(viewport={"width": 1440, "height": 900}, locale="ru-RU")
+        page = ctx.new_page()
+        SiteMock("/tmp/test_chamber.stl").install(page)
+        for path in (ARTICLES[0], "/spravochnik"):
+            page.goto(BASE + path)
+            expect(page.get_by_role("heading", level=1)).to_be_visible(timeout=15000)
+            page.wait_for_timeout(300)
+            snapshots[path] = "<!doctype html>" + page.evaluate("document.documentElement.outerHTML")
+        ctx.close()
     init = "window.__fr=[];(function f(){window.__fr.push(document.querySelector('h1')?1:0);if(window.__fr.length<400)requestAnimationFrame(f)})();"
     for path in (url(ARTICLES[0], "zh"), "/spravochnik?lang=en"):
         ctx = browser.new_context(viewport={"width": 1440, "height": 900}, locale="ru-RU")
@@ -246,6 +255,10 @@ def check_no_blank_frame(browser):
         cdp = ctx.new_cdp_session(page)
         cdp.send("Network.enable")
         cdp.send("Network.emulateNetworkConditions", {"offline": False, "latency": 300, "downloadThroughput": 400 * 1024, "uploadThroughput": 400 * 1024})
+        doc = snapshots.get(path.split("?")[0])
+        if doc:
+            page.route(re.compile(re.escape(BASE + path.split("?")[0]) + r"(\?.*)?$"),
+                       (lambda body: lambda route: route.fulfill(status=200, content_type="text/html; charset=utf-8", body=body))(doc))
         page.goto(BASE + path, wait_until="commit")
         expect(page.get_by_role("heading", level=1)).not_to_have_text(CYR, timeout=30000)
         page.wait_for_timeout(500)
@@ -254,7 +267,7 @@ def check_no_blank_frame(browser):
         blank = fr[first:].count(0)
         assert first < len(fr) and blank == 0, f"{path}: {blank} кадров без h1 после пререндера"
         ctx.close()
-    print("пустой кадр ok: пререндер сменяется страницей без пустой области")
+    print("пустой кадр ok: пререндер" + (" (снимок DOM)" if snapshots else "") + " сменяется страницей без пустой области")
 
 
 def check_chunk_failure(browser):
