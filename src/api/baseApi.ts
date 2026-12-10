@@ -3,6 +3,7 @@ import type { BaseQueryFn, FetchArgs, FetchBaseQueryError } from "@reduxjs/toolk
 import { authStore, getAuthToken } from "../auth/authStore";
 import { gateFromError } from "../access/gate";
 import { authHeaders } from "./authHeaders";
+import { noteServerDate } from "./serverClock";
 
 export const API_BASE_URL =
   import.meta.env.VITE_API_URL?.replace(/\/$/, "") || "https://zapusk.io/api";
@@ -22,6 +23,7 @@ const rawBaseQuery = fetchBaseQuery({
 const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> = async (args, api, extra) => {
   const sentToken = getAuthToken();
   const result = await rawBaseQuery(args, api, extra);
+  noteServerDate(result.meta?.response?.headers.get("date"));
   if (result.error?.status === 401 && sentToken && getAuthToken() === sentToken) {
     authStore.signOut();
     authStore.openDialog("login");

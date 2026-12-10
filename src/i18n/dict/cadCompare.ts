@@ -3,6 +3,10 @@ import type { DictPart } from ".";
 /** Переводы: T175 — сравнение моделей CadQuery и PicoGK на карточке CAD */
 const cadCompare: DictPart = {
   en: {
+    "Модель строится двумя ядрами: {ready} готов, {pending} — в процессе.": "The model is being built by two kernels: {ready} is ready, {pending} is in progress.",
+    "{engine} строится…": "{engine} is being built…",
+    "Сравнение появится здесь, как только модель будет готова.": "The comparison will appear here as soon as the model is ready.",
+    "Обновите страницу позже, чтобы сравнить варианты.": "Reload the page later to compare the variants.",
     "Сравнение моделей CadQuery и PicoGK": "CadQuery and PicoGK model comparison",
     "Модель построена двумя ядрами. Сравните варианты и выберите один — он станет версией модели.": "The model was built by two kernels. Compare the variants and choose one — it becomes the model version.",
     "Вариант выбран и стал версией модели.": "The variant was chosen and became the model version.",
@@ -50,6 +54,10 @@ const cadCompare: DictPart = {
     "Вариант {engine} версии v{version}": "{engine} variant of version v{version}",
   },
   zh: {
+    "Модель строится двумя ядрами: {ready} готов, {pending} — в процессе.": "模型正由两个内核构建：{ready} 已完成，{pending} 进行中。",
+    "{engine} строится…": "{engine} 正在构建…",
+    "Сравнение появится здесь, как только модель будет готова.": "模型准备好后，对比将显示在这里。",
+    "Обновите страницу позже, чтобы сравнить варианты.": "请稍后刷新页面以对比各方案。",
     "Сравнение моделей CadQuery и PicoGK": "CadQuery 与 PicoGK 模型对比",
     "Модель построена двумя ядрами. Сравните варианты и выберите один — он станет версией модели.": "模型由两个内核构建。请比较两个方案并选择其一，它将成为模型版本。",
     "Вариант выбран и стал версией модели.": "已选择方案，它已成为模型版本。",

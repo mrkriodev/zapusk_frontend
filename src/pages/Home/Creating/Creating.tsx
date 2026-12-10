@@ -918,7 +918,7 @@ export default function Creating() {
             </>}
             <MathScope texts={timeline.map((event) => (event.type === 'cad' ? null : event.message.content))}>
             {timeline.map((event, index) => event.type === 'cad' ? (
-              <li key={event.key} data-cad-version={event.cad.version} className="mb-4 w-full"><CadResultCard presentation={presentationFor(event.cad)} products={capabilities.data?.products} conversationId={activeChat || undefined} onView={event.cad.files.stl ? () => setViewTarget({ conversationId: event.cad.conversation_id || activeChat || "", version: event.cad.version }) : undefined} /></li>
+              <li key={event.key} data-cad-version={event.cad.version} className="mb-4 w-full"><CadResultCard presentation={presentationFor(event.cad)} products={capabilities.data?.products} conversationId={activeChat || undefined} latest={event.cad.version === currentCad?.version} onView={event.cad.files.stl ? () => setViewTarget({ conversationId: event.cad.conversation_id || activeChat || "", version: event.cad.version }) : undefined} /></li>
             ) : attachments.enabled && event.message.attachment ? (
               <Suspense key={event.key} fallback={null}>
                 <AttachmentFromServer message={event.message} view={attachments.viewFor(event.message.id, event.message.attachment.file_id)}
