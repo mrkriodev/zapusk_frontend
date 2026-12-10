@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -15,6 +16,23 @@ function siteVerification(env: Record<string, string>): Plugin {
   }
 }
 
+/** Справочник: `<статья>.md?meta` — только заголовок, описание и h1 из frontmatter (для списков и ссылок без загрузки текста).
+ *  Полный текст статьи — отдельным файлом (?url) по fetch: src/spravochnik/translations.ts */
+function spravMeta(): Plugin {
+  return {
+    name: 'zapusk-sprav-meta',
+    enforce: 'pre',
+    async load(id) {
+      const [file, query] = id.split('?')
+      if (query !== 'meta' || !file.endsWith('.md')) return null
+      const raw = await readFile(file, 'utf-8')
+      const head = /^---\n([\s\S]*?)\n---/.exec(raw)?.[1] ?? ''
+      const lines = head.split('\n').filter((l) => /^(title|description|h1):/.test(l))
+      return `export default ${JSON.stringify(`---\n${lines.join('\n')}\n---\n`)}`
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = { ...loadEnv(mode, process.cwd(), 'VITE_'), ...process.env } as Record<string, string>
@@ -23,6 +41,7 @@ export default defineConfig(({ mode }) => {
       react(),
       tailwindcss(),
       siteVerification(env),
+      spravMeta(),
     ],
     build: {
       // S8: карты исходников в прод-сборку не попадают (их нечем закрыть на сервере, а update.sh выкладывает весь dist)

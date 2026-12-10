@@ -47,7 +47,7 @@ export default function HelpArticle() {
   const article = findArticle(slug);
   const main = useRef<HTMLElement>(null);
   useHashScroll(main, slug ?? "");
-  const { ready, localize } = useSpravLocalize();
+  const { localize } = useSpravLocalize();
   const toc = article ? article.blocks.flatMap((b) => (b.type === "heading" && b.level === 2 ? [{ id: b.id, text: b.text }] : [])) : [];
   const { active, select } = useActiveHeading(main, toc.map((x) => x.id), slug ?? "");
   if (!article) return <NotFound />;
@@ -103,7 +103,7 @@ export default function HelpArticle() {
               <Markdown blocks={article.blocks} />
             </div>
 
-            <SeeAlso id="help-see-also" title={t("См. также в справочнике")} links={spravForHelp(article.slug).map((l) => { const p = ready ? SPRAV_PAGES.find((x) => x.path === l.path) : undefined; return p ? { ...l, title: localize(p).h1 } : l; })} className="mt-12" />
+            <SeeAlso id="help-see-also" title={t("См. также в справочнике")} links={spravForHelp(article.slug).map((l) => { const p = SPRAV_PAGES.find((x) => x.path === l.path); return p ? { ...l, title: localize(p).h1 } : l; })} className="mt-12" />
 
             <nav aria-label={t("Другие статьи")} className="mt-12 grid gap-3 border-t border-line pt-6 sm:grid-cols-2">
               {prev ? (
