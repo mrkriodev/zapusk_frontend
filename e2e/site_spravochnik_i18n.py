@@ -7,7 +7,9 @@
 Проверяет: <html lang>, h1 и <title> на языке страницы; в видимом тексте en (и zh, когда есть content-zh) нет кириллицы,
 кроме имён собственных (ЗАПУСК); нет плашки «доступны на русском»; BreadcrumbList на языке, последний элемент = h1;
 Article.inLanguage и @id с ?lang=; hreflang ru/en/zh/x-default, canonical и og:url с ?lang=; robots noindex не изменился;
-запрос в Лабораторию из калькулятора без кириллицы. Скриншоты en: 1440 и 390, светлая и тёмная.
+запрос в Лабораторию из калькулятора без кириллицы. Скриншоты en и zh: 1440 и 390, светлая и тёмная.
+Ревью #236: hreflang статьи — только на языки, где есть перевод; сбой загрузки чанка перевода — повторы и русский текст
+с плашкой, а не пустая статья; пререндер ?lang=en|zh (dist/…/index.<lang>.html) — canonical, hreflang и html lang на языке.
 """
 import json
 import os
@@ -21,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from site_mock_api import SiteMock  # noqa: E402
 
 BASE = os.environ.get("BASE", "http://localhost:4173")
+DIST = Path(os.environ.get("DIST_DIR", Path(__file__).resolve().parent.parent / "dist"))
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e/out/spravochnik_i18n")
 OUT.mkdir(parents=True, exist_ok=True)
 ROOT = Path(__file__).resolve().parent.parent / "src/spravochnik"
@@ -37,6 +40,14 @@ HUBS = ["/spravochnik"] + [f"/spravochnik/{s}" for s in PAGES]
 # Язык проверяется строго (ни одной русской строки), когда переведены все 15 статей
 STRICT = [lang for lang in ("en", "zh") if all((ROOT / f"content-{lang}" / s / f"{slug}.md").exists() for s, slugs in PAGES.items() for slug in slugs)]
 CYR = re.compile(r"[А-Яа-яЁё]")
+
+
+def langs_of(path):
+    """Языки страницы: главная и разделы — все; статья — ru и те, у которых есть файл перевода"""
+    parts = path.strip("/").split("/")
+    if len(parts) < 3:
+        return {"ru", "en", "zh"}
+    return {"ru"} | {lang for lang in ("en", "zh") if (ROOT / f"content-{lang}" / parts[1] / f"{parts[2]}.md").exists()}
 PROPER = re.compile(r"АО\s«ЗАПУСК»|ЗАПУСК")
 
 
@@ -84,19 +95,20 @@ def check(page, path, lang, article):
         assert page.get_by_test_id("sprav-russian-only").count() == 0, f"{lang} {path}: плашка «доступны на русском»"
     elif lang == "ru":
         assert CYR.search(title), f"ru {path}: h1 {title!r}"
-    # hreflang: ru без параметра, en/zh с ?lang=, x-default = ru; canonical — сама страница
+    # hreflang: ru без параметра, en/zh с ?lang= (только языки с переводом), x-default = ru; canonical — сама страница
     alt = {el.get_attribute("hreflang"): el.get_attribute("href") for el in page.locator('link[rel="alternate"][hreflang]').all()}
-    assert set(alt) == {"ru", "en", "zh", "x-default"}, f"{path}: hreflang {alt}"
-    for code in ("ru", "en", "zh"):
+    assert set(alt) == langs_of(path) | {"x-default"}, f"{path}: hreflang {alt}"
+    for code in langs_of(path):
         assert alt[code].endswith(url(path, code)), f"{path}: hreflang {code} {alt[code]}"
     assert alt["x-default"] == alt["ru"], alt
     # canonical есть только у индексируемых страниц (noindex — без canonical, как в Seo.tsx)
+    own = url(path, lang if lang in langs_of(path) else "ru")
     canonical = page.locator('link[rel="canonical"]')
     if canonical.count():
-        assert canonical.get_attribute("href").endswith(url(path, lang)), f"{lang} {path}: canonical {canonical.get_attribute('href')}"
+        assert canonical.get_attribute("href").endswith(own), f"{lang} {path}: canonical {canonical.get_attribute('href')}"
     og = page.locator('meta[property="og:url"]')
     if og.count():
-        assert og.get_attribute("content").endswith(url(path, lang)), f"{lang} {path}: og:url {og.get_attribute('content')}"
+        assert og.get_attribute("content").endswith(own), f"{lang} {path}: og:url {og.get_attribute('content')}"
     if article:
         expect(page.locator('meta[name="robots"]')).to_have_attribute("content", re.compile("noindex"))
         crumbs = ld(page, "BreadcrumbList")["itemListElement"]
@@ -114,7 +126,62 @@ def check(page, path, lang, article):
     return title
 
 
+def check_prerender():
+    """Пререндер en/zh: dist/<путь>/index.<lang>.html — html lang, title, canonical/og:url и hreflang на языке страницы"""
+    if not (DIST / "spravochnik" / "index.html").exists():
+        print("пререндер: нет dist/spravochnik/index.html — пропуск (сборка без пререндера)")
+        return
+    count = 0
+    for path in HUBS + ARTICLES:
+        for lang in ("en", "zh"):
+            f = DIST / path.lstrip("/") / f"index.{lang}.html"
+            if lang not in langs_of(path):
+                assert not f.exists(), f"{f}: перевода нет, а пререндер есть"
+                continue
+            assert f.exists(), f"нет пререндера {f}"
+            html = f.read_text(encoding="utf-8")
+            assert re.search(rf'<html[^>]*\blang="{lang}"', html), f"{f}: html lang"
+            title = re.search(r"<title>(.*?)</title>", html, re.S).group(1)
+            h1 = re.sub(r"<[^>]+>", "", re.search(r"<h1[^>]*>(.*?)</h1>", html, re.S).group(1))
+            assert not cyrillic(title + "\n" + h1), f"{f}: русский title/h1 {title!r} {h1!r}"
+            alt = dict((m.group(2), m.group(1)) for m in re.finditer(r'<link rel="alternate" href="([^"]+)" hreflang="([^"]+)"', html))
+            assert set(alt) == langs_of(path) | {"x-default"}, f"{f}: hreflang {alt}"
+            for name, attr in (('link rel="canonical"', "href"), ('meta property="og:url"', "content")):
+                m = re.search(rf'<{name} {attr}="([^"]+)"', html)
+                if m:
+                    assert m.group(1).endswith(url(path, lang)), f"{f}: {name} {m.group(1)}"
+            count += 1
+    print("пререндер en/zh ok:", count, "файлов")
+
+
+def check_chunk_failure(browser):
+    """Чанк перевода не грузится: повторы, затем статья по-русски с плашкой, а не пустая страница"""
+    zh = [f for f in (DIST / "assets").glob("*.js") if "相当于 AISI 321" in f.read_text(encoding="utf-8", errors="ignore")]
+    if not zh:
+        print("сбой чанка: нет собранного чанка content-zh в", DIST / "assets", "— пропуск")
+        return
+    name = zh[0].name
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900}, locale="ru-RU")
+    page = ctx.new_page()
+    SiteMock("/tmp/test_chamber.stl").install(page)
+    hits = []
+
+    def fail(route):
+        hits.append(route.request.url)
+        route.abort()
+    page.route(f"**/assets/{name}", fail)
+    page.goto(BASE + url(ARTICLES[0], "zh"))
+    expect(page.get_by_test_id("sprav-russian-only")).to_be_visible(timeout=20000)
+    expect(page.get_by_test_id("sprav-page")).to_be_visible()
+    expect(page.get_by_role("heading", level=1)).to_have_text(CYR)
+    assert page.get_by_test_id("sprav-loading").count() == 0
+    assert len(hits) >= 2, f"чанк {name}: попыток {len(hits)}"
+    print(f"сбой чанка ok: {len(hits)} попыток, статья по-русски с плашкой")
+    ctx.close()
+
+
 def main():
+    check_prerender()
     print("strict:", STRICT)
     titles = {}
     with sync_playwright() as p:
@@ -141,22 +208,23 @@ def main():
             expect(page2.get_by_role("heading", level=1)).to_have_text(titles[("en", ARTICLES[0])], timeout=15000)
             assert not errors, errors
             ctx.close()
-            # Скриншоты en
-            for width in (1440, 390):
+            check_chunk_failure(browser)
+            # Скриншоты en и zh
+            for lang, width in [(lang, w) for lang in ("en", "zh") for w in (1440, 390)]:
                 for theme in ("light", "dark"):
                     mobile = width < 600
-                    c = browser.new_context(viewport={"width": width, "height": 844 if mobile else 900}, locale="en-US",
+                    c = browser.new_context(viewport={"width": width, "height": 844 if mobile else 900}, locale="en-US" if lang == "en" else "zh-CN",
                                             has_touch=mobile, is_mobile=mobile, device_scale_factor=2 if mobile else 1)
                     c.add_init_script(f"localStorage.setItem('zapusk.theme','{theme}');")
                     pg = c.new_page()
                     SiteMock("/tmp/test_chamber.stl").install(pg)
                     for name, path in (("index", "/spravochnik"), ("strength", "/spravochnik/raschety/raschet-balki-na-prochnost"), ("d16t", "/spravochnik/materialy/splav-d16t")):
-                        pg.goto(BASE + url(path, "en"))
+                        pg.goto(BASE + url(path, lang))
                         expect(pg.get_by_role("heading", level=1)).to_be_visible(timeout=15000)
                         pg.wait_for_timeout(400)
                         overflow = pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
                         assert overflow <= 0, f"{path} {width}: горизонтальная прокрутка {overflow}px"
-                        pg.screenshot(path=str(OUT / f"en_{name}_{width}_{theme}.png"), full_page=name != "strength")
+                        pg.screenshot(path=str(OUT / f"{lang}_{name}_{width}_{theme}.png"), full_page=name != "strength")
                     c.close()
         finally:
             browser.close()
