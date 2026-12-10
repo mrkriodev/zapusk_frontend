@@ -9,7 +9,10 @@ import { textOf, type SpravPage, type SpravText } from "./content";
  * Нет перевода страницы — она показывается по-русски с плашкой «Материалы доступны на русском» (RussianOnly).
  * Файл не загрузился (сеть, новая выкладка) — ещё две попытки, затем русский текст с той же плашкой, а не пустая статья;
  * при переходе на другую страницу (в том числе соседнюю статью — компонент тот же) загрузка повторяется.
- * fetch, а не import(): неудачный import() чанка часть браузеров запоминает (Chromium до ~2025), и повтор не идёт в сеть.
+ * fetch, а не import(): неудачный import() чанка запоминают в module map Chrome до 156 (октябрь 2026), Firefox до 155 и Safari —
+ * повтор не идёт в сеть.
+ * Файлы грузятся независимо: не загрузился один — по-русски только эта статья, остальные переведены; недостающие
+ * догружаются при следующем переходе.
  */
 type Other = Exclude<Lang, "ru">;
 const FILES: Record<Other, Record<string, string>> = {
@@ -34,6 +37,8 @@ export const spravLangs = (page: Pick<SpravPage, "section" | "slug">): Lang[] =>
 
 const cache: Partial<Record<Other, Map<string, SpravText>>> = {};
 const failed: Partial<Record<Other, boolean>> = {};
+/** Не все файлы языка загрузились — при переходе догружаем недостающие */
+const partial: Partial<Record<Other, boolean>> = {};
 const loading: Partial<Record<Other, Promise<void>>> = {};
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -53,14 +58,17 @@ async function fetchText(url: string): Promise<string> {
 }
 
 function load(lang: Other): Promise<void> {
-  loading[lang] ??= Promise.all(Object.entries(FILES[lang]).map(async ([file, url]) => [keyOfFile(file), await fetchText(url)] as const))
-    .then((files) => {
-      const map = new Map<string, SpravText>();
-      for (const [key, raw] of files) if (key) map.set(key, textOf(raw));
-      cache[lang] = map;
-      failed[lang] = false;
-    }).catch(() => {
-      failed[lang] = true;
+  const have = cache[lang];
+  const todo = Object.entries(FILES[lang]).filter(([file]) => { const key = keyOfFile(file); return key !== null && !have?.has(key); });
+  loading[lang] ??= Promise.allSettled(todo.map(async ([file, url]) => [keyOfFile(file)!, await fetchText(url)] as const))
+    .then((results) => {
+      const map = new Map(have);
+      for (const r of results) if (r.status === "fulfilled") map.set(r.value[0], textOf(r.value[1]));
+      const missing = results.some((r) => r.status === "rejected");
+      partial[lang] = missing;
+      // Ни одного файла — как раньше: русский текст с плашкой (ready), кэша нет — следующий переход повторит
+      if (map.size) cache[lang] = map;
+      failed[lang] = map.size === 0;
     }).finally(() => {
       loading[lang] = undefined;
     });
@@ -81,7 +89,7 @@ export function useSpravLocalize(): { ready: boolean; localize: Localize; lang: 
   // pathname в зависимостях: после сбоя соседняя статья открывается в том же компоненте — повторяем загрузку
   const { pathname } = useLocation();
   useEffect(() => {
-    if (other && !cache[other]) void load(other).then(rerender);
+    if (other && (!cache[other] || partial[other])) void load(other).then(rerender);
   }, [other, pathname]);
   const localize: Localize = (page) => {
     if (!other) return { ...page, translated: true };

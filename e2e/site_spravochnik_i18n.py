@@ -201,6 +201,24 @@ def check_chunk_failure(browser):
     print("повтор после сбоя ok: соседняя статья на zh")
     ctx.close()
 
+    # Не загрузился один файл: по-русски только эта статья, соседняя — на zh; потом файл догружается
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900}, locale="ru-RU")
+    page = ctx.new_page()
+    SiteMock("/tmp/test_chamber.stl").install(page)
+    one = re.compile(r"/assets/progib-balki[^/?]*\.md(\?|$)")
+    page.route(one, lambda route: route.abort())
+    page.goto(BASE + url(ARTICLES[0], "zh"))
+    expect(page.get_by_test_id("sprav-russian-only")).to_be_visible(timeout=20000)
+    page.locator(f'main a[href^="{ARTICLES[1]}"]').first.click()
+    expect(page.get_by_role("heading", level=1)).not_to_have_text(CYR, timeout=20000)
+    expect(page.get_by_test_id("sprav-russian-only")).to_have_count(0)
+    page.unroute(one)
+    page.locator(f'main a[href^="{ARTICLES[0]}"]').first.click()
+    expect(page).to_have_url(re.compile(re.escape(ARTICLES[0])))
+    expect(page.get_by_role("heading", level=1)).not_to_have_text(CYR, timeout=20000)
+    print("частичный сбой ok: одна статья по-русски, соседняя на zh, затем догрузилась")
+    ctx.close()
+
 
 def main():
     check_fonts()
