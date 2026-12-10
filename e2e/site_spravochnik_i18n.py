@@ -8,7 +8,7 @@
 кроме имён собственных (ЗАПУСК); нет плашки «доступны на русском»; BreadcrumbList на языке, последний элемент = h1;
 Article.inLanguage и @id с ?lang=; hreflang ru/en/zh/x-default, canonical и og:url с ?lang=; robots noindex не изменился;
 запрос в Лабораторию из калькулятора без кириллицы. Скриншоты en и zh: 1440 и 390, светлая и тёмная.
-Ревью #236: hreflang статьи — только на языки, где есть перевод; сбой загрузки чанка перевода — повторы и русский текст
+Ревью #236: hreflang статьи — только на языки, где есть перевод; сбой загрузки перевода — повторы и русский текст
 с плашкой, а не пустая статья; пререндер ?lang=en|zh (dist/…/index.<lang>.html) — canonical, hreflang и html lang на языке.
 """
 import json
@@ -126,6 +126,14 @@ def check(page, path, lang, article):
     return title
 
 
+def check_fonts():
+    """CSP font-src 'self': шрифты KaTeX — файлами, без data:font в CSS (smoke #237)"""
+    css = list((DIST / "assets").glob("*.css"))
+    bad = [f.name for f in css if "data:font" in f.read_text(encoding="utf-8", errors="ignore")]
+    assert css and not bad, f"data:font в CSS: {bad}"
+    print("шрифты ok: без data:font,", len(list((DIST / "assets").glob("*.woff2"))), "woff2")
+
+
 def check_prerender():
     """Пререндер en/zh: dist/<путь>/index.<lang>.html — html lang, title, canonical/og:url и hreflang на языке страницы"""
     if not (DIST / "spravochnik" / "index.html").exists():
@@ -155,12 +163,11 @@ def check_prerender():
 
 
 def check_chunk_failure(browser):
-    """Чанк перевода не грузится: повторы, затем статья по-русски с плашкой, а не пустая страница"""
-    zh = [f for f in (DIST / "assets").glob("*.js") if "相当于 AISI 321" in f.read_text(encoding="utf-8", errors="ignore")]
-    if not zh:
-        print("сбой чанка: нет собранного чанка content-zh в", DIST / "assets", "— пропуск")
+    """Тексты перевода не грузятся: повторы, затем статья по-русски с плашкой, а не пустая страница"""
+    md = list((DIST / "assets").glob("*.md"))
+    if not md:
+        print("сбой загрузки: нет файлов переводов .md в", DIST / "assets", "— пропуск")
         return
-    name = zh[0].name
     ctx = browser.new_context(viewport={"width": 1440, "height": 900}, locale="ru-RU")
     page = ctx.new_page()
     SiteMock("/tmp/test_chamber.stl").install(page)
@@ -169,18 +176,34 @@ def check_chunk_failure(browser):
     def fail(route):
         hits.append(route.request.url)
         route.abort()
-    page.route(f"**/assets/{name}", fail)
+    pattern = re.compile(r"/assets/[^/?]+\.md(\?|$)")
+    page.route(pattern, fail)
     page.goto(BASE + url(ARTICLES[0], "zh"))
     expect(page.get_by_test_id("sprav-russian-only")).to_be_visible(timeout=20000)
     expect(page.get_by_test_id("sprav-page")).to_be_visible()
     expect(page.get_by_role("heading", level=1)).to_have_text(CYR)
     assert page.get_by_test_id("sprav-loading").count() == 0
-    assert len(hits) >= 2, f"чанк {name}: попыток {len(hits)}"
-    print(f"сбой чанка ok: {len(hits)} попыток, статья по-русски с плашкой")
+    tried = {}
+    for h in hits:
+        base = h.split("?")[0]  # повторы — с ?r=n (cache-busting)
+        tried[base] = tried.get(base, 0) + 1
+    assert tried and max(tried.values()) >= 3, f"повторов загрузки нет: {tried}"
+    assert any("?r=" in h for h in hits), f"повторы без ?r=: {hits[:3]}"
+    print(f"сбой загрузки ok: {len(hits)} запросов, по {max(tried.values())} на файл, статья по-русски с плашкой")
+    # Сеть вернулась: переход на соседнюю статью внутри приложения (тот же компонент) снова грузит перевод
+    page.unroute(pattern)
+    nxt = page.locator(f'main a[href^="{ARTICLES[1]}"]').first
+    expect(nxt).to_be_visible()
+    nxt.click()
+    expect(page).to_have_url(re.compile(re.escape(ARTICLES[1])))
+    expect(page.get_by_role("heading", level=1)).not_to_have_text(CYR, timeout=20000)
+    expect(page.get_by_test_id("sprav-russian-only")).to_have_count(0)
+    print("повтор после сбоя ok: соседняя статья на zh")
     ctx.close()
 
 
 def main():
+    check_fonts()
     check_prerender()
     print("strict:", STRICT)
     titles = {}
@@ -225,6 +248,16 @@ def main():
                         overflow = pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
                         assert overflow <= 0, f"{path} {width}: горизонтальная прокрутка {overflow}px"
                         pg.screenshot(path=str(OUT / f"{lang}_{name}_{width}_{theme}.png"), full_page=name != "strength")
+                        # Прокрутили статью — у шапки подложка (smoke #237: на 390 кнопки лежали поверх текста без фона)
+                        header = pg.locator("header").first
+                        assert header.get_attribute("data-scrolled") is None, f"{path}: подложка шапки без прокрутки"
+                        pg.locator("main").first.evaluate("m => m.scrollTo(0, 600)")
+                        expect(header).to_have_attribute("data-scrolled", "", timeout=3000)
+                        bg = header.evaluate("h => getComputedStyle(h).backgroundColor")
+                        assert bg not in ("rgba(0, 0, 0, 0)", "transparent"), f"{path}: фон шапки {bg}"
+                        if mobile and name == "d16t":
+                            pg.wait_for_timeout(300)
+                            pg.screenshot(path=str(OUT / f"{lang}_{name}_{width}_{theme}_scrolled.png"))
                     c.close()
         finally:
             browser.close()
