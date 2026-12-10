@@ -40,6 +40,8 @@ export default defineConfig(({ mode }) => {
     build: {
       // S8: карты исходников в прод-сборку не попадают (их нечем закрыть на сервере, а update.sh выкладывает весь dist)
       sourcemap: false,
+      // CSP font-src 'self' (без data:): шрифты (KaTeX и др.) — всегда отдельными файлами, не data:-ссылками в CSS
+      assetsInlineLimit: (file: string) => (/\.(woff2?|ttf|otf|eot)$/i.test(file) ? false : undefined),
     },
     base: '/',
     define: { __SPRAV_TRANSLATIONS__: JSON.stringify(spravTranslations()) },

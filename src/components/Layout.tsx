@@ -1,5 +1,5 @@
 import type { ReactNode, RefObject } from "react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PanelLeft } from "lucide-react";
 import Sidebar from "./Sidebar";
 import SidebarRail from "./SidebarRail";
@@ -54,6 +54,7 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
   const actionsRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const wide = useWideActions(lift, actionsRef, contentRef);
+  const scrolled = useContentScrolled(overlayHeader, contentRef, pathname);
   const titleRef = useRef<HTMLDivElement>(null);
   // Название в шапке на телефоне не обрезается многоточием посреди слова (#216; smoke #226 — «Новый об…» на 390):
   // целиком в 18 px, иначе в 15 px. Своё название (объект, документ) дальше переносится по словам в две строки 15 px;
@@ -93,8 +94,9 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
         {/* До 400 px (smoke #229): в Лаборатории у вошедшего пять кнопок справа, под название оставалось 84 px — даже
             «Корпус_насоса_v3.step» скрывался. Отступы уже — под название ~120 px, кнопки прежнего размера (36–44 px) */}
         {/* Шапка прозрачная, без фона и линии (08.12, Игорь): лежит поверх контента и клики не перехватывает —
-            pointer-events только у кнопок; у кнопок свой фон, чтобы читались поверх текста и картинок */}
-        <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex h-16 items-center gap-3 px-4 max-[400px]:gap-2 max-[400px]:px-3 lg:px-6">
+            pointer-events только у кнопок; у кнопок свой фон, чтобы читались поверх текста и картинок.
+            Контент прокручен (smoke #237: на 390 текст статьи под кнопками) — полупрозрачная подложка с размытием, без линии */}
+        <header data-scrolled={scrolled ? "" : undefined} className="pointer-events-none absolute inset-x-0 top-0 z-30 flex h-16 items-center gap-3 px-4 transition-colors duration-200 max-[400px]:gap-2 max-[400px]:px-3 lg:px-6 data-scrolled:pointer-events-auto data-scrolled:bg-surface/85 data-scrolled:backdrop-blur-md">
           <button type="button" onClick={() => setMobileOpen(true)} aria-label={t("Открыть панель")} className="pointer-events-auto rounded-lg bg-surface p-1.5 text-ink-2 hover:bg-panel-2 lg:hidden">
             <PanelLeft className="h-5 w-5" strokeWidth={1.6} />
           </button>
@@ -123,6 +125,23 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
       <ListingsSync />
     </div>
   );
+}
+
+/** Прокручен ли основной <main> под прозрачной шапкой: события scroll не всплывают, поэтому слушаем в фазе захвата
+ *  и смотрим только на вертикальную прокрутку <main> (горизонтальные таблицы и формулы внутри не в счёт). */
+function useContentScrolled(enabled: boolean, contentRef: RefObject<HTMLDivElement | null>, pathname: string) {
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const content = contentRef.current;
+    if (!enabled || !content) { setScrolled(false); return; }
+    const check = () => setScrolled((content.querySelector(":scope > main")?.scrollTop ?? 0) > 4);
+    check();
+    // Новая страница: <main> сменился без события scroll
+    const raf = requestAnimationFrame(check);
+    content.addEventListener("scroll", check, { capture: true, passive: true });
+    return () => { cancelAnimationFrame(raf); content.removeEventListener("scroll", check, { capture: true }); };
+  }, [enabled, contentRef, pathname]);
+  return scrolled;
 }
 
 /** Кнопки шапки шире, чем рассчитан h1 по центру (или вступление «Моих файлов», data-header-clear) (HERO_CENTER_CLEAR: 190 px справа у гостя), — например, у вошедшего

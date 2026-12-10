@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useSyncExternalStore } from "react";
+import { useLocation } from "react-router-dom";
 import { getLang, subscribeLang, type Lang } from "../i18n/i18n";
 import { textOf, type SpravPage, type SpravText } from "./content";
 
@@ -7,7 +8,7 @@ import { textOf, type SpravPage, type SpravText } from "./content";
  * Каждый язык — отдельный чанк, грузится при первом открытии справочника на этом языке.
  * Нет перевода страницы — она показывается по-русски с плашкой «Материалы доступны на русском» (RussianOnly).
  * Чанк не загрузился (сеть, новая выкладка) — ещё две попытки, затем русский текст с той же плашкой, а не пустая статья;
- * при следующем открытии справочника загрузка повторяется.
+ * при переходе на другую страницу (в том числе соседнюю статью — компонент тот же) загрузка повторяется.
  */
 type Other = Exclude<Lang, "ru">;
 const LOADERS: Record<Other, () => Promise<Record<string, string>>> = {
@@ -74,9 +75,11 @@ export function useSpravLocalize(): { ready: boolean; localize: Localize; lang: 
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const other = lang === "ru" ? null : lang;
   const map = other ? cache[other] : undefined;
+  // pathname в зависимостях: после сбоя соседняя статья открывается в том же компоненте — повторяем загрузку
+  const { pathname } = useLocation();
   useEffect(() => {
     if (other && !cache[other]) void load(other).then(rerender);
-  }, [other]);
+  }, [other, pathname]);
   const localize: Localize = (page) => {
     if (!other) return { ...page, translated: true };
     const text = map?.get(keyOf(page.section, page.slug));
