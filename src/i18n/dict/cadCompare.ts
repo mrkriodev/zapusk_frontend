@@ -3,6 +3,7 @@ import type { DictPart } from ".";
 /** Переводы: T175 — сравнение моделей CadQuery и PicoGK на карточке CAD */
 const cadCompare: DictPart = {
   en: {
+    "Модель строится двумя ядрами: {ready} готов, {pending} — в процессе.": "The model is being built by two kernels: {ready} is ready, {pending} is in progress.",
     "{engine} строится…": "{engine} is being built…",
     "Сравнение появится здесь, как только модель будет готова.": "The comparison will appear here as soon as the model is ready.",
     "Обновите страницу позже, чтобы сравнить варианты.": "Reload the page later to compare the variants.",
@@ -53,6 +54,7 @@ const cadCompare: DictPart = {
     "Вариант {engine} версии v{version}": "{engine} variant of version v{version}",
   },
   zh: {
+    "Модель строится двумя ядрами: {ready} готов, {pending} — в процессе.": "模型正由两个内核构建：{ready} 已完成，{pending} 进行中。",
     "{engine} строится…": "{engine} 正在构建…",
     "Сравнение появится здесь, как только модель будет готова.": "模型准备好后，对比将显示在这里。",
     "Обновите страницу позже, чтобы сравнить варианты.": "请稍后刷新页面以对比各方案。",

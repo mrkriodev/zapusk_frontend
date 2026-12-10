@@ -45,6 +45,8 @@ PG_READY = {**PG_PENDING, "status": "ready", "build_time_ms": 186_000, "stl_size
             "volume_mm3": 418_900, "surface_area_mm2": 99_100, "bbox_mm": {"x": 96.4, "y": 96.4, "z": 214.5},
             "files": {"stl": "pg.stl", "preview_mesh": "pg.mesh", "step": None}, "expires_at": None}
 DIFF = {"volume_delta_pct": 1.6, "bbox_delta_mm": {"x": 0.4, "y": 0.4, "z": 0.0}, "hausdorff_mm": 0.41, "hausdorff_p95_mm": 0.18, "samples": 20000}
+BUILDING_TEXT = {"ru": "Модель строится двумя ядрами: CadQuery готов, PicoGK — в процессе.",
+                 "en": "The model is being built by two kernels: CadQuery is ready, PicoGK is in progress.", "zh": "模型正由两个内核构建：CadQuery 已完成，PicoGK 进行中。"}
 PLAQUE = {"ru": "PicoGK строится…", "en": "PicoGK is being built…", "zh": "PicoGK 正在构建…"}
 STALE = {"ru": "Обновите страницу позже", "en": "Reload the page later", "zh": "请稍后刷新页面"}
 
@@ -146,10 +148,18 @@ def scenario_late(browser, lang, theme, viewport, steps=LATE, tag="late"):
     plaque = box.locator("[data-variant-pending]")
     expect(plaque).to_be_visible(timeout=25000)
     expect(plaque).to_contain_text(PLAQUE[lang])
+    expect(box).to_contain_text(BUILDING_TEXT[lang])
     expect(box.locator("[data-variant='picogk'][data-status]")).to_be_visible()
     if tag == "late":
         expect(card.get_by_role("button", name=re.compile("Выбрать этот вариант|Choose this variant|选择"))).to_have_count(2)
         expect(card.get_by_role("button", name=re.compile("Выбрать этот вариант|Choose this variant|选择")).nth(1)).to_be_disabled()
+        if lang == "ru":
+            expect(box).to_contain_text("Модель строится двумя ядрами: CadQuery готов, PicoGK — в процессе.")
+            expect(box).not_to_contain_text("Модель построена двумя ядрами")
+            # топливо и окислитель — словами, как в спецификации, а не кодами kerosene / lox
+            expect(card.locator(":scope > dl")).to_contain_text("керосин")
+            expect(card.locator(":scope > dl")).to_contain_text("жидкий кислород")
+            assert not re.search(r"\bkerosene\b|\blox\b", card.locator(":scope > dl").inner_text()), card.locator(":scope > dl").inner_text()
         shot(page, card, f"after-{name}-building")
     expect(box.locator("[data-variant='picogk'][data-status='ready']")).to_be_visible(timeout=40000)
     expect(plaque).to_have_count(0)

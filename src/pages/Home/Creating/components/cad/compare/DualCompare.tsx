@@ -147,6 +147,7 @@ export default function DualCompare({ cad, conversationId, title, watchUntil = n
   const isBuilding = (v: CadVariant) => v.status === "building" || v.status === "pending";
   const shown = items.filter((v) => v.status === "ready" || isBuilding(v));
   const pendingEngines = items.filter(isBuilding).map((v) => engineLabel(v.engine));
+  const readyEngines = items.filter((v) => v.status === "ready").map((v) => engineLabel(v.engine));
   const failed = items.filter((v) => v.status === "failed" || v.status === "expired");
   const selectedId = compare?.selected_variant_id ?? null;
   // После перезагрузки номер новой версии — из compare.selected_version (сервер T175)
@@ -172,7 +173,8 @@ export default function DualCompare({ cad, conversationId, title, watchUntil = n
   if (!compare) return null;
   const stale = watchUntil != null && watchOver && !initialBuilding && pendingEngines.length > 0;
   return <section data-cad-compare className="mt-3" aria-label={t("Сравнение моделей CadQuery и PicoGK")}>
-    {(shown.length > 1 || selectedId) && <p className="text-xs text-muted">{newVersion != null ? t("Вариант выбран: создана версия v{version}.", { version: newVersion }) : selectedId ? t("Вариант выбран и стал версией модели.") : shown.length > 1 ? t("Модель построена двумя ядрами. Сравните варианты и выберите один — он станет версией модели.")  : ""}</p>}
+    {(shown.length > 1 || selectedId) && <p className="text-xs text-muted">{newVersion != null ? t("Вариант выбран: создана версия v{version}.", { version: newVersion }) : selectedId ? t("Вариант выбран и стал версией модели.") : shown.length > 1 && pendingEngines.length > 0 && readyEngines.length > 0 ? t("Модель строится двумя ядрами: {ready} готов, {pending} — в процессе.", { ready: readyEngines.join(", "), pending: pendingEngines.join(", ") })
+      : shown.length > 1 ? t("Модель построена двумя ядрами. Сравните варианты и выберите один — он станет версией модели.")  : ""}</p>}
     {pendingEngines.length > 0 && !selectedId && <p role="status" data-variant-pending className="mt-2 flex items-center gap-2 rounded-lg bg-panel-2 px-2.5 py-1.5 text-xs text-ink-2 ring-1 ring-line/70">
       <Loader2 className={`h-3.5 w-3.5 shrink-0 ${stale ? "" : "animate-spin"}`} strokeWidth={1.8} />
       <span>{t("{engine} строится…", { engine: pendingEngines.join(", ") })}{stale ? ` ${t("Обновите страницу позже, чтобы сравнить варианты.")}` : ` ${t("Сравнение появится здесь, как только модель будет готова.")}`}</span>

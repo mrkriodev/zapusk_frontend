@@ -19,9 +19,12 @@ const PROPELLANTS: Record<string, { ru: string; send: string; code?: boolean }> 
   NTO: { ru: "АТ", send: "NTO", code: true },
 };
 
+// T208: в параметрах CAD коды бывают в нижнем регистре (kerosene, lox) — ищем без учёта регистра
+const PROPELLANT_CI = new Map(Object.entries(PROPELLANTS).map(([code, item]) => [code.toLowerCase(), item]));
+
 /** Подпись компонента топлива из словаря Лаборатории: Kerosene → «керосин» (на языке сайта); неизвестный код — как есть. */
 export function propellantLabel(code: string): string {
-  const known = PROPELLANTS[code];
+  const known = PROPELLANTS[code] ?? PROPELLANT_CI.get(code.trim().toLowerCase());
   return known ? t(known.ru) : code;
 }
 
