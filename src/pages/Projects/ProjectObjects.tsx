@@ -2,9 +2,9 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowUpRight, Box, Eye, Plus, X } from "lucide-react";
 import { useGetConversationsQuery } from "../../api/repository/ConversationsApi";
-import { useAddProjectObjectMutation, useGetProjectObjectsQuery, useRemoveProjectObjectMutation, type Project, type ProjectObject } from "../../api/repository/ProjectsApi";
+import { useAddProjectObjectMutation, flatPages, useGetProjectObjectsInfiniteQuery, useRemoveProjectObjectMutation, type Project, type ProjectObject } from "../../api/repository/ProjectsApi";
 import { can, errorText, fmtDate } from "../../projects/roles";
-import { UserDot } from "../../projects/ProjectBits";
+import { MorePages, UserDot } from "../../projects/ProjectBits";
 import { card, danger, primary, secondary } from "../../projects/styles";
 import { t } from "../../i18n/i18n";
 
@@ -111,9 +111,10 @@ function ObjectRow({ project, object, myId }: { project: Project; object: Projec
 
 export default function ProjectObjects({ project, myId }: { project: Project; myId?: string }) {
   const rights = can(project.my_role, project.status === "archived");
-  const { data, isLoading, isError } = useGetProjectObjectsQuery(project.id);
+  const objects = useGetProjectObjectsInfiniteQuery(project.id);
+  const { data, isLoading, isError } = objects;
   const [picking, setPicking] = useState(false);
-  const items = data?.items ?? [];
+  const items = flatPages(data);
 
   return (
     <div>
@@ -132,6 +133,7 @@ export default function ProjectObjects({ project, myId }: { project: Project; my
       <ul className="space-y-2">
         {items.map((o) => <ObjectRow key={o.object_id} project={project} object={o} myId={myId} />)}
       </ul>
+      {!isError && <MorePages q={objects} />}
     </div>
   );
 }

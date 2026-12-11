@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Archive, ArrowLeft, CalendarDays, Pencil, Trash2 } from "lucide-react";
+import { Archive, ArrowLeft, CalendarDays, ListChecks, Pencil, Trash2 } from "lucide-react";
 import Layout from "../../components/Layout";
 import { useAuth } from "../../auth/authStore";
 import { useGetMeQuery } from "../../api/repository/AuthApi";
@@ -12,13 +12,17 @@ import { t } from "../../i18n/i18n";
 import ProjectObjects from "./ProjectObjects";
 import ProjectMembers from "./ProjectMembers";
 import ProjectJournal from "./ProjectJournal";
+import ProjectTasks from "./tasks/ProjectTasks";
+import TaskCard from "./tasks/TaskCard";
 
-// P2 (ТЗ 9.6.3): карточка проекта — шапка и вкладки «Объекты», «Участники», «Журнал».
-// Задачи, Этапы, Ядро, Чат, Ассистент — следующие этапы (P3–P7), здесь их пока нет.
+// P2 (ТЗ 9.6.3): карточка проекта — шапка и вкладки «Объекты», «Задачи», «Участники», «Журнал».
+// P4: «Задачи» с этапами; карточка задачи — /projects/:id/tasks/:taskId поверх вкладки.
+// Ядро, Чат, Ассистент — следующие этапы, здесь их пока нет.
 
-type Tab = "objects" | "members" | "journal";
+type Tab = "objects" | "tasks" | "members" | "journal";
 const TABS: { id: Tab; label: string }[] = [
   { id: "objects", label: "Объекты" },
+  { id: "tasks", label: "Задачи" },
   { id: "members", label: "Участники" },
   { id: "journal", label: "Журнал" },
 ];
@@ -104,6 +108,12 @@ function Header({ project }: { project: Project }) {
         </div>
       </div>
       {archived && <p role="status" data-testid="project-archived-note" className="mt-2 text-sm text-ink-2">{t("Проект в архиве: менять участников и объекты нельзя. Выйти из проекта и убрать свой объект можно.")}</p>}
+      {project.tasks && project.tasks.total > 0 && !editing && (
+        <p data-testid="project-tasks-summary" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-2">
+          <span className="inline-flex items-center gap-1.5"><ListChecks className="h-4 w-4 text-muted" strokeWidth={1.8} />{t("Задачи: {done} из {total} готово", { done: project.tasks.done, total: project.tasks.total })}</span>
+          {project.tasks.overdue > 0 && <span data-overdue className="rounded-full bg-danger-soft px-2 py-0.5 text-xs font-medium text-danger">{t("Просрочено: {n}", { n: project.tasks.overdue })}</span>}
+        </p>
+      )}
       {project.description && !editing && <p data-testid="project-description" className="mt-2 whitespace-pre-line text-sm leading-relaxed text-ink-2">{project.description}</p>}
 
       {!editing && (
@@ -153,7 +163,8 @@ function Header({ project }: { project: Project }) {
 }
 
 export default function ProjectPage() {
-  const { id = "" } = useParams();
+  const { id = "", taskId } = useParams();
+  const navigate = useNavigate();
   const { token, user } = useAuth();
   const me = useGetMeQuery(undefined, { skip: !token }).data ?? user;
   const [params, setParams] = useSearchParams();
@@ -161,7 +172,17 @@ export default function ProjectPage() {
   const rights = can(project?.my_role, project?.status === "archived");
   const tabs = TABS.filter((tab) => tab.id !== "journal" || rights.viewAudit);
   const asked = params.get("tab") as Tab | null;
-  const tab: Tab = tabs.some((x) => x.id === asked) ? (asked as Tab) : "objects";
+  const tab: Tab = taskId ? "tasks" : tabs.some((x) => x.id === asked) ? (asked as Tab) : "objects";
+  /** вкладку меняем через адрес: из карточки задачи /projects/:id/tasks/:taskId — обратно на /projects/:id */
+  const switchTab = (next: Tab) => {
+    if (taskId) navigate({ pathname: `/projects/${id}`, search: next === "objects" ? "" : `?tab=${next}` });
+    else setParams(next === "objects" ? {} : { tab: next }, { replace: true });
+  };
+  const closeTask = () => {
+    const rest = new URLSearchParams(params);
+    rest.set("tab", "tasks");
+    navigate({ pathname: `/projects/${id}`, search: `?${rest.toString()}` });
+  };
 
   return (
     <Layout title={project?.title ?? t("Проект")}>
@@ -182,19 +203,22 @@ export default function ProjectPage() {
               <div role="tablist" aria-label={t("Разделы проекта")} className="thin-scroll mt-5 flex gap-1 overflow-x-auto border-b border-line">
                 {tabs.map((x) => (
                   <button key={x.id} type="button" role="tab" data-tab={x.id} aria-selected={tab === x.id}
-                    onClick={() => setParams(x.id === "objects" ? {} : { tab: x.id }, { replace: true })}
+                    onClick={() => switchTab(x.id)}
                     className={`-mb-px shrink-0 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${tab === x.id ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink"}`}>
                     {t(x.label)}
                     {x.id === "objects" && <span className="ml-1.5 text-xs text-muted">{project.objects_count}</span>}
+                    {x.id === "tasks" && project.tasks && <span className="ml-1.5 text-xs text-muted">{project.tasks.total - project.tasks.done}</span>}
                     {x.id === "members" && <span className="ml-1.5 text-xs text-muted">{project.members_count}</span>}
                   </button>
                 ))}
               </div>
               <div role="tabpanel" className="pt-4">
                 {tab === "objects" && <ProjectObjects project={project} myId={me?.id} />}
+                {tab === "tasks" && <ProjectTasks project={project} />}
                 {tab === "members" && <ProjectMembers project={project} myId={me?.id} />}
                 {tab === "journal" && <ProjectJournal project={project} />}
               </div>
+              {taskId && <TaskCard project={project} taskId={taskId} myHandle={me?.handle} onClose={closeTask} />}
             </>
           )}
         </div>

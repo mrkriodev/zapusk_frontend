@@ -83,8 +83,8 @@ export const ERRORS: Record<string, string> = {
   already_member: "Этот пользователь уже в проекте.",
   owner_required: "Это действие недоступно для владельца проекта.",
   project_archived: "Проект в архиве: менять участников и объекты нельзя. Выйти из проекта и убрать свой объект можно.",
-  members_limit: "В проекте уже 100 участников — это предел.",
-  invites_limit: "Открытых приглашений уже 50 — отзовите ненужные.",
+  members_limit: "В проекте уже {n} участников — это предел.",
+  invites_limit: "Открытых приглашений уже {n} — отзовите ненужные.",
   invite_expired: "Срок приглашения истёк. Попросите прислать новое.",
   invite_used: "Это приглашение уже принято.",
   invite_not_found: "Приглашение не найдено или отозвано.",
@@ -94,9 +94,27 @@ export const ERRORS: Record<string, string> = {
   handle_taken: "Этот @id уже занят.",
   handle_change_used: "@id уже меняли — второй раз сменить нельзя.",
   validation: "Проверьте поля формы.",
+  // P4: задачи и этапы
+  task_not_found: "Задача не найдена: её могли удалить.",
+  milestone_not_found: "Этап не найден: его могли удалить.",
+  assignee_not_member: "Ответственным можно назначить только участника проекта.",
+  assistant_unavailable: "ИИ-ассистент проекта появится позже.",
+  object_not_in_project: "Этого объекта нет в проекте.",
+  tasks_limit: "В проекте уже 2000 задач — это предел.",
+  milestones_limit: "В проекте уже 200 этапов — это предел.",
+};
+/** Пределы контракта P1 v2 по умолчанию: 20 участников, 50 открытых приглашений. Число берём из ответа бэкенда
+ *  (поле limit, если появится, иначе число из message «В проекте уже 20 участников — это максимум») */
+const LIMITS: Record<string, number> = { members_limit: 20, invites_limit: 50 };
+const limitOf = (e: unknown, fallback: number): number => {
+  const d = (e as { data?: { detail?: { limit?: unknown; message?: unknown } } } | null)?.data?.detail;
+  if (typeof d?.limit === "number" && d.limit > 0) return d.limit;
+  const m = typeof d?.message === "string" ? d.message.match(/\d+/) : null;
+  return m ? Number(m[0]) : fallback;
 };
 export const errorText = (e: unknown, fallback = "Не удалось выполнить действие. Попробуйте ещё раз."): string => {
   const code = detailCode(e);
+  if (code && LIMITS[code]) return t(ERRORS[code], { n: limitOf(e, LIMITS[code]) });
   return t(code && ERRORS[code] ? ERRORS[code] : fallback);
 };
 
