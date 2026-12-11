@@ -178,6 +178,14 @@ export type CadVariantEngine = "cadquery" | "picogk" | string;
 /** pending — вариант поставлен в очередь, но ещё не строится (T208: опрашиваем так же, как building) */
 export type CadVariantStatus = "pending" | "building" | "ready" | "failed" | "expired";
 
+/** T214 (docs/contracts/cad_messages_i18n.md): серверное сообщение CAD; warning — плашкой, info — в «Подробностях» */
+export interface CadMessage {
+  code: string;
+  params?: Record<string, number | string | string[] | null> | null;
+  text: string;
+  severity?: "warning" | "info" | string;
+}
+
 /** T175: вариант модели одного ядра; метрики null — сервер их не посчитал */
 export interface CadVariant {
   id: string;
@@ -196,6 +204,10 @@ export interface CadVariant {
   voxel_mm?: number | null;
   /** T215 (zapusk #198): почему у ready-варианта нет облегчённой сетки (files.preview_mesh = null) */
   preview_note?: string | null;
+  /** T222 (zapusk #202, T217): что воксельное ядро не построило, например бобышки — вариант без них. Нет поля — нечего показывать */
+  warnings?: string[] | null;
+  /** T214: те же сообщения со структурой; текст — на языке запроса (Accept-Language). Есть — берём text отсюда */
+  warning_items?: CadMessage[] | null;
   /** признак наличия файла; качаем по …/variants/{id}/download?format=… */
   files?: { stl?: string | null; preview_mesh?: string | null; step?: string | null } | null;
   /** expired — невыбранный PicoGK удалён по сроку (72 ч) */

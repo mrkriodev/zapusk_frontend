@@ -54,6 +54,25 @@ const noPreviewHint = (v: CadVariant) => v.preview_note?.trim()
     ? t("Полная сетка слишком большая для просмотра в браузере ({size}).", { size: formatBytes(v.stl_size_bytes) })
     : t("Сетки для просмотра нет."));
 
+/** T222: предупреждения варианта — text из warning_items (T214, уже на языке запроса; info не показываем),
+ * без них — строки warnings (#202). Поля нет — пусто. Свой словарь не нужен: переводит сервер */
+const variantWarnings = (v: CadVariant): string[] => {
+  const texts = Array.isArray(v.warning_items)
+    ? v.warning_items.filter((m) => m && m.severity !== "info").map((m) => m.text)
+    : Array.isArray(v.warnings) ? v.warnings : [];
+  return [...new Set(texts.filter((x): x is string => typeof x === "string").map((x) => x.trim()).filter(Boolean))];
+};
+
+function VariantWarnings({ engine, items }: { engine: string; items: string[] }) {
+  if (!items.length) return null;
+  return <ul data-variant-warnings={engine} aria-label={t("Предупреждения варианта {engine}", { engine: engineLabel(engine) })} className="mt-3 space-y-1.5">
+    {items.map((text) => <li key={text} role="note" className="flex gap-2 rounded-lg border border-warning/30 bg-warning-soft px-2.5 py-1.5 text-xs leading-relaxed text-warning">
+      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden />
+      <span className="min-w-0 break-words">{text}</span>
+    </li>)}
+  </ul>;
+}
+
 function NoPreview({ hint }: { hint: string }) {
   return <div role="img" aria-label={`${t("Превью недоступно")}. ${hint}`} title={hint} data-no-preview className="flex h-[120px] w-full flex-col items-center justify-center gap-1.5 rounded-xl bg-panel-2 px-3 text-center text-xs text-muted ring-1 ring-line/60 sm:h-[140px]">
     <Box className="h-10 w-10 text-subtle" strokeWidth={1.2} />
@@ -224,6 +243,7 @@ export default function DualCompare({ cad, conversationId, title, watchUntil = n
             <Metric label={t("Размер STL")} value={v.status === "ready" ? formatBytes(v.stl_size_bytes) : "—"} />
             <Metric label={t("Замкнутая сетка")} value={v.status !== "ready" || v.watertight == null ? "—" : v.watertight ? t("Да") : t("Нет")} tone={v.status === "ready" && v.watertight != null ? (v.watertight ? "ok" : "warn") : undefined} />
           </dl>
+          <VariantWarnings engine={v.engine} items={variantWarnings(v)} />
           {canChoose && <button type="button" disabled={v.status !== "ready" || selecting} onClick={() => void choose(v)} className="mt-3 w-full rounded-full bg-accent-strong px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-accent-strong/90 disabled:cursor-not-allowed disabled:bg-panel-3 disabled:text-muted">{t("Выбрать этот вариант")}</button>}
         </article>;
       })}
