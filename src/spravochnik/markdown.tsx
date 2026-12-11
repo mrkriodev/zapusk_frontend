@@ -25,7 +25,9 @@ export function Tex({ tex, display = false }: { tex: string; display?: boolean }
 /** Столбцов, начиная с которых таблица занимает всю ширину статьи */
 const WIDE_TABLE_COLS = 7;
 
-const INLINE = /\\\((.+?)\\\)|`([^`]+)`|\*\*(.+?)\*\*|\[([^\]]+)\]\(([^)\s]+)\)|(https?:\/\/[^\s)<]+[^\s)<.,;:!?»])/g;
+// T221: «\*», «\_», «\#»… — markdown-экранирование: показываем сам символ. Формулы \(…\) разбираются раньше,
+// поэтому «\(» и «\[» здесь не трогаем; внутри `кода` экранирование остаётся как есть.
+const INLINE = /\\\((.+?)\\\)|`([^`]+)`|\\([\\`*_{}#+\-.!|<>~])|\*\*(.+?)\*\*|\[([^\]]+)\]\(([^)\s]+)\)|(https?:\/\/[^\s)<]+[^\s)<.,;:!?»])/g;
 
 const linkClass = "text-accent-text underline decoration-accent-text/40 underline-offset-2 hover:decoration-accent-text";
 
@@ -40,8 +42,9 @@ export function Inline({ text }: { text: string }): ReactNode {
   let k = 0;
   for (const m of text.matchAll(INLINE)) {
     if (m.index > last) out.push(text.slice(last, m.index));
-    const [, tex, code, bold, linkText, href, bare] = m;
+    const [, tex, code, escaped, bold, linkText, href, bare] = m;
     if (tex !== undefined) out.push(<Tex key={k++} tex={tex} />);
+    else if (escaped !== undefined) out.push(escaped);
     else if (code !== undefined) out.push(<code key={k++} className="rounded bg-panel-2 px-1 py-0.5 font-mono text-[0.9em]">{code}</code>);
     else if (bold !== undefined) out.push(<strong key={k++} className="font-semibold text-ink"><Inline text={bold} /></strong>);
     else if (linkText !== undefined) out.push(<SmartLink key={k++} href={href}><Inline text={linkText} /></SmartLink>);
