@@ -10,10 +10,12 @@ export const variantsPending = (compare: CadCompare | null | undefined) =>
 
 /**
  * До какого момента (по часам сервера, мс) ждать вариантов у карточки: только у последней версии диалога,
- * созданной меньше 6 мин назад, и только пока по данным карточки сравнения нет или PicoGK не готов. Иначе null.
+ * созданной меньше 6 мин назад, только у engine_assembly (или если сервер уже прислал compare), и только пока по данным карточки сравнения нет или PicoGK не готов. Иначе null.
  */
 export function variantsWatchUntil(cad: CadState, latest: boolean): number | null {
   if (!latest || cad.source === "upload") return null;
+  // T218: два ядра (CadQuery и PicoGK) строятся только для ЖРД в сборе — у других объектов …/variants не опрашиваем
+  if ((cad.params.product_id ?? "engine_assembly") !== "engine_assembly" && cad.compare?.enabled !== true) return null;
   if (cad.compare?.enabled === true && !variantsPending(cad.compare)) return null;
   const age = serverAgeMs(cad.created_at);
   if (!Number.isFinite(age) || age >= VARIANTS_WATCH_MS) return null;
