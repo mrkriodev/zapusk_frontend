@@ -3,7 +3,9 @@ WORKDIR /app/frontend
 
 # Chromium для пререндера публичных страниц (scripts/prerender.mjs, SEO этап 1).
 # Свой Chromium puppeteer не скачивает: на Alpine (musl) он не запускается.
-RUN apk add --no-cache chromium nss freetype harfbuzz ca-certificates ttf-freefont
+# T226: пакеты Alpine — с зеркала Яндекса: dl-cdn с сервера отдаёт ~60 КБ/с, холодная сборка не укладывается в 10 мин деплоя
+RUN sed -i 's#dl-cdn.alpinelinux.org#mirror.yandex.ru/mirrors#' /etc/apk/repositories \
+    && apk add --no-cache chromium nss freetype harfbuzz ca-certificates ttf-freefont
 ENV PUPPETEER_SKIP_DOWNLOAD=true
 
 COPY package*.json ./
