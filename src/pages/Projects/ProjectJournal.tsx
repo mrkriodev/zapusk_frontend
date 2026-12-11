@@ -47,7 +47,42 @@ const ACTIONS: Record<string, string> = {
   "task.unassigned": "вышел(ла) из проекта — задача #{number} «{title}» осталась без ответственного",
   "task.unassigned.removed": "убрал(а) {who} из проекта — задача #{number} «{title}» осталась без ответственного",
   "task.deleted": "удалил(а) задачу #{number} «{title}»",
+  // P3: сборки; название сборки — в details (created, deleted) или берётся из более новых записей по target_id
+  "assembly.created": "создал(а) сборку «{title}»",
+  "assembly.created.parts": "создал(а) сборку «{title}» — деталей: {n}",
+  "assembly.renamed": "переименовал(а) сборку «{from}» в «{to}»",
+  "assembly.updated": "изменил(а) сборку «{title}»: {fields}",
+  "assembly.deleted": "удалил(а) сборку «{title}»",
+  "assembly.part_missing": "убрал(а) из проекта объект «{object}» — в сборке «{title}» недоступно деталей: {n}",
 };
+
+/** Поля сборки в assembly.updated; состав — числа деталей {from, to} */
+const ASSEMBLY_FIELDS: Record<string, string> = { title: "название", description: "описание" };
+
+function describeAssembly(e: AuditEntry, names: Names): string | null {
+  if (!e.action.startsWith("assembly.")) return null;
+  const d = e.details ?? {};
+  const known = names.assemblies.get(str(e.target_id));
+  const title = typeof d.title === "string" ? d.title : known || t("Без названия");
+  switch (e.action) {
+    case "assembly.created":
+      return Number(d.parts) > 0 ? t(ACTIONS["assembly.created.parts"], { title, n: str(d.parts) }) : t(ACTIONS[e.action], { title });
+    case "assembly.updated": {
+      const change = (k: string) => d[k] as { from?: unknown; to?: unknown } | undefined;
+      const keys = Object.keys(d).filter((k) => k === "parts" || ASSEMBLY_FIELDS[k]);
+      const rename = change("title");
+      if (keys.length === 1 && rename) return t(ACTIONS["assembly.renamed"], { from: str(rename.from), to: str(rename.to) });
+      const fields = keys.map((k) => (k === "parts" ? t("состав (деталей {from} → {to})", { from: str(change("parts")?.from), to: str(change("parts")?.to) }) : t(ASSEMBLY_FIELDS[k])));
+      return t(ACTIONS[e.action], { title: rename ? str(rename.to) : title, fields: fields.join(", ") });
+    }
+    case "assembly.deleted":
+      return t(ACTIONS[e.action], { title });
+    case "assembly.part_missing":
+      return t(ACTIONS[e.action], { title, object: names.objects.get(str(d.object_id)) || t("без названия"), n: str(d.parts) });
+    default:
+      return null;
+  }
+}
 
 /** Поля задачи и этапа в task.updated и milestone.updated */
 const TASK_FIELDS: Record<string, string> = { title: "название", description: "описание", due_at: "срок", milestone_id: "этап", object_ids: "объекты", due_on: "срок", position: "порядок", status: "статус" };
@@ -90,12 +125,12 @@ function describeTask(e: AuditEntry): string | null {
 /** Подписи изменённых полей в project.updated */
 const FIELDS: Record<string, string> = { title: "название", description: "описание", starts_on: "начало", ends_on: "окончание" };
 
-type Names = { users: Map<string, string>; objects: Map<string, string> };
+type Names = { users: Map<string, string>; objects: Map<string, string>; assemblies: Map<string, string> };
 
 const str = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
 
 function describe(e: AuditEntry, names: Names): string {
-  const task = describeTask(e);
+  const task = describeTask(e) ?? describeAssembly(e, names);
   if (task) return task;
   const d = e.details ?? {};
   const role = d.role as { from?: string; to?: string } | string | undefined;
@@ -124,14 +159,21 @@ function describe(e: AuditEntry, names: Names): string {
 function collectNames(items: AuditEntry[], members: { user: { id: string; handle: string } }[]): Names {
   const users = new Map<string, string>();
   const objects = new Map<string, string>();
+  const assemblies = new Map<string, string>();
   for (const m of members) users.set(m.user.id, m.user.handle);
   for (const e of items) {
     if (e.actor) users.set(e.actor.id, e.actor.handle);
     const id = str(e.target_id);
     if (e.target_type === "member" && typeof e.details?.handle === "string" && !users.has(id)) users.set(id, e.details.handle);
     if (e.target_type === "object" && typeof e.details?.title === "string" && !objects.has(id)) objects.set(id, e.details.title);
+    // записи идут от новых к старым: первое найденное название сборки — последнее
+    if (e.target_type === "assembly" && !assemblies.has(id)) {
+      const title = e.details?.title;
+      const latest = typeof title === "string" ? title : (title as { to?: unknown } | undefined)?.to;
+      if (typeof latest === "string") assemblies.set(id, latest);
+    }
   }
-  return { users, objects };
+  return { users, objects, assemblies };
 }
 
 export default function ProjectJournal({ project }: { project: Project }) {

@@ -38,19 +38,26 @@ export type ProjectInvite = { id: string; email_masked: string; role: ProjectRol
 
 export type ProjectObject = {
   object_id: string;
-  kind: "conversation" | string;
+  /** P3: "assembly" — сборка проекта (object_id = id сборки, author = added_by = автор сборки) */
+  kind: "conversation" | "assembly" | string;
   title: string | null;
   author: UserRef | null;
   added_by: UserRef;
   added_at: string;
+  /** только у сборки */
+  parts_count?: number;
+  missing_count?: number;
 };
+
+/** Объект Лаборатории (диалог), а не сборка: только их можно привязывать к задачам и ставить деталями сборки */
+export const isLabObject = (o: Pick<ProjectObject, "kind">) => o.kind !== "assembly";
 
 export type AuditEntry = {
   id: number;
   at: string;
   actor: UserRef | null;
   action: string;
-  target_type: "project" | "member" | "invite" | "object";
+  target_type: "project" | "member" | "invite" | "object" | "task" | "milestone" | "assembly" | string;
   target_id: string | null;
   details: Record<string, unknown>;
 };
@@ -151,12 +158,13 @@ const projectsApi = baseApi.injectEndpoints({
     }),
     addProjectObject: builder.mutation<ProjectObject, { projectId: string; objectId: string }>({
       query: ({ projectId, objectId }) => ({ url: `${p(projectId)}/objects`, method: "POST", body: { object_id: objectId } }),
-      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "objects"), tag(a.projectId), tag(a.projectId, "audit"), LIST, MY_OBJECTS],
+      // объект снова в проекте — его детали в сборках опять ok
+      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "objects"), tag(a.projectId), tag(a.projectId, "audit"), tag(a.projectId, "assemblies"), LIST, MY_OBJECTS],
     }),
     removeProjectObject: builder.mutation<void, { projectId: string; objectId: string }>({
       // автор отзывает свой объект всегда: даже не участник и в архиве (v2, f33efe3)
       query: ({ projectId, objectId }) => ({ url: `${p(projectId)}/objects/${encodeURIComponent(objectId)}`, method: "DELETE" }),
-      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "objects"), tag(a.projectId), tag(a.projectId, "audit"), tag(a.projectId, "tasks"), LIST, MY_OBJECTS],
+      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "objects"), tag(a.projectId), tag(a.projectId, "audit"), tag(a.projectId, "tasks"), tag(a.projectId, "assemblies"), LIST, MY_OBJECTS],
     }),
     getMyProjectObjects: builder.query<{ items: MyProjectObject[] }, void>({
       query: () => "/users/me/project-objects",

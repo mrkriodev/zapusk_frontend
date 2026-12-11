@@ -94,3 +94,4 @@ site_lab_not_found.py
 site_seo_links.py
 site_projects.py
 site_project_tasks.py
+site_project_assemblies.py
