@@ -95,31 +95,5 @@ export const pagesOf = (section: SectionId) => SPRAV_PAGES.filter((p) => p.secti
 /** Хотя бы одна страница проверена инженером: тогда главная справочника открыта для индексации */
 export const anyReviewed = () => SPRAV_PAGES.some((p) => p.reviewed);
 
-const TEX_SYMBOLS: Record<string, string> = {
-  lambda: "λ", rho: "ρ", nu: "ν", sigma: "σ", tau: "τ", gamma: "γ", Delta: "Δ", zeta: "ζ", eta: "η", varepsilon: "ε", epsilon: "ε",
-  alpha: "α", mu: "μ", pi: "π", cdot: "·", le: "≤", ge: "≥", approx: "≈", times: "×", quad: " ", qquad: " ", infty: "∞",
-};
-
-/** LaTeX → читаемый текст (для JSON-LD и готового запроса в Лабораторию): дроби через «/», греческие буквы символами */
-export function texToPlain(tex: string): string {
-  let s = tex;
-  for (let i = 0; i < 4; i++) s = s.replace(/\\d?frac\{([^{}]*)\}\{([^{}]*)\}/g, "($1)/($2)");
-  s = s.replace(/\\mathrm\{([^{}]*)\}/g, "$1").replace(/\\(?:left|right)/g, "").replace(/\\[,;!]/g, " ")
-    .replace(/\{,\}/g, ",").replace(/\\([A-Za-z]+)/g, (_, name: string) => TEX_SYMBOLS[name] ?? name)
-    .replace(/_\{([^{}]*)\}/g, "$1").replace(/_(\w)/g, "$1").replace(/\^\{([^{}]*)\}/g, "^$1").replace(/[{}]/g, "");
-  return s.replace(/\s+/g, " ").trim();
-}
-
-/** Markdown-текст → простой текст: ссылки, жирный и формулы \( \) */
-export function mdToPlain(md: string): string {
-  return md
-    .replace(/\\\((.+?)\\\)/g, (_, tex: string) => texToPlain(tex))
-    .replace(/\\\[(.+?)\\\]/gs, (_, tex: string) => texToPlain(tex))
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-    .replace(/\*\*(.+?)\*\*/g, "$1")
-    .replace(/`([^`]+)`/g, "$1")
-    // T221: markdown-экранирование (\*, \_, \#…) — сам символ, как в Inline
-    .replace(/\\([\\`*_{}#+\-.!|<>~])/g, "$1")
-    .replace(/\s+/g, " ")
-    .trim();
-}
+// T224: texToPlain и mdToPlain — в ./plain (без import.meta.glob, проверяются в node)
+export { mdToPlain, texToPlain } from "./plain";
