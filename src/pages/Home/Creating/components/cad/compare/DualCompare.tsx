@@ -14,6 +14,8 @@ import { fetchVariantStl, useGetCadVariantsQuery, useSelectCadVariantMutation, v
 const POLL_MS = 5000;
 /** T208: у свежей карточки сравнения ещё нет (404) — раз в 10 с, пока не выйдет срок ожидания */
 const POLL_SLOW_MS = 10_000;
+/** T218: 404 compare_not_found у свежей карточки — не больше 3 запросов (≈ 20 с), дальше опрос останавливается */
+const NOT_FOUND_MAX = 3;
 
 const ENGINE_LABELS: Record<string, string> = { cadquery: "CadQuery", picogk: "PicoGK" };
 const engineLabel = (engine: string) => ENGINE_LABELS[engine] ?? engine;
@@ -147,8 +149,12 @@ export default function DualCompare({ cad, conversationId, title, watchUntil = n
   }, [watchUntil, watchOver]);
   const watching = watchUntil != null && !watchOver;
   const [pollMs, setPollMs] = useState(POLL_MS);
-  const { data, error: loadError } = useGetCadVariantsQuery({ conversationId, version }, { pollingInterval: pollMs, skip: !initialBuilding && !watching });
+  const { data, error: loadError, requestId } = useGetCadVariantsQuery({ conversationId, version }, { pollingInterval: pollMs, skip: !initialBuilding && !watching });
   const notFound = Boolean(loadError && (loadError as { status?: number }).status === 404);
+  // T218: сколько ответов 404 подряд (по requestId запроса); после NOT_FOUND_MAX сравнения не ждём
+  const [misses, setMisses] = useState<{ last: string | undefined; count: number }>({ last: undefined, count: 0 });
+  if (requestId !== misses.last && (notFound || data)) setMisses({ last: requestId, count: notFound ? misses.count + 1 : 0 });
+  const gaveUp = notFound && misses.count >= NOT_FOUND_MAX;
   const fresh = (initialBuilding || watchUntil != null) && !notFound && data?.enabled !== false ? data ?? null : null;
   const compare = fresh ?? initial;
   const building = compare ? variantsPending(compare) : watching;
@@ -156,7 +162,7 @@ export default function DualCompare({ cad, conversationId, title, watchUntil = n
   // 404 у свежей карточки — вариант ещё не записан: перечитываем реже, раз в 10 с
   if (pollMs === POLL_MS && notFound && watching) setPollMs(POLL_SLOW_MS);
   if (pollMs === POLL_SLOW_MS && compare) setPollMs(POLL_MS);
-  if (pollMs && (!building || (notFound && !watching) || (watchUntil != null && watchOver && !initialBuilding))) setPollMs(0);
+  if (pollMs && (!building || (notFound && (!watching || gaveUp)) || (watchUntil != null && watchOver && !initialBuilding))) setPollMs(0);
   const live = Boolean(fresh && !initial);
   useEffect(() => { onLive?.(live); }, [live, onLive]);
   const [select, { isLoading: selecting }] = useSelectCadVariantMutation();
