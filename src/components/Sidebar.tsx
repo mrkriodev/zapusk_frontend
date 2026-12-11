@@ -88,7 +88,7 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
           ))}
         </nav>
       ) : (
-      // На низких экранах прокручивается вся середина панели, а «Недавние проекты» не сжимаются до нуля
+      // На низких экранах прокручивается вся середина панели, а «Недавние объекты» не сжимаются до нуля
       <div className="thin-scroll flex min-h-0 flex-1 flex-col overflow-y-auto">
       <nav className="shrink-0 space-y-0.5 px-2">
         <button type="button" onClick={handleNewObject} className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-[14px] text-ink-2 transition-colors hover:bg-panel-3">
@@ -104,10 +104,10 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
       </nav>
 
       <div className={`mt-5 flex flex-1 flex-col px-2 ${token && chatsSection && chatsOpen ? "min-h-40" : "min-h-0"}`}>
-        {/* «Недавние проекты» — только после входа (T183) */}
+        {/* «Недавние объекты» — только после входа (T183) */}
         {token && chatsSection && (
           <>
-            <div data-testid="sidebar-recent"><SectionTitle open={chatsOpen} onToggle={() => setChatsOpen((value) => !value)}>{t("Недавние проекты")}</SectionTitle></div>
+            <div data-testid="sidebar-recent"><SectionTitle open={chatsOpen} onToggle={() => setChatsOpen((value) => !value)}>{t("Недавние объекты")}</SectionTitle></div>
             {chatsOpen && <div className="thin-scroll fade-bottom min-h-0 flex-1 overflow-y-auto pb-6">{chatsSection}</div>}
           </>
         )}

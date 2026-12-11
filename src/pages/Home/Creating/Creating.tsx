@@ -75,7 +75,7 @@ const notFoundMemo = { value: false };
 
 export default function Creating() {
   const dispatch = useDispatch<AppDispatch>();
-  // гет и мемо список чатов; гостю список проектов не запрашиваем и «Недавние проекты» не показываем (T183)
+  // гет и мемо список чатов; гостю список проектов не запрашиваем и «Недавние объекты» не показываем (T183)
   const { token } = useAuth();
   const { data: conversationsData, isLoading: conversationsLoading, error: conversationsError} = useGetConversationsQuery(undefined, { skip: !token });
   // Объекты-сироты, удаляемые после неудачной загрузки: скрыты сразу, не дожидаясь ответа DELETE и обновления списка
