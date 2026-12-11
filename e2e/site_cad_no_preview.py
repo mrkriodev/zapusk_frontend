@@ -108,8 +108,17 @@ def shot(page, card, name):
     print("saved", OUT / f"{name}.png")
 
 
+def wait_thumb(variant, timeout=90000):
+    """Ждём не таймер, а готовность превью: data-thumb=ready|failed у кнопки (idle — вне зоны видимости, loading — качаем и рисуем)."""
+    btn = variant.locator("[data-thumb]")
+    btn.scroll_into_view_if_needed()  # превью грузится только в зоне видимости (IntersectionObserver)
+    expect(btn).to_have_attribute("data-thumb", re.compile("^(ready|failed)$"), timeout=timeout)
+    assert btn.get_attribute("data-thumb") == "ready", "превью не отрисовалось (data-thumb=failed)"
+    expect(btn.locator("img")).to_be_visible()
+
+
 def cq_as_before(box, mock):
-    expect(box.locator("[data-variant='cadquery'] img")).to_be_visible(timeout=30000)
+    wait_thumb(box.locator("[data-variant='cadquery']"))
     cq = mock.downloads("cad-1")
     assert cq and all("format=preview_mesh" in p for p in cq), cq
 
@@ -117,8 +126,7 @@ def cq_as_before(box, mock):
 def scenario_small(browser, lang, theme, viewport):
     ctx, page, card, box, mock, errors = open_page(browser, lang, theme, viewport, "small")
     pg = box.locator("[data-variant='picogk']")
-    pg.scroll_into_view_if_needed()
-    expect(pg.locator("img")).to_be_visible(timeout=30000)
+    wait_thumb(pg)
     expect(pg.locator("[data-no-preview]")).to_have_count(0)
     cq_as_before(box, mock)
     files = mock.downloads("pg-1")
