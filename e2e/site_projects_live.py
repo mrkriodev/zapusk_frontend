@@ -193,7 +193,7 @@ def main():
         expect(j).to_contain_text(f"@{c['handle']} вступил(а) в проект по приглашению как наблюдатель")
         expect(j).to_contain_text(f"сменил(а) роль @{b['handle']}: архитектор → инженер")
         expect(j).to_contain_text(f"добавил(а) @{b['handle']} как архитектор")
-        expect(j).to_contain_text(f"убрал(а) объект «Форсуночная головка {RUN}»")
+        expect(j).to_contain_text(f"отозвал(а) свой объект «Форсуночная головка {RUN}»")  # f33efe3: details.by=author
         expect(j).to_contain_text(f"добавил(а) объект «Камера сгорания {RUN}»")
         expect(j).to_contain_text("создал(а) проект")
         text = j.inner_text()
@@ -203,8 +203,41 @@ def main():
         page.context.close()
         print("OK 6–7: журнал с реальными details, удаление, передача")
 
-        # 7б. B — новый владелец — удаляет проект
+        # 7а (f33efe3). B — новый владелец — убирает A; A отзывает свой объект из профиля без членства
         page, errors = new_page(browser, b)
+        page.goto(BASE + f"/projects/{pid}?tab=members")
+        row_a = page.locator(f"[data-testid=project-member][data-handle={a['handle']}]")
+        row_a.locator("[data-action=remove-member]").click(timeout=15000)
+        row_a.get_by_test_id("member-confirm").get_by_role("button", name="Убрать", exact=True).click()
+        expect(row_a).to_have_count(0)
+        assert not errors, errors
+        page.context.close()
+        page, errors = new_page(browser, a)
+        page.goto(BASE + "/profile")
+        mine = page.locator(f"[data-testid=my-project-object][data-object='{conv_a['id']}'][data-project='{pid}']")
+        expect(mine).to_have_attribute("data-member", "0", timeout=15000)
+        expect(mine).to_contain_text("Вы больше не участник")
+        expect(mine.get_by_role("link")).to_have_count(0)
+        mine.locator("[data-action=withdraw]").click()
+        mine.get_by_test_id("withdraw-confirm").get_by_role("button", name="Убрать", exact=True).click()
+        expect(mine).to_have_count(0)
+        _, left = call("GET", "/users/me/project-objects", a["token"])
+        assert not [i for i in left["items"] if i["project"]["id"] == pid], left
+        assert not errors, errors
+        page.context.close()
+        print("OK 7а: «Мои объекты в проектах» — отзыв объекта вне проекта")
+
+        # 7б. B: журнал видит отзыв; архив — 409 project_archived; удаление проекта
+        page, errors = new_page(browser, b)
+        page.goto(BASE + f"/projects/{pid}?tab=journal")
+        j = page.get_by_test_id("project-journal")
+        expect(j).to_contain_text(f"отозвал(а) свой объект «Камера сгорания {RUN}» (уже не участник)", timeout=15000)
+        call("PATCH", f"/projects/{pid}", b["token"], {"status": "archived"})
+        status, err = call("POST", f"/projects/{pid}/members", b["token"], {"handle": c["handle"], "role": "viewer"}, ok=None)
+        assert status == 409 and err["detail"]["code"] == "project_archived", (status, err)
+        page.goto(BASE + f"/projects/{pid}?tab=members")
+        expect(page.get_by_test_id("project-archived-note")).to_be_visible(timeout=15000)
+        expect(page.get_by_test_id("invite-form")).to_have_count(0)
         page.goto(BASE + f"/projects/{pid}")
         header = page.get_by_test_id("project-header")
         header.locator("[data-action=delete-project]").click(timeout=15000)

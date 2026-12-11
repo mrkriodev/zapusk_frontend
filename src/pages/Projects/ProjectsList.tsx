@@ -55,7 +55,8 @@ export default function ProjectsList() {
   const [params, setParams] = useSearchParams();
   const scope: Exclude<ProjectScope, "all"> = params.get("tab") === "member" ? "member" : "mine";
   const { data, isLoading, isError, refetch } = useListWorkProjectsQuery(scope, { skip: !token });
-  const items = data?.items ?? [];
+  // архивные — в конце списка
+  const items = [...(data?.items ?? [])].sort((a, b) => Number(a.status === "archived") - Number(b.status === "archived"));
 
   return (
     <Layout title={t("Проекты")}>

@@ -8,7 +8,7 @@ import { t } from "../../i18n/i18n";
 // P2: вкладка «Журнал» (audit_view: owner, architect, auditor). Действия — контракт P1 v2, §5.
 // details по реализации (zapusk api/projects.py): handle есть только в member.added по @id; в role_changed,
 // removed, left — только role, участник — target_id; в ownership_transferred — {from, to} с id пользователей;
-// в object.removed — пусто. Поэтому @id и названия ищем по target_id в участниках и в более ранних записях.
+// в object.removed — только by: author | author_outside (f33efe3). Поэтому @id и названия ищем по target_id в участниках и в более ранних записях.
 
 const ACTIONS: Record<string, string> = {
   "project.created": "создал(а) проект",
@@ -28,6 +28,8 @@ const ACTIONS: Record<string, string> = {
   "invite.accepted": "принял(а) приглашение",
   "object.added": "добавил(а) объект «{title}»",
   "object.removed": "убрал(а) объект «{title}»",
+  "object.removed.author": "отозвал(а) свой объект «{title}»",
+  "object.removed.outside": "отозвал(а) свой объект «{title}» (уже не участник)",
 };
 
 /** Подписи изменённых полей в project.updated */
@@ -51,6 +53,8 @@ function describe(e: AuditEntry, names: Names): string {
     to: typeof role === "object" && role?.to ? roleLabel(role.to).toLowerCase() : "",
   };
   if (e.action === "member.added" && d.via === "invite") return t(ACTIONS["member.joined"], vars);
+  if (e.action === "object.removed" && d.by === "author") return t(ACTIONS["object.removed.author"], vars);
+  if (e.action === "object.removed" && d.by === "author_outside") return t(ACTIONS["object.removed.outside"], vars);
   if (e.action === "member.removed" && vars.role) return t(ACTIONS["member.removed.role"], vars);
   if (e.action === "project.updated") {
     const fields = Object.keys(d).filter((k) => FIELDS[k]).map((k) => t(FIELDS[k]));

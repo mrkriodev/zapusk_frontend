@@ -103,6 +103,7 @@ function Header({ project }: { project: Project }) {
           <RoleBadge role={project.my_role} mine />
         </div>
       </div>
+      {archived && <p role="status" data-testid="project-archived-note" className="mt-2 text-sm text-ink-2">{t("Проект в архиве: менять участников и объекты нельзя. Выйти из проекта и убрать свой объект можно.")}</p>}
       {project.description && !editing && <p data-testid="project-description" className="mt-2 whitespace-pre-line text-sm leading-relaxed text-ink-2">{project.description}</p>}
 
       {!editing && (

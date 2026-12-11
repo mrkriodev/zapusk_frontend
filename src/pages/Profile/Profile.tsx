@@ -31,6 +31,7 @@ import type { Conversation } from "../../types/apiTypes/ConversationTypes";
 import { getLang, t } from "../../i18n/i18n";
 import { PROJECTS } from "../../config/features";
 import AddToProjectModal from "../../projects/AddToProjectModal";
+import MyProjectObjects from "../../projects/MyProjectObjects";
 
 const saveBlob = (blob: Blob, fileName: string) => {
   const fileUrl = window.URL.createObjectURL(blob);
@@ -292,6 +293,8 @@ function AccountProfile() {
               ))}
             </div>
           )}
+
+          {PROJECTS && token && <MyProjectObjects />}
         </div>
       </div>
 

@@ -1,7 +1,7 @@
 import { baseApi } from "../baseApi";
 
 // P2 (ТЗ 9.6.2–9.6.4): проекты, участники, приглашения, объекты, журнал.
-// Контракт P1 v2 — docs/contracts/projects_p1.md (zapusk#201, b7aac48). Проект один: это расширение файловых
+// Контракт P1 v2 — docs/contracts/projects_p1.md (zapusk#201, f33efe3). Проект один: это расширение файловых
 // проектов T146 (те же /projects), поэтому изменения здесь сбрасывают и кэш «Моих файлов» (тег UserFiles/projects).
 
 export type ProjectRole = "owner" | "architect" | "engineer" | "viewer" | "auditor";
@@ -55,6 +55,15 @@ export type AuditEntry = {
 
 export type Page<T> = { items: T[]; next_cursor: string | null };
 
+/** «Мои объекты в проектах» (GET /users/me/project-objects): где лежат мои объекты, member=false — я уже не участник */
+export type MyProjectObject = {
+  object_id: string;
+  title: string | null;
+  added_at: string;
+  project: { id: string; title: string; status: "active" | "archived" };
+  member: boolean;
+};
+
 export type NewProject = { title: string; description?: string | null; starts_on?: string | null; ends_on?: string | null };
 export type AssignableRole = Exclude<ProjectRole, "owner">;
 export type InviteArgs = { projectId: string; role: AssignableRole } & ({ handle: string; email?: never } | { email: string; handle?: never });
@@ -65,11 +74,13 @@ const p = (id: string) => `/projects/${encodeURIComponent(id)}`;
 const LIST = { type: "Projects" as const, id: "LIST" };
 const FILES = { type: "UserFiles" as const, id: "projects" };
 const tag = (id: string, part?: string) => ({ type: "Projects" as const, id: part ? `${id}:${part}` : id });
+const MY_OBJECTS = { type: "Projects" as const, id: "MY_OBJECTS" };
 
 const projectsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     listWorkProjects: builder.query<Page<Project>, ProjectScope>({
-      query: (scope) => ({ url: "/projects", params: { scope, limit: 100 } }),
+      // status=all: по умолчанию API отдаёт только активные, а архивные тоже нужны в списках (с пометкой «В архиве»)
+      query: (scope) => ({ url: "/projects", params: { scope, status: "all", limit: 100 } }),
       providesTags: [LIST],
     }),
     getProject: builder.query<Project, string>({
@@ -87,7 +98,7 @@ const projectsApi = baseApi.injectEndpoints({
     // Удаление сразу (v2). С файлами T146 без cascade — 409 project_not_empty, поэтому cascade, если файлы есть
     deleteWorkProject: builder.mutation<void, { id: string; cascade?: boolean }>({
       query: ({ id, cascade }) => ({ url: p(id) + (cascade ? "?cascade=files" : ""), method: "DELETE" }),
-      invalidatesTags: [LIST, FILES],
+      invalidatesTags: [LIST, FILES, MY_OBJECTS],
     }),
     transferProject: builder.mutation<Project, { id: string; userId: string }>({
       query: ({ id, userId }) => ({ url: `${p(id)}/transfer`, method: "POST", body: { user_id: userId } }),
@@ -107,7 +118,7 @@ const projectsApi = baseApi.injectEndpoints({
     }),
     removeProjectMember: builder.mutation<void, { projectId: string; userId: string }>({
       query: ({ projectId, userId }) => ({ url: `${p(projectId)}/members/${encodeURIComponent(userId)}`, method: "DELETE" }),
-      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "members"), tag(a.projectId), tag(a.projectId, "audit"), LIST],
+      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "members"), tag(a.projectId), tag(a.projectId, "audit"), LIST, MY_OBJECTS],
     }),
     revokeProjectInvite: builder.mutation<void, { projectId: string; inviteId: string }>({
       query: ({ projectId, inviteId }) => ({ url: `${p(projectId)}/invites/${encodeURIComponent(inviteId)}`, method: "DELETE" }),
@@ -118,7 +129,7 @@ const projectsApi = baseApi.injectEndpoints({
     }),
     acceptProjectInvite: builder.mutation<Project, string>({
       query: (token) => ({ url: `/project-invites/${encodeURIComponent(token)}/accept`, method: "POST" }),
-      invalidatesTags: [LIST, FILES],
+      invalidatesTags: [LIST, FILES, MY_OBJECTS],
     }),
     getProjectObjects: builder.query<Page<ProjectObject>, string>({
       query: (id) => ({ url: `${p(id)}/objects`, params: { limit: 100 } }),
@@ -126,11 +137,16 @@ const projectsApi = baseApi.injectEndpoints({
     }),
     addProjectObject: builder.mutation<ProjectObject, { projectId: string; objectId: string }>({
       query: ({ projectId, objectId }) => ({ url: `${p(projectId)}/objects`, method: "POST", body: { object_id: objectId } }),
-      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "objects"), tag(a.projectId), tag(a.projectId, "audit"), LIST],
+      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "objects"), tag(a.projectId), tag(a.projectId, "audit"), LIST, MY_OBJECTS],
     }),
     removeProjectObject: builder.mutation<void, { projectId: string; objectId: string }>({
+      // автор отзывает свой объект всегда: даже не участник и в архиве (v2, f33efe3)
       query: ({ projectId, objectId }) => ({ url: `${p(projectId)}/objects/${encodeURIComponent(objectId)}`, method: "DELETE" }),
-      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "objects"), tag(a.projectId), tag(a.projectId, "audit"), LIST],
+      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "objects"), tag(a.projectId), tag(a.projectId, "audit"), LIST, MY_OBJECTS],
+    }),
+    getMyProjectObjects: builder.query<{ items: MyProjectObject[] }, void>({
+      query: () => "/users/me/project-objects",
+      providesTags: [MY_OBJECTS],
     }),
     getProjectAudit: builder.query<Page<AuditEntry>, string>({
       query: (id) => ({ url: `${p(id)}/audit`, params: { limit: 100 } }),
@@ -148,5 +164,5 @@ export const {
   useListWorkProjectsQuery, useGetProjectQuery, useCreateWorkProjectMutation, useUpdateProjectMutation, useDeleteWorkProjectMutation, useTransferProjectMutation,
   useGetProjectMembersQuery, useInviteProjectMemberMutation, useChangeProjectMemberRoleMutation, useRemoveProjectMemberMutation, useRevokeProjectInviteMutation,
   useGetProjectInviteQuery, useAcceptProjectInviteMutation,
-  useGetProjectObjectsQuery, useAddProjectObjectMutation, useRemoveProjectObjectMutation, useGetProjectAuditQuery, useChangeMyHandleMutation,
+  useGetProjectObjectsQuery, useAddProjectObjectMutation, useRemoveProjectObjectMutation, useGetMyProjectObjectsQuery, useGetProjectAuditQuery, useChangeMyHandleMutation,
 } = projectsApi;

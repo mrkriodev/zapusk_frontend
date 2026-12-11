@@ -78,12 +78,20 @@ class ProjectsMock(SiteMock):
             "p-chat": {"id": "p-chat", "title": "Файлы из чатов", "kind": "chat", "description": None, "starts_on": None, "ends_on": None,
                        "status": "active", "owner": U["me"], "created_at": ago(days=40), "updated_at": ago(days=40)},
         }
+        if not empty:
+            # архивный проект, где я инженер и где лежит мой объект; проект, из которого меня убрали, а объект остался
+            self.projects["p-arch"] = {"id": "p-arch", "title": "Сопло v1 (закрыт)", "description": "Первая итерация сопла.", "starts_on": "2026-09-01",
+                                       "ends_on": "2026-10-31", "status": "archived", "owner": U["kp"], "created_at": ago(days=100), "updated_at": ago(days=40)}
+            self.projects["p-gone"] = {"id": "p-gone", "title": "Летняя школа ракетостроения", "description": None, "starts_on": None, "ends_on": None,
+                                       "status": "active", "owner": U["oi"], "created_at": ago(days=150), "updated_at": ago(days=90)}
         self.files = {"p-rd1": 2}
         self.members = {} if empty else {
             "p-rd1": [member(k, roles[k], d) for k, d in (("me", 39), ("kp", 38), ("dv", 30), ("oi", 12), ("ml", 5))],
             "p-stand": [member("kp", "owner", 10), member("me", "engineer", 9)],
             "p-cube": [member("dv", "owner", 3), member("me", "viewer", 2)],
             "p-chat": [member("me", "owner", 40)],
+            "p-arch": [member("kp", "owner", 100), member("me", "engineer", 99), member("dv", "engineer", 98)],
+            "p-gone": [member("oi", "owner", 150)],
         }
         self.invites = {"p-rd1": [{"id": "inv-1", "email_masked": "s***@mai.ru", "role": "viewer", "invited_by": U[owner], "expires_at": ago(days=-5), "created_at": ago(days=2)}]} if not empty else {}
         self.objects = {} if empty else {
@@ -92,6 +100,9 @@ class ProjectsMock(SiteMock):
                 {"object_id": "c-head", "kind": "conversation", "title": "Форсуночная головка, 19 форсунок", "author": U["dv"], "added_by": U["dv"], "added_at": ago(days=6)},
             ],
             "p-stand": [], "p-cube": [], "p-chat": [],
+            "p-arch": [{"object_id": "c-chamber", "kind": "conversation", "title": "Камера сгорания ЖРД 2 кН", "author": U["me"], "added_by": U["me"], "added_at": ago(days=95)},
+                       {"object_id": "c-dv", "kind": "conversation", "title": "Расчёт охлаждения", "author": U["dv"], "added_by": U["dv"], "added_at": ago(days=90)}],
+            "p-gone": [{"object_id": "c-nozzle", "kind": "conversation", "title": "Сопло Лаваля", "author": U["me"], "added_by": U["me"], "added_at": ago(days=140)}],
         }
         self.audit = {"p-rd1": [
             {"id": 6, "at": ago(hours=5), "actor": U["dv"], "action": "object.added", "target_type": "object", "target_id": "c-head", "details": {"title": "Форсуночная головка, 19 форсунок"}},
@@ -139,6 +150,12 @@ class ProjectsMock(SiteMock):
             prev = self.me["handle"]
             self.me.update(handle=h, handle_change_available=False)
             return self.ok(route, {"handle": h, "previous": prev, "redirect_until": ago(days=-90), "handle_change_available": False})
+        if path == "/users/me/project-objects" and req.method == "GET":
+            self.reqs.append((req.method, path, None))
+            items = [{"object_id": o["object_id"], "title": o["title"], "added_at": o["added_at"],
+                      "project": {"id": pid, "title": self.projects[pid]["title"], "status": self.projects[pid]["status"]}, "member": bool(self.my(pid))}
+                     for pid, objs in self.objects.items() if pid in self.projects for o in objs if o["author"] and o["author"]["id"] == ME["id"]]
+            return self.ok(route, {"items": sorted(items, key=lambda x: x["added_at"], reverse=True)})
         if path.startswith("/projects") or path.startswith("/project-invites") or path.startswith("/user-files"):
             self.reqs.append((req.method, path + ("?" + url.query if url.query else ""), body))
             if not authed:
@@ -154,7 +171,8 @@ class ProjectsMock(SiteMock):
             return self.ok(route, {"items": []})
         if path == "/projects" and method == "GET":
             scope = (q.get("scope") or ["all"])[0]
-            ids = [pid for pid in self.projects if self.my(pid)]
+            status = (q.get("status") or ["active"])[0]  # как в API: по умолчанию только активные
+            ids = [pid for pid in self.projects if self.my(pid) and status in ("all", self.projects[pid]["status"])]
             if scope == "mine":
                 ids = [pid for pid in ids if self.my(pid) == "owner" and self.projects[pid].get("kind") != "chat"]
             elif scope == "member":
@@ -188,10 +206,21 @@ class ProjectsMock(SiteMock):
             return self.ok(route, {"project": {"id": p["id"], "title": p["title"]}, "role": inv["role"], "invited_by": p["owner"], "expires_at": inv["expires_at"]})
 
         m = re.fullmatch(r"/projects/([^/]+)(?:/([a-z]+))?(?:/([^/]+))?", path)
+        # автор отзывает свой объект всегда: без членства и в архиве (f33efe3)
+        if m and method == "DELETE" and m.group(2) == "objects" and m.group(1) in self.projects:
+            pid0 = m.group(1)
+            own = next((o for o in self.objects.get(pid0, []) if o["object_id"] == m.group(3) and o["author"] and o["author"]["id"] == ME["id"]), None)
+            if own:
+                self.objects[pid0].remove(own)
+                self.log_audit(pid0, "object.removed", {"by": "author" if self.my(pid0) else "author_outside"}, "object", own["object_id"])
+                return self.ok(route, None)
         if not m or m.group(1) not in self.projects or not self.my(m.group(1)):
             return self.err(route, 404, "project_not_found")
         pid, part, sub = m.group(1), m.group(2), m.group(3)
         role = self.my(pid)
+        leaving = part == "members" and method == "DELETE" and sub == ME["id"]
+        if self.projects[pid]["status"] == "archived" and method != "GET" and part in ("members", "invites", "objects", "transfer") and not leaving:
+            return self.err(route, 409, "project_archived")
         if part is None:
             if method == "GET":
                 return self.ok(route, self.view(pid))
@@ -419,7 +448,7 @@ def main():
         page.goto(BASE + "/projects")
         page.wait_for_load_state("networkidle")
         expect(page.get_by_test_id("project-card")).to_have_count(0)
-        assert not [r for r in mock.reqs if r[1].startswith("/projects")], mock.reqs
+        assert not [r for r in mock.reqs if r[1].startswith(("/projects", "/users/me/project-objects"))], mock.reqs
         assert not errors, errors
         page.context.close()
         print("OK 1: без флага — ни меню, ни страниц, ни запросов")
@@ -448,7 +477,9 @@ def main():
         shot(page, "p2-list-ru-1440-light")
         sub.get_by_role("link", name="Где я участник").click()
         expect(page).to_have_url(re.compile(r"/projects\?tab=member$"))
-        expect(page.get_by_test_id("project-card")).to_have_count(2)
+        expect(page.get_by_test_id("project-card")).to_have_count(3)
+        expect(page.get_by_test_id("project-card").last).to_have_attribute("data-project", "p-arch")  # архивный — в конце
+        expect(page.get_by_test_id("project-card").last).to_contain_text("В архиве")
         expect(page.locator("[data-project=p-stand] [data-role-badge=engineer]")).to_be_visible()
         expect(page.locator("[data-project=p-cube] [data-role-badge=viewer]")).to_be_visible()
         assert any(r[1].startswith("/projects?scope=mine") for r in mock.reqs) and any(r[1].startswith("/projects?scope=member") for r in mock.reqs), mock.reqs
@@ -672,6 +703,69 @@ def main():
             assert not errors, errors
             page.context.close()
         print("OK 9: «Мои файлы» — роли P1")
+
+        # 11. «Мои объекты в проектах»: отзыв без членства и в архиве; архив — участники только на чтение
+        mock = ProjectsMock("owner")
+        page, errors = new_page(browser, mock)
+        page.goto(BASE_ON + "/profile")
+        block = page.get_by_test_id("my-project-objects")
+        expect(block).to_be_visible(timeout=15000)
+        rows = block.get_by_test_id("my-project-object")
+        expect(rows).to_have_count(3)
+        gone = block.locator("[data-testid=my-project-object][data-project=p-gone]")
+        expect(gone).to_contain_text("Вы больше не участник")
+        expect(gone.get_by_role("link")).to_have_count(0)  # в чужой проект не перейти
+        expect(block.locator("[data-testid=my-project-object][data-project=p-arch]")).to_contain_text("В архиве")
+        expect(block.locator("[data-testid=my-project-object][data-project=p-rd1]").get_by_role("link", name="Двигатель РД-1 для студенческой ракеты")).to_be_visible()
+        block.scroll_into_view_if_needed()
+        page.wait_for_timeout(500)
+        block.screenshot(path=str(OUT / "p2-my-objects-ru-1440-light.png"))
+        vp0 = page.viewport_size
+        page.set_viewport_size({"width": 390, "height": 844})
+        block.scroll_into_view_if_needed()
+        page.wait_for_timeout(500)
+        no_clip(page)
+        block.screenshot(path=str(OUT / "p2-my-objects-ru-390-light.png"))
+        page.set_viewport_size(vp0)
+        gone.locator("[data-action=withdraw]").click()
+        expect(gone.get_by_test_id("withdraw-confirm")).to_contain_text("Участники перестанут его видеть")
+        gone.get_by_test_id("withdraw-confirm").get_by_role("button", name="Отмена").click()
+        gone.locator("[data-action=withdraw]").click()
+        gone.get_by_test_id("withdraw-confirm").get_by_role("button", name="Убрать", exact=True).click()
+        expect(rows).to_have_count(2)
+        assert ("DELETE", "/projects/p-gone/objects/c-nozzle", None) in mock.reqs, mock.reqs
+        assert mock.audit["p-gone"][0]["details"] == {"by": "author_outside"}, mock.audit["p-gone"]
+        # архив: свой объект убрать можно, чужой — нет; участников не менять, но выйти можно
+        block.locator("[data-testid=my-project-object][data-project=p-arch]").get_by_role("link").click()
+        expect(page.get_by_test_id("project-header")).to_be_visible(timeout=15000)
+        own = page.locator("[data-testid=project-object][data-object=c-chamber]")
+        other = page.locator("[data-testid=project-object][data-object=c-dv]")
+        expect(own.locator("[data-action=remove-object]")).to_have_count(1)
+        expect(other.locator("[data-action=remove-object]")).to_have_count(0)
+        expect(page.locator("[data-action=add-object]")).to_have_count(0)
+        page.locator("[data-tab=members]").click()
+        expect(page.get_by_test_id("invite-form")).to_have_count(0)
+        expect(page.locator("[data-testid=project-member] select")).to_have_count(0)
+        expect(page.locator("[data-testid=project-member][data-handle=asmirnov] [data-action=leave]")).to_have_count(1)
+        page.locator("[data-tab=objects]").click()
+        own.locator("[data-action=remove-object]").click()
+        own.get_by_test_id("remove-object-confirm").get_by_role("button", name="Убрать", exact=True).click()
+        expect(page.get_by_test_id("project-object")).to_have_count(1)
+        assert mock.audit["p-arch"][0]["details"] == {"by": "author"}, mock.audit["p-arch"]
+        # 409 project_archived от сервера показывается текстом (гонка: проект ушёл в архив, пока страница открыта)
+        page.goto(BASE_ON + "/projects/p-rd1?tab=members")
+        expect(page.get_by_test_id("invite-form")).to_be_visible(timeout=15000)
+        mock.projects["p-rd1"]["status"] = "archived"
+        form = page.get_by_test_id("invite-form")
+        form.get_by_label("@id или почта").fill("@igor_test")
+        form.get_by_role("button", name="Пригласить").click()
+        # 409 → карточка перечитывается: форма приглашения пропадает, в шапке — пояснение про архив
+        expect(page.get_by_test_id("project-archived-note")).to_contain_text("Проект в архиве: менять участников и объекты нельзя.", timeout=15000)
+        expect(page.get_by_test_id("invite-form")).to_have_count(0)
+        assert ("POST", "/projects/p-rd1/members", {"handle": "igor_test", "role": "engineer"}) in mock.reqs, mock.reqs[-5:]
+        assert not errors, errors
+        page.context.close()
+        print("OK 11: «Мои объекты в проектах», отзыв без членства и в архиве, 409 project_archived")
 
         # 10. Языки, темы, 390
         texts = {"en": ("Projects", "My role: Owner", "Invite a member", "Objects"), "zh": ("项目", "我的角色：所有者", "邀请成员", "对象")}

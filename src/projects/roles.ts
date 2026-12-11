@@ -27,9 +27,9 @@ export function can(role: ProjectRole | undefined, archived = false) {
     /** objects_include: включать объекты — owner, architect, engineer (и только свои: включает автор, 9.3) */
     addObjects: live && (manage || role === "engineer"),
     /** убрать объект: owner и architect — любой; engineer — свой (автор или сам добавил);
-     *  автор — свой при любой роли (отзыв согласия 9.3, контракт v2) */
+     *  автор — свой всегда: при любой роли и в архиве (отзыв согласия 9.3, контракт v2) */
     removeObject: (o: Pick<ProjectObject, "author" | "added_by">, myId?: string) =>
-      live && (manage || (!!myId && (o.author?.id === myId || (role === "engineer" && o.added_by.id === myId)))),
+      (!!myId && o.author?.id === myId) || (live && (manage || (role === "engineer" && !!myId && o.added_by.id === myId))),
     /** members_manage: приглашать, удалять, менять роли — owner, architect (архитектор не трогает владельца) */
     manageMembers: live && manage,
     manageMember: (memberRole: ProjectRole, isMe: boolean) => live && manage && memberRole !== "owner" && !isMe,
@@ -82,7 +82,7 @@ export const ERRORS: Record<string, string> = {
   member_not_found: "Участник не найден.",
   already_member: "Этот пользователь уже в проекте.",
   owner_required: "Это действие недоступно для владельца проекта.",
-  project_archived: "Проект в архиве: изменения недоступны.",
+  project_archived: "Проект в архиве: менять участников и объекты нельзя. Выйти из проекта и убрать свой объект можно.",
   members_limit: "В проекте уже 100 участников — это предел.",
   invites_limit: "Открытых приглашений уже 50 — отзовите ненужные.",
   invite_expired: "Срок приглашения истёк. Попросите прислать новое.",
