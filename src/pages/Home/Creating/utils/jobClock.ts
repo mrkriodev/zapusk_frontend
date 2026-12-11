@@ -35,13 +35,20 @@ export function saveJobStartedAt(jobId: string, at: number) {
   }
 }
 
-/** Когда начали следить за задачей (часы браузера, мс); первая встреча — сейчас, и запоминаем.
- * Время из будущего (переставили часы) не берём */
-export function jobStartedAt(jobId: string): number {
+/** Сохранённое время начала слежения (часы браузера, мс) или null; время из будущего (переставили часы) не берём */
+export function savedJobStartedAt(jobId: string): number | null {
   const now = Date.now();
   prune(now);
   const saved = read(PREFIX + jobId);
-  if (saved != null && saved <= now) return saved;
-  saveJobStartedAt(jobId, now);
-  return now;
+  return saved != null && saved <= now ? saved : null;
+}
+
+/** Когда начали следить за задачей: сохранённое время, иначе fallback (T225: created_at задачи) или сейчас — и запоминаем */
+export function jobStartedAt(jobId: string, fallback?: number | null): number {
+  const saved = savedJobStartedAt(jobId);
+  if (saved != null) return saved;
+  const now = Date.now();
+  const at = fallback != null && Number.isFinite(fallback) ? Math.min(fallback, now) : now;
+  saveJobStartedAt(jobId, at);
+  return at;
 }
