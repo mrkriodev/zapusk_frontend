@@ -5,8 +5,14 @@
 
 Сценарии (моки API, без сервера):
   nozzle   — свежая карточка CAD не engine_assembly, без compare: к …/variants запросов нет, ошибок в консоли нет;
-  e404     — свежая карточка ЖРД в сборе, …/variants всегда 404 compare_not_found: не больше 3 запросов, дальше опрос
-             стоит (часы страницы переводятся на 2 мин вперёд — новых запросов нет), карточка с одним превью, без ошибок UI;
+  e404     — свежая карточка ЖРД в сборе, …/variants всегда 404 compare_not_found: 3 запроса в обычном темпе, дальше (T224)
+             редкая проверка раз в 60 с, пока карточке нет 10 мин, потом опрос стоит; карточка с одним превью, без ошибок UI;
+  late     — (T224) после трёх 404 PicoGK записался позже: сравнение появляется на редкой проверке без перезагрузки;
+  reload   — (T225) после перезагрузки задача из dialog_state.generation.active_job_id снова опрашивается: создана 2 мин
+             назад — раз в 2 с, результат догружается сам; создана 13 мин назад, записи в sessionStorage нет — сразу раз в 20 с
+             с плашкой; запись в sessionStorage (1 мин назад) важнее created_at;
+  resume   — (T224) время начала задачи из sessionStorage по job_id: задача, за которой следили 13 мин назад, сразу
+             опрашивается редко (раз в 20 с), а не 12 мин заново раз в 2 с; новая задача записывает время начала;
   longjob  — генерация ЖРД идёт дольше 12 мин: до 12 мин статус задачи читаем раз в 2 с, потом раз в 20 с с плашкой
              «Генерация идёт дольше обычного» и кнопкой «Проверить результат»; задача завершилась — кнопка догружает результат
              (карточка CAD v1); в консоли нет «Превышен лимит polling job по времени»;
@@ -71,6 +77,9 @@ class Mock(SiteMock):
         self.variant_polls = 0
         self.job_polls = []
         self.job_done = False
+        # T225: идущая задача в dialog_state диалога (после перезагрузки) и когда она создана
+        self.generation = None
+        self.job_created = None
         # диалог уже начат (продукт выбран — ЖРД в сборе), поле ввода доступно
         self.messages = [{"id": "m-0", "conversation_id": CONV, "role": "user", "content": "ЖРД в сборе: тяга 5 кН", "cad_state_id": None,
                           "has_model_params": False, "created_at": iso(datetime.now(timezone.utc) - timedelta(minutes=1))}]
@@ -84,7 +93,7 @@ class Mock(SiteMock):
         if path == f"/conversations/{CONV}" and req.method == "GET":
             return self.ok(route, {"id": CONV, "user_id": USER["id"], "title": "ЖРД в сборе", "current_version": 1 if items else 0, "message_count": len(self.messages),
                                    "created_at": iso(datetime.now(timezone.utc)), "updated_at": iso(datetime.now(timezone.utc)), "messages": self.messages,
-                                   "current_cad": self.cad})
+                                   "current_cad": self.cad, **({"dialog_state": {"draft": DRAFT, "generation": self.generation}} if self.generation else {})})
         if path == "/capabilities":
             return self.ok(route, CAPS)
         if re.fullmatch(r"/conversations/[^/]+/fem", path):
@@ -97,11 +106,12 @@ class Mock(SiteMock):
         if path == "/jobs/job-1":
             self.job_polls.append(datetime.now(timezone.utc))
             now = iso(datetime.now(timezone.utc))
+            created = iso(self.job_created) if self.job_created else now
             if self.job_done:
                 return self.ok(route, {"id": "job-1", "conversation_id": CONV, "status": "done", "kind": "cad", "progress": {"step": 4, "total": 4, "label": "Готово"},
                                        "result": {"cad_state": self.cad, "notes": []}, "error": None, "created_at": now, "started_at": now, "finished_at": now})
             return self.ok(route, {"id": "job-1", "conversation_id": CONV, "status": "running", "kind": "cad", "progress": {"step": 2, "total": 4, "label": "Сборка PicoGK"},
-                                   "result": None, "error": None, "created_at": now, "started_at": now, "finished_at": None})
+                                   "result": None, "error": None, "created_at": created, "started_at": created, "finished_at": None})
         if path == f"/conversations/{CONV}/chat" and req.method == "POST":
             text = json.loads(req.post_data or "{}").get("text", "")
             now = datetime.now(timezone.utc)
@@ -115,12 +125,13 @@ class Mock(SiteMock):
         return super().handle(route)
 
 
-def open_page(browser, mock, lang="ru", theme="light", viewport=None, clock=False):
+def open_page(browser, mock, lang="ru", theme="light", viewport=None, clock=False, session=None):
     viewport = viewport or {"width": 1440, "height": 900}
     ctx = browser.new_context(viewport=viewport, color_scheme=theme, device_scale_factor=2 if viewport["width"] < 600 else 1)
     ctx.add_init_script(f"localStorage.setItem('zapusk.lang','{lang}');localStorage.setItem('zapusk.theme','{theme}');"
                         "localStorage.setItem('zapusk.authToken','site-token');"
-                        "localStorage.setItem('zapusk.authUser',JSON.stringify(%s));" % json.dumps(USER, ensure_ascii=False))
+                        "localStorage.setItem('zapusk.authUser',JSON.stringify(%s));" % json.dumps(USER, ensure_ascii=False)
+                        + "".join(f"sessionStorage.setItem({json.dumps(k)},{json.dumps(v)});" for k, v in (session or {}).items()))
     page = ctx.new_page()
     errors, console = [], []
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -157,19 +168,136 @@ def scenario_e404(browser):
     ctx, page, errors, console = open_page(browser, mock, clock=True)
     card = page.locator("li[data-cad-version='1'] section").first
     expect(card).to_be_visible(timeout=20000)
-    page.wait_for_timeout(28000)  # 5 с + 10 с + 10 с: три ответа 404
+    for _ in range(40):  # 0 с, +5 с, +10 с: три ответа 404 в обычном темпе
+        if mock.variant_polls >= 3:
+            break
+        page.wait_for_timeout(1000)
     first = mock.variant_polls
-    page.clock.fast_forward("02:00")
-    page.wait_for_timeout(3000)
-    print("e404: запросов за 28 с", first, "после +2 мин", mock.variant_polls)
+    page.wait_for_timeout(20000)  # дальше обычный темп (10 с) дал бы ещё 2 запроса
+    quiet = mock.variant_polls
+    # T224: редкая проверка раз в 60 с — по минуте часов страницы, до 10 мин от создания карточки (40 с + 9 мин 20 с)
+    per_min = []
+    for _ in range(12):
+        n = mock.variant_polls
+        page.clock.fast_forward("01:00")
+        page.wait_for_timeout(1200)
+        per_min.append(mock.variant_polls - n)
+    print("e404: запросов за 28 с", first, "за следующие 15 с", quiet - first, "по минутам", per_min)
     if not BEFORE:
-        assert first <= 3, first
-        assert mock.variant_polls == first, (first, mock.variant_polls)
+        assert first == 3, first
+        assert quiet == first, (first, quiet)
+        assert all(x <= 1 for x in per_min), per_min
+        assert sum(per_min[:8]) >= 7, per_min  # проверки идут, пока карточке меньше 10 мин
+        assert sum(per_min[10:]) == 0, per_min  # после 10 мин — тишина
         expect(card.get_by_role("button", name=re.compile("Просмотр 3D модели"))).to_be_visible()
         expect(card.locator("[data-cad-compare]")).to_have_count(0)
         assert not app_errors(console), app_errors(console)
         assert not errors, errors
     ctx.close()
+
+
+def scenario_late(browser):
+    mock = Mock(cad_state(ENGINE, datetime.now(timezone.utc) - timedelta(seconds=40)))
+    ctx, page, errors, console = open_page(browser, mock, clock=True)
+    card = page.locator("li[data-cad-version='1'] section").first
+    expect(card).to_be_visible(timeout=20000)
+    for _ in range(40):
+        if mock.variant_polls >= 3:
+            break
+        page.wait_for_timeout(1000)
+    page.clock.fast_forward("01:00")
+    page.wait_for_timeout(1500)
+    expect(card.locator("[data-cad-compare]")).to_have_count(0)
+    mock.variants = READY  # PicoGK записан на 3-й минуте
+    page.clock.fast_forward("01:00")
+    box = card.locator("[data-cad-compare]")
+    expect(box).to_be_visible(timeout=10000)
+    expect(box.locator("[data-variant='picogk']")).to_have_attribute("data-status", "ready")
+    n = mock.variant_polls
+    page.clock.fast_forward("01:00")
+    page.wait_for_timeout(1500)
+    assert mock.variant_polls == n, "оба варианта готовы — опрос остановлен"
+    assert not app_errors(console), app_errors(console)
+    assert not errors, errors
+    shot(page, card, "t224-late-picogk-ru-1440-light")
+    ctx.close()
+    print("late OK: поздний PicoGK появился без перезагрузки")
+
+
+def scenario_resume(browser):
+    mock = Mock(variants=READY)
+    started = int((datetime.now(timezone.utc) - timedelta(minutes=13)).timestamp() * 1000)
+    ctx, page, errors, console = open_page(browser, mock, clock=True, session={"zapusk.jobStartedAt:job-1": str(started)})
+    job = start_job(page, "ru")
+    expect(job.locator("[data-job-slow]")).to_be_visible(timeout=5000)
+    polls = polls_in(mock, page, 8000)
+    assert polls <= 1, f"сразу редкий опрос, а не раз в 2 с: {polls}"
+    saved = page.evaluate("sessionStorage.getItem('zapusk.jobStartedAt:job-1')")
+    assert saved == str(started), saved
+    assert not app_errors(console), app_errors(console)
+    assert not errors, errors
+    ctx.close()
+    # новая задача: время начала записано в sessionStorage
+    mock = Mock(variants=READY)
+    ctx, page, errors, console = open_page(browser, mock, clock=True)
+    start_job(page, "ru")
+    saved = page.evaluate("Number(sessionStorage.getItem('zapusk.jobStartedAt:job-1'))")
+    now = page.evaluate("Date.now()")
+    assert 0 <= now - saved < 30000, (now, saved)
+    assert polls_in(mock, page, 6000) >= 2
+    ctx.close()
+    print("resume OK: время начала задачи из sessionStorage")
+
+
+def scenario_reload(browser):
+    GEN = {"active_job_id": "job-1", "active_draft_revision": 1, "launched_draft_revision": 1, "pending": False}
+    job_li = re.compile("CAD-задача|CAD job|CAD 任务")
+    # создана 2 мин назад: частый опрос, по завершении — карточка CAD v1
+    mock = Mock(variants=READY)
+    mock.generation, mock.job_created = GEN, datetime.now(timezone.utc) - timedelta(minutes=2)
+    ctx, page, errors, console = open_page(browser, mock, clock=True)
+    job = page.get_by_role("listitem", name=job_li)
+    expect(job).to_be_visible(timeout=20000)
+    page.wait_for_timeout(1500)
+    assert polls_in(mock, page, 6000) >= 2
+    expect(job.locator("[data-job-slow]")).to_have_count(0)
+    saved = page.evaluate("Number(sessionStorage.getItem('zapusk.jobStartedAt:job-1'))")
+    now = page.evaluate("Date.now()")
+    assert 110_000 <= now - saved <= 150_000, ("отсчёт от created_at", now - saved)
+    shot(page, job, "t225-reload-running-ru-1440-light")
+    mock.cad = cad_state(ENGINE, datetime.now(timezone.utc))
+    mock.job_done = True
+    mock.generation = None
+    expect(page.locator("li[data-cad-version='1'] section").first).to_be_visible(timeout=15000)
+    expect(job).to_have_count(0)
+    assert not app_errors(console), app_errors(console)
+    assert not errors, errors
+    ctx.close()
+    # создана 13 мин назад, в sessionStorage пусто: сразу редкий опрос с плашкой
+    mock = Mock(variants=READY)
+    mock.generation, mock.job_created = GEN, datetime.now(timezone.utc) - timedelta(minutes=13)
+    ctx, page, errors, console = open_page(browser, mock, clock=True)
+    job = page.get_by_role("listitem", name=job_li)
+    expect(job.locator("[data-job-slow]")).to_be_visible(timeout=20000)
+    page.wait_for_timeout(1000)
+    assert polls_in(mock, page, 8000) <= 1
+    shot(page, job, "t225-reload-slow-ru-1440-light")
+    assert not app_errors(console), app_errors(console)
+    assert not errors, errors
+    ctx.close()
+    # запись в sessionStorage (следили с минуты назад) важнее created_at
+    mock = Mock(variants=READY)
+    mock.generation, mock.job_created = GEN, datetime.now(timezone.utc) - timedelta(minutes=13)
+    started = int((datetime.now(timezone.utc) - timedelta(minutes=1)).timestamp() * 1000)
+    ctx, page, errors, console = open_page(browser, mock, clock=True, session={"zapusk.jobStartedAt:job-1": str(started)})
+    job = page.get_by_role("listitem", name=job_li)
+    expect(job).to_be_visible(timeout=20000)
+    page.wait_for_timeout(1500)
+    assert polls_in(mock, page, 6000) >= 2
+    expect(job.locator("[data-job-slow]")).to_have_count(0)
+    assert not errors, errors
+    ctx.close()
+    print("reload OK: задача подхвачена после перезагрузки")
 
 
 def start_job(page, lang):
@@ -271,5 +399,8 @@ with sync_playwright() as p:
         scenario_longjob(browser, "en", "light", {"width": 390, "height": 844}, full=False)
         scenario_longjob(browser, "zh", "light", {"width": 1440, "height": 900}, full=False)
         scenario_pause(browser)
+        scenario_late(browser)
+        scenario_resume(browser)
+        scenario_reload(browser)
     browser.close()
     print("ALL OK" if not BEFORE else "BEFORE done")

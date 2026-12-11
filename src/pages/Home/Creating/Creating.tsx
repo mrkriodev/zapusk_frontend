@@ -60,6 +60,8 @@ import { MathScope } from "../../../math/MathText";
 import type { stripConfirmCardText } from "./utils/confirmCardText";
 import AttachButton, { DropZone } from "../../../chatFiles/AttachButton";
 import { useLabAttachments } from "../../../chatFiles/useLabAttachments";
+import { jobStartedAt, savedJobStartedAt, saveJobStartedAt } from "./utils/jobClock";
+import { serverAgeMs } from "../../../api/serverClock";
 // T184: сообщение-вложение и карточка «Как я понял» по файлу — отдельный чанк, только в сборке с «Моими файлами»
 const ChatAttachment = lazy(() => import("../../../chatFiles/ChatAttachment"));
 // Окно «Параметры модели» открывается по кнопке — отдельным чанком вместе с карточками глоссария (T76)
@@ -231,8 +233,10 @@ export default function Creating() {
   const [activeJob, setActiveJob] = useState<{jobId: string; conversationId: string; paused?: boolean;} | null>(null);
   const [jobFailure, setJobFailure] = useState<{conversationId: string; message: string;} | null>(null);
   const canPollJob = Boolean(activeJob && !activeJob.paused);
-  // T218: когда начали следить за задачей (часы браузера) и перешли ли на редкий опрос
+  // T218: когда начали следить за задачей (часы браузера; T224 — из sessionStorage по job_id) и перешли ли на редкий опрос
   const jobStartedRef = useRef<{ jobId: string; at: number } | null>(null);
+  // T225: задачи, подхваченные из dialog_state после перезагрузки (каждую — один раз)
+  const resumedJobs = useRef(new Set<string>());
   const [slowJobId, setSlowJobId] = useState<string | null>(null);
   const jobSlow = Boolean(activeJob && !activeJob.paused && slowJobId === activeJob.jobId);
   const [readingCad, setReadingCad] = useState(false);
@@ -281,7 +285,14 @@ export default function Creating() {
   // юзеффект таймер поллинга (T218): 12 мин раз в 2 с, затем раз в 20 с до 30 мин, затем пауза с кнопкой — без ошибки в консоли
   useEffect(() => {
     if (!activeJob || activeJob.paused) return;
-    if (jobStartedRef.current?.jobId !== activeJob.jobId) jobStartedRef.current = { jobId: activeJob.jobId, at: Date.now() };
+    if (jobStartedRef.current?.jobId !== activeJob.jobId) {
+      // T225: задача, подхваченная после перезагрузки, без записи в sessionStorage — отсчёт от created_at задачи (ждём её ответ)
+      const resumedJob = resumedJobs.current.has(activeJob.jobId) && savedJobStartedAt(activeJob.jobId) == null;
+      const loaded = jobData?.id === activeJob.jobId ? jobData : null;
+      if (resumedJob && !loaded) return;
+      const age = loaded ? serverAgeMs(loaded.created_at) : NaN;
+      jobStartedRef.current = { jobId: activeJob.jobId, at: jobStartedAt(activeJob.jobId, Number.isFinite(age) ? Date.now() - Math.max(age, 0) : null) };
+    }
     const elapsed = Date.now() - jobStartedRef.current.at;
 
     const slowId = window.setTimeout(() => setSlowJobId(activeJob.jobId), Math.max(JOB_POLL_FAST_MS - elapsed, 0));
@@ -293,6 +304,7 @@ export default function Creating() {
       });
       // после «Повторить чтение» — снова редкий опрос ещё на (30 − 12) мин
       jobStartedRef.current = { jobId: activeJob.jobId, at: Date.now() - JOB_POLL_FAST_MS };
+      saveJobStartedAt(activeJob.jobId, jobStartedRef.current.at);
       setActiveJob({ ...activeJob, paused: true });
     }, Math.max(JOB_POLL_TIMEOUT_MS - elapsed, 0));
 
@@ -300,7 +312,7 @@ export default function Creating() {
       window.clearTimeout(slowId);
       window.clearTimeout(timeoutId);
     };
-  }, [activeJob, refreshCompletedConversation]);
+  }, [activeJob, jobData, refreshCompletedConversation]);
 
   // юзеффект ошибки поллинга
   useEffect(() => {
@@ -613,6 +625,16 @@ export default function Creating() {
   const handleCardFix = () => {
     if (!isInputBusy && dialog.submit("Исправить", selection.firstProductId)) selection.markSubmitted();
   };
+  // T225: после перезагрузки страницы продолжаем следить за идущей CAD-задачей диалога (generation.active_job_id)
+  const { resumeJob } = dialog;
+  const resumeId = specGeneration?.active_job_id ?? null;
+  const resumeRevision = specGeneration?.active_draft_revision;
+  useEffect(() => {
+    if (!resumeId || !activeChat || activeJob || resumedJobs.current.has(resumeId)) return;
+    resumedJobs.current.add(resumeId);
+    const timer = window.setTimeout(() => resumeJob(resumeId, activeChat, resumeRevision), 0);
+    return () => window.clearTimeout(timer);
+  }, [resumeId, resumeRevision, activeChat, activeJob, resumeJob]);
   const specActiveTask = Boolean(activeJob || dialog.queueBusy || specGeneration?.active_job_id || specGeneration?.pending);
   const optimisticMessage = dialog.optimisticMessage;
   // Уточняющий вопрос: под последним ответом ассистента — параметры, которых ещё не хватает (с «i» из глоссария)
