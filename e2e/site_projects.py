@@ -18,6 +18,8 @@
 8. @id в профиле: показан, смена один раз с подтверждением (PATCH /users/me/handle), handle_taken.
 9. T146 «Мои файлы» на общем проекте: auditor — только чтение, engineer — загрузка доступна.
 10. en и zh, светлая и тёмная, 1440 и 390 — скриншоты без обрезанного текста и горизонтальной прокрутки.
+11. «Мои объекты в проектах» в профиле: отзыв без членства и в архиве, 409 project_archived.
+12. Курсор бэкенда (next_cursor) в списках проектов и журнале — «Показать ещё»; предел участников — число из ответа.
 Без SITE_E2E_URL_PROJECTS выполняется только п. 1.
 """
 import copy
@@ -63,6 +65,8 @@ class ProjectsMock(SiteMock):
         super().__init__(STL, listings=[], notifications=[])
         self.my_role = my_role
         self.reqs = []
+        self.pages = []
+        self.max_members = 20
         self.me = copy.deepcopy(ME)
         owner = "me" if my_role == "owner" else "kp"
         roles = {"me": my_role, "kp": "owner" if owner == "kp" else "architect", "dv": "engineer", "oi": "viewer", "ml": "auditor"}
@@ -115,6 +119,14 @@ class ProjectsMock(SiteMock):
         self.invite_tokens = {"tok-ok": {"project": "p-stand", "role": "engineer", "expires_at": ago(days=-6)}, "tok-old": None}
 
     # ---- helpers
+    def page_of(self, route, items, q):
+        """Курсор как в API: next_cursor, пока есть ещё записи; в моке курсор — смещение"""
+        self.pages.append((route.request.url.split("?")[0].split("/api")[-1], (q.get("cursor") or [None])[0]))
+        limit = int((q.get("limit") or ["50"])[0])
+        off = int((q.get("cursor") or ["0"])[0])
+        rest = items[off:off + limit]
+        return self.ok(route, {"items": rest, "next_cursor": str(off + limit) if off + limit < len(items) else None})
+
     def my(self, pid):
         return next((m["role"] for m in self.members.get(pid, []) if m["user"]["id"] == ME["id"]), None)
 
@@ -177,7 +189,7 @@ class ProjectsMock(SiteMock):
                 ids = [pid for pid in ids if self.my(pid) == "owner" and self.projects[pid].get("kind") != "chat"]
             elif scope == "member":
                 ids = [pid for pid in ids if self.my(pid) != "owner"]
-            return self.ok(route, {"items": [self.view(pid) for pid in ids], "next_cursor": None})
+            return self.page_of(route, [self.view(pid) for pid in ids], q)
         if path == "/projects" and method == "POST":
             title = (body.get("title") or "").strip()
             if not title or (body.get("starts_on") and body.get("ends_on") and body["ends_on"] < body["starts_on"]):
@@ -263,6 +275,8 @@ class ProjectsMock(SiteMock):
                 r = body.get("role")
                 if r not in ASSIGNABLE or bool(body.get("handle")) == bool(body.get("email")):
                     return self.err(route, 422, "validation")
+                if len(self.members[pid]) >= self.max_members:  # как в API: число — в message, поля limit нет
+                    return self.err(route, 409, "members_limit", f"В проекте уже {self.max_members} участников — это максимум")
                 if body.get("handle"):
                     h = body["handle"]
                     if any(x["user"]["handle"] == h for x in self.members[pid]):
@@ -301,7 +315,7 @@ class ProjectsMock(SiteMock):
             return self.ok(route, None)
         if part == "objects":
             if method == "GET":
-                return self.ok(route, {"items": self.objects[pid], "next_cursor": None})
+                return self.page_of(route, self.objects[pid], q)
             if method == "POST":
                 if role not in ("owner", "architect", "engineer"):
                     return self.forbid(route, "objects_include")
@@ -329,7 +343,7 @@ class ProjectsMock(SiteMock):
         if part == "audit" and method == "GET":
             if role not in ("owner", "architect", "auditor"):
                 return self.forbid(route, "audit_view")
-            return self.ok(route, {"items": self.audit.get(pid, []), "next_cursor": None})
+            return self.page_of(route, self.audit.get(pid, []), q)
         return self.err(route, 404, "not_found")
 
 
@@ -766,6 +780,49 @@ def main():
         assert not errors, errors
         page.context.close()
         print("OK 11: «Мои объекты в проектах», отзыв без членства и в архиве, 409 project_archived")
+
+        # 12. Курсор бэкенда: списки проектов, журнал, объекты; предел участников — число из ответа
+        mock = ProjectsMock("owner")
+        base = mock.projects["p-rd1"]
+        for i in range(55):
+            pid = f"p-x{i:02d}"
+            mock.projects[pid] = {**base, "id": pid, "title": f"Стенд {i:02d}", "status": "archived" if i == 3 else "active", "created_at": ago(days=30 + i)}
+            mock.members[pid] = [member("me", "owner", 0)]
+            mock.objects[pid] = []
+            mock.audit[pid] = []
+        for i in range(70):
+            mock.audit["p-rd1"].append({"id": -i, "at": ago(days=40 + i), "actor": U["me"], "action": "project.updated", "target_type": "project",
+                                        "target_id": "p-rd1", "details": {"description": {"from": None, "to": f"v{i}"}}})
+        page, errors = new_page(browser, mock)
+        page.goto(BASE_ON + "/projects")
+        cards = page.get_by_test_id("project-card")
+        expect(cards).to_have_count(50, timeout=15000)
+        n_mine = len([pid for pid in mock.projects if mock.my(pid) == "owner" and mock.projects[pid].get("kind") != "chat"])
+        n_active = len([pid for pid in mock.projects if mock.my(pid) == "owner" and mock.projects[pid].get("kind") != "chat" and mock.projects[pid]["status"] == "active"])
+        assert not [x for x in mock.pages if x[0] == "/projects" and "archived" in str(x)], mock.pages
+        page.locator("[data-action=more]").click()
+        expect(cards).to_have_count(n_mine)
+        expect(page.locator("[data-action=more]")).to_have_count(0)
+        # архивные — после всех активных
+        arch = [i for i, st in enumerate(cards.evaluate_all("els => els.map(e => e.innerText.includes('В архиве'))")) if st]
+        assert arch and min(arch) >= n_active, (arch, n_active)
+        assert ("/projects", "50") in mock.pages, mock.pages
+        page.goto(BASE_ON + "/projects/p-rd1?tab=journal")
+        rows_j = page.get_by_test_id("project-journal").locator("li")
+        expect(rows_j).to_have_count(50, timeout=15000)
+        page.locator("[data-action=more]").click()
+        expect(rows_j).to_have_count(len(mock.audit["p-rd1"]))
+        expect(page.locator("[data-action=more]")).to_have_count(0)
+        assert ("/projects/p-rd1/audit", "50") in mock.pages, mock.pages
+        page.locator("[data-tab=members]").click()
+        mock.max_members = len(mock.members["p-rd1"])
+        form = page.get_by_test_id("invite-form")
+        form.get_by_label("@id или почта").fill("@igor_test")
+        form.get_by_role("button", name="Пригласить").click()
+        expect(page.get_by_role("alert").first).to_have_text(f"В проекте уже {mock.max_members} участников — это предел.")
+        assert not errors, errors
+        page.context.close()
+        print("OK 12: курсор в списках и журнале, предел участников из ответа")
 
         # 10. Языки, темы, 390
         texts = {"en": ("Projects", "My role: Owner", "Invite a member", "Objects"), "zh": ("项目", "我的角色：所有者", "邀请成员", "对象")}
