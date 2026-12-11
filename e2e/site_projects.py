@@ -387,7 +387,8 @@ def check_role(browser, role):
     expect(header.locator("[data-action=delete-project]")).to_have_count(1 if role == "owner" else 0)
     tabs = page.get_by_role("tab")
     expect(page.locator("[data-tab=journal]")).to_have_count(1 if role in ("owner", "architect", "auditor") else 0)
-    expect(tabs).to_have_count(3 if role in ("owner", "architect", "auditor") else 2)
+    expect(page.locator("[data-tab=links]")).to_have_count(1 if role in MANAGE else 0)  # P5: links_manage
+    expect(tabs).to_have_count(4 if role in MANAGE else 3 if role == "auditor" else 2)
     for hidden in ("Задачи", "Этапы", "Ядро", "Чат", "Ассистент"):
         expect(page.get_by_role("tab", name=hidden)).to_have_count(0)
 
