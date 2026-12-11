@@ -12,14 +12,17 @@ import { t } from "../../i18n/i18n";
 import ProjectObjects from "./ProjectObjects";
 import ProjectMembers from "./ProjectMembers";
 import ProjectJournal from "./ProjectJournal";
+import ProjectLinks from "./ProjectLinks";
 
 // P2 (ТЗ 9.6.3): карточка проекта — шапка и вкладки «Объекты», «Участники», «Журнал».
+// P5: вкладка «Ссылки» (внешняя ссылка, links_manage) — владельцу и архитекторам.
 // Задачи, Этапы, Ядро, Чат, Ассистент — следующие этапы (P3–P7), здесь их пока нет.
 
-type Tab = "objects" | "members" | "journal";
+type Tab = "objects" | "members" | "links" | "journal";
 const TABS: { id: Tab; label: string }[] = [
   { id: "objects", label: "Объекты" },
   { id: "members", label: "Участники" },
+  { id: "links", label: "Ссылки" },
   { id: "journal", label: "Журнал" },
 ];
 
@@ -159,7 +162,7 @@ export default function ProjectPage() {
   const [params, setParams] = useSearchParams();
   const { data: project, isLoading, error } = useGetProjectQuery(id, { skip: !token || !id });
   const rights = can(project?.my_role, project?.status === "archived");
-  const tabs = TABS.filter((tab) => tab.id !== "journal" || rights.viewAudit);
+  const tabs = TABS.filter((tab) => (tab.id !== "journal" || rights.viewAudit) && (tab.id !== "links" || rights.manageLinks));
   const asked = params.get("tab") as Tab | null;
   const tab: Tab = tabs.some((x) => x.id === asked) ? (asked as Tab) : "objects";
 
@@ -193,6 +196,7 @@ export default function ProjectPage() {
               <div role="tabpanel" className="pt-4">
                 {tab === "objects" && <ProjectObjects project={project} myId={me?.id} />}
                 {tab === "members" && <ProjectMembers project={project} myId={me?.id} />}
+                {tab === "links" && <ProjectLinks project={project} />}
                 {tab === "journal" && <ProjectJournal project={project} />}
               </div>
             </>

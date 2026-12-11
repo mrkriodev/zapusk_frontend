@@ -48,3 +48,19 @@ export function TermBar({ value }: { value: number }) {
     </span>
   );
 }
+
+/** Переключатель (как в «Публикации модели»): подпись и подсказка справа */
+export function Switch({ checked, onChange, label, hint, disabled, name }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string; disabled?: boolean; name?: string }) {
+  return (
+    <label data-switch={name} className={`flex items-start gap-3 rounded-xl py-1 ${disabled ? "cursor-default" : "cursor-pointer"}`}>
+      <input type="checkbox" role="switch" name={name} className="peer sr-only" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <span aria-hidden className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-accent/60 ${checked ? "bg-accent" : "bg-line-strong"} ${disabled ? "opacity-50" : ""}`}>
+        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${checked ? "translate-x-[18px]" : "translate-x-0.5"}`} />
+      </span>
+      <span className={`min-w-0 text-sm ${disabled ? "text-muted" : "text-ink"}`}>
+        {label}
+        {hint && <span className="mt-0.5 block text-xs text-muted">{hint}</span>}
+      </span>
+    </label>
+  );
+}

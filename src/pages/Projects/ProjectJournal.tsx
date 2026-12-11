@@ -30,6 +30,11 @@ const ACTIONS: Record<string, string> = {
   "object.removed": "убрал(а) объект «{title}»",
   "object.removed.author": "отозвал(а) свой объект «{title}»",
   "object.removed.outside": "отозвал(а) свой объект «{title}» (уже не участник)",
+  // P5.6: внешние ссылки; в details — token_prefix и title (подпись может быть пустой)
+  "link.created": "создал(а) внешнюю ссылку «{link}»",
+  "link.updated": "изменил(а) внешнюю ссылку «{link}»",
+  "link.objects_enabled": "показал(а) объекты по ссылке «{link}», подтвердив экспортный контроль",
+  "link.revoked": "отозвал(а) внешнюю ссылку «{link}»",
 };
 
 /** Подписи изменённых полей в project.updated */
@@ -51,6 +56,7 @@ function describe(e: AuditEntry, names: Names): string {
     role: typeof role === "string" ? roleLabel(role).toLowerCase() : "",
     from: typeof role === "object" && role?.from ? roleLabel(role.from).toLowerCase() : "",
     to: typeof role === "object" && role?.to ? roleLabel(role.to).toLowerCase() : "",
+    link: str(d.title) || (d.token_prefix ? `${str(d.token_prefix)}…` : t("без подписи")),
   };
   if (e.action === "member.added" && d.via === "invite") return t(ACTIONS["member.joined"], vars);
   if (e.action === "object.removed" && d.by === "author") return t(ACTIONS["object.removed.author"], vars);

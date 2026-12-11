@@ -48,7 +48,7 @@ export type AuditEntry = {
   at: string;
   actor: UserRef | null;
   action: string;
-  target_type: "project" | "member" | "invite" | "object";
+  target_type: "project" | "member" | "invite" | "object" | "link";
   target_id: string | null;
   details: Record<string, unknown>;
 };
@@ -62,6 +62,42 @@ export type MyProjectObject = {
   added_at: string;
   project: { id: string; title: string; status: "active" | "archived" };
   member: boolean;
+};
+
+/** P5 (ТЗ 9.6.10): внешняя ссылка на проект. Полный url — только в ответе POST (токен хранится хешем) */
+export type ProjectLink = {
+  id: string;
+  token_prefix: string;
+  url: string | null;
+  title: string | null;
+  show_tasks: boolean;
+  show_objects: boolean;
+  expires_at: string;
+  status: "active" | "expired" | "revoked";
+  views_count: number;
+  last_viewed_at: string | null;
+  created_by: UserRef | null;
+  created_at: string;
+  revoked_at: string | null;
+  revoked_by: UserRef | null;
+};
+export type LinkFlags = { show_tasks?: boolean; show_objects?: boolean; export_check_confirmed?: boolean };
+export type NewLink = { projectId: string; title?: string | null; expires_in_days?: number } & LinkFlags;
+
+export type TaskStatus = "new" | "in_progress" | "review" | "done";
+/** Страница по ссылке (GET /public/projects/{token}, без входа): только то, что разрешено показывать наружу */
+export type PublicProject = {
+  title: string;
+  description: string | null;
+  starts_on: string | null;
+  ends_on: string | null;
+  status: "active" | "archived";
+  owner: { handle: string };
+  progress: { total: number; done: number; overdue: number };
+  milestones: { title: string; due_on: string | null; status: "open" | "done"; tasks_total: number; tasks_done: number; overdue: boolean }[] | null;
+  tasks: { number: number; title: string; status: TaskStatus; due_at: string | null; overdue: boolean; milestone_title: string | null }[] | null;
+  objects: { object_id: string; title: string | null; version: number | null; preview: { main: boolean; tna: boolean } }[] | null;
+  link_expires_at: string;
 };
 
 export type NewProject = { title: string; description?: string | null; starts_on?: string | null; ends_on?: string | null };
@@ -152,6 +188,27 @@ const projectsApi = baseApi.injectEndpoints({
       query: (id) => ({ url: `${p(id)}/audit`, params: { limit: 100 } }),
       providesTags: (_r, _e, id) => [tag(id, "audit")],
     }),
+    // P5: внешние ссылки (links_manage: owner, architect). Включить объекты — только owner с export_check_confirmed
+    getProjectLinks: builder.query<{ items: ProjectLink[] }, string>({
+      query: (id) => `${p(id)}/links`,
+      providesTags: (_r, _e, id) => [tag(id, "links")],
+    }),
+    createProjectLink: builder.mutation<ProjectLink, NewLink>({
+      query: ({ projectId, ...body }) => ({ url: `${p(projectId)}/links`, method: "POST", body }),
+      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "links"), tag(a.projectId, "audit")],
+    }),
+    updateProjectLink: builder.mutation<ProjectLink, { projectId: string; linkId: string; title?: string | null } & LinkFlags>({
+      query: ({ projectId, linkId, ...body }) => ({ url: `${p(projectId)}/links/${encodeURIComponent(linkId)}`, method: "PATCH", body }),
+      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "links"), tag(a.projectId, "audit")],
+    }),
+    revokeProjectLink: builder.mutation<void, { projectId: string; linkId: string }>({
+      query: ({ projectId, linkId }) => ({ url: `${p(projectId)}/links/${encodeURIComponent(linkId)}`, method: "DELETE" }),
+      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "links"), tag(a.projectId, "audit")],
+    }),
+    getPublicProject: builder.query<PublicProject, string>({
+      query: (token) => `/public/projects/${encodeURIComponent(token)}`,
+      keepUnusedDataFor: 0,
+    }),
     /** @id в профиле: сменить можно один раз, старый 90 дней перенаправляет на новый */
     changeMyHandle: builder.mutation<{ handle: string; previous: string; redirect_until: string; handle_change_available: boolean }, string>({
       query: (handle) => ({ url: "/users/me/handle", method: "PATCH", body: { handle } }),
@@ -165,4 +222,5 @@ export const {
   useGetProjectMembersQuery, useInviteProjectMemberMutation, useChangeProjectMemberRoleMutation, useRemoveProjectMemberMutation, useRevokeProjectInviteMutation,
   useGetProjectInviteQuery, useAcceptProjectInviteMutation,
   useGetProjectObjectsQuery, useAddProjectObjectMutation, useRemoveProjectObjectMutation, useGetMyProjectObjectsQuery, useGetProjectAuditQuery, useChangeMyHandleMutation,
+  useGetProjectLinksQuery, useCreateProjectLinkMutation, useUpdateProjectLinkMutation, useRevokeProjectLinkMutation, useGetPublicProjectQuery,
 } = projectsApi;

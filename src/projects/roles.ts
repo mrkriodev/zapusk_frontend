@@ -37,6 +37,11 @@ export function can(role: ProjectRole | undefined, archived = false) {
     editTerms: live && manage,
     /** audit_view: журнал — owner, architect, auditor */
     viewAudit: manage || role === "auditor",
+    /** links_manage (P5): внешние ссылки — owner, architect; в архиве ссылки видны и отзываются, но не создаются и не меняются */
+    manageLinks: manage,
+    editLinks: live && manage,
+    /** P5.5: показывать объекты по ссылке — только owner, после подтверждения экспортной проверки */
+    linkObjects: live && owner,
     /** project_admin: переименовать, архивировать, удалить, передать владение — только owner */
     admin: owner,
     /** выйти из проекта может любой участник, кроме владельца */
@@ -94,6 +99,8 @@ export const ERRORS: Record<string, string> = {
   handle_taken: "Этот @id уже занят.",
   handle_change_used: "@id уже меняли — второй раз сменить нельзя.",
   validation: "Проверьте поля формы.",
+  links_limit: "Активных ссылок уже 20 — отзовите ненужные.",
+  export_check_required: "Подтвердите проверку экспортного контроля, чтобы показать объекты по ссылке.",
 };
 export const errorText = (e: unknown, fallback = "Не удалось выполнить действие. Попробуйте ещё раз."): string => {
   const code = detailCode(e);

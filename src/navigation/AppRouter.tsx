@@ -32,6 +32,7 @@ const ProjectsList = lazy(() => import("../pages/Projects/ProjectsList"));
 const ProjectCreate = lazy(() => import("../pages/Projects/ProjectCreate"));
 const ProjectPage = lazy(() => import("../pages/Projects/ProjectPage"));
 const ProjectInvitePage = lazy(() => import("../pages/Projects/ProjectInvitePage"));
+const PublicProjectPage = lazy(() => import("../pages/Projects/PublicProjectPage"));
 const Settings = lazy(() => import("../pages/Settings/Settings"));
 const Stats = lazy(() => import("../pages/Stats/Stats"));
 const FactoryJoin = lazy(() => import("../pages/Factory/Join"));
@@ -117,6 +118,8 @@ export default function AppRouter(){
                     {/* invite_url из контракта P1 — /invite/project/{token}; /project-invites/{token} — как путь API */}
                     {PROJECTS && <Route path="/invite/project/:token" element={<ProjectInvitePage />} />}
                     {PROJECTS && <Route path="/project-invites/:token" element={<ProjectInvitePage />} />}
+                    {/* P5: внешняя ссылка на проект (url из POST /projects/{id}/links) — только просмотр, без входа */}
+                    {PROJECTS && <Route path="/p/:token" element={<PublicProjectPage />} />}
                     <Route path="/account/settings" element={<Settings />} />
                     <Route path="/account/ideas" element={<MyIdeas />} />
                     <Route path="/account/notifications" element={<NotificationsPage />} />
