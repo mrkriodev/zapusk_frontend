@@ -1,7 +1,7 @@
 import { useMemo } from "react";
-import { useGetProjectAuditQuery, useGetProjectMembersQuery, type AuditEntry, type Project } from "../../api/repository/ProjectsApi";
+import { flatPages, useGetProjectAuditInfiniteQuery, useGetProjectMembersQuery, type AuditEntry, type Project } from "../../api/repository/ProjectsApi";
 import { fmtDateTime, roleLabel } from "../../projects/roles";
-import { UserDot } from "../../projects/ProjectBits";
+import { MorePages, UserDot } from "../../projects/ProjectBits";
 import { card } from "../../projects/styles";
 import { t } from "../../i18n/i18n";
 
@@ -78,9 +78,10 @@ function collectNames(items: AuditEntry[], members: { user: { id: string; handle
 }
 
 export default function ProjectJournal({ project }: { project: Project }) {
-  const { data, isLoading, isError } = useGetProjectAuditQuery(project.id);
+  const audit = useGetProjectAuditInfiniteQuery(project.id);
+  const { data, isLoading, isError } = audit;
   const members = useGetProjectMembersQuery(project.id);
-  const items = useMemo(() => data?.items ?? [], [data]);
+  const items = useMemo(() => flatPages(data), [data]);
   const names = useMemo(() => collectNames(items, members.data?.items ?? []), [items, members.data]);
   return (
     <div>
@@ -101,6 +102,7 @@ export default function ProjectJournal({ project }: { project: Project }) {
           ))}
         </ol>
       )}
+      {!isError && <MorePages q={audit} />}
     </div>
   );
 }
