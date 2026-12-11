@@ -13,7 +13,8 @@ export const compareApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getCadVariants: builder.query<CadCompare, VersionArgs>({
       query: base,
-      providesTags: (_r, _e, args) => [{ type: "Cad", id: `${args.conversationId}:${args.version}:variants` }],
+      // T224: и тег диалога — по завершении CAD-задачи (invalidate { Cad, conversationId }) варианты перечитываются сразу
+      providesTags: (_r, _e, args) => [{ type: "Cad", id: `${args.conversationId}:${args.version}:variants` }, { type: "Cad", id: args.conversationId }],
     }),
     selectCadVariant: builder.mutation<{ cad?: CadState; version?: number; selected_variant_id?: string }, SelectArgs>({
       query: (args) => ({ url: `${base(args)}/${encodeURIComponent(args.variantId)}/select`, method: "POST" }),
