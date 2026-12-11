@@ -28,7 +28,7 @@ export function categoryOf(n: Pick<AppNotification, "kind" | "category">): Notif
   if (k.startsWith("listing.") || k.startsWith("purchase")) return "modelplace";
   if (k.startsWith("idea")) return "ideas";
   if (k.startsWith("factory.")) return "factory";
-  if (k.startsWith("share.") || k.startsWith("comment.") || k.startsWith("version.")) return "collab";
+  if (k.startsWith("collab.") || k.startsWith("share.") || k.startsWith("comment.") || k.startsWith("version.")) return "collab";
   if (k.startsWith("plan.") || k.startsWith("promo.") || k.startsWith("billing.")) return "billing";
   if (k.startsWith("security.") || k.startsWith("api.key")) return "security";
   if (k.startsWith("platform.")) return "platform";
@@ -56,7 +56,8 @@ export const titleOf = (n: AppNotification) => n.title;
 /** Что проверить перед переходом: объект мог пропасть — тогда «Объект недоступен» вместо перехода */
 export type TargetCheck =
   | { kind: "conversation"; id: string }
-  | { kind: "file"; project: string; file: string };
+  | { kind: "file"; project: string; file: string }
+  | { kind: "task"; project: string; task: string };
 
 export type Target = { to: string; external: boolean; check?: TargetCheck };
 
@@ -78,6 +79,9 @@ export function targetOf(n: AppNotification): Target | null {
     const project = url.searchParams.get("project");
     const file = url.searchParams.get("file");
     if (url.pathname === "/account/knowledge" && project && file) return { to: link, external: false, check: { kind: "file", project, file } };
+    // P4: задача проекта — её могли удалить или участника исключили из проекта
+    const task = /^\/projects\/([^/]+)\/tasks\/([^/]+)\/?$/.exec(url.pathname);
+    if (task) return { to: link, external: false, check: { kind: "task", project: decodeURIComponent(task[1]), task: decodeURIComponent(task[2]) } };
     return { to: link, external: false };
   }
   if (/^https?:\/\//i.test(link)) return { to: link, external: true };

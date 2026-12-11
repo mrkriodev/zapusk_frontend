@@ -1,15 +1,17 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowUpRight, Box, Eye, Plus, X } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Box, Boxes, Eye, Plus, X } from "lucide-react";
 import { useGetConversationsQuery } from "../../api/repository/ConversationsApi";
-import { useAddProjectObjectMutation, useGetProjectObjectsQuery, useRemoveProjectObjectMutation, type Project, type ProjectObject } from "../../api/repository/ProjectsApi";
+import { useAddProjectObjectMutation, flatPages, isLabObject, useGetProjectObjectsInfiniteQuery, useRemoveProjectObjectMutation, type Project, type ProjectObject } from "../../api/repository/ProjectsApi";
 import { can, errorText, fmtDate } from "../../projects/roles";
-import { UserDot } from "../../projects/ProjectBits";
+import { assemblyRights } from "../../projects/assembly";
+import { MorePages, UserDot } from "../../projects/ProjectBits";
 import { card, danger, primary, secondary } from "../../projects/styles";
 import { t } from "../../i18n/i18n";
 
 // P2: вкладка «Объекты». Объект — диалог Лаборатории (conversations.id). Включает объект только его автор (9.3);
 // остальные участники видят карточку из ProjectObject только на чтение: открыть чужой диалог в P1 нельзя.
+// P3: в том же списке — сборки (kind = "assembly"); они открываются карточкой сборки /projects/:id/assemblies/:aid.
 
 function PickObject({ project, inProject, onClose }: { project: Project; inProject: Set<string>; onClose: () => void }) {
   const { data, isLoading } = useGetConversationsQuery({ limit: 100, offset: 0 });
@@ -48,6 +50,38 @@ function PickObject({ project, inProject, onClose }: { project: Project; inProje
       </ul>
       {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
     </div>
+  );
+}
+
+function AssemblyRow({ project, object }: { project: Project; object: ProjectObject }) {
+  const navigate = useNavigate();
+  const title = object.title?.trim() || t("Без названия");
+  const missing = object.missing_count ?? 0;
+  return (
+    <li data-testid="project-object" data-object={object.object_id} data-kind="assembly" className={`${card} flex flex-col gap-3 sm:flex-row sm:items-center`}>
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-text">
+          <Boxes className="h-5 w-5" strokeWidth={1.5} />
+        </span>
+        <div className="min-w-0">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="min-w-0 truncate text-[15px] font-medium text-ink">{title}</span>
+            <span className="rounded-full bg-panel-2 px-2 py-0.5 text-xs text-ink-2">{t("Сборка")}</span>
+          </p>
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted">
+            <span data-parts>{t("деталей: {n}", { n: object.parts_count ?? 0 })}</span>
+            {missing > 0 && <span data-missing className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2 py-0.5 font-medium text-warning"><AlertTriangle className="h-3 w-3" />{t("недоступно: {n}", { n: missing })}</span>}
+            {object.author && <span className="inline-flex items-center gap-1"><UserDot user={object.author} size="sm" />{t("автор @{handle}", { handle: object.author.handle })}</span>}
+            <span>{t("создана {date}", { date: fmtDate(object.added_at) })}</span>
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+        <button type="button" data-action="open-assembly" onClick={() => navigate(`/projects/${project.id}/assemblies/${object.object_id}`)} className={secondary}>
+          <ArrowUpRight className="h-3.5 w-3.5" />{t("Открыть сборку")}
+        </button>
+      </div>
+    </li>
   );
 }
 
@@ -111,17 +145,23 @@ function ObjectRow({ project, object, myId }: { project: Project; object: Projec
 
 export default function ProjectObjects({ project, myId }: { project: Project; myId?: string }) {
   const rights = can(project.my_role, project.status === "archived");
-  const { data, isLoading, isError } = useGetProjectObjectsQuery(project.id);
+  const objects = useGetProjectObjectsInfiniteQuery(project.id);
+  const { data, isLoading, isError } = objects;
   const [picking, setPicking] = useState(false);
-  const items = data?.items ?? [];
+  const navigate = useNavigate();
+  const items = flatPages(data);
+  const canAssemble = assemblyRights(project.my_role, project.status === "archived").create;
 
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted">{t("Объекты Лаборатории, над которыми работает проект.")}</p>
-        {rights.addObjects && !picking && <button type="button" data-action="add-object" onClick={() => setPicking(true)} className={primary}><Plus className="h-4 w-4" />{t("Добавить объект")}</button>}
+        <p className="text-sm text-muted">{t("Объекты Лаборатории и сборки из них, над которыми работает проект.")}</p>
+        <div className="flex flex-wrap gap-2">
+          {canAssemble && <button type="button" data-action="new-assembly" onClick={() => navigate(`/projects/${project.id}/assemblies/new`)} className={`${secondary} px-4 py-2 text-sm`}><Boxes className="h-4 w-4" />{t("Новая сборка")}</button>}
+          {rights.addObjects && !picking && <button type="button" data-action="add-object" onClick={() => setPicking(true)} className={primary}><Plus className="h-4 w-4" />{t("Добавить объект")}</button>}
+        </div>
       </div>
-      {picking && <PickObject project={project} inProject={new Set(items.map((o) => o.object_id))} onClose={() => setPicking(false)} />}
+      {picking && <PickObject project={project} inProject={new Set(items.filter(isLabObject).map((o) => o.object_id))} onClose={() => setPicking(false)} />}
       {isLoading && <p className="py-6 text-center text-sm text-muted">{t("Загрузка…")}</p>}
       {isError && <p role="alert" className="text-sm text-danger">{t("Не удалось загрузить объекты проекта.")}</p>}
       {!isLoading && !isError && items.length === 0 && (
@@ -130,8 +170,9 @@ export default function ProjectObjects({ project, myId }: { project: Project; my
         </div>
       )}
       <ul className="space-y-2">
-        {items.map((o) => <ObjectRow key={o.object_id} project={project} object={o} myId={myId} />)}
+        {items.map((o) => (isLabObject(o) ? <ObjectRow key={o.object_id} project={project} object={o} myId={myId} /> : <AssemblyRow key={o.object_id} project={project} object={o} />))}
       </ul>
+      {!isError && <MorePages q={objects} />}
     </div>
   );
 }
