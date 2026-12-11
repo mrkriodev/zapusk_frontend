@@ -118,6 +118,8 @@ export function mdToPlain(md: string): string {
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
     .replace(/\*\*(.+?)\*\*/g, "$1")
     .replace(/`([^`]+)`/g, "$1")
+    // T221: markdown-экранирование (\*, \_, \#…) — сам символ, как в Inline
+    .replace(/\\([\\`*_{}#+\-.!|<>~])/g, "$1")
     .replace(/\s+/g, " ")
     .trim();
 }
