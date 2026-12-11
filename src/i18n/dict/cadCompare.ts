@@ -3,6 +3,8 @@ import type { DictPart } from ".";
 /** Переводы: T175 — сравнение моделей CadQuery и PicoGK на карточке CAD */
 const cadCompare: DictPart = {
   en: {
+    "Полная сетка слишком большая для просмотра в браузере ({size}).": "The full mesh is too large to view in the browser ({size}).",
+    "Сетки для просмотра нет.": "There is no mesh to view.",
     "Модель строится двумя ядрами: {ready} готов, {pending} — в процессе.": "The model is being built by two kernels: {ready} is ready, {pending} is in progress.",
     "{engine} строится…": "{engine} is being built…",
     "Сравнение появится здесь, как только модель будет готова.": "The comparison will appear here as soon as the model is ready.",
@@ -36,7 +38,6 @@ const cadCompare: DictPart = {
     "Готово": "Ready",
     "воксель {n} мм": "voxel {n} mm",
     "Модель {engine} строится…": "The {engine} model is being built…",
-    "Сетка для просмотра недоступна": "No mesh available for viewing",
     "Время построения": "Build time",
     "Размер STL": "STL size",
     "Выбрать этот вариант": "Choose this variant",
@@ -54,6 +55,8 @@ const cadCompare: DictPart = {
     "Вариант {engine} версии v{version}": "{engine} variant of version v{version}",
   },
   zh: {
+    "Полная сетка слишком большая для просмотра в браузере ({size}).": "完整网格过大，无法在浏览器中查看（{size}）。",
+    "Сетки для просмотра нет.": "没有可供查看的网格。",
     "Модель строится двумя ядрами: {ready} готов, {pending} — в процессе.": "模型正由两个内核构建：{ready} 已完成，{pending} 进行中。",
     "{engine} строится…": "{engine} 正在构建…",
     "Сравнение появится здесь, как только модель будет готова.": "模型准备好后，对比将显示在这里。",
@@ -87,7 +90,6 @@ const cadCompare: DictPart = {
     "Готово": "已就绪",
     "воксель {n} мм": "体素 {n} mm",
     "Модель {engine} строится…": "{engine} 模型构建中…",
-    "Сетка для просмотра недоступна": "无可供查看的网格",
     "Время построения": "构建时间",
     "Размер STL": "STL 大小",
     "Выбрать этот вариант": "选择此方案",

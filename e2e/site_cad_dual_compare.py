@@ -244,7 +244,7 @@ def scenario_compare(browser, lang, theme, viewport, tag, select=True):
         pg = box.locator("[data-variant='picogk']")
         pg.scroll_into_view_if_needed()
         expect(pg.locator("img")).to_be_visible(timeout=30000)
-        assert "Сетка для просмотра недоступна" not in box.inner_text()
+        assert "Превью недоступно" not in box.inner_text()
         assert not [p for (_m, p, _b, _a) in mock.log if "/variants/pg-1/download" in p and "format=stl" in p]
     assert not errors, errors
     ctx.close()

@@ -206,6 +206,70 @@ def check_lazy(browser):
     ctx.close()
 
 
+def check_layout(browser):
+    """smoke #245: на 360/390 страница не прокручивается вбок (длинные строчные формулы — внутри себя), на 1440 таблицы
+    помещаются целиком (широкие — на ширину статьи); все статьи, ru/en/zh"""
+    js = """() => { const m = document.querySelector('main');
+      const t = [...document.querySelectorAll('[data-testid=sprav-body] table')].map((x) => [x.rows[0].cells.length, x.parentElement.scrollWidth, x.parentElement.clientWidth]);
+      return { sw: m.scrollWidth, cw: m.clientWidth, t }; }"""
+    bad, n = [], 0
+    for width in (360, 390, 1440):
+        ctx = browser.new_context(viewport={"width": width, "height": 800}, locale="ru-RU")
+        page = ctx.new_page()
+        SiteMock("/tmp/test_chamber.stl").install(page)
+        for lang in ("ru", "en", "zh"):
+            for path in ARTICLES:
+                page.goto(BASE + url(path, lang))
+                expect(page.get_by_test_id("sprav-page")).to_have_attribute("aria-busy", "false", timeout=15000)
+                d = page.evaluate(js)
+                n += 1
+                if d["sw"] > d["cw"]:
+                    bad.append(f"{width} {lang} {path}: main {d['sw']} > {d['cw']}")
+                if width == 1440:
+                    bad += [f"1440 {lang} {path}: таблица {c} столбцов {sw} > {cw}" for c, sw, cw in d["t"] if sw > cw + 1]
+        ctx.close()
+    assert not bad, "\n".join(bad[:10])
+    print(f"вёрстка ok: {n} страниц (360/390/1440 × ru/en/zh), без прокрутки вбок, таблицы на 1440 целиком")
+
+
+def check_no_blank_frame(browser):
+    """smoke #245: прямое открытие на медленной сети — пререндер сменяется страницей без кадра без h1 (чанк предзагружен)"""
+    # Сборка без пререндера (CI): документ подменяется снимком DOM готовой русской страницы — как статический HTML
+    snapshots = {}
+    if not (DIST / "spravochnik" / "index.html").exists():
+        ctx = browser.new_context(viewport={"width": 1440, "height": 900}, locale="ru-RU")
+        page = ctx.new_page()
+        SiteMock("/tmp/test_chamber.stl").install(page)
+        for path in (ARTICLES[0], "/spravochnik"):
+            page.goto(BASE + path)
+            expect(page.get_by_role("heading", level=1)).to_be_visible(timeout=15000)
+            page.wait_for_timeout(300)
+            snapshots[path] = "<!doctype html>" + page.evaluate("document.documentElement.outerHTML")
+        ctx.close()
+    init = "window.__fr=[];(function f(){window.__fr.push(document.querySelector('h1')?1:0);if(window.__fr.length<400)requestAnimationFrame(f)})();"
+    for path in (url(ARTICLES[0], "zh"), "/spravochnik?lang=en"):
+        ctx = browser.new_context(viewport={"width": 1440, "height": 900}, locale="ru-RU")
+        ctx.add_init_script(init)
+        page = ctx.new_page()
+        SiteMock("/tmp/test_chamber.stl").install(page)
+        cdp = ctx.new_cdp_session(page)
+        cdp.send("Network.enable")
+        cdp.send("Network.emulateNetworkConditions", {"offline": False, "latency": 300, "downloadThroughput": 400 * 1024, "uploadThroughput": 400 * 1024})
+        doc = snapshots.get(path.split("?")[0])
+        if doc:
+            page.route(re.compile(re.escape(BASE + path.split("?")[0]) + r"(\?.*)?$"),
+                       (lambda body: lambda route: route.fulfill(status=200, content_type="text/html; charset=utf-8", body=body))(doc))
+        page.goto(BASE + path, wait_until="commit")
+        expect(page.get_by_role("heading", level=1)).not_to_have_text(CYR, timeout=30000)
+        page.wait_for_timeout(500)
+        fr = page.evaluate("window.__fr")
+        first = fr.index(1) if 1 in fr else len(fr)
+        blank = fr[first:].count(0)
+        assert first < len(fr) and blank == 0, f"{path}: {blank} кадров без h1 после пререндера"
+        ctx.close()
+    print("пустой кадр ok: пререндер" + (" (снимок DOM)" if snapshots else "") + " сменяется страницей без пустой области")
+
+
 def check_chunk_failure(browser):
     """Тексты перевода не грузятся: повторы, затем статья по-русски с плашкой, а не пустая страница"""
     md = list((DIST / "assets").glob("*.md"))
@@ -294,6 +358,8 @@ def main():
             assert not errors, errors
             ctx.close()
             check_lazy(browser)
+            check_layout(browser)
+            check_no_blank_frame(browser)
             check_chunk_failure(browser)
             # Скриншоты en и zh
             for lang, width in [(lang, w) for lang in ("en", "zh") for w in (1440, 390)]:

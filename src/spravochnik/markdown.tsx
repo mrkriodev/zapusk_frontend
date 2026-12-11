@@ -11,13 +11,19 @@ import type { Block } from "./blocks";
  * пререндер сохраняет готовый HTML KaTeX в статической странице.
  */
 
+/** Строчная формула: на телефоне длинная не выходит за колонку — прокручивается внутри себя (страница вбок не едет) */
+const INLINE_MATH = "sp-math max-sm:inline-block max-sm:max-w-full max-sm:overflow-x-auto max-sm:overflow-y-hidden max-sm:align-middle";
+
 /** Формула KaTeX; при ошибке разбора — исходный LaTeX моноширинным шрифтом */
 export function Tex({ tex, display = false }: { tex: string; display?: boolean }) {
   const r = renderTex(tex, display);
   if ("error" in r) return <code className="font-mono text-[0.9em]" title={r.error}>{tex}</code>;
   const Tag = display ? "div" : "span";
-  return <Tag className={display ? "sp-math-display my-3 overflow-x-auto overflow-y-hidden py-1" : "sp-math"} dangerouslySetInnerHTML={{ __html: r.html }} />;
+  return <Tag className={display ? "sp-math-display my-3 overflow-x-auto overflow-y-hidden py-1" : INLINE_MATH} dangerouslySetInnerHTML={{ __html: r.html }} />;
 }
+
+/** Столбцов, начиная с которых таблица занимает всю ширину статьи */
+const WIDE_TABLE_COLS = 7;
 
 const INLINE = /\\\((.+?)\\\)|`([^`]+)`|\*\*(.+?)\*\*|\[([^\]]+)\]\(([^)\s]+)\)|(https?:\/\/[^\s)<]+[^\s)<.,;:!?»])/g;
 
@@ -78,22 +84,26 @@ function renderBlock(b: Block, key: number | string, opts: RenderOpts = {}): Rea
         </Tag>
       );
     }
-    case "table":
+    case "table": {
+      // Широкие таблицы (свойства материалов, от 7 столбцов) — на всю ширину статьи (data-wide), столбцы не уже 5rem
+      const wide = b.head.length >= WIDE_TABLE_COLS;
+      const cell = wide ? "min-w-20" : "min-w-28";
       return (
-        <div key={key} className="thin-scroll mt-4 overflow-x-auto rounded-xl ring-1 ring-line/70">
-          {/* Ячейки переносятся (в т. ч. иероглифы и ссылки-источники), не уже 7rem; не помещается — горизонтальный скролл */}
+        <div key={key} data-wide={wide || undefined} className="thin-scroll mt-4 overflow-x-auto rounded-xl ring-1 ring-line/70">
+          {/* Ячейки переносятся (в т. ч. иероглифы и ссылки-источники); не помещается — горизонтальный скролл внутри блока */}
           <table className="w-full border-collapse text-sm">
             <thead className="bg-panel-2 text-left text-ink">
-              <tr>{b.head.map((c, j) => <th key={j} className="min-w-28 px-3 py-2 font-semibold"><Inline text={c} /></th>)}</tr>
+              <tr>{b.head.map((c, j) => <th key={j} className={`${cell} px-3 py-2 font-semibold`}><Inline text={c} /></th>)}</tr>
             </thead>
             <tbody className="text-ink-2">
               {b.rows.map((r, j) => (
-                <tr key={j} className="border-t border-line">{r.map((c, n) => <td key={n} className="min-w-28 break-words px-3 py-2 align-top"><Inline text={c} /></td>)}</tr>
+                <tr key={j} className="border-t border-line">{r.map((c, n) => <td key={n} className={`${cell} break-words px-3 py-2 align-top`}><Inline text={c} /></td>)}</tr>
               ))}
             </tbody>
           </table>
         </div>
       );
+    }
     case "math":
       return <Tex key={key} tex={b.tex} display />;
     case "directive":

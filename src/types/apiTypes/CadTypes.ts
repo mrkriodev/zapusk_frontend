@@ -194,6 +194,8 @@ export interface CadVariant {
   error_message?: string | null;
   /** только у PicoGK */
   voxel_mm?: number | null;
+  /** T215 (zapusk #198): почему у ready-варианта нет облегчённой сетки (files.preview_mesh = null) */
+  preview_note?: string | null;
   /** признак наличия файла; качаем по …/variants/{id}/download?format=… */
   files?: { stl?: string | null; preview_mesh?: string | null; step?: string | null } | null;
   /** expired — невыбранный PicoGK удалён по сроку (72 ч) */

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Box, Check, Loader2, Rotate3d } from "lucide-react";
+import { AlertTriangle, Box, Check, Info, Loader2, Rotate3d } from "lucide-react";
 import type { CadCompare, CadState, CadVariant } from "../../../../../../types/apiTypes/CadTypes";
 import { getLocale, t } from "../../../../../../i18n/i18n";
 import { useTheme } from "../../../../../../theme/theme";
@@ -35,13 +35,32 @@ const SELECT_ERRORS: Record<string, string> = {
   variant_expired: "Файлы варианта удалены по сроку хранения.",
 };
 const failureReason = (variant: CadVariant) => t(REASONS[variant.status === "expired" ? "expired" : variant.error_code ?? ""] ?? "Модель не построилась по внутренней ошибке сервера.");
-/** Что грузить в превью и окно 3D: облегчённую сетку; полный STL — только у CadQuery (у PicoGK он до ~0,5 ГБ) */
+/** T215: без облегчённой сетки полный STL варианта грузим в превью и окно 3D, только если он не больше 30 МБ */
+const PREVIEW_STL_MAX_BYTES = 30 * 1024 * 1024;
+/** Что грузить в превью и окно 3D: облегчённую сетку; без неё (T215, preview_mesh = null) — полный STL до 30 МБ.
+ * У CadQuery без размера STL — как раньше; у PicoGK без размера полный STL не качаем (он до ~0,5 ГБ). */
 const meshFormat = (v: CadVariant, compare: CadCompare, version: number): { format: MeshFormat; meshVersion?: number } | null => {
   if (v.files?.preview_mesh) return { format: "preview_mesh" };
   // выбранный PicoGK без ссылки у варианта — облегчённая сетка новой версии
   if (v.id === compare.selected_variant_id && compare.selected_version != null && compare.selected_version !== version) return { format: "version_mesh", meshVersion: compare.selected_version };
-  return v.engine === "cadquery" && v.files?.stl !== null ? { format: "stl" } : null;
+  const hasStl = v.engine === "cadquery" ? v.files?.stl !== null : Boolean(v.files?.stl);
+  if (!hasStl) return null;
+  if (v.stl_size_bytes == null) return v.engine === "cadquery" ? { format: "stl" } : null;
+  return v.stl_size_bytes <= PREVIEW_STL_MAX_BYTES ? { format: "stl" } : null;
 };
+/** Подсказка к заглушке «Превью недоступно»: причина сервера (preview_note), иначе — своими словами */
+const noPreviewHint = (v: CadVariant) => v.preview_note?.trim()
+  || (v.files?.stl && v.stl_size_bytes != null && v.stl_size_bytes > PREVIEW_STL_MAX_BYTES
+    ? t("Полная сетка слишком большая для просмотра в браузере ({size}).", { size: formatBytes(v.stl_size_bytes) })
+    : t("Сетки для просмотра нет."));
+
+function NoPreview({ hint }: { hint: string }) {
+  return <div role="img" aria-label={`${t("Превью недоступно")}. ${hint}`} title={hint} data-no-preview className="flex h-[120px] w-full flex-col items-center justify-center gap-1.5 rounded-xl bg-panel-2 px-3 text-center text-xs text-muted ring-1 ring-line/60 sm:h-[140px]">
+    <Box className="h-10 w-10 text-subtle" strokeWidth={1.2} />
+    <span className="flex items-center gap-1 font-medium text-ink-2">{t("Превью недоступно")}<Info className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden /></span>
+    <span className="line-clamp-2 max-w-full break-words">{hint}</span>
+  </div>;
+}
 
 const num = (value: number, digits = 1) => value.toLocaleString(getLocale(), { maximumFractionDigits: digits });
 function formatDuration(ms: number | null | undefined): string {
@@ -196,7 +215,7 @@ export default function DualCompare({ cad, conversationId, title, watchUntil = n
               : <span className="rounded-full bg-panel-2 px-2.5 py-0.5 text-xs font-medium text-ink-2 ring-1 ring-line">{t("Готово")}</span>}
           </header>
           {v.status === "ready" && meshFormat(v, compare, version) ? <Thumbnail args={{ conversationId, version, variantId: v.id, ...meshFormat(v, compare, version)! }} title={vTitle} onOpen={() => setViewing(v)} />
-            : v.status === "ready" ? <div className="flex h-[120px] w-full items-center justify-center rounded-xl bg-panel-2 text-xs text-muted ring-1 ring-line/60 sm:h-[140px]">{t("Сетка для просмотра недоступна")}</div>
+            : v.status === "ready" ? <NoPreview hint={noPreviewHint(v)} />
             : <div className="flex h-[120px] w-full flex-col items-center justify-center gap-2 rounded-xl bg-panel-2 text-xs text-muted ring-1 ring-line/60 sm:h-[140px]"><Loader2 className="h-6 w-6 animate-spin" strokeWidth={1.6} />{t("Модель {engine} строится…", { engine: label })}</div>}
           <dl className="mt-3 grid grid-cols-3 gap-x-3 gap-y-2">
             <Metric label={t("Время построения")} value={v.status === "ready" ? formatDuration(v.build_time_ms) : "—"} />
