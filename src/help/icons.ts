@@ -1,6 +1,6 @@
 import {
   Atom, Bell, BookOpen, Box, Brain, Building2, CreditCard, Factory, FileText, History, Library, Lightbulb, LogIn,
-  Settings, Store, Users, Code2, type LucideIcon,
+  Settings, Store, Users, Code2, FolderKanban, type LucideIcon,
 } from "lucide-react";
 
 /** Значки статей: поле icon во frontmatter. Те же линейные значки lucide, что в меню; неизвестное имя — книга. */
@@ -16,6 +16,7 @@ export const HELP_ICONS: Record<string, LucideIcon> = {
   notifications: Bell,
   plan: CreditCard,
   team: Users,
+  projects: FolderKanban,
   settings: Settings,
   ideas: Lightbulb,
   activity: History,

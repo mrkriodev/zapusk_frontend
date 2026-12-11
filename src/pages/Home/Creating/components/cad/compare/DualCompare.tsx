@@ -111,7 +111,9 @@ function Thumbnail({ args, title, onOpen }: { args: { conversationId: string; ve
     return () => { alive = false; };
   }, [visible, conversationId, version, variantId, format, meshVersion, key]);
   const current = state?.key === key ? state : null;
-  return <button ref={ref} type="button" onClick={onOpen} aria-label={t("Просмотр 3D модели «{title}»", { title })} className="group relative flex h-[120px] w-full items-center justify-center overflow-hidden rounded-xl bg-[radial-gradient(circle_at_50%_40%,var(--color-card),var(--color-panel-3))] ring-1 ring-line/60 sm:h-[140px]">
+  // data-thumb — состояние превью для e2e: idle (не в зоне видимости) → loading → ready | failed
+  const thumb = current?.url ? "ready" : current?.failed ? "failed" : visible ? "loading" : "idle";
+  return <button ref={ref} type="button" onClick={onOpen} data-thumb={thumb} aria-label={t("Просмотр 3D модели «{title}»", { title })} className="group relative flex h-[120px] w-full items-center justify-center overflow-hidden rounded-xl bg-[radial-gradient(circle_at_50%_40%,var(--color-card),var(--color-panel-3))] ring-1 ring-line/60 sm:h-[140px]">
     {current?.url ? <img src={current.url} alt={title} draggable={false} className="h-full w-full object-contain p-2 transition-transform duration-300 group-hover:scale-105" /> : <Box className={`h-14 w-14 text-subtle ${current ? "" : "animate-pulse"}`} strokeWidth={1.2} />}
     <span className="absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-card/90 px-2.5 py-1 text-xs font-medium text-ink shadow-sm ring-1 ring-line/70 transition-colors group-hover:bg-accent-strong group-hover:text-white group-hover:ring-accent"><Rotate3d className="h-3.5 w-3.5" strokeWidth={1.8} />{t("Просмотр 3D")}</span>
   </button>;

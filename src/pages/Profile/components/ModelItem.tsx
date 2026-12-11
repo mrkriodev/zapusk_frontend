@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowUpRight, Download, ExternalLink, Factory, PenLine, Rotate3d, Store, Trash2, Undo2 } from "lucide-react";
+import { ArrowUpRight, Download, ExternalLink, Factory, FolderPlus, PenLine, Rotate3d, Store, Trash2, Undo2 } from "lucide-react";
 import ModelThumbnail from "../../../viewer/ModelThumbnail";
 import PlanDownloadNote from "../../../studio/PlanDownloadNote";
 import ListingStatus, { ListingStatusBadge } from "./ListingStatus";
@@ -14,7 +14,7 @@ const formatDate = (value: string) =>
 
 const secondary = "mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-panel-2 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-panel-3 disabled:opacity-60";
 
-export default function ModelItem({ model, isDownloading, listing, listingBusy, onOpen, onDownload, onPurchasedDownload, onDelete, onPublish, onEditListing, onWithdraw, onView, onOrder }: ModelItemProps) {
+export default function ModelItem({ model, isDownloading, listing, listingBusy, onOpen, onDownload, onPurchasedDownload, onDelete, onPublish, onEditListing, onWithdraw, onView, onOrder, onAddToProject }: ModelItemProps) {
   // T132: на FREE публикация и заказ на Фабрике — на платном тарифе
   const access = useAccess();
   const title = model.title?.trim() || t("Без названия");
@@ -162,6 +162,19 @@ export default function ModelItem({ model, isDownloading, listing, listingBusy, 
         >
           <Factory className="h-4 w-4" strokeWidth={1.7} />
           {t("Разместить заказ на производство")}
+        </button>
+      )}
+
+      {onAddToProject && (
+        <button
+          type="button"
+          data-testid="to-project"
+          onClick={() => onAddToProject(model)}
+          aria-label={t("Добавить «{title}» в проект", { title })}
+          className={secondary}
+        >
+          <FolderPlus className="h-4 w-4" strokeWidth={1.7} />
+          {t("В проект")}
         </button>
       )}
     </div>

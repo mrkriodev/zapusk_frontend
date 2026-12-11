@@ -8,6 +8,7 @@ import { blockText, parseFrontmatter, parseMarkdown, type Block } from "./markdo
 export const HELP_FLAGS: Record<string, boolean> = {
   USER_FILES: import.meta.env.VITE_USER_FILES_ENABLED === "1",
   BILLING: import.meta.env.VITE_BILLING_ENABLED === "1",
+  PROJECTS: import.meta.env.VITE_PROJECTS_ENABLED === "1",
   OPEN_SOURCE: SHOW_OPEN_SOURCE,
 };
 

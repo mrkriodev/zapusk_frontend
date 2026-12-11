@@ -20,6 +20,7 @@ import plan from "./plan";
 import userFiles from "./userFiles";
 import chatFiles from "./chatFiles";
 import team from "./team";
+import projects from "./projects";
 import notifications from "./notifications";
 import billing from "./billing";
 import analytics from "./analytics";
@@ -35,6 +36,8 @@ const parts: DictPart[] = [core, shell, lab, cad, ideas, modelplace, knowledge, 
 // Тарифы v2: команда «Бюро» за флагом оплаты
 if (import.meta.env.VITE_BILLING_ENABLED === "1") parts.push(team);
 if (import.meta.env.VITE_ENABLE_KOMPAS_LAB === "1") parts.push(localDocs);
+// P2: «Проекты» и @id в профиле — за флагом VITE_PROJECTS_ENABLED
+if (import.meta.env.VITE_PROJECTS_ENABLED === "1") parts.push(projects);
 
 export const dictionaries: Record<Exclude<Lang, "ru">, Dict> = {
   en: Object.assign({}, ...parts.map((p) => p.en)),
