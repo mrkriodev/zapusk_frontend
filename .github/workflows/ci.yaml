@@ -40,6 +40,8 @@ jobs:
         run: npm run build
       - name: build с флагом «Мои файлы» (T146-F)
         run: VITE_USER_FILES_ENABLED=1 npx vite build --outDir dist-user-files
+      - name: build с флагом «Проекты» (P2)
+        run: VITE_PROJECTS_ENABLED=1 npx vite build --outDir dist-projects
       - name: math checks (node, без браузера)
         run: |
           for f in math_parse_check measure_math_check section_math_check props_math_check spravochnik_calc_check; do
@@ -69,6 +71,7 @@ jobs:
           VITE_USER_FILES_ENABLED=1 npx vite build --outDir dist-user-files
           VITE_YM_ID=114907777 npx vite build --outDir dist-ym
           VITE_BILLING_ENABLED=1 npx vite build --outDir dist-billing
+          VITE_PROJECTS_ENABLED=1 VITE_USER_FILES_ENABLED=1 npx vite build --outDir dist-projects
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"

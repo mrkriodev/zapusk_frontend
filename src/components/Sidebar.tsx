@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, ChevronUp, PanelLeft, Plus, X } from "lucide-react";
 import logoMark from "../assets/logo-mark.png";
 import UserAvatar from "./UserAvatar";
-import { accountSections, isAccountPath, navItems } from "./navConfig";
+import { accountSections, isAccountPath, navItems, projectSubItems } from "./navConfig";
 import { brandName, t } from "../i18n/i18n";
 import { displayName, useAuth } from "../auth/authStore";
 import { SHOW_OPEN_SOURCE } from "../config/features";
@@ -36,7 +36,7 @@ export function SectionTitle({ children, open, onToggle }: { children: ReactNode
 export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, onNavigate }: SidebarProps) {
   const [chatsOpen, setChatsOpen] = useState(true);
   const { user, token } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const navigate = useNavigate();
   // Вне Лаборатории «Новый объект» переводит в Лабораторию и сразу открывает окно создания
   const handleNewObject = onNewChat ?? (() => {
@@ -96,10 +96,26 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
           {t("Новый объект")}
         </button>
         {navItems.map(({ path, label, icon: Icon }) => (
-          <NavLink key={path} to={path} end={path === "/"} onClick={onNavigate} className={navClass}>
-            <Icon className="h-[18px] w-[18px]" strokeWidth={1.6} />
-            {t(label)}
-          </NavLink>
+          <Fragment key={path}>
+            <NavLink to={path} end={path === "/"} onClick={onNavigate} className={navClass}>
+              <Icon className="h-[18px] w-[18px]" strokeWidth={1.6} />
+              {t(label)}
+            </NavLink>
+            {/* P2: подпункты «Проектов» — только внутри раздела */}
+            {path === "/projects" && pathname.startsWith("/projects") && (
+              <div data-testid="projects-subnav" className="ml-[22px] space-y-0.5 border-l border-line pl-2">
+                {projectSubItems.map((item) => {
+                  const active = item.match(pathname, search);
+                  return (
+                    <Link key={item.to} to={item.to} onClick={onNavigate} aria-current={active ? "page" : undefined}
+                      className={`block rounded-lg px-2.5 py-1.5 text-[13px] transition-colors ${active ? "bg-sidebar-active font-medium text-ink" : "text-ink-2 hover:bg-panel-3"}`}>
+                      {t(item.label)}
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </Fragment>
         ))}
       </nav>
 

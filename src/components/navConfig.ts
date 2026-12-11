@@ -1,12 +1,21 @@
 import type { LucideIcon } from "lucide-react";
-import { Atom, Bell, BookMarked, BookOpen, Box, Brain, Building2, CodeXml, CreditCard, Factory, FileText, History, Info, Library, Lightbulb, Settings, ShoppingBag, Store, Tags, Users } from "lucide-react";
+import { Atom, Bell, BookMarked, BookOpen, Box, Brain, Building2, CodeXml, CreditCard, Factory, FileText, FolderKanban, History, Info, Library, Lightbulb, Settings, ShoppingBag, Store, Tags, Users } from "lucide-react";
 
 /** Пункты главного меню (общие для развёрнутой и свёрнутой панели) */
 export const navItems = [
   { path: "/lab", label: "Лаборатория", icon: Atom },
+  // P2 (ТЗ 9.6): «Проекты» — за флагом VITE_PROJECTS_ENABLED
+  ...(import.meta.env.VITE_PROJECTS_ENABLED === "1" ? [{ path: "/projects", label: "Проекты", icon: FolderKanban }] : []),
   { path: "/modelplace", label: "Моделплейс", icon: Store },
   { path: "/factory", label: "Фабрика", icon: Factory },
   { path: "/knowledge", label: "Ядро знаний", icon: Brain },
+];
+
+/** Подпункты «Проектов» в развёрнутом меню — раскрываются, когда открыт раздел */
+export const projectSubItems = [
+  { to: "/projects", label: "Мои проекты", match: (pathname: string, search: string) => pathname === "/projects" && !search.includes("tab=member") },
+  { to: "/projects?tab=member", label: "Где я участник", match: (pathname: string, search: string) => pathname === "/projects" && search.includes("tab=member") },
+  { to: "/projects/new", label: "Создать проект", match: (pathname: string) => pathname === "/projects/new" },
 ];
 
 /** Меню раздела аккаунта (по дизайну открывается из блока профиля) */

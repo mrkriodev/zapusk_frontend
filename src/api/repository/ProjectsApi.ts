@@ -1,0 +1,149 @@
+import { baseApi } from "../baseApi";
+
+// P2 (ТЗ 9.6.2–9.6.4): проекты, участники, приглашения, объекты, журнал.
+// Контракт P1 — docs/contracts/projects_p1.md (zapusk, feature/p1-projects, 19d5bf8). Проект один: это расширение файловых
+// проектов T146 (те же /projects), поэтому изменения здесь сбрасывают и кэш «Моих файлов» (тег UserFiles/projects).
+
+export type ProjectRole = "owner" | "architect" | "engineer" | "viewer" | "auditor";
+export type ProjectScope = "mine" | "member" | "all";
+
+/** Пользователь в проекте: @id (без «@») и имя; почты нет (9.6.1) */
+export type UserRef = { id: string; handle: string; name: string | null };
+
+export type Project = {
+  id: string;
+  title: string;
+  description: string | null;
+  starts_on: string | null;
+  ends_on: string | null;
+  status: "active" | "archived";
+  owner: UserRef;
+  my_role: ProjectRole;
+  role?: ProjectRole;
+  members_count: number;
+  objects_count: number;
+  files_count?: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ProjectMember = { user: UserRef; role: ProjectRole; added_by: UserRef | null; created_at: string };
+
+/** Приглашение по почте: ждёт принятия 7 дней; полная почта не отдаётся */
+export type ProjectInvite = { id: string; email_masked: string; role: ProjectRole; invited_by: UserRef; expires_at: string; created_at: string };
+
+export type ProjectObject = {
+  object_id: string;
+  kind: "conversation" | string;
+  title: string | null;
+  author: UserRef | null;
+  added_by: UserRef;
+  added_at: string;
+};
+
+export type AuditEntry = {
+  id: number;
+  at: string;
+  actor: UserRef | null;
+  action: string;
+  target_type: "project" | "member" | "invite" | "object";
+  target_id: string | null;
+  details: Record<string, unknown>;
+};
+
+export type Page<T> = { items: T[]; next_cursor: string | null };
+
+export type NewProject = { title: string; description?: string | null; starts_on?: string | null; ends_on?: string | null };
+export type AssignableRole = Exclude<ProjectRole, "owner">;
+export type InviteArgs = { projectId: string; role: AssignableRole } & ({ handle: string; email?: never } | { email: string; handle?: never });
+export type InviteResult = { member: ProjectMember; invite?: never; invite_url?: never } | { invite: ProjectInvite; invite_url: string; member?: never };
+export type InvitePreview = { project: { id: string; title: string }; role: ProjectRole; invited_by: UserRef; expires_at: string };
+
+const p = (id: string) => `/projects/${encodeURIComponent(id)}`;
+const LIST = { type: "Projects" as const, id: "LIST" };
+const FILES = { type: "UserFiles" as const, id: "projects" };
+const tag = (id: string, part?: string) => ({ type: "Projects" as const, id: part ? `${id}:${part}` : id });
+
+const projectsApi = baseApi.injectEndpoints({
+  endpoints: (builder) => ({
+    listWorkProjects: builder.query<Page<Project>, ProjectScope>({
+      query: (scope) => ({ url: "/projects", params: { scope, limit: 100 } }),
+      providesTags: [LIST],
+    }),
+    getProject: builder.query<Project, string>({
+      query: (id) => p(id),
+      providesTags: (_r, _e, id) => [tag(id)],
+    }),
+    createWorkProject: builder.mutation<Project, NewProject>({
+      query: (body) => ({ url: "/projects", method: "POST", body }),
+      invalidatesTags: [LIST, FILES],
+    }),
+    updateProject: builder.mutation<Project, { id: string } & Partial<Pick<Project, "title" | "description" | "starts_on" | "ends_on" | "status">>>({
+      query: ({ id, ...body }) => ({ url: p(id), method: "PATCH", body }),
+      invalidatesTags: (_r, _e, a) => [tag(a.id), tag(a.id, "audit"), LIST, FILES],
+    }),
+    deleteWorkProject: builder.mutation<void, string>({
+      query: (id) => ({ url: p(id), method: "DELETE" }),
+      invalidatesTags: [LIST, FILES],
+    }),
+    transferProject: builder.mutation<Project, { id: string; userId: string }>({
+      query: ({ id, userId }) => ({ url: `${p(id)}/transfer`, method: "POST", body: { user_id: userId } }),
+      invalidatesTags: (_r, _e, a) => [tag(a.id), tag(a.id, "members"), tag(a.id, "audit"), LIST, FILES],
+    }),
+    getProjectMembers: builder.query<{ items: ProjectMember[]; invites: ProjectInvite[] }, string>({
+      query: (id) => `${p(id)}/members`,
+      providesTags: (_r, _e, id) => [tag(id, "members")],
+    }),
+    inviteProjectMember: builder.mutation<InviteResult, InviteArgs>({
+      query: ({ projectId, ...body }) => ({ url: `${p(projectId)}/members`, method: "POST", body }),
+      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "members"), tag(a.projectId), tag(a.projectId, "audit")],
+    }),
+    changeProjectMemberRole: builder.mutation<ProjectMember, { projectId: string; userId: string; role: AssignableRole }>({
+      query: ({ projectId, userId, role }) => ({ url: `${p(projectId)}/members/${encodeURIComponent(userId)}`, method: "PATCH", body: { role } }),
+      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "members"), tag(a.projectId, "audit")],
+    }),
+    removeProjectMember: builder.mutation<void, { projectId: string; userId: string }>({
+      query: ({ projectId, userId }) => ({ url: `${p(projectId)}/members/${encodeURIComponent(userId)}`, method: "DELETE" }),
+      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "members"), tag(a.projectId), tag(a.projectId, "audit"), LIST],
+    }),
+    revokeProjectInvite: builder.mutation<void, { projectId: string; inviteId: string }>({
+      query: ({ projectId, inviteId }) => ({ url: `${p(projectId)}/invites/${encodeURIComponent(inviteId)}`, method: "DELETE" }),
+      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "members"), tag(a.projectId, "audit")],
+    }),
+    getProjectInvite: builder.query<InvitePreview, string>({
+      query: (token) => `/project-invites/${encodeURIComponent(token)}`,
+    }),
+    acceptProjectInvite: builder.mutation<Project, string>({
+      query: (token) => ({ url: `/project-invites/${encodeURIComponent(token)}/accept`, method: "POST" }),
+      invalidatesTags: [LIST, FILES],
+    }),
+    getProjectObjects: builder.query<Page<ProjectObject>, string>({
+      query: (id) => ({ url: `${p(id)}/objects`, params: { limit: 100 } }),
+      providesTags: (_r, _e, id) => [tag(id, "objects")],
+    }),
+    addProjectObject: builder.mutation<ProjectObject, { projectId: string; objectId: string }>({
+      query: ({ projectId, objectId }) => ({ url: `${p(projectId)}/objects`, method: "POST", body: { object_id: objectId } }),
+      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "objects"), tag(a.projectId), tag(a.projectId, "audit"), LIST],
+    }),
+    removeProjectObject: builder.mutation<void, { projectId: string; objectId: string }>({
+      query: ({ projectId, objectId }) => ({ url: `${p(projectId)}/objects/${encodeURIComponent(objectId)}`, method: "DELETE" }),
+      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "objects"), tag(a.projectId), tag(a.projectId, "audit"), LIST],
+    }),
+    getProjectAudit: builder.query<Page<AuditEntry>, string>({
+      query: (id) => ({ url: `${p(id)}/audit`, params: { limit: 100 } }),
+      providesTags: (_r, _e, id) => [tag(id, "audit")],
+    }),
+    /** @id в профиле: сменить можно один раз, старый 90 дней перенаправляет на новый */
+    changeMyHandle: builder.mutation<{ handle: string; previous: string; redirect_until: string; handle_change_available: boolean }, string>({
+      query: (handle) => ({ url: "/users/me/handle", method: "PATCH", body: { handle } }),
+      invalidatesTags: ["Me"],
+    }),
+  }),
+});
+
+export const {
+  useListWorkProjectsQuery, useGetProjectQuery, useCreateWorkProjectMutation, useUpdateProjectMutation, useDeleteWorkProjectMutation, useTransferProjectMutation,
+  useGetProjectMembersQuery, useInviteProjectMemberMutation, useChangeProjectMemberRoleMutation, useRemoveProjectMemberMutation, useRevokeProjectInviteMutation,
+  useGetProjectInviteQuery, useAcceptProjectInviteMutation,
+  useGetProjectObjectsQuery, useAddProjectObjectMutation, useRemoveProjectObjectMutation, useGetProjectAuditQuery, useChangeMyHandleMutation,
+} = projectsApi;

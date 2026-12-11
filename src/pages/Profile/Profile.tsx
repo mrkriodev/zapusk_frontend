@@ -29,6 +29,8 @@ import { useDeleteConversationMutation, useGetConversationsQuery } from "../../a
 import { useLazyDownloadCadFileQuery } from "../../api/repository/CadApi";
 import type { Conversation } from "../../types/apiTypes/ConversationTypes";
 import { getLang, t } from "../../i18n/i18n";
+import { PROJECTS } from "../../config/features";
+import AddToProjectModal from "../../projects/AddToProjectModal";
 
 const saveBlob = (blob: Blob, fileName: string) => {
   const fileUrl = window.URL.createObjectURL(blob);
@@ -87,6 +89,7 @@ function AccountProfile() {
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   const [toView, setToView] = useState<Conversation | null>(null);
+  const [toProject, setToProject] = useState<Conversation | null>(null);
   const { token } = useAuth();
   const location = useLocation();
   // Заявки в Моделплейс — только у вошедшего пользователя
@@ -284,6 +287,7 @@ function AccountProfile() {
                   onWithdraw={(target, listing) => void handleWithdraw(target, listing)}
                   onView={setToView}
                   onOrder={handleOrder}
+                  onAddToProject={PROJECTS && token ? setToProject : undefined}
                 />
               ))}
             </div>
@@ -300,6 +304,8 @@ function AccountProfile() {
           onConfirm={handleConfirmDelete}
         />
       )}
+
+      {toProject && <AddToProjectModal object={toProject} onClose={() => setToProject(null)} />}
 
       {toView && toView.current_version != null && (
         <LazyStudioViewer

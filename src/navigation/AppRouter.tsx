@@ -9,6 +9,7 @@ import MetrikaRouteTracker from '../analytics/MetrikaRouteTracker';
 import CookieBanner from '../analytics/CookieBanner';
 import RouteFallback from './RouteFallback';
 import { HelpArticle, HelpIndex, SpravochnikIndex, SpravochnikPage } from './routeChunks';
+import { PROJECTS } from '../config/features';
 
 // S17: редко открываемые разделы грузятся по требованию, отдельными чанками.
 // Кабинет и разделы-заглушки — отдельными чанками (T75): в главном остаются лендинг «/», Лаборатория и 404.
@@ -26,6 +27,11 @@ const PlanPage = lazy(() => import("../pages/Plan/PlanPage"));
 // Тарифы v2: команда «Бюро» — за флагом оплаты VITE_BILLING_ENABLED
 const TeamPage = lazy(() => import("../pages/Team/TeamPage"));
 const BILLING = import.meta.env.VITE_BILLING_ENABLED === "1";
+// P2 (ТЗ 9.6): «Проекты» — за флагом VITE_PROJECTS_ENABLED, пока backend P1 не выкатан
+const ProjectsList = lazy(() => import("../pages/Projects/ProjectsList"));
+const ProjectCreate = lazy(() => import("../pages/Projects/ProjectCreate"));
+const ProjectPage = lazy(() => import("../pages/Projects/ProjectPage"));
+const ProjectInvitePage = lazy(() => import("../pages/Projects/ProjectInvitePage"));
 const Settings = lazy(() => import("../pages/Settings/Settings"));
 const Stats = lazy(() => import("../pages/Stats/Stats"));
 const FactoryJoin = lazy(() => import("../pages/Factory/Join"));
@@ -105,6 +111,12 @@ export default function AppRouter(){
                     {/* T179: экран оплаты СБП и отключение автопродления по ссылке из письма — только со сборкой оплаты */}
                     {BILLING && <Route path="/billing/pay/:id" element={<PayPage />} />}
                     {BILLING && <Route path="/billing/cancel" element={<CancelAutorenewPage />} />}
+                    {PROJECTS && <Route path="/projects" element={<ProjectsList />} />}
+                    {PROJECTS && <Route path="/projects/new" element={<ProjectCreate />} />}
+                    {PROJECTS && <Route path="/projects/:id" element={<ProjectPage />} />}
+                    {/* invite_url из контракта P1 — /invite/project/{token}; /project-invites/{token} — как путь API */}
+                    {PROJECTS && <Route path="/invite/project/:token" element={<ProjectInvitePage />} />}
+                    {PROJECTS && <Route path="/project-invites/:token" element={<ProjectInvitePage />} />}
                     <Route path="/account/settings" element={<Settings />} />
                     <Route path="/account/ideas" element={<MyIdeas />} />
                     <Route path="/account/notifications" element={<NotificationsPage />} />
