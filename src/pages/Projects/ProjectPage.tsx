@@ -85,7 +85,7 @@ function Header({ project }: { project: Project }) {
 
   const doDelete = async () => {
     try {
-      await remove(project.id).unwrap();
+      await remove({ id: project.id, cascade: (project.files_count ?? 0) > 0 }).unwrap();
       navigate("/projects", { replace: true });
     } catch (err) {
       setDeleteError(errorText(err));
@@ -137,7 +137,9 @@ function Header({ project }: { project: Project }) {
           {rights.admin && !askDelete && <button type="button" data-action="delete-project" onClick={() => setAskDelete(true)} className={`${secondary} text-danger hover:bg-danger-soft`}><Trash2 className="h-3.5 w-3.5" />{t("Удалить проект")}</button>}
           {askDelete && (
             <span role="group" data-testid="delete-project-confirm" className="flex flex-wrap items-center gap-2 rounded-full bg-danger-soft py-1 pl-3 pr-1 text-xs text-ink">
-              {t("Удалить проект «{title}»? Объекты останутся у авторов.", { title: project.title })}
+              {(project.files_count ?? 0) > 0
+                ? t("Удалить проект «{title}» вместе с файлами ({n})? Объекты останутся у авторов.", { title: project.title, n: project.files_count ?? 0 })
+                : t("Удалить проект «{title}»? Объекты останутся у авторов.", { title: project.title })}
               <button type="button" onClick={() => void doDelete()} disabled={removing.isLoading} className={danger}>{t("Удалить")}</button>
               <button type="button" onClick={() => setAskDelete(false)} className={secondary}>{t("Отмена")}</button>
             </span>

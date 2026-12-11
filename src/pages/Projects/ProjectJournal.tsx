@@ -1,10 +1,14 @@
-import { useGetProjectAuditQuery, type AuditEntry, type Project } from "../../api/repository/ProjectsApi";
+import { useMemo } from "react";
+import { useGetProjectAuditQuery, useGetProjectMembersQuery, type AuditEntry, type Project } from "../../api/repository/ProjectsApi";
 import { fmtDateTime, roleLabel } from "../../projects/roles";
 import { UserDot } from "../../projects/ProjectBits";
 import { card } from "../../projects/styles";
 import { t } from "../../i18n/i18n";
 
-// P2: вкладка «Журнал» (audit_view: owner, architect, auditor). Действия — контракт P1, §5.
+// P2: вкладка «Журнал» (audit_view: owner, architect, auditor). Действия — контракт P1 v2, §5.
+// details по реализации (zapusk api/projects.py): handle есть только в member.added по @id; в role_changed,
+// removed, left — только role, участник — target_id; в ownership_transferred — {from, to} с id пользователей;
+// в object.removed — пусто. Поэтому @id и названия ищем по target_id в участниках и в более ранних записях.
 
 const ACTIONS: Record<string, string> = {
   "project.created": "создал(а) проект",
@@ -14,8 +18,10 @@ const ACTIONS: Record<string, string> = {
   "project.deleted": "удалил(а) проект",
   "project.ownership_transferred": "передал(а) владение {who}",
   "member.added": "добавил(а) {who} как {role}",
+  "member.joined": "вступил(а) в проект по приглашению как {role}",
   "member.role_changed": "сменил(а) роль {who}: {from} → {to}",
   "member.removed": "убрал(а) {who} из проекта",
+  "member.removed.role": "убрал(а) {who} ({role}) из проекта",
   "member.left": "вышел(ла) из проекта",
   "invite.created": "пригласил(а) {email} как {role}",
   "invite.revoked": "отозвал(а) приглашение {email}",
@@ -24,25 +30,54 @@ const ACTIONS: Record<string, string> = {
   "object.removed": "убрал(а) объект «{title}»",
 };
 
+/** Подписи изменённых полей в project.updated */
+const FIELDS: Record<string, string> = { title: "название", description: "описание", starts_on: "начало", ends_on: "окончание" };
+
+type Names = { users: Map<string, string>; objects: Map<string, string> };
+
 const str = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
 
-function describe(e: AuditEntry): string {
+function describe(e: AuditEntry, names: Names): string {
   const d = e.details ?? {};
   const role = d.role as { from?: string; to?: string } | string | undefined;
+  const userId = e.action === "project.ownership_transferred" ? str(d.to) : e.target_type === "member" ? str(e.target_id) : "";
+  const handle = str(d.handle) || names.users.get(userId) || "";
   const vars = {
-    who: d.handle ? `@${str(d.handle)}` : "",
-    email: str(d.email_masked),
-    title: str(d.title) || t("Без названия"),
+    who: handle ? `@${handle}` : t("участника"),
+    email: str(d.email_masked) || t("по почте"),
+    title: str(d.title) || names.objects.get(str(e.target_id)) || t("Без названия"),
     role: typeof role === "string" ? roleLabel(role).toLowerCase() : "",
     from: typeof role === "object" && role?.from ? roleLabel(role.from).toLowerCase() : "",
     to: typeof role === "object" && role?.to ? roleLabel(role.to).toLowerCase() : "",
   };
+  if (e.action === "member.added" && d.via === "invite") return t(ACTIONS["member.joined"], vars);
+  if (e.action === "member.removed" && vars.role) return t(ACTIONS["member.removed.role"], vars);
+  if (e.action === "project.updated") {
+    const fields = Object.keys(d).filter((k) => FIELDS[k]).map((k) => t(FIELDS[k]));
+    if (fields.length) return t("изменил(а) проект: {fields}", { fields: fields.join(", ") });
+  }
   return ACTIONS[e.action] ? t(ACTIONS[e.action], vars) : e.action;
+}
+
+/** @id по id пользователя и названия объектов: из участников, авторов записей и самих записей журнала */
+function collectNames(items: AuditEntry[], members: { user: { id: string; handle: string } }[]): Names {
+  const users = new Map<string, string>();
+  const objects = new Map<string, string>();
+  for (const m of members) users.set(m.user.id, m.user.handle);
+  for (const e of items) {
+    if (e.actor) users.set(e.actor.id, e.actor.handle);
+    const id = str(e.target_id);
+    if (e.target_type === "member" && typeof e.details?.handle === "string" && !users.has(id)) users.set(id, e.details.handle);
+    if (e.target_type === "object" && typeof e.details?.title === "string" && !objects.has(id)) objects.set(id, e.details.title);
+  }
+  return { users, objects };
 }
 
 export default function ProjectJournal({ project }: { project: Project }) {
   const { data, isLoading, isError } = useGetProjectAuditQuery(project.id);
-  const items = data?.items ?? [];
+  const members = useGetProjectMembersQuery(project.id);
+  const items = useMemo(() => data?.items ?? [], [data]);
+  const names = useMemo(() => collectNames(items, members.data?.items ?? []), [items, members.data]);
   return (
     <div>
       <p className="mb-3 text-sm text-muted">{t("Кто и что менял в проекте. Журнал видят владелец, архитекторы и аудиторы.")}</p>
@@ -55,7 +90,7 @@ export default function ProjectJournal({ project }: { project: Project }) {
             <li key={e.id} data-action={e.action} className="flex items-start gap-3 px-3 py-2.5">
               {e.actor ? <UserDot user={e.actor} size="sm" /> : <span className="h-7 w-7 shrink-0 rounded-full bg-panel-3" />}
               <p className="min-w-0 flex-1 text-sm text-ink-2">
-                <span className="font-medium text-ink">{e.actor ? `@${e.actor.handle}` : t("Система")}</span> {describe(e)}
+                <span className="font-medium text-ink">{e.actor ? `@${e.actor.handle}` : t("Система")}</span> {describe(e, names)}
               </p>
               <time dateTime={e.at} className="shrink-0 text-xs text-muted">{fmtDateTime(e.at)}</time>
             </li>

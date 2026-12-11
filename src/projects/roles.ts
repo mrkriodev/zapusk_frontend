@@ -26,9 +26,10 @@ export function can(role: ProjectRole | undefined, archived = false) {
   return {
     /** objects_include: включать объекты — owner, architect, engineer (и только свои: включает автор, 9.3) */
     addObjects: live && (manage || role === "engineer"),
-    /** убрать объект: owner и architect — любой; engineer — свой (автор или сам добавил) */
+    /** убрать объект: owner и architect — любой; engineer — свой (автор или сам добавил);
+     *  автор — свой при любой роли (отзыв согласия 9.3, контракт v2) */
     removeObject: (o: Pick<ProjectObject, "author" | "added_by">, myId?: string) =>
-      live && (manage || (role === "engineer" && !!myId && (o.author?.id === myId || o.added_by.id === myId))),
+      live && (manage || (!!myId && (o.author?.id === myId || (role === "engineer" && o.added_by.id === myId)))),
     /** members_manage: приглашать, удалять, менять роли — owner, architect (архитектор не трогает владельца) */
     manageMembers: live && manage,
     manageMember: (memberRole: ProjectRole, isMe: boolean) => live && manage && memberRole !== "owner" && !isMe,
@@ -72,6 +73,8 @@ export const httpStatus = (e: unknown): number | string | undefined => (e as { s
 /** Тексты ошибок контракта P1 (§6) — ключи словаря */
 export const ERRORS: Record<string, string> = {
   project_forbidden: "Для этого действия вашей роли не хватает прав.",
+  project_kind_chat: "«Файлы из чатов» — служебный проект: участников и объектов в нём нет.",
+  project_not_empty: "В проекте есть файлы. Удалите проект вместе с файлами.",
   object_consent_required: "Добавить объект в проект может только его автор.",
   object_not_found: "Объект не найден.",
   object_already_in_project: "Этот объект уже есть в проекте.",

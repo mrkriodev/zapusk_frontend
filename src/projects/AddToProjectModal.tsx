@@ -23,7 +23,7 @@ export default function AddToProjectModal({ object, onClose }: { object: Pick<Co
     return () => window.removeEventListener("keydown", onKey);
   }, [isLoading, onClose]);
 
-  const projects = (all.data?.items ?? []).filter((p) => can(p.my_role, p.status === "archived").addObjects);
+  const projects = (all.data?.items ?? []).filter((p) => p.kind !== "chat" && can(p.my_role, p.status === "archived").addObjects);
   const loading = all.isLoading;
 
   const submit = async () => {

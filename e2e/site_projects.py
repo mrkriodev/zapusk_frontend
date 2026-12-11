@@ -1,4 +1,5 @@
-"""P2 «Проект» (ТЗ 9.6.2–9.6.4): раздел «Проекты» на моках по контракту P1 (docs/contracts/projects_p1.md, zapusk 19d5bf8).
+"""P2 «Проект» (ТЗ 9.6.2–9.6.4): раздел «Проекты» на моках по контракту P1 v2 (docs/contracts/projects_p1.md, zapusk#201 b7aac48).
+Формы details в журнале — как пишет api/projects.py: handle только в member.added по @id, в остальных — target_id.
 
     npm run build && npx vite preview --port 4173 &
     VITE_PROJECTS_ENABLED=1 VITE_USER_FILES_ENABLED=1 npx vite build --outDir dist-projects
@@ -73,11 +74,16 @@ class ProjectsMock(SiteMock):
                         "starts_on": "2026-12-01", "ends_on": "2027-02-15", "status": "active", "owner": U["kp"], "created_at": ago(days=10), "updated_at": ago(days=2)},
             "p-cube": {"id": "p-cube", "title": "Калибровка принтера SLM", "description": None, "starts_on": None, "ends_on": None,
                        "status": "active", "owner": U["dv"], "created_at": ago(days=3), "updated_at": ago(days=3)},
+            # служебный «Файлы из чатов»: только в scope=all (v2), участников и объектов нет
+            "p-chat": {"id": "p-chat", "title": "Файлы из чатов", "kind": "chat", "description": None, "starts_on": None, "ends_on": None,
+                       "status": "active", "owner": U["me"], "created_at": ago(days=40), "updated_at": ago(days=40)},
         }
+        self.files = {"p-rd1": 2}
         self.members = {} if empty else {
             "p-rd1": [member(k, roles[k], d) for k, d in (("me", 39), ("kp", 38), ("dv", 30), ("oi", 12), ("ml", 5))],
             "p-stand": [member("kp", "owner", 10), member("me", "engineer", 9)],
             "p-cube": [member("dv", "owner", 3), member("me", "viewer", 2)],
+            "p-chat": [member("me", "owner", 40)],
         }
         self.invites = {"p-rd1": [{"id": "inv-1", "email_masked": "s***@mai.ru", "role": "viewer", "invited_by": U[owner], "expires_at": ago(days=-5), "created_at": ago(days=2)}]} if not empty else {}
         self.objects = {} if empty else {
@@ -85,12 +91,12 @@ class ProjectsMock(SiteMock):
                 {"object_id": "c-chamber", "kind": "conversation", "title": "Камера сгорания ЖРД 2 кН", "author": U["me"], "added_by": U["me"], "added_at": ago(days=20)},
                 {"object_id": "c-head", "kind": "conversation", "title": "Форсуночная головка, 19 форсунок", "author": U["dv"], "added_by": U["dv"], "added_at": ago(days=6)},
             ],
-            "p-stand": [], "p-cube": [],
+            "p-stand": [], "p-cube": [], "p-chat": [],
         }
         self.audit = {"p-rd1": [
             {"id": 6, "at": ago(hours=5), "actor": U["dv"], "action": "object.added", "target_type": "object", "target_id": "c-head", "details": {"title": "Форсуночная головка, 19 форсунок"}},
             {"id": 5, "at": ago(days=2), "actor": U[owner], "action": "invite.created", "target_type": "invite", "target_id": "inv-1", "details": {"email_masked": "s***@mai.ru", "role": "viewer"}},
-            {"id": 4, "at": ago(days=5), "actor": U[owner], "action": "member.role_changed", "target_type": "member", "target_id": "u-oi", "details": {"handle": "oivanova", "role": {"from": "engineer", "to": "viewer"}}},
+            {"id": 4, "at": ago(days=5), "actor": U[owner], "action": "member.role_changed", "target_type": "member", "target_id": "u-oi", "details": {"role": {"from": "engineer", "to": "viewer"}}},
             {"id": 3, "at": ago(days=12), "actor": U[owner], "action": "member.added", "target_type": "member", "target_id": "u-oi", "details": {"handle": "oivanova", "role": "engineer"}},
             {"id": 2, "at": ago(days=20), "actor": U["me"], "action": "object.added", "target_type": "object", "target_id": "c-chamber", "details": {"title": "Камера сгорания ЖРД 2 кН"}},
             {"id": 1, "at": ago(days=39), "actor": U[owner], "action": "project.created", "target_type": "project", "target_id": "p-rd1", "details": {}},
@@ -104,14 +110,15 @@ class ProjectsMock(SiteMock):
     def view(self, pid):
         p = self.projects[pid]
         role = self.my(pid)
-        return {**p, "my_role": role, "role": role, "members_count": len(self.members[pid]), "objects_count": len(self.objects[pid]), "files_count": 0}
+        return {**p, "my_role": role, "role": role, "members_count": len(self.members[pid]), "objects_count": len(self.objects[pid]), "files_count": self.files.get(pid, 0)}
 
     def forbid(self, route, action):
         return route.fulfill(status=403, content_type="application/json", body=json.dumps({"detail": {"code": "project_forbidden", "message": "Недостаточно прав", "action": action}}))
 
-    def log_audit(self, pid, action, details, target_type="project"):
+    def log_audit(self, pid, action, details, target_type="project", target_id=None):
         items = self.audit.setdefault(pid, [])
-        items.insert(0, {"id": (items[0]["id"] + 1) if items else 1, "at": ago(seconds=1), "actor": U["me"], "action": action, "target_type": target_type, "target_id": None, "details": details})
+        items.insert(0, {"id": (items[0]["id"] + 1) if items else 1, "at": ago(seconds=1), "actor": U["me"], "action": action, "target_type": target_type,
+                         "target_id": target_id or pid, "details": details})
 
     def handle(self, route):
         req = route.request
@@ -149,7 +156,7 @@ class ProjectsMock(SiteMock):
             scope = (q.get("scope") or ["all"])[0]
             ids = [pid for pid in self.projects if self.my(pid)]
             if scope == "mine":
-                ids = [pid for pid in ids if self.my(pid) == "owner"]
+                ids = [pid for pid in ids if self.my(pid) == "owner" and self.projects[pid].get("kind") != "chat"]
             elif scope == "member":
                 ids = [pid for pid in ids if self.my(pid) != "owner"]
             return self.ok(route, {"items": [self.view(pid) for pid in ids], "next_cursor": None})
@@ -163,7 +170,7 @@ class ProjectsMock(SiteMock):
             self.members[pid] = [member("me", "owner", 0)]
             self.objects[pid] = []
             self.audit[pid] = []
-            self.log_audit(pid, "project.created", {})
+            self.log_audit(pid, "project.created", {"title": title})
             return self.ok(route, self.view(pid), status=201)
         m = re.fullmatch(r"/project-invites/([^/]+)(/accept)?", path)
         if m:
@@ -175,6 +182,7 @@ class ProjectsMock(SiteMock):
                 return self.err(route, 410, "invite_expired")
             if m.group(2):
                 self.members[inv["project"]].append(member("me", inv["role"], 0))
+                self.log_audit(inv["project"], "member.added", {"role": inv["role"], "via": "invite"}, "member", ME["id"])
                 return self.ok(route, self.view(inv["project"]))
             p = self.projects[inv["project"]]
             return self.ok(route, {"project": {"id": p["id"], "title": p["title"]}, "role": inv["role"], "invited_by": p["owner"], "expires_at": inv["expires_at"]})
@@ -192,12 +200,18 @@ class ProjectsMock(SiteMock):
                     return self.forbid(route, "project_admin")
                 if role not in MANAGE:
                     return self.forbid(route, "milestones")
+                changes = {k: {"from": self.projects[pid].get(k), "to": v} for k, v in body.items()
+                           if k in ("title", "description", "starts_on", "ends_on") and self.projects[pid].get(k) != v}
                 self.projects[pid].update({k: v for k, v in body.items() if k in ("title", "description", "starts_on", "ends_on", "status")})
-                self.log_audit(pid, "project.updated", {})
+                if changes:
+                    self.log_audit(pid, "project.updated", changes)
                 return self.ok(route, self.view(pid))
             if method == "DELETE":
                 if role != "owner":
                     return self.forbid(route, "project_admin")
+                if self.files.get(pid) and (q.get("cascade") or [""])[0] != "files":
+                    return route.fulfill(status=409, content_type="application/json",
+                                         body=json.dumps({"detail": {"code": "project_not_empty", "message": "В проекте есть файлы", "files": self.files[pid]}}))
                 del self.projects[pid]
                 return self.ok(route, None)
         if part == "transfer" and method == "POST":
@@ -209,7 +223,7 @@ class ProjectsMock(SiteMock):
                     x["role"] = "architect"
             target["role"] = "owner"
             self.projects[pid]["owner"] = target["user"]
-            self.log_audit(pid, "project.ownership_transferred", {"handle": target["user"]["handle"]})
+            self.log_audit(pid, "project.ownership_transferred", {"from": ME["id"], "to": target["user"]["id"]})
             return self.ok(route, self.view(pid))
         if part == "members":
             if method == "GET" and sub is None:
@@ -228,13 +242,13 @@ class ProjectsMock(SiteMock):
                         return self.err(route, 404, "user_not_found")
                     new = {"user": KNOWN[h], "role": r, "added_by": U["me"], "created_at": ago(seconds=1)}
                     self.members[pid].append(new)
-                    self.log_audit(pid, "member.added", {"handle": h, "role": r}, "member")
+                    self.log_audit(pid, "member.added", {"role": r, "handle": h}, "member", KNOWN[h]["id"])
                     return self.ok(route, {"member": new}, status=201)
                 email = body["email"]
                 inv = {"id": f"inv-{len(self.invites.get(pid, [])) + 2}", "email_masked": email[0] + "***@" + email.split("@")[1], "role": r,
                        "invited_by": U["me"], "expires_at": ago(days=-7), "created_at": ago(seconds=1)}
                 self.invites.setdefault(pid, []).append(inv)
-                self.log_audit(pid, "invite.created", {"email_masked": inv["email_masked"], "role": r}, "invite")
+                self.log_audit(pid, "invite.created", {"role": r, "email_masked": inv["email_masked"]}, "invite", inv["id"])
                 return self.ok(route, {"invite": inv, "invite_url": "https://zapusk.io/invite/project/Qm9ZbGVzLXRva2VuLTMyLWJ5dGVz"}, status=201)
             target = next((x for x in self.members[pid] if x["user"]["id"] == sub), None)
             if not target:
@@ -245,11 +259,11 @@ class ProjectsMock(SiteMock):
                 if body.get("role") not in ASSIGNABLE:
                     return self.err(route, 422, "validation")
                 old, target["role"] = target["role"], body["role"]
-                self.log_audit(pid, "member.role_changed", {"handle": target["user"]["handle"], "role": {"from": old, "to": body["role"]}}, "member")
+                self.log_audit(pid, "member.role_changed", {"role": {"from": old, "to": body["role"]}}, "member", sub)
                 return self.ok(route, target)
             if method == "DELETE":
                 self.members[pid].remove(target)
-                self.log_audit(pid, "member.removed", {"handle": target["user"]["handle"]}, "member")
+                self.log_audit(pid, "member.removed", {"role": target["role"]}, "member", sub)
                 return self.ok(route, None)
         if part == "invites" and method == "DELETE":
             if role not in MANAGE:
@@ -270,17 +284,18 @@ class ProjectsMock(SiteMock):
                     return self.err(route, 404, "object_not_found")
                 obj = {"object_id": oid, "kind": "conversation", "title": conv["title"], "author": U["me"], "added_by": U["me"], "added_at": ago(seconds=1)}
                 self.objects[pid].append(obj)
-                self.log_audit(pid, "object.added", {"title": conv["title"]}, "object")
+                self.log_audit(pid, "object.added", {"title": conv["title"]}, "object", oid)
                 return self.ok(route, obj, status=201)
             if method == "DELETE":
                 obj = next((o for o in self.objects[pid] if o["object_id"] == sub), None)
                 if not obj:
                     return self.err(route, 404, "object_not_found")
                 mine = obj["author"]["id"] == ME["id"] or obj["added_by"]["id"] == ME["id"]
-                if not (role in MANAGE or (role == "engineer" and mine)):
+                author = obj["author"] and obj["author"]["id"] == ME["id"]  # автор исключает свой объект при любой роли (v2)
+                if not (author or role in MANAGE or (role == "engineer" and mine)):
                     return self.forbid(route, "objects_include")
                 self.objects[pid].remove(obj)
-                self.log_audit(pid, "object.removed", {"title": obj["title"]}, "object")
+                self.log_audit(pid, "object.removed", {}, "object", sub)
                 return self.ok(route, None)
         if part == "audit" and method == "GET":
             if role not in ("owner", "architect", "auditor"):
@@ -352,7 +367,7 @@ def check_role(browser, role):
     expect(page.locator("[data-action=add-object]")).to_have_count(1 if role in ("owner", "architect", "engineer") else 0)
     own = page.locator("[data-testid=project-object][data-object=c-chamber]")
     other = page.locator("[data-testid=project-object][data-object=c-head]")
-    expect(own.locator("[data-action=remove-object]")).to_have_count(1 if role in ("owner", "architect", "engineer") else 0)
+    expect(own.locator("[data-action=remove-object]")).to_have_count(1)  # автор исключает свой объект при любой роли (v2)
     expect(other.locator("[data-action=remove-object]")).to_have_count(1 if role in MANAGE else 0)
     expect(other.locator("[data-readonly]")).to_be_visible()  # чужой объект — только чтение
     expect(own.locator("[data-action=open]")).to_be_visible()  # свой — открыть в Лаборатории
@@ -538,7 +553,12 @@ def main():
         # журнал отражает действия
         page.locator("[data-tab=journal]").click()
         expect(page.get_by_test_id("project-journal")).to_contain_text("передал(а) владение @kpetrova")
-        expect(page.get_by_test_id("project-journal")).to_contain_text("добавил(а) @igor_test как архитектор")
+        journal = page.get_by_test_id("project-journal")
+        expect(journal).to_contain_text("добавил(а) @igor_test как архитектор")
+        # в role_changed / removed нет handle — @id берётся по target_id из участников и прежних записей
+        expect(journal).to_contain_text("сменил(а) роль @dvolkov: инженер → наблюдатель")
+        expect(journal).to_contain_text("убрал(а) @oivanova (наблюдатель) из проекта")
+        expect(journal).to_contain_text("сменил(а) роль @oivanova: инженер → наблюдатель")
         shot(page, "p2-journal-ru-1440-light")
         assert not errors, errors
         page.context.close()
@@ -559,9 +579,19 @@ def main():
         pick.locator("[data-pick=c-nozzle]").click()
         expect(page.get_by_test_id("project-object")).to_have_count(2)
         assert ("POST", "/projects/p-rd1/objects", {"object_id": "c-nozzle"}) in mock.reqs, mock.reqs
+        # object.removed приходит без title — название из более ранней записи object.added
+        page.locator("[data-tab=journal]").click()
+        expect(page.get_by_test_id("project-journal")).to_contain_text("убрал(а) объект «Форсуночная головка, 19 форсунок»")
+        # удаление проекта с файлами T146: сразу, ?cascade=files (v2)
+        header = page.get_by_test_id("project-header")
+        header.locator("[data-action=delete-project]").click()
+        expect(header.get_by_test_id("delete-project-confirm")).to_contain_text("вместе с файлами (2)")
+        header.get_by_test_id("delete-project-confirm").get_by_role("button", name="Удалить", exact=True).click()
+        expect(page).to_have_url(re.compile(r"/projects$"))
+        assert ("DELETE", "/projects/p-rd1?cascade=files", None) in mock.reqs, mock.reqs
         assert not errors, errors
         page.context.close()
-        print("OK 5б: объекты — убрать и добавить")
+        print("OK 5б: объекты — убрать и добавить; удаление проекта с файлами")
 
         # 6. «В проект» в «Моих объектах»
         mock = ProjectsMock("owner")
@@ -573,6 +603,7 @@ def main():
         modal = page.get_by_test_id("to-project-modal")
         # p-cube — роль viewer, добавлять нельзя; p-rd1 — owner, p-stand — engineer
         expect(modal.get_by_test_id("to-project-option")).to_have_count(2)
+        expect(modal.locator("[data-project=p-chat]")).to_have_count(0)  # «Файлы из чатов» из scope=all не предлагается
         expect(modal.locator("[data-project=p-cube]")).to_have_count(0)
         expect(modal.get_by_role("button", name="Добавить", exact=True)).to_be_disabled()
         modal.locator("[data-project=p-stand]").click()

@@ -1,7 +1,7 @@
 import { baseApi } from "../baseApi";
 
 // P2 (ТЗ 9.6.2–9.6.4): проекты, участники, приглашения, объекты, журнал.
-// Контракт P1 — docs/contracts/projects_p1.md (zapusk, feature/p1-projects, 19d5bf8). Проект один: это расширение файловых
+// Контракт P1 v2 — docs/contracts/projects_p1.md (zapusk#201, b7aac48). Проект один: это расширение файловых
 // проектов T146 (те же /projects), поэтому изменения здесь сбрасывают и кэш «Моих файлов» (тег UserFiles/projects).
 
 export type ProjectRole = "owner" | "architect" | "engineer" | "viewer" | "auditor";
@@ -17,6 +17,8 @@ export type Project = {
   starts_on: string | null;
   ends_on: string | null;
   status: "active" | "archived";
+  /** "chat" — служебный «Файлы из чатов»: без участников и объектов; приходит только в scope=all */
+  kind?: string | null;
   owner: UserRef;
   my_role: ProjectRole;
   role?: ProjectRole;
@@ -82,8 +84,9 @@ const projectsApi = baseApi.injectEndpoints({
       query: ({ id, ...body }) => ({ url: p(id), method: "PATCH", body }),
       invalidatesTags: (_r, _e, a) => [tag(a.id), tag(a.id, "audit"), LIST, FILES],
     }),
-    deleteWorkProject: builder.mutation<void, string>({
-      query: (id) => ({ url: p(id), method: "DELETE" }),
+    // Удаление сразу (v2). С файлами T146 без cascade — 409 project_not_empty, поэтому cascade, если файлы есть
+    deleteWorkProject: builder.mutation<void, { id: string; cascade?: boolean }>({
+      query: ({ id, cascade }) => ({ url: p(id) + (cascade ? "?cascade=files" : ""), method: "DELETE" }),
       invalidatesTags: [LIST, FILES],
     }),
     transferProject: builder.mutation<Project, { id: string; userId: string }>({
