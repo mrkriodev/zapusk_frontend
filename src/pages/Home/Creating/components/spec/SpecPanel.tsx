@@ -5,7 +5,7 @@ import type { CapabilityField, ProductCapability } from '../../../../../types/ap
 import type { DialogDraft, DialogGeneration } from '../../../../../types/apiTypes/DialogTypes';
 import { t } from '../../../../../i18n/i18n';
 import SelectBox from '../../../../../components/SelectBox';
-import { formatNumber, optionLabel, unitLabel } from '../../../../../utils/units';
+import { booleanLabel, formatNumber, optionLabel, unitLabel } from '../../../../../utils/units';
 import ParamLabel from '../../../../../glossary/ParamLabel';
 import { buildSpecView, clarificationText, numberProblem } from './specModel';
 import type { GroupId, SpecRow, SpecStatus, ValueStatus } from './specModel';
@@ -98,7 +98,7 @@ function Editor({ row, disabled, onSave, onCancel }: { row: SpecRow; disabled: b
         <SelectBox variant="compact" id={id} autoFocus value={raw} onChange={(event) => setRaw(event.target.value)} wrapperClassName="min-w-0 flex-1" className="!rounded-lg">
           <option value="" disabled>{t('Выберите значение')}</option>
           {field.type === 'boolean'
-            ? <><option value="true">{t('Да')}</option><option value="false">{t('Нет')}</option></>
+            ? <><option value="true">{booleanLabel(field.key, true)}</option><option value="false">{booleanLabel(field.key, false)}</option></>
             : field.options?.map((option) => <option key={option} value={option}>{optionLabel(field.key, option, field.option_labels)}</option>)}
         </SelectBox>
       ) : (
