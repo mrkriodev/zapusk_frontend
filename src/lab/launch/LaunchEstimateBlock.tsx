@@ -22,7 +22,7 @@ export default function LaunchEstimateBlock({ state, compact }: { state: LaunchE
           <span>
             {t("Оценка: {min}–{max} кредитов (будет зарезервировано до {reserve})", { min: formatCredits(credits.min), max: formatCredits(credits.max), reserve: formatCredits(credits.reserve ?? credits.max) })}
             {!credits.charged && <> · <span data-launch-credits-note className="font-medium text-ink">{t("Пока не списываются")}</span></>}
-            {credits.price_list?.status === "draft" && <span className="block text-muted">{t("Цены предварительные (ориентир ТЗ 9.2.2)")}</span>}
+            {credits.price_list?.status === "draft" && <span className="block text-muted">{t("Цены предварительные")}</span>}
           </span>
         </p>
       )}

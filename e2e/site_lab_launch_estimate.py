@@ -177,6 +177,7 @@ def run_ru(browser):
     credits = card_est(page).locator("[data-launch-credits]")
     expect(credits).to_contain_text("Оценка: 3 000–15 000 кредитов (будет зарезервировано до 15 000) · Пока не списываются")
     expect(credits).to_contain_text("Цены предварительные")
+    assert "ТЗ" not in credits.inner_text(), credits.inner_text()  # ссылка на ТЗ пользователю не нужна
     expect(spec(page).locator("[data-launch-credits]")).to_be_visible()
     expect(cc.cc(page).get_by_role("button", name="Запустить")).to_be_enabled()
     cc.cc(page).evaluate("e => e.scrollIntoView({block: 'start'})")
@@ -224,6 +225,7 @@ def run_ru(browser):
     print("OK notowner")
 
 
+PRICES = {"en": "Preliminary prices", "zh": "价格为初步参考"}
 TEXT = {
     "en": ("Now: 1 generation from your plan limit (16 of 20 left)", "Time: ~1.5 min, up to 4 min; 1 job ahead of you",
            "Estimate: 3,000–15,000 credits (up to 15,000 will be reserved) · Not charged yet"),
@@ -242,6 +244,7 @@ def run_theme(browser, lang, theme, width):
         expect(box.locator("[data-launch-quota]")).to_have_text(quota)
         expect(box.locator("[data-launch-duration]")).to_contain_text(duration)
         expect(box.locator("[data-launch-credits]")).to_contain_text(credits)
+        expect(box.locator("[data-launch-credits]")).to_contain_text(PRICES[lang])
         assert not re.search("[А-Яа-яЁё]", box.inner_text()), box.inner_text()
     no_hscroll(page)
     b, c = box.bounding_box(), cc.cc(page).bounding_box()
