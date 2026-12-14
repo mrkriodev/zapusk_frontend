@@ -107,4 +107,6 @@ export type CadModalListProps = {
   popoverRef: RefObject<HTMLDivElement | null>
   /** Верх кнопки-якоря в окне, px: на десктопе поповер открывается на её уровне */
   anchorTop?: number | null
+  /** C3: автор может вернуть старую версию (кнопка — только если сервер умеет, см. hasLabDna) */
+  canRestore?: boolean
 }

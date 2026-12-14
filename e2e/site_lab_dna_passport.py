@@ -1,0 +1,373 @@
+"""C1–C3 Лаборатории (zapusk #224, docs/contracts/lab_dna_passport.md): паспорт модели, ДНК изделия, возврат к версии.
+
+    BASE=http://localhost:4173 python3 -u e2e/site_lab_dna_passport.py [OUT_DIR]
+
+Бэкенда на test ещё нет — мок по контракту (CadStateOut.dna_checksum/restored_from, GET …/passport, GET …/dna,
+POST …/restore). Проверяем:
+  legacy   — сервер без C1–C3 (поля dna_checksum нет): ни паспорта, ни ДНК, ни «Вернуть эту версию»;
+  passport — «Паспорт модели» на карточке v3: все разделы контракта 3.2, плашка неподтверждённых значений и
+             «инженерного запаса», полная сумма, ?lang; «Скачать ДНК (JSON)» и «Скачать паспорт (JSON)» — вложения
+             dna_v3.json / passport_v3.json; у старой версии без generator — «сведения не сохранялись»;
+  list     — список версий: у последней кнопки нет, у старых — «Вернуть эту версию» с подтверждением (Отмена — без
+             запроса); после возврата v2 — v4 «восстановлена из v2» в списке и карточкой в ленте; «тот же вход, что v1»;
+  errors   — 409 generation_running, 409 already_latest, 404 (не автор) — понятными текстами, версия не создаётся;
+  i18n     — en/zh: заголовки и подписи на языке сайта (кириллица только в данных); тёмная тема, 390 px — без
+             горизонтальной прокрутки.
+Скриншоты: 1440 светлая/тёмная, 390 тёмная (ru), 1440 en и zh.
+"""
+import copy
+import json
+import re
+import sys
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+from playwright.sync_api import expect, sync_playwright
+
+sys.path.insert(0, str(Path(__file__).parent))
+from site_mock_api import USER, SiteMock, ago  # noqa: E402
+
+import os  # noqa: E402
+
+BASE = os.environ.get("BASE", "http://localhost:4173")
+OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e/out/lab_dna_passport")
+OUT.mkdir(parents=True, exist_ok=True)
+STL = Path(__file__).parent / "fixtures" / "test_chamber.stl"
+CID = "c-chamber"
+
+SHA_A = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90"
+SHA_B = "9f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a39281706f5e4d3c2b1a0"
+PARAMS = {"product_id": "engine_assembly", "thrust_N": 2000, "Pc_MPa": 2, "fuel": "Methane", "oxidizer": "LOX", "material": "Inconel718"}
+FILES = {"stl": "v.stl", "step": "v.step", "preview_mesh": "v.mesh", "model_params": None}
+REQUEST = "Камера ЖРД 2 кН, метан и кислород, давление 2 МПа"
+SECTIONS = ["request", "dna", "generator", "calculations", "checks", "conformance", "limitations", "dimensions", "sources"]
+H2 = {"ru": "Паспорт модели · CAD v3", "en": "Model passport · CAD v3", "zh": "模型护照 · CAD v3"}
+BTN = {"ru": ("Паспорт модели", "Скачать ДНК (JSON)", "Скачать паспорт (JSON)", "Вернуть эту версию", "Вернуть", "Отмена"),
+       "en": ("Model passport", "Download DNA (JSON)", "Download passport (JSON)", "Restore this version", "Restore", "Cancel"),
+       "zh": ("模型护照", "下载 DNA（JSON）", "下载护照（JSON）", "恢复此版本", "恢复", "取消")}
+RESTORED = {"ru": "восстановлена из v2", "en": "restored from v2", "zh": "恢复自 v2"}
+MARGIN = {
+    "twg_target": {"ru": "Цель расчёта Twg (предел − 50 K)", "en": "Hot-gas-side wall temperature design target", "zh": "燃气侧壁温设计目标"},
+    "dp_over_pc": {"ru": "Потери давления в тракте охлаждения", "en": "Cooling channel pressure loss", "zh": "冷却通道压力损失"},
+}
+ERRORS = {
+    "generation_running": "Сейчас идёт генерация модели. Вернуть версию можно, когда она закончится.",
+    "already_latest": "Эта версия уже последняя — возвращать нечего.",
+    "not_found": "Версия не найдена или вернуть её может только автор модели.",
+}
+
+
+def cad(v, sha, restored=None, legacy=False):
+    c = {"id": f"cad-{v}", "conversation_id": CID, "message_id": f"m-cad-{v}", "version": v, "base_version": restored or (v - 1 or None),
+         "params": {**PARAMS, "thrust_N": 1000 * (2 if v != 2 else 3)}, "physics": None,
+         "generation_report": {"requested_params": PARAMS, "applied_params": PARAMS}, "files": FILES, "formats": ["stl", "step"],
+         "source": "kernel", "created_at": ago(hours=10 - v), "compare": None}
+    if not legacy:
+        c.update(dna_checksum=sha, restored_from=restored)
+    return c
+
+
+def passport(v, lang, known=True):
+    title = {"ru": "Температура огневой стенки", "en": "Hot-gas wall temperature", "zh": "燃气侧壁温"}[lang]
+    return {
+        "schema": "zapusk.passport/1", "conversation_id": CID, "version": v, "created_at": ago(hours=10 - v),
+        "request": {"text": REQUEST, "message_id": "m-1", "job_id": "job-1" if known else None, "requested_at": ago(hours=10 - v),
+                    "draft_revision": 7 if known else None, "base_version": 2 if v == 3 else None, "restored_from": None,
+                    "requested_params": PARAMS},
+        "dna": {"schema": "zapusk.dna/1", "checksum": SHA_A, "provenance": "launch" if known else "reconstructed",
+                "href": f"/v1/conversations/{CID}/cad/{v}/dna"},
+        "generator": {"known": True, "platform_build": "6770382", "geometry_engine": "cadquery", "cad_generation_mode": "partwise",
+                      "zapusk_kb_version": "1.2", "lab_class": {"id": "lre", "status": "working"}, "glossary_version": "2026-12-11.1",
+                      "dna_schema": "zapusk.dna/1"} if known else {"known": False},
+        "calculations": {"engineering": {"zapusk_kb_version": "1.2", "thermo_source": "rocketcea", "llm": False} if known else None,
+                         "level2": None,
+                         "fem_runs": [{"id": "fr-1", "run_id": "fem-0042", "status": "done", "summary": {"max_von_mises_MPa": 412},
+                                       "from_version": v, "created_at": ago(hours=5)}] if known else []},
+        "checks": [{"check": "twg_limit", "title": title, "level": "1b", "value": 742.0, "unit": "K", "unit_label": "K", "limit": 773.15,
+                    "margin": 0.04, "verdict": "warn", "uncertainty": "±5 %", "method": "Bartz", "sources": [{"id": "HH", "registry_id": "NTRS-19710019929"}]},
+                   {"check": "wall_stress", "title": "σ", "level": "1a", "value": 180.0, "unit": "MPa", "limit": 420.0, "margin": 1.33,
+                    "verdict": "pass", "method": "Lame", "sources": []}] if known else [],
+        "checks_summary": {"verdict": "warn", "counts": {"pass": 1, "warn": 1}} if known else {},
+        "conformance": {"status": "checked", "mismatches": [], "adjustments": [{"path": "throat_d", "requested": 20, "applied": 20.4}]},
+        "limitations": {"class_status": "working", "method_limitations": ["Bartz: ±20 % для теплового потока"] if known else [],
+                        "warnings": [], "research": None,
+                        "unconfirmed_values": [{"key": "OF_ratio", "section": "loads", "value": 3.4, "unit": "", "origin": "default"},
+                                               {"key": "expansion_ratio", "section": "design", "value": 8, "unit": "1", "origin": "derived"}] if known else [],
+                        # как lab.product_class.Criterion.as_dict(): title по-русски; у dp_over_pc подписи нет — словарь фронта
+                        "engineering_margin": [{"id": "twg_target", "title": "Цель расчёта Twg (предел − 50 K)", "value": 723.15, "unit": "K",
+                                                "kind": "max", "basis": "предел − 50 K", "note": "инженерный запас без первичного источника"},
+                                               {"id": "dp_over_pc", "value": 0.25, "unit": "1", "note": "инженерный запас без первичного источника"}] if known else []},
+        "dimensions": {"total": 12, "confirmed": 3, "corrected": 1, "extracted": 8, "href": f"/v1/conversations/{CID}/cad/{v}/passport/dimensions"},
+        "sources": [{"id": "HH", "registry_id": "NTRS-19710019929", "title": "Huzel & Huang — Design of Liquid Propellant Rocket Engines"},
+                    {"id": "STD", "registry_id": "ST-01", "title": "NASA-STD-5012C"}],
+        "status": {"product_class": {"id": "lre", "status": "working", "title": "ЖРД (камера)"}, "verdict": "warn" if known else None},
+    }
+
+
+class Mock(SiteMock):
+    def __init__(self, legacy=False):
+        super().__init__(stl_path=str(STL))
+        self.versions = [cad(1, SHA_A, legacy=legacy), cad(2, SHA_B, legacy=legacy), cad(3, SHA_A, legacy=legacy)]
+        self.messages = [{"id": "m-1", "conversation_id": CID, "role": "user", "content": REQUEST, "cad_state_id": None,
+                          "has_model_params": False, "created_at": ago(hours=11)}]
+        self.fail = None
+        self.calls = []
+
+    def conv(self):
+        return {"id": CID, "user_id": USER["id"], "title": "Камера сгорания ЖРД 2 кН", "current_version": self.versions[-1]["version"],
+                "message_count": len(self.messages), "created_at": ago(days=1), "updated_at": ago(hours=1), "messages": self.messages,
+                "current_cad": self.versions[-1]}
+
+    def handle(self, route):
+        req = route.request
+        url = urlparse(req.url)
+        path = re.sub(r"^/api", "", url.path)
+        q = parse_qs(url.query)
+        if path == f"/conversations/{CID}/cad" and req.method == "GET":
+            return self.ok(route, {"items": copy.deepcopy(self.versions), "current_version": self.versions[-1]["version"]})
+        if path == f"/conversations/{CID}" and req.method == "GET":
+            return self.ok(route, self.conv())
+        m = re.fullmatch(rf"/conversations/{CID}/cad/(\d+)/(passport|dna|restore)", path)
+        if m:
+            v, what = int(m.group(1)), m.group(2)
+            self.calls.append((req.method, what, v, {k: x[0] for k, x in q.items()}))
+            if what == "passport":
+                body = json.dumps(passport(v, (q.get("lang") or ["ru"])[0], known=v != 1), ensure_ascii=False)
+                headers = {"Content-Type": "application/json"}
+                if q.get("download"):
+                    headers["Content-Disposition"] = f'attachment; filename="passport_v{v}.json"'
+                return route.fulfill(status=200, body=body, headers=headers)
+            if what == "dna":
+                doc = {"schema": "zapusk.dna/1", "loads": {"thrust_N": {"value": 2000, "unit": "Н", "si": {"value": 2000, "unit": "N"}, "origin": "user", "confirmed": True}},
+                       "checksum": {"algorithm": "sha256", "value": SHA_A}}
+                return route.fulfill(status=200, body=json.dumps(doc), headers={"Content-Type": "application/json", "ETag": f'"{SHA_A}"',
+                                                                              "Content-Disposition": f'attachment; filename="dna_v{v}.json"'})
+            if req.method == "POST":
+                if self.fail == "not_found":
+                    return self.err(route, 404, "conversation_not_found", "Диалог не найден")
+                if self.fail:
+                    return self.err(route, 409, self.fail, "…")
+                base = next(c for c in self.versions if c["version"] == v)
+                n = self.versions[-1]["version"] + 1
+                new = {**copy.deepcopy(base), "id": f"cad-{n}", "version": n, "base_version": v, "restored_from": v,
+                       "message_id": f"m-cad-{n}", "created_at": ago(minutes=0)}
+                self.versions.append(new)
+                self.messages.append({"id": f"m-cad-{n}", "conversation_id": CID, "role": "assistant", "cad_state_id": new["id"],
+                                      "content": f"Возврат к версии {v} — сохранено как версия {n}. Модель не перестраивалась.",
+                                      "has_model_params": False, "created_at": ago(minutes=0)})
+                return self.ok(route, {"cad": new, "restored_from": v}, status=201)
+        return super().handle(route)
+
+
+def new_page(browser, mock, lang="ru", theme="light", width=1440):
+    ctx = browser.new_context(viewport={"width": width, "height": 900 if width > 600 else 844}, color_scheme=theme, accept_downloads=True,
+                              device_scale_factor=2 if width < 600 else 1)
+    ctx.add_init_script(f"localStorage.setItem('zapusk.lang','{lang}');localStorage.setItem('zapusk.theme','{theme}');"
+                        "localStorage.setItem('zapusk.authToken','site-token');"
+                        f"localStorage.setItem('zapusk.authUser',JSON.stringify({json.dumps(USER)}));")
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    mock.install(page)
+    page.goto(BASE + f"/lab?conversation={CID}")
+    expect(page.locator("li[data-cad-version='3'] section").first).to_be_visible(timeout=20000)
+    return page, errors
+
+
+def card(page, v):
+    return page.locator(f"li[data-cad-version='{v}'] section").first
+
+
+def no_hscroll(page):
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "горизонтальная прокрутка"
+
+
+def open_list(page, width):
+    if width < 600:
+        page.get_by_role("button", name=re.compile("Открыть панель|Open sidebar|打开侧边栏")).first.click()
+    item = page.locator("li[title^='Камера сгорания ЖРД 2 кН'] >> visible=true").first
+    expect(item).to_be_visible()
+    item.hover()
+    item.get_by_role("button", name=re.compile("Показать сгенерированные модели|Show generated models|显示已生成的模型")).click()
+    pop = page.locator("[role=dialog]").filter(has=page.locator("section")).last
+    expect(pop.locator("section").first).to_be_visible(timeout=10000)
+    return pop
+
+
+def check_passport(page, mock, lang, theme, width, shot):
+    b = BTN[lang]
+    c3 = card(page, 3)
+    expect(c3.locator("[data-dna-checksum]")).to_have_text(re.compile(r"a1b2c3d4$"))
+    expect(c3.locator("[data-dna-checksum]")).to_have_attribute("data-dna-checksum", SHA_A)
+    c3.get_by_role("button", name=b[0]).click()
+    dlg = page.locator("dialog[data-passport]")
+    expect(dlg).to_be_visible()
+    expect(dlg.get_by_role("heading", level=2)).to_have_text(H2[lang])
+    for s in SECTIONS:
+        expect(dlg.locator(f"[data-passport-section={s}]")).to_have_count(1)
+    expect(dlg.locator("[data-passport-checksum]")).to_have_text(SHA_A)
+    plaque = dlg.locator("[data-passport-unconfirmed]")
+    expect(plaque).to_be_visible()
+    expect(plaque.locator("[data-unconfirmed]")).to_have_count(2)
+    # «инженерный запас» — подписью, а не кодом критерия: title сервера на русском, иначе словарь фронта
+    expect(plaque.locator("[data-margin]")).to_have_count(2)
+    expect(plaque.locator("[data-margin=twg_target]")).to_contain_text(MARGIN["twg_target"][lang])
+    expect(plaque.locator("[data-margin=dp_over_pc]")).to_contain_text(MARGIN["dp_over_pc"][lang])
+    margins = " ".join(plaque.locator("[data-margin]").all_inner_texts())
+    assert not re.search(r"twg_target|dp_over_pc|без первичного источника", margins), margins
+    if lang == "ru":
+        # basis «предел − 50 K» уже есть в title — не повторяем
+        expect(plaque.locator("[data-margin=twg_target]")).to_have_text(re.compile(r"^Цель расчёта Twg \(предел − 50 K\): 723,15\s[KК]$"))
+    else:
+        assert not re.search("[А-Яа-яЁё]", plaque.inner_text()), plaque.inner_text()
+    expect(dlg.locator("[data-check]")).to_have_count(2)
+    expect(dlg.locator("[data-check=twg_limit]")).to_have_attribute("data-verdict", "warn")
+    expect(dlg.locator("[data-fem-run=fr-1]")).to_be_visible()
+    # плашка неподтверждённых — жёлтая (warning), как прочие предупреждения
+    tone = page.evaluate("""el => { const d = document.createElement('div'); d.className = 'bg-warning-soft'; document.body.append(d);
+        const r = [getComputedStyle(el).backgroundColor, getComputedStyle(d).backgroundColor]; d.remove(); return r; }""", plaque.element_handle())
+    assert tone[0] == tone[1], tone
+    langs = [c[3].get("lang") for c in mock.calls if c[1] == "passport" and not c[3].get("download")]
+    assert langs and langs[-1] == lang, mock.calls
+    if lang != "ru":
+        # подписи и заголовки на языке сайта; кириллица — только в данных (запрос, класс, источники, ограничения метода)
+        heads = " ".join(dlg.locator("h2, h3, dt, button").all_inner_texts())
+        assert not re.search("[А-Яа-яЁё]", heads), heads
+    box = dlg.locator("> div").bounding_box()
+    assert box["x"] >= 0 and box["x"] + box["width"] <= page.viewport_size["width"] + 0.5, box
+    if shot:
+        name = f"c12-passport-{lang}-{width}-{theme}"
+        page.wait_for_timeout(300)
+        page.screenshot(path=str(OUT / f"{name}.png"))
+        if width > 600:
+            dlg.locator("> div").evaluate("e => e.scrollTo(0, e.scrollHeight)")
+            page.wait_for_timeout(200)
+            page.screenshot(path=str(OUT / f"{name}-end.png"))
+        print("saved", name)
+    if lang == "ru" and width > 600:
+        with page.expect_download() as d:
+            dlg.get_by_role("button", name=b[1]).click()
+        assert d.value.suggested_filename == "dna_v3.json", d.value.suggested_filename
+        assert json.loads(Path(d.value.path()).read_text())["checksum"]["value"] == SHA_A
+        with page.expect_download() as d:
+            dlg.get_by_role("button", name=b[2]).click()
+        assert d.value.suggested_filename == "passport_v3.json", d.value.suggested_filename
+        assert ("GET", "passport", 3, {"download": "1", "lang": "ru"}) in mock.calls, mock.calls
+    dlg.get_by_role("button", name=re.compile("Закрыть паспорт|Close model passport|关闭模型护照")).click()
+    expect(dlg).to_have_count(0)
+
+
+def run_ru(browser):
+    # legacy: сервер без C1–C3
+    mock = Mock(legacy=True)
+    page, errors = new_page(browser, mock)
+    page.wait_for_timeout(800)
+    expect(page.locator("[data-dna-bar]")).to_have_count(0)
+    pop = open_list(page, 1440)
+    expect(pop.locator("section")).to_have_count(3)
+    expect(pop.locator("[data-restore]")).to_have_count(0)
+    assert not [c for c in mock.calls], mock.calls
+    assert not errors, errors
+    page.context.close()
+    print("OK legacy: без dna_checksum — ни паспорта, ни ДНК, ни возврата")
+
+    mock = Mock()
+    page, errors = new_page(browser, mock)
+    check_passport(page, mock, "ru", "light", 1440, shot=True)
+    # старая версия без generator (known: false), reconstructed
+    card(page, 1).scroll_into_view_if_needed()
+    card(page, 1).get_by_role("button", name="Паспорт модели").click()
+    dlg = page.locator("dialog[data-passport]")
+    expect(dlg.locator("[data-passport-section=generator]")).to_contain_text("Сведения о генераторе для этой версии не сохранялись")
+    expect(dlg.locator("[data-passport-section=dna]")).to_contain_text("восстановлена по параметрам версии")
+    expect(dlg.locator("[data-passport-unconfirmed]")).to_have_count(0)
+    page.keyboard.press("Escape")
+    expect(dlg).to_have_count(0)
+    # ДНК с карточки
+    with page.expect_download() as d:
+        card(page, 3).get_by_role("button", name="Скачать ДНК (JSON)").click()
+    assert d.value.suggested_filename == "dna_v3.json"
+    print("OK passport: разделы, плашка, сумма, скачивание")
+
+    # список версий и возврат
+    pop = open_list(page, 1440)
+    expect(pop.locator("section")).to_have_count(3)
+    expect(pop.locator("[data-restore]")).to_have_count(2)
+    expect(pop.locator("[data-restore='3']")).to_have_count(0)
+    expect(pop.locator("[data-same-input='1']")).to_have_text("тот же вход, что v1")
+    pop.locator("[data-restore='2']").click()
+    confirm = pop.locator("[data-restore-confirm='2']")
+    expect(confirm).to_contain_text("Будет создана версия 4 — копия v2 без перегенерации.")
+    page.screenshot(path=str(OUT / "c3-confirm-ru-1440-light.png"))
+    confirm.get_by_role("button", name="Отмена").click()
+    expect(confirm).to_have_count(0)
+    assert not [c for c in mock.calls if c[1] == "restore"], "Отмена — без запроса"
+    # ошибки — понятными текстами, версия не создаётся
+    for code, msg in ERRORS.items():
+        mock.fail = code
+        pop.locator("[data-restore='1']").click()
+        pop.locator("[data-restore-confirm='1']").get_by_role("button", name="Вернуть", exact=True).click()
+        expect(pop.locator("[data-restore-confirm='1'] [role=alert]")).to_have_text(msg)
+        pop.locator("[data-restore-confirm='1']").get_by_role("button", name="Отмена").click()
+    expect(pop.locator("section")).to_have_count(3)
+    mock.fail = None
+    pop.locator("[data-restore='2']").click()
+    pop.locator("[data-restore-confirm='2']").get_by_role("button", name="Вернуть", exact=True).click()
+    expect(pop.locator("section")).to_have_count(4, timeout=10000)
+    expect(pop.locator("[data-restored-from='2']")).to_have_text(RESTORED["ru"])
+    expect(pop.locator("[data-restore]")).to_have_count(3)  # у новой последней (v4) кнопки нет, у v3 — появилась
+    expect(pop.locator("[data-restore='4']")).to_have_count(0)
+    assert [c for c in mock.calls if c[1] == "restore"][-1][:3] == ("POST", "restore", 2)
+    page.screenshot(path=str(OUT / "c3-list-ru-1440-light.png"))
+    page.keyboard.press("Escape")
+    c4 = card(page, 4)
+    expect(c4).to_be_visible(timeout=10000)
+    expect(c4.locator("[data-restored-from='2']")).to_have_text(RESTORED["ru"])
+    expect(page.get_by_text("Возврат к версии 2 — сохранено как версия 4.")).to_be_visible()
+    c4.scroll_into_view_if_needed()
+    c4.screenshot(path=str(OUT / "c3-card-v4-ru-1440-light.png"))
+    no_hscroll(page)
+    assert not errors, errors
+    page.context.close()
+    print("OK list: подтверждение, ошибки, возврат v2 → v4")
+
+
+def run_theme(browser, lang, theme, width):
+    mock = Mock()
+    page, errors = new_page(browser, mock, lang=lang, theme=theme, width=width)
+    b = BTN[lang]
+    c3 = card(page, 3)
+    c3.locator("[data-dna-bar]").scroll_into_view_if_needed()
+    expect(c3.get_by_role("button", name=b[1])).to_be_visible()
+    no_hscroll(page)
+    bar, sec = c3.locator("[data-dna-bar]").bounding_box(), c3.bounding_box()
+    assert bar["x"] + bar["width"] <= sec["x"] + sec["width"] + 0.5, (bar, sec)
+    page.screenshot(path=str(OUT / f"c12-card-{lang}-{width}-{theme}.png"))
+    check_passport(page, mock, lang, theme, width, shot=True)
+    pop = open_list(page, width)
+    pop.locator("[data-restore='2']").click()
+    confirm = pop.locator(f"[data-restore-confirm='2']")
+    expect(confirm.get_by_role("button", name=b[4], exact=True)).to_be_visible()
+    if lang != "ru":
+        assert not re.search("[А-Яа-яЁё]", confirm.inner_text()), confirm.inner_text()
+    pw = pop.bounding_box()
+    assert pw["x"] >= 0 and pw["x"] + pw["width"] <= page.viewport_size["width"] + 0.5, pw
+    page.screenshot(path=str(OUT / f"c3-confirm-{lang}-{width}-{theme}.png"))
+    confirm.get_by_role("button", name=b[4], exact=True).click()
+    expect(pop.locator("[data-restored-from='2']")).to_have_text(RESTORED[lang], timeout=10000)
+    page.screenshot(path=str(OUT / f"c3-list-{lang}-{width}-{theme}.png"))
+    assert not errors, errors
+    page.context.close()
+    print("OK", lang, theme, width)
+
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader"])
+    run_ru(browser)
+    run_theme(browser, "ru", "dark", 1440)
+    run_theme(browser, "ru", "dark", 390)
+    run_theme(browser, "en", "light", 1440)
+    run_theme(browser, "zh", "light", 1440)
+    run_theme(browser, "en", "dark", 390)
+    browser.close()
+print("OK site_lab_dna_passport")

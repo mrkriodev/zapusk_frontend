@@ -10,6 +10,8 @@ import type { CadPresentation } from './cadPresentation';
 import { t } from '../../../../../i18n/i18n';
 import ModelThumbnail from '../../../../../viewer/ModelThumbnail';
 import { useHumanSpec } from '../../../../../modelplace/specLabels';
+import DnaBar from '../../../../../lab/dna/DnaBar';
+import { hasLabDna } from '../../../../../lab/dna/dnaUi';
 
 // Разбор замечаний as_note() — ленивый чанк: до загрузки строка показывается как есть (главный чанк — не больше +1 кБ)
 const ViolationText = lazy(() => import('./ViolationText'));
@@ -106,7 +108,7 @@ export default function CadResultCard({ presentation, products, detailsOpen = fa
   // Без /capabilities подпись и единица — из глоссария параметров, а не ключ (T151-13)
   const human = useHumanSpec();
   return <section className="w-full min-w-0 overflow-hidden rounded-2xl bg-panel p-4 text-sm text-ink ring-1 ring-line/70" aria-label={t('CAD v{version} результат', { version: cad.version })}>
-    <div className="-mx-4 -mt-4 mb-1 flex flex-wrap items-center justify-between gap-2 bg-panel-2 px-4 py-3"><h3 className="flex items-center gap-2 text-[15px] font-medium text-ink"><FileBox className="h-[18px] w-[18px]" strokeWidth={1.7} />CAD v{cad.version}{product ? ` · ${product.label}` : ''}</h3><span className="flex items-center gap-2">{onView && !hasPreview && !compare && <button type="button" onClick={onView} className="flex items-center gap-1 rounded-full bg-card px-2.5 py-0.5 text-xs font-medium text-ink ring-1 ring-line transition-colors hover:bg-panel-3"><Rotate3d className="h-3.5 w-3.5" strokeWidth={1.8} />{t('Просмотр 3D')}</button>}<span data-cad-status={status} className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLE[status]}`}>{STATUS_TEXT[status]()}</span></span></div>
+    <div className="-mx-4 -mt-4 mb-1 flex flex-wrap items-center justify-between gap-2 bg-panel-2 px-4 py-3"><h3 className="flex flex-wrap items-center gap-2 text-[15px] font-medium text-ink"><FileBox className="h-[18px] w-[18px]" strokeWidth={1.7} />CAD v{cad.version}{product ? ` · ${product.label}` : ''}{cad.restored_from != null && <span data-restored-from={cad.restored_from} className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent-text">{t('восстановлена из v{version}', { version: cad.restored_from })}</span>}</h3><span className="flex items-center gap-2">{onView && !hasPreview && !compare && <button type="button" onClick={onView} className="flex items-center gap-1 rounded-full bg-card px-2.5 py-0.5 text-xs font-medium text-ink ring-1 ring-line transition-colors hover:bg-panel-3"><Rotate3d className="h-3.5 w-3.5" strokeWidth={1.8} />{t('Просмотр 3D')}</button>}<span data-cad-status={status} className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLE[status]}`}>{STATUS_TEXT[status]()}</span></span></div>
     {status === 'fail' && <VerdictNote verdict={verdict} />}
     {status === 'unchecked' && <UncheckedNote error={verdict.error} />}
     {hasPreview && previewId && <button type="button" onClick={onView} aria-label={t('Просмотр 3D модели «{title}»', { title: previewTitle })} className="group relative mt-3 flex h-[88px] w-full items-center sm:w-1/2 justify-center overflow-hidden rounded-xl bg-[radial-gradient(circle_at_50%_40%,var(--color-card),var(--color-panel-3))] ring-1 ring-line/60 sm:h-[104px]">
@@ -124,6 +126,8 @@ export default function CadResultCard({ presentation, products, detailsOpen = fa
       const shown = typeof value === 'number' ? formatQuantity(value, unit) : typeof value === 'string' ? optionLabel(key, value, field?.option_labels) : scalar(value);
       return value == null ? null : <div key={key}><dt className="text-xs text-muted">{label}</dt><dd className="mt-0.5 font-medium">{shown}{typeof value !== 'number' && unit ? ` ${unitLabel(unit)}` : ''}</dd></div>;
     })}</dl>
+    {/* C1–C2 (zapusk #224): паспорт и ДНК — только если сервер их отдаёт */}
+    {previewId && hasLabDna(cad) && <DnaBar cad={cad} conversationId={previewId} />}
     {mismatches.length > 0 && <p className="mt-3 text-warning">{t('Отклонений параметров: {count}', { count: mismatches.length })}</p>}
     {warnings.length > 0 && <div className="mt-3 rounded-lg border border-warning/30 p-2 text-xs text-warning"><h4 className="font-medium">{t('Предупреждения ({count})', { count: warnings.length })}</h4>{warnings.slice(0, 2).map((text, index) => <p key={index} className="mt-1"><Violation text={text} /></p>)}</div>}
     {!report && <p className="mt-3 text-xs text-muted">{t('Отчёт генерации отсутствует')}</p>}
