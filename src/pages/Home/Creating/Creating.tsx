@@ -60,6 +60,7 @@ import { MathScope } from "../../../math/MathText";
 import type { stripConfirmCardText } from "./utils/confirmCardText";
 import AttachButton, { DropZone } from "../../../chatFiles/AttachButton";
 import { useLabAttachments } from "../../../chatFiles/useLabAttachments";
+import { jobStartedAt, saveJobStartedAt } from "./utils/jobClock";
 // T184: сообщение-вложение и карточка «Как я понял» по файлу — отдельный чанк, только в сборке с «Моими файлами»
 const ChatAttachment = lazy(() => import("../../../chatFiles/ChatAttachment"));
 // Окно «Параметры модели» открывается по кнопке — отдельным чанком вместе с карточками глоссария (T76)
@@ -231,7 +232,7 @@ export default function Creating() {
   const [activeJob, setActiveJob] = useState<{jobId: string; conversationId: string; paused?: boolean;} | null>(null);
   const [jobFailure, setJobFailure] = useState<{conversationId: string; message: string;} | null>(null);
   const canPollJob = Boolean(activeJob && !activeJob.paused);
-  // T218: когда начали следить за задачей (часы браузера) и перешли ли на редкий опрос
+  // T218: когда начали следить за задачей (часы браузера; T224 — из sessionStorage по job_id) и перешли ли на редкий опрос
   const jobStartedRef = useRef<{ jobId: string; at: number } | null>(null);
   const [slowJobId, setSlowJobId] = useState<string | null>(null);
   const jobSlow = Boolean(activeJob && !activeJob.paused && slowJobId === activeJob.jobId);
@@ -281,7 +282,7 @@ export default function Creating() {
   // юзеффект таймер поллинга (T218): 12 мин раз в 2 с, затем раз в 20 с до 30 мин, затем пауза с кнопкой — без ошибки в консоли
   useEffect(() => {
     if (!activeJob || activeJob.paused) return;
-    if (jobStartedRef.current?.jobId !== activeJob.jobId) jobStartedRef.current = { jobId: activeJob.jobId, at: Date.now() };
+    if (jobStartedRef.current?.jobId !== activeJob.jobId) jobStartedRef.current = { jobId: activeJob.jobId, at: jobStartedAt(activeJob.jobId) };
     const elapsed = Date.now() - jobStartedRef.current.at;
 
     const slowId = window.setTimeout(() => setSlowJobId(activeJob.jobId), Math.max(JOB_POLL_FAST_MS - elapsed, 0));
@@ -293,6 +294,7 @@ export default function Creating() {
       });
       // после «Повторить чтение» — снова редкий опрос ещё на (30 − 12) мин
       jobStartedRef.current = { jobId: activeJob.jobId, at: Date.now() - JOB_POLL_FAST_MS };
+      saveJobStartedAt(activeJob.jobId, jobStartedRef.current.at);
       setActiveJob({ ...activeJob, paused: true });
     }, Math.max(JOB_POLL_TIMEOUT_MS - elapsed, 0));
 
