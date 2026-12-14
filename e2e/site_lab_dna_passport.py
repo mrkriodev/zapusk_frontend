@@ -40,6 +40,9 @@ SHA_B = "9f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a39281706f5e4d3c2b1a0"
 PARAMS = {"product_id": "engine_assembly", "thrust_N": 2000, "Pc_MPa": 2, "fuel": "Methane", "oxidizer": "LOX", "material": "Inconel718"}
 FILES = {"stl": "v.stl", "step": "v.step", "preview_mesh": "v.mesh", "model_params": None}
 REQUEST = "Камера ЖРД 2 кН, метан и кислород, давление 2 МПа"
+LAUNCH = {"ru": ("Оценка срока", "~1,5 мин, до 4 мин", "Фактическое время", "2 мин", "Токены модели (вход / выход)"),
+          "en": ("Estimated time", "~1.5 min, up to 4 min", "Actual time", "Model tokens (in / out)"),
+          "zh": ("预计用时", "实际用时")}
 SECTIONS = ["request", "dna", "generator", "calculations", "checks", "conformance", "limitations", "dimensions", "sources"]
 H2 = {"ru": "Паспорт модели · CAD v3", "en": "Model passport · CAD v3", "zh": "模型护照 · CAD v3"}
 BTN = {"ru": ("Паспорт модели", "Скачать ДНК (JSON)", "Скачать паспорт (JSON)", "Вернуть эту версию", "Вернуть", "Отмена"),
@@ -73,7 +76,11 @@ def passport(v, lang, known=True):
         "schema": "zapusk.passport/1", "conversation_id": CID, "version": v, "created_at": ago(hours=10 - v),
         "request": {"text": REQUEST, "message_id": "m-1", "job_id": "job-1" if known else None, "requested_at": ago(hours=10 - v),
                     "draft_revision": 7 if known else None, "base_version": 2 if v == 3 else None, "restored_from": None,
-                    "requested_params": PARAMS},
+                    "requested_params": PARAMS,
+                    # C4 (zapusk #226): «оценка → факт»; кредиты сервер убирает при выключенном флаге
+                    "launch": {"estimate": {"operation": "generation.assembly", "duration": {"p50_s": 95, "p95_s": 240, "basis": "measured_7d"}},
+                               "actual": {"duration_s": 132, "llm_tokens_in": 1200, "llm_tokens_out": 800},
+                               "dna_checksum": SHA_A, "quota_source": "plan"} if known else None},
         "dna": {"schema": "zapusk.dna/1", "checksum": SHA_A, "provenance": "launch" if known else "reconstructed",
                 "href": f"/v1/conversations/{CID}/cad/{v}/dna"},
         "generator": {"known": True, "platform_build": "6770382", "geometry_engine": "cadquery", "cad_generation_mode": "partwise",
@@ -205,6 +212,9 @@ def check_passport(page, mock, lang, theme, width, shot):
     expect(dlg.get_by_role("heading", level=2)).to_have_text(H2[lang])
     for s in SECTIONS:
         expect(dlg.locator(f"[data-passport-section={s}]")).to_have_count(1)
+    launch = LAUNCH[lang]
+    for text in launch:
+        expect(dlg.locator("[data-passport-section=request]")).to_contain_text(text)
     expect(dlg.locator("[data-passport-checksum]")).to_have_text(SHA_A)
     plaque = dlg.locator("[data-passport-unconfirmed]")
     expect(plaque).to_be_visible()

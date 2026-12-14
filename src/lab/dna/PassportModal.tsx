@@ -7,6 +7,7 @@ import { getLocale, t } from "../../i18n/i18n";
 import { formatQuantity } from "../../utils/units";
 import { useHumanSpec } from "../../modelplace/specLabels";
 import { criterionLabel, marginBasis, saveJson, shortChecksum } from "./dnaUi";
+import { launchRows } from "./launchRows";
 
 /** C2 (zapusk #224, zapusk.passport/1): паспорт модели — разделы контракта 3.2. Сервер собирает его при чтении. */
 
@@ -132,6 +133,7 @@ function Body({ passport }: { passport: ModelPassport }) {
         ...(request.draft_revision != null ? [[t("Ревизия спецификации"), String(request.draft_revision)] as [string, ReactNode]] : []),
         ...(request.base_version != null ? [[t("Построена от версии"), `v${request.base_version}`] as [string, ReactNode]] : []),
         ...(request.restored_from != null ? [[t("Восстановлена из"), `v${request.restored_from}`] as [string, ReactNode]] : []),
+        ...launchRows(request.launch),
       ]} /></div>
     </Section>
 
