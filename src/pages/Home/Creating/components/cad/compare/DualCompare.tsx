@@ -14,8 +14,11 @@ import { fetchVariantStl, useGetCadVariantsQuery, useSelectCadVariantMutation, v
 const POLL_MS = 5000;
 /** T208: у свежей карточки сравнения ещё нет (404) — раз в 10 с, пока не выйдет срок ожидания */
 const POLL_SLOW_MS = 10_000;
-/** T218: 404 compare_not_found у свежей карточки — не больше 3 запросов (≈ 20 с), дальше опрос останавливается */
+/** T218: 404 compare_not_found у свежей карточки — 3 запроса (≈ 20 с) в обычном темпе… */
 const NOT_FOUND_MAX = 3;
+/** …T224: дальше редкая проверка раз в 60 с, пока карточке нет 10 мин (срок ожидания T208 + 4 мин): поздний PicoGK появится без перезагрузки */
+const POLL_RARE_MS = 60_000;
+const RARE_EXTRA_MS = 4 * 60_000;
 
 const ENGINE_LABELS: Record<string, string> = { cadquery: "CadQuery", picogk: "PicoGK" };
 const engineLabel = (engine: string) => ENGINE_LABELS[engine] ?? engine;
@@ -148,21 +151,33 @@ export default function DualCompare({ cad, conversationId, title, watchUntil = n
     return () => window.clearTimeout(id);
   }, [watchUntil, watchOver]);
   const watching = watchUntil != null && !watchOver;
+  // T224: после NOT_FOUND_MAX ответов 404 окно ожидания продлевается до rareUntil с редкой проверкой
+  const rareUntil = watchUntil == null ? null : watchUntil + RARE_EXTRA_MS;
+  const [rareOver, setRareOver] = useState(() => rareUntil == null || serverNow() >= rareUntil);
+  useEffect(() => {
+    if (rareUntil == null || rareOver) return;
+    const id = window.setTimeout(() => setRareOver(true), Math.max(rareUntil - serverNow(), 0));
+    return () => window.clearTimeout(id);
+  }, [rareUntil, rareOver]);
+  const [extended, setExtended] = useState(false);
+  const windowOver = extended ? rareOver : watchOver;
+  const listening = watchUntil != null && !windowOver;
   const [pollMs, setPollMs] = useState(POLL_MS);
-  const { data, error: loadError, requestId } = useGetCadVariantsQuery({ conversationId, version }, { pollingInterval: pollMs, skip: !initialBuilding && !watching });
+  const { data, error: loadError, requestId } = useGetCadVariantsQuery({ conversationId, version }, { pollingInterval: pollMs, skip: !initialBuilding && !listening });
   const notFound = Boolean(loadError && (loadError as { status?: number }).status === 404);
-  // T218: сколько ответов 404 подряд (по requestId запроса); после NOT_FOUND_MAX сравнения не ждём
+  // T218: сколько ответов 404 подряд (по requestId запроса); после NOT_FOUND_MAX — редкая проверка (T224)
   const [misses, setMisses] = useState<{ last: string | undefined; count: number }>({ last: undefined, count: 0 });
   if (requestId !== misses.last && (notFound || data)) setMisses({ last: requestId, count: notFound ? misses.count + 1 : 0 });
-  const gaveUp = notFound && misses.count >= NOT_FOUND_MAX;
+  if (!extended && notFound && misses.count >= NOT_FOUND_MAX && watchUntil != null) setExtended(true);
   const fresh = (initialBuilding || watchUntil != null) && !notFound && data?.enabled !== false ? data ?? null : null;
   const compare = fresh ?? initial;
-  const building = compare ? variantsPending(compare) : watching;
-  // Достроилось, сравнения нет (404) или (T208) вышел срок ожидания — опрос не нужен (меняем в рендере по данным, без эффекта)
-  // 404 у свежей карточки — вариант ещё не записан: перечитываем реже, раз в 10 с
-  if (pollMs === POLL_MS && notFound && watching) setPollMs(POLL_SLOW_MS);
-  if (pollMs === POLL_SLOW_MS && compare) setPollMs(POLL_MS);
-  if (pollMs && (!building || (notFound && (!watching || gaveUp)) || (watchUntil != null && watchOver && !initialBuilding))) setPollMs(0);
+  const building = compare ? variantsPending(compare) : listening;
+  // Темп опроса по данным (меняем в рендере, без эффекта): достроилось или вышел срок ожидания — 0;
+  // 404 у свежей карточки — вариант ещё не записан: раз в 10 с, после NOT_FOUND_MAX ответов — раз в 60 с до 10 мин (T224)
+  const nextPoll = !building || (watchUntil != null && windowOver && !initialBuilding) ? 0
+    : notFound ? (extended ? (rareOver ? 0 : POLL_RARE_MS) : watching ? POLL_SLOW_MS : 0)
+    : POLL_MS;
+  if (pollMs && nextPoll !== pollMs) setPollMs(nextPoll);
   const live = Boolean(fresh && !initial);
   useEffect(() => { onLive?.(live); }, [live, onLive]);
   const [select, { isLoading: selecting }] = useSelectCadVariantMutation();
@@ -198,7 +213,7 @@ export default function DualCompare({ cad, conversationId, title, watchUntil = n
   };
   // Сравнения пока нет (ждём первый ответ или 404) — карточка остаётся прежней
   if (!compare) return null;
-  const stale = watchUntil != null && watchOver && !initialBuilding && pendingEngines.length > 0;
+  const stale = watchUntil != null && windowOver && !initialBuilding && pendingEngines.length > 0;
   return <section data-cad-compare className="mt-3" aria-label={t("Сравнение моделей CadQuery и PicoGK")}>
     {(shown.length > 1 || selectedId) && <p className="text-xs text-muted">{newVersion != null ? t("Вариант выбран: создана версия v{version}.", { version: newVersion }) : selectedId ? t("Вариант выбран и стал версией модели.") : shown.length > 1 && pendingEngines.length > 0 && readyEngines.length > 0 ? t("Модель строится двумя ядрами: {ready} готов, {pending} — в процессе.", { ready: readyEngines.join(", "), pending: pendingEngines.join(", ") })
       : shown.length > 1 ? t("Модель построена двумя ядрами. Сравните варианты и выберите один — он станет версией модели.")  : ""}</p>}
