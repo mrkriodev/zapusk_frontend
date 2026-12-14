@@ -2,9 +2,9 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Archive, Box, CalendarDays, FolderKanban, LogIn, Plus, Users } from "lucide-react";
 import Layout from "../../components/Layout";
 import { authStore, useAuth } from "../../auth/authStore";
-import { useListWorkProjectsQuery, type Project, type ProjectScope } from "../../api/repository/ProjectsApi";
+import { flatPages, useListWorkProjectsInfiniteQuery, type Project, type ProjectScope } from "../../api/repository/ProjectsApi";
 import { fmtTerm, termProgress } from "../../projects/roles";
-import { RoleBadge, TermBar, UserDot } from "../../projects/ProjectBits";
+import { MorePages, RoleBadge, TermBar, UserDot } from "../../projects/ProjectBits";
 import { card, primary } from "../../projects/styles";
 import { t } from "../../i18n/i18n";
 
@@ -54,9 +54,14 @@ export default function ProjectsList() {
   const { token } = useAuth();
   const [params, setParams] = useSearchParams();
   const scope: Exclude<ProjectScope, "all"> = params.get("tab") === "member" ? "member" : "mine";
-  const { data, isLoading, isError, refetch } = useListWorkProjectsQuery(scope, { skip: !token });
-  // архивные — в конце списка
-  const items = [...(data?.items ?? [])].sort((a, b) => Number(a.status === "archived") - Number(b.status === "archived"));
+  // по курсору: сначала все активные, после них — архивные (с пометкой «В архиве»)
+  const active = useListWorkProjectsInfiniteQuery({ scope, status: "active" }, { skip: !token });
+  const archived = useListWorkProjectsInfiniteQuery({ scope, status: "archived" }, { skip: !token || active.isLoading || active.hasNextPage });
+  const items = [...flatPages(active.data), ...(active.hasNextPage ? [] : flatPages(archived.data))];
+  const isLoading = active.isLoading || (!active.hasNextPage && archived.isLoading);
+  const isError = active.isError || archived.isError;
+  const refetch = () => { void active.refetch(); if (archived.isError) void archived.refetch(); };
+  const more = active.hasNextPage ? active : archived;
 
   return (
     <Layout title={t("Проекты")}>
@@ -107,6 +112,7 @@ export default function ProjectsList() {
                   {items.map((project) => <ProjectCard key={project.id} project={project} />)}
                 </div>
               )}
+              {!isError && <MorePages q={more} />}
             </>
           )}
         </div>

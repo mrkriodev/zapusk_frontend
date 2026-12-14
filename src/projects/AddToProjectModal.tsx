@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, FolderKanban, FolderPlus, Plus } from "lucide-react";
-import { useAddProjectObjectMutation, useListWorkProjectsQuery, type Project } from "../api/repository/ProjectsApi";
+import { useAddProjectObjectMutation, flatPages, useListWorkProjectsInfiniteQuery, type Project } from "../api/repository/ProjectsApi";
 import type { Conversation } from "../types/apiTypes/ConversationTypes";
 import { can, errorText, roleLabel } from "./roles";
 import { primary } from "./styles";
+import { MorePages } from "./ProjectBits";
 import { t } from "../i18n/i18n";
 
 /** «В проект» на карточке объекта (9.6.3). Кнопка есть только в «Моих объектах» — там объекты, автор которых я (9.3: включает
  *  объект только автор). В списке — проекты, где моя роль позволяет включать объекты (owner, architect, engineer), не в архиве. */
 export default function AddToProjectModal({ object, onClose }: { object: Pick<Conversation, "id" | "title">; onClose: () => void }) {
-  const all = useListWorkProjectsQuery("all");
+  // только активные: в архив объекты не добавляют; по курсору — «Показать ещё» внизу списка
+  const all = useListWorkProjectsInfiniteQuery({ scope: "all", status: "active" });
   const [add, { isLoading }] = useAddProjectObjectMutation();
   const [picked, setPicked] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -23,7 +25,7 @@ export default function AddToProjectModal({ object, onClose }: { object: Pick<Co
     return () => window.removeEventListener("keydown", onKey);
   }, [isLoading, onClose]);
 
-  const projects = (all.data?.items ?? []).filter((p) => p.kind !== "chat" && can(p.my_role, p.status === "archived").addObjects);
+  const projects = flatPages(all.data).filter((p) => p.kind !== "chat" && can(p.my_role, p.status === "archived").addObjects);
   const loading = all.isLoading;
 
   const submit = async () => {
@@ -84,6 +86,7 @@ export default function AddToProjectModal({ object, onClose }: { object: Pick<Co
                   </li>
                 ))}
               </ul>
+              <MorePages q={all} />
             </div>
             {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
             <div className="mt-5 flex gap-2">
