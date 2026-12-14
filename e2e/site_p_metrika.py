@@ -62,6 +62,8 @@ def main():
         check(page.evaluate("() => typeof window.ym") == "undefined", "/p/: window.ym нет")
         metas = page.evaluate("() => ({ ref: document.querySelector('meta[name=referrer]')?.content, robots: document.querySelector('meta[name=robots]')?.content })")
         check(metas["ref"] == "no-referrer" and "noindex" in (metas["robots"] or ""), f"/p/: meta referrer=no-referrer и robots=noindex ({metas})")
+        n_ref = page.evaluate("() => document.querySelectorAll('meta[name=referrer]').length")
+        check(n_ref == 1, f"/p/: один meta referrer ({n_ref})")
         page.evaluate("() => { history.pushState({}, '', '/'); dispatchEvent(new PopStateEvent('popstate')); }")
         page.wait_for_timeout(1500)
         check(page.evaluate("() => location.pathname") == "/", "переход внутри SPA на /")
@@ -101,6 +103,18 @@ def main():
         check(not [a for a in q if TOKEN in a], "init/referer на / без токена")
         check(not [u for u in tags + other if TOKEN in u], "токена нет ни в одном запросе к mc.yandex.ru")
         ctx.close()
+
+        # 4. Сборка с проектами: страница /p/{token} смонтирована — meta referrer один (не задваивается хуком страницы)
+        base_proj = os.environ.get("SITE_E2E_URL_PROJECTS", "").rstrip("/")
+        if base_proj:
+            ctx = browser.new_context(base_url=base_proj)
+            page = ctx.new_page()
+            page.route("**/api/**", lambda r: r.fulfill(status=404, content_type="application/json", body='{"detail": {"code": "not_found"}}'))
+            page.goto(f"/p/{TOKEN}", wait_until="domcontentloaded")
+            wait_root(page)
+            refs = page.evaluate("() => [...document.querySelectorAll('meta[name=referrer]')].map((m) => m.content)")
+            check(refs == ["no-referrer"], f"/p/ (проекты): один meta referrer=no-referrer ({refs})")
+            ctx.close()
         browser.close()
 
     print(f"\n{len(failures)} FAIL" if failures else "\nвсё ок")
