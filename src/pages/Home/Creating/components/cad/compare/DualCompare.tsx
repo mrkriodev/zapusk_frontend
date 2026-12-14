@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Box, Check, Info, Loader2, Rotate3d } from "lucide-react";
+import { AlertCircle, AlertTriangle, Box, Check, Info, Loader2, Rotate3d } from "lucide-react";
 import type { CadCompare, CadState, CadVariant } from "../../../../../../types/apiTypes/CadTypes";
 import { getLocale, t } from "../../../../../../i18n/i18n";
 import { useTheme } from "../../../../../../theme/theme";
@@ -59,22 +59,36 @@ const noPreviewHint = (v: CadVariant) => v.preview_note?.trim()
     ? t("Полная сетка слишком большая для просмотра в браузере ({size}).", { size: formatBytes(v.stl_size_bytes) })
     : t("Сетки для просмотра нет."));
 
+type VariantNote = { text: string; severity: "error" | "warning" };
+
 /** T222: предупреждения варианта — text из warning_items (T214, уже на языке запроса; info не показываем),
- * без них — строки warnings (#202). Поля нет — пусто. Свой словарь не нужен: переводит сервер */
-const variantWarnings = (v: CadVariant): string[] => {
-  const texts = Array.isArray(v.warning_items)
-    ? v.warning_items.filter((m) => m && m.severity !== "info").map((m) => m.text)
-    : Array.isArray(v.warnings) ? v.warnings : [];
-  return [...new Set(texts.filter((x): x is string => typeof x === "string").map((x) => x.trim()).filter(Boolean))];
+ * без них — строки warnings (#202). Поля нет — пусто. Свой словарь не нужен: переводит сервер.
+ * severity «error» (бэкенд #213) — ошибкой, красным и первой; при повторе текста остаётся более строгая */
+const variantWarnings = (v: CadVariant): VariantNote[] => {
+  const raw: { text: unknown; severity?: string }[] = Array.isArray(v.warning_items)
+    ? v.warning_items.filter((m) => m && m.severity !== "info")
+    : Array.isArray(v.warnings) ? v.warnings.map((text) => ({ text })) : [];
+  const out = new Map<string, VariantNote>();
+  for (const m of raw) {
+    const text = typeof m.text === "string" ? m.text.trim() : "";
+    if (!text) continue;
+    const severity = m.severity === "error" ? "error" : "warning";
+    if (out.get(text)?.severity !== "error") out.set(text, { text, severity });
+  }
+  return [...out.values()].sort((a, b) => Number(b.severity === "error") - Number(a.severity === "error"));
 };
 
-function VariantWarnings({ engine, items }: { engine: string; items: string[] }) {
+function VariantWarnings({ engine, items }: { engine: string; items: VariantNote[] }) {
   if (!items.length) return null;
   return <ul data-variant-warnings={engine} aria-label={t("Предупреждения варианта {engine}", { engine: engineLabel(engine) })} className="mt-3 space-y-1.5">
-    {items.map((text) => <li key={text} role="note" className="flex gap-2 rounded-lg border border-warning/30 bg-warning-soft px-2.5 py-1.5 text-xs leading-relaxed text-warning">
-      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden />
-      <span className="min-w-0 break-words">{text}</span>
-    </li>)}
+    {items.map(({ text, severity }) => {
+      const error = severity === "error";
+      const Icon = error ? AlertCircle : AlertTriangle;
+      return <li key={text} role="note" data-severity={severity} className={`flex gap-2 rounded-lg border px-2.5 py-1.5 text-xs leading-relaxed ${error ? "border-danger/30 bg-danger-soft text-danger" : "border-warning/30 bg-warning-soft text-warning"}`}>
+        <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden />
+        <span className="min-w-0 break-words">{text}</span>
+      </li>;
+    })}
   </ul>;
 }
 

@@ -183,7 +183,8 @@ export interface CadMessage {
   code: string;
   params?: Record<string, number | string | string[] | null> | null;
   text: string;
-  severity?: "warning" | "info" | string;
+  /** «error» — с бэкенда #213: показываем как ошибку (красным), не как предупреждение */
+  severity?: "error" | "warning" | "info" | string;
 }
 
 /** T175: вариант модели одного ядра; метрики null — сервер их не посчитал */

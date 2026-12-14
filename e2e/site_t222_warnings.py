@@ -6,7 +6,7 @@
   none     — полей warnings/warning_items нет (бэкенд до #202): строк-предупреждений нет;
   empty    — warnings: [], warning_items: []: строк нет;
   strings  — только warnings (строки #202): строка под PicoGK, у CadQuery нет;
-  items    — warning_items и warnings: текст из warning_items (на языке Accept-Language), info не показывается,
+  items    — warning_items и warnings: текст из warning_items (на языке Accept-Language), info не показывается, error (#213) — красным и первым,
              строки warnings не дублируются; язык ответа — по заголовку Accept-Language;
   poll     — в cad.compare PicoGK строится, предупреждение приходит опросом …/variants.
 Без ошибок в консоли. Скриншоты ru/en/zh, светлая и тёмная, 1440 и 390.
@@ -46,6 +46,10 @@ TEXT = {
     "en": "Bosses and flange holes were not built by the voxel kernel: the PicoGK variant lacks them, so the comparison with CadQuery includes this difference.",
     "zh": "体素内核未构建凸台和法兰孔：PicoGK 变体不含这些细节，与 CadQuery 的比较包含此差异。",
 }
+# бэкенд #213: severity "error" — показываем ошибкой (красным), первой
+ERR = {"ru": "Внутренний канал охлаждения не замкнут: вариант PicoGK не годится для печати.",
+       "en": "The internal cooling channel is not closed: the PicoGK variant is not printable.",
+       "zh": "内部冷却通道未闭合：PicoGK 变体无法打印。"}
 INFO = {"ru": "Сетка для просмотра упрощена.", "en": "The preview mesh is simplified.", "zh": "预览网格已简化。"}
 
 
@@ -60,6 +64,7 @@ def pg_for(scenario, lang):
         pg["warning_items"] = [
             {"code": "variant.features_skipped", "params": {"features": ["bosses", "flange_holes"]}, "text": TEXT[lang], "severity": "warning"},
             {"code": "variant.preview_simplified", "params": {}, "text": INFO[lang], "severity": "info"},
+            {"code": "variant.channel_open", "params": {}, "text": ERR[lang], "severity": "error"},
         ]
     return pg
 
@@ -125,8 +130,19 @@ def run(browser, scenario, lang="ru", theme="light", width=1440, shot=False):
         expect(warn).to_be_visible()
         notes = warn.get_by_role("note")
         if scenario == "items":
-            expect(notes).to_have_count(1)
-            expect(notes.first).to_have_text(TEXT[lang])
+            expect(notes).to_have_count(2)
+            # error (#213) — первой и красным, warning — жёлтым: цвет текста и фона из темы danger / warning
+            expect(notes.nth(0)).to_have_text(ERR[lang])
+            expect(notes.nth(0)).to_have_attribute("data-severity", "error")
+            expect(notes.nth(1)).to_have_text(TEXT[lang])
+            expect(notes.nth(1)).to_have_attribute("data-severity", "warning")
+            tone = page.evaluate("""els => {
+                const probe = (cls) => { const d = document.createElement('div'); d.className = cls; document.body.append(d);
+                    const s = getComputedStyle(d); const r = [s.color, s.backgroundColor]; d.remove(); return r; };
+                const cs = (e) => { const s = getComputedStyle(e); return [s.color, s.backgroundColor]; };
+                return { err: cs(els[0]), warn: cs(els[1]), danger: probe('text-danger bg-danger-soft'), warning: probe('text-warning bg-warning-soft') };
+            }""", notes.element_handles())
+            assert tone["err"] == tone["danger"] and tone["warn"] == tone["warning"] and tone["err"][0] != tone["warn"][0], tone
             assert INFO[lang] not in box.inner_text(), "info из warning_items не должно быть строкой-предупреждением"
             assert mock.cad_langs and all(x == lang for x in mock.cad_langs), mock.cad_langs
         else:
