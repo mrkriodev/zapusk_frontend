@@ -236,6 +236,8 @@ export function useConversationChat(conversationId: string | null, onCadJob: (id
 
   return {
     submit, confirm, retry, continueAfterJob, getApprovedDraft,
+    // T225: после перезагрузки — продолжить слежение за задачей из dialog_state.generation.active_job_id
+    resumeJob: beginJob,
     dismiss: () => { if (!lock.current) setPrompt(null); },
     hideForNavigation: () => setPrompt(null),
     knowledge,
