@@ -34,7 +34,7 @@ import CadModalList from "./components/modals/CadModalList";
 import FemReports from "./components/fem/FemReports";
 import { useConversationFem } from "./hooks/useConversationFem";
 import { useConversationChat } from "./hooks/useConversationChat";
-import { JOB_POLL_TIMEOUT_MS } from "../../../constants/constants";
+import { JOB_POLL_FAST_MS, JOB_POLL_MS, JOB_POLL_SLOW_MS, JOB_POLL_TIMEOUT_MS } from "../../../constants/constants";
 import { InputSendLine } from "./components/chat/InputSendLine";
 import { baseApi } from "../../../api/baseApi";
 import type { AppDispatch } from "../../../store/store";
@@ -60,6 +60,7 @@ import { MathScope } from "../../../math/MathText";
 import type { stripConfirmCardText } from "./utils/confirmCardText";
 import AttachButton, { DropZone } from "../../../chatFiles/AttachButton";
 import { useLabAttachments } from "../../../chatFiles/useLabAttachments";
+import { jobStartedAt, saveJobStartedAt } from "./utils/jobClock";
 // T184: сообщение-вложение и карточка «Как я понял» по файлу — отдельный чанк, только в сборке с «Моими файлами»
 const ChatAttachment = lazy(() => import("../../../chatFiles/ChatAttachment"));
 // Окно «Параметры модели» открывается по кнопке — отдельным чанком вместе с карточками глоссария (T76)
@@ -231,6 +232,10 @@ export default function Creating() {
   const [activeJob, setActiveJob] = useState<{jobId: string; conversationId: string; paused?: boolean;} | null>(null);
   const [jobFailure, setJobFailure] = useState<{conversationId: string; message: string;} | null>(null);
   const canPollJob = Boolean(activeJob && !activeJob.paused);
+  // T218: когда начали следить за задачей (часы браузера; T224 — из sessionStorage по job_id) и перешли ли на редкий опрос
+  const jobStartedRef = useRef<{ jobId: string; at: number } | null>(null);
+  const [slowJobId, setSlowJobId] = useState<string | null>(null);
+  const jobSlow = Boolean(activeJob && !activeJob.paused && slowJobId === activeJob.jobId);
   const [readingCad, setReadingCad] = useState(false);
   const startJob = useCallback((jobId: string, conversationId: string) => {
     setJobFailure((current) => current?.conversationId === conversationId ? null : current);
@@ -252,7 +257,7 @@ export default function Creating() {
   } = useGetJobByIdQuery(
     activeJob?.jobId ?? skipToken,
     {
-      pollingInterval: canPollJob ? 2000 : 0,
+      pollingInterval: canPollJob ? (jobSlow ? JOB_POLL_SLOW_MS : JOB_POLL_MS) : 0,
       skipPollingIfUnfocused: true,
     },
   );
@@ -274,21 +279,27 @@ export default function Creating() {
     );
   }, [dispatch]);
 
-  // юзеффект таймер поллинга
+  // юзеффект таймер поллинга (T218): 12 мин раз в 2 с, затем раз в 20 с до 30 мин, затем пауза с кнопкой — без ошибки в консоли
   useEffect(() => {
     if (!activeJob || activeJob.paused) return;
+    if (jobStartedRef.current?.jobId !== activeJob.jobId) jobStartedRef.current = { jobId: activeJob.jobId, at: jobStartedAt(activeJob.jobId) };
+    const elapsed = Date.now() - jobStartedRef.current.at;
 
+    const slowId = window.setTimeout(() => setSlowJobId(activeJob.jobId), Math.max(JOB_POLL_FAST_MS - elapsed, 0));
     const timeoutId = window.setTimeout(() => {
-      console.error("Превышен лимит polling job по времени");
       setJobFailure({
         conversationId: activeJob.conversationId,
         message:
           t("Наблюдение за CAD приостановлено по времени. Обновите статус той же задачи."),
       });
+      // после «Повторить чтение» — снова редкий опрос ещё на (30 − 12) мин
+      jobStartedRef.current = { jobId: activeJob.jobId, at: Date.now() - JOB_POLL_FAST_MS };
+      saveJobStartedAt(activeJob.jobId, jobStartedRef.current.at);
       setActiveJob({ ...activeJob, paused: true });
-    }, JOB_POLL_TIMEOUT_MS);
+    }, Math.max(JOB_POLL_TIMEOUT_MS - elapsed, 0));
 
     return () => {
+      window.clearTimeout(slowId);
       window.clearTimeout(timeoutId);
     };
   }, [activeJob, refreshCompletedConversation]);
@@ -949,7 +960,7 @@ export default function Creating() {
 
             <FemReports fem={fem} conversationId={activeChat} />
             {isWaitingForMessage && <LoadingMessage conversationId={activeChat} requestId={dialog.pendingRequestId} />}
-            {activeJob?.conversationId === activeChat && <CadJobCard job={jobData} percent={jobPercent} paused={Boolean(activeJob.paused)} error={jobFailure?.conversationId === activeChat ? jobFailure.message : undefined} reading={readingCad} onRetry={() => void retryCad()} />}
+            {activeJob?.conversationId === activeChat && <CadJobCard job={jobData} percent={jobPercent} paused={Boolean(activeJob.paused)} slow={jobSlow} error={jobFailure?.conversationId === activeChat ? jobFailure.message : undefined} reading={readingCad} onRetry={() => void retryCad()} />}
             {dialog.notice && <li role="status" className="mb-4 rounded-2xl bg-panel px-4 py-3 text-sm text-ink-2">{dialog.notice}</li>}
             {dialog.failures.filter(({ turn }) => turn.request.request_id !== dialog.prompt?.requestId).map(({ turn, message, retryable, gate }) => gate ? (
               <AccessSlot key={turn.request.request_id} ui="note" gate={gate} />

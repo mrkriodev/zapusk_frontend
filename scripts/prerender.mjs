@@ -10,6 +10,7 @@
 //                  (html lang, title, canonical, hreflang, JSON-LD на этом языке; nginx: map $arg_lang в nginx.conf)
 // Исходная оболочка SPA без контента сохраняется как dist/spa.html — её nginx отдаёт приватным маршрутам
 // (/profile, /account/*, /studio, /factory/vendor*) и карточкам /modelplace/:id (они рендерятся в браузере).
+// dist/p.html — та же оболочка с meta referrer=no-referrer и robots=noindex для /p/{token} (P5).
 // Приложение монтируется через createRoot и просто перерисовывает готовую разметку — гидратации нет, рассинхрона тоже.
 //
 // Переменные:
@@ -46,6 +47,15 @@ const spa = shell
   .replace(/\s*<link rel="canonical"[^>]*>/, "")
   .replace(/\s*<meta property="og:url"[^>]*>/, "");
 await writeFile(path.join(dist, "spa.html"), spa);
+// P5: оболочка для /p/{token} (проект по внешней ссылке): токен в адресе — noindex и no-referrer уже в HTML,
+// до загрузки шрифтов и скриптов (дублирует заголовки nginx X-Robots-Tag и Referrer-Policy)
+const P_META = '<meta name="referrer" content="no-referrer" />\n    <meta name="robots" content="noindex, nofollow" />';
+const pShell = spa.replace(/(<meta charset="UTF-8" \/>)/, `$1\n    ${P_META}`);
+if (pShell === spa) {
+  console.error("[prerender] p.html: не найден <meta charset> в оболочке");
+  process.exit(1);
+}
+await writeFile(path.join(dist, "p.html"), pShell);
 
 const { preview } = await import("vite");
 const puppeteer = (await import("puppeteer")).default;

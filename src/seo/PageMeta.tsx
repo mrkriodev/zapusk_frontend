@@ -24,6 +24,8 @@ function metaFor(pathname: string): Meta {
   // Справочник: точные title, description и robots ставит сама страница (<Seo>); до её загрузки — noindex
   if (path === "/spravochnik" || path.startsWith("/spravochnik/")) return { name: "Справочник", title: `Инженерный справочник | ${BRAND}`, description: "Инженерный справочник ЗАПУСК: расчёты, свойства материалов, формулы и марки сталей.", noindex: true };
   if (path.startsWith("/factory/vendor")) return { name: "Фабрика", title: `Кабинет фабриканта | ${BRAND}`, description: HOME.description, noindex: true };
+  // P5: проект по внешней ссылке — только просмотр, в поиск не попадает (заголовок ставит сама страница)
+  if (path.startsWith("/p/")) return { name: "Проект по ссылке", title: `Проект по ссылке | ${BRAND}`, description: HOME.description, noindex: true };
   if (path.startsWith("/billing/")) return { name: "Оплата", title: `Оплата | ${BRAND}`, description: HOME.description, noindex: true };
   if (isAccountPath(path)) return { name: "Личный кабинет", title: `Личный кабинет | ${BRAND}`, description: HOME.description, noindex: true };
   return { name: "Страница не найдена", title: `Страница не найдена | ${BRAND}`, description: HOME.description, noindex: true };

@@ -10,6 +10,8 @@ export type ParsedModel = { geometry: THREE.BufferGeometry; info: ModelInfo };
 export type StlViewerOptions = {
   /** Разбор файла в геометрию (по умолчанию parseStl): та же система — «Y вверх», модель отцентрована */
   parse?: (data: ArrayBuffer) => ParsedModel | Promise<ParsedModel>;
+  /** Своя сборка геометрии вместо загрузки одного файла (P3: сборка из сеток деталей); load тогда не вызывается */
+  build?: () => Promise<ParsedModel>;
   /** Сцена готова: контекст для наложений и инструментов Студии */
   onReady?: (viewer: ViewerContext) => void;
 };
@@ -35,8 +37,8 @@ export function useStlViewer(mountRef: RefObject<HTMLDivElement | null>, load: (
     if (!mount) return;
     let disposed = false;
     let cleanup = () => {};
-    loadRef.current()
-      .then((data) => (optionsRef.current.parse ?? parseStl)(data))
+    const { build, parse } = optionsRef.current;
+    (build ? build() : loadRef.current().then((data) => (parse ?? parseStl)(data)))
       .then(({ geometry, info: modelInfo }) => {
         if (disposed) {
           geometry.dispose();

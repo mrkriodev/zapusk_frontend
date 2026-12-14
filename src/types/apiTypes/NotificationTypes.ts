@@ -6,7 +6,9 @@ export type NotificationKind =
   | "lab.generation.done" | "lab.generation.failed" | "lab.calc.done" | "lab.check.failed"
   | "files.processed" | "files.failed" | "files.values_confirm"
   | "security.login_new" | "security.password_changed" | "security.2fa_changed" | "api.key_created"
-  | "platform.update" | "platform.notice";
+  | "platform.update" | "platform.notice"
+  /* P4: задачи проекта; категория collab, ссылка /projects/{id}/tasks/{task_id} */
+  | "collab.task.assigned" | "collab.task.due_soon" | "collab.task.overdue" | "collab.task.review";
 
 export type NotificationCategory =
   | "lab" | "files" | "modelplace" | "ideas" | "factory" | "collab" | "billing" | "security" | "platform" | "other";

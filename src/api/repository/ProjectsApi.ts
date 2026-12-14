@@ -25,6 +25,8 @@ export type Project = {
   members_count: number;
   objects_count: number;
   files_count?: number;
+  /** P4: прогресс задач для шапки карточки */
+  tasks?: { total: number; done: number; overdue: number };
   created_at: string;
   updated_at: string;
 };
@@ -36,19 +38,26 @@ export type ProjectInvite = { id: string; email_masked: string; role: ProjectRol
 
 export type ProjectObject = {
   object_id: string;
-  kind: "conversation" | string;
+  /** P3: "assembly" — сборка проекта (object_id = id сборки, author = added_by = автор сборки) */
+  kind: "conversation" | "assembly" | string;
   title: string | null;
   author: UserRef | null;
   added_by: UserRef;
   added_at: string;
+  /** только у сборки */
+  parts_count?: number;
+  missing_count?: number;
 };
+
+/** Объект Лаборатории (диалог), а не сборка: только их можно привязывать к задачам и ставить деталями сборки */
+export const isLabObject = (o: Pick<ProjectObject, "kind">) => o.kind !== "assembly";
 
 export type AuditEntry = {
   id: number;
   at: string;
   actor: UserRef | null;
   action: string;
-  target_type: "project" | "member" | "invite" | "object";
+  target_type: "project" | "member" | "invite" | "object" | "task" | "milestone" | "assembly" | "link" | string;
   target_id: string | null;
   details: Record<string, unknown>;
 };
@@ -64,6 +73,42 @@ export type MyProjectObject = {
   member: boolean;
 };
 
+/** P5 (ТЗ 9.6.10): внешняя ссылка на проект. Полный url — только в ответе POST (токен хранится хешем) */
+export type ProjectLink = {
+  id: string;
+  token_prefix: string;
+  url: string | null;
+  title: string | null;
+  show_tasks: boolean;
+  show_objects: boolean;
+  expires_at: string;
+  status: "active" | "expired" | "revoked";
+  views_count: number;
+  last_viewed_at: string | null;
+  created_by: UserRef | null;
+  created_at: string;
+  revoked_at: string | null;
+  revoked_by: UserRef | null;
+};
+export type LinkFlags = { show_tasks?: boolean; show_objects?: boolean; export_check_confirmed?: boolean };
+export type NewLink = { projectId: string; title?: string | null; expires_in_days?: number } & LinkFlags;
+
+export type TaskStatus = "new" | "in_progress" | "review" | "done";
+/** Страница по ссылке (GET /public/projects/{token}, без входа): только то, что разрешено показывать наружу */
+export type PublicProject = {
+  title: string;
+  description: string | null;
+  starts_on: string | null;
+  ends_on: string | null;
+  status: "active" | "archived";
+  owner: { handle: string };
+  progress: { total: number; done: number; overdue: number };
+  milestones: { title: string; due_on: string | null; status: "open" | "done"; tasks_total: number; tasks_done: number; overdue: boolean }[] | null;
+  tasks: { number: number; title: string; status: TaskStatus; due_at: string | null; overdue: boolean; milestone_title: string | null }[] | null;
+  objects: { object_id: string; title: string | null; version: number | null; preview: { main: boolean; tna: boolean } }[] | null;
+  link_expires_at: string;
+};
+
 export type NewProject = { title: string; description?: string | null; starts_on?: string | null; ends_on?: string | null };
 export type AssignableRole = Exclude<ProjectRole, "owner">;
 export type InviteArgs = { projectId: string; role: AssignableRole } & ({ handle: string; email?: never } | { email: string; handle?: never });
@@ -76,11 +121,22 @@ const FILES = { type: "UserFiles" as const, id: "projects" };
 const tag = (id: string, part?: string) => ({ type: "Projects" as const, id: part ? `${id}:${part}` : id });
 const MY_OBJECTS = { type: "Projects" as const, id: "MY_OBJECTS" };
 
+/** Размер страницы по курсору: у /projects, /objects и /audit бэкенд отдаёт next_cursor, пока есть ещё записи */
+export const PAGE = 50;
+const cursorPages = {
+  initialPageParam: null as string | null,
+  getNextPageParam: (last: Page<unknown>) => last.next_cursor ?? undefined,
+};
+/** Все загруженные страницы одним списком */
+export const flatPages = <T,>(data: { pages: Page<T>[] } | undefined): T[] => data?.pages.flatMap((pg) => pg.items) ?? [];
+
 const projectsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    listWorkProjects: builder.query<Page<Project>, ProjectScope>({
-      // status=all: по умолчанию API отдаёт только активные, а архивные тоже нужны в списках (с пометкой «В архиве»)
-      query: (scope) => ({ url: "/projects", params: { scope, status: "all", limit: 100 } }),
+    /** Списки проектов по курсору бэкенда (next_cursor). Активные и архивные — отдельными запросами:
+     *  архивные идут после всех активных (с пометкой «В архиве»), а по умолчанию API отдаёт только активные */
+    listWorkProjects: builder.infiniteQuery<Page<Project>, { scope: ProjectScope; status: "active" | "archived" }, string | null>({
+      infiniteQueryOptions: cursorPages,
+      query: ({ queryArg, pageParam }) => ({ url: "/projects", params: { ...queryArg, limit: PAGE, ...(pageParam ? { cursor: pageParam } : {}) } }),
       providesTags: [LIST],
     }),
     getProject: builder.query<Project, string>({
@@ -118,7 +174,7 @@ const projectsApi = baseApi.injectEndpoints({
     }),
     removeProjectMember: builder.mutation<void, { projectId: string; userId: string }>({
       query: ({ projectId, userId }) => ({ url: `${p(projectId)}/members/${encodeURIComponent(userId)}`, method: "DELETE" }),
-      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "members"), tag(a.projectId), tag(a.projectId, "audit"), LIST, MY_OBJECTS],
+      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "members"), tag(a.projectId), tag(a.projectId, "audit"), tag(a.projectId, "tasks"), LIST, MY_OBJECTS],
     }),
     revokeProjectInvite: builder.mutation<void, { projectId: string; inviteId: string }>({
       query: ({ projectId, inviteId }) => ({ url: `${p(projectId)}/invites/${encodeURIComponent(inviteId)}`, method: "DELETE" }),
@@ -131,26 +187,50 @@ const projectsApi = baseApi.injectEndpoints({
       query: (token) => ({ url: `/project-invites/${encodeURIComponent(token)}/accept`, method: "POST" }),
       invalidatesTags: [LIST, FILES, MY_OBJECTS],
     }),
-    getProjectObjects: builder.query<Page<ProjectObject>, string>({
-      query: (id) => ({ url: `${p(id)}/objects`, params: { limit: 100 } }),
+    getProjectObjects: builder.infiniteQuery<Page<ProjectObject>, string, string | null>({
+      infiniteQueryOptions: cursorPages,
+      query: ({ queryArg: id, pageParam }) => ({ url: `${p(id)}/objects`, params: { limit: PAGE, ...(pageParam ? { cursor: pageParam } : {}) } }),
       providesTags: (_r, _e, id) => [tag(id, "objects")],
     }),
     addProjectObject: builder.mutation<ProjectObject, { projectId: string; objectId: string }>({
       query: ({ projectId, objectId }) => ({ url: `${p(projectId)}/objects`, method: "POST", body: { object_id: objectId } }),
-      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "objects"), tag(a.projectId), tag(a.projectId, "audit"), LIST, MY_OBJECTS],
+      // объект снова в проекте — его детали в сборках опять ok
+      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "objects"), tag(a.projectId), tag(a.projectId, "audit"), tag(a.projectId, "assemblies"), LIST, MY_OBJECTS],
     }),
     removeProjectObject: builder.mutation<void, { projectId: string; objectId: string }>({
       // автор отзывает свой объект всегда: даже не участник и в архиве (v2, f33efe3)
       query: ({ projectId, objectId }) => ({ url: `${p(projectId)}/objects/${encodeURIComponent(objectId)}`, method: "DELETE" }),
-      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "objects"), tag(a.projectId), tag(a.projectId, "audit"), LIST, MY_OBJECTS],
+      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "objects"), tag(a.projectId), tag(a.projectId, "audit"), tag(a.projectId, "tasks"), tag(a.projectId, "assemblies"), LIST, MY_OBJECTS],
     }),
     getMyProjectObjects: builder.query<{ items: MyProjectObject[] }, void>({
       query: () => "/users/me/project-objects",
       providesTags: [MY_OBJECTS],
     }),
-    getProjectAudit: builder.query<Page<AuditEntry>, string>({
-      query: (id) => ({ url: `${p(id)}/audit`, params: { limit: 100 } }),
+    getProjectAudit: builder.infiniteQuery<Page<AuditEntry>, string, string | null>({
+      infiniteQueryOptions: cursorPages,
+      query: ({ queryArg: id, pageParam }) => ({ url: `${p(id)}/audit`, params: { limit: PAGE, ...(pageParam ? { cursor: pageParam } : {}) } }),
       providesTags: (_r, _e, id) => [tag(id, "audit")],
+    }),
+    // P5: внешние ссылки (links_manage: owner, architect). Включить объекты — только owner с export_check_confirmed
+    getProjectLinks: builder.query<{ items: ProjectLink[] }, string>({
+      query: (id) => `${p(id)}/links`,
+      providesTags: (_r, _e, id) => [tag(id, "links")],
+    }),
+    createProjectLink: builder.mutation<ProjectLink, NewLink>({
+      query: ({ projectId, ...body }) => ({ url: `${p(projectId)}/links`, method: "POST", body }),
+      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "links"), tag(a.projectId, "audit")],
+    }),
+    updateProjectLink: builder.mutation<ProjectLink, { projectId: string; linkId: string; title?: string | null } & LinkFlags>({
+      query: ({ projectId, linkId, ...body }) => ({ url: `${p(projectId)}/links/${encodeURIComponent(linkId)}`, method: "PATCH", body }),
+      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "links"), tag(a.projectId, "audit")],
+    }),
+    revokeProjectLink: builder.mutation<void, { projectId: string; linkId: string }>({
+      query: ({ projectId, linkId }) => ({ url: `${p(projectId)}/links/${encodeURIComponent(linkId)}`, method: "DELETE" }),
+      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "links"), tag(a.projectId, "audit")],
+    }),
+    getPublicProject: builder.query<PublicProject, string>({
+      query: (token) => `/public/projects/${encodeURIComponent(token)}`,
+      keepUnusedDataFor: 0,
     }),
     /** @id в профиле: сменить можно один раз, старый 90 дней перенаправляет на новый */
     changeMyHandle: builder.mutation<{ handle: string; previous: string; redirect_until: string; handle_change_available: boolean }, string>({
@@ -161,8 +241,9 @@ const projectsApi = baseApi.injectEndpoints({
 });
 
 export const {
-  useListWorkProjectsQuery, useGetProjectQuery, useCreateWorkProjectMutation, useUpdateProjectMutation, useDeleteWorkProjectMutation, useTransferProjectMutation,
+  useListWorkProjectsInfiniteQuery, useGetProjectQuery, useCreateWorkProjectMutation, useUpdateProjectMutation, useDeleteWorkProjectMutation, useTransferProjectMutation,
   useGetProjectMembersQuery, useInviteProjectMemberMutation, useChangeProjectMemberRoleMutation, useRemoveProjectMemberMutation, useRevokeProjectInviteMutation,
   useGetProjectInviteQuery, useAcceptProjectInviteMutation,
-  useGetProjectObjectsQuery, useAddProjectObjectMutation, useRemoveProjectObjectMutation, useGetMyProjectObjectsQuery, useGetProjectAuditQuery, useChangeMyHandleMutation,
+  useGetProjectObjectsInfiniteQuery, useAddProjectObjectMutation, useRemoveProjectObjectMutation, useGetMyProjectObjectsQuery, useGetProjectAuditInfiniteQuery, useChangeMyHandleMutation,
+  useGetProjectLinksQuery, useCreateProjectLinkMutation, useUpdateProjectLinkMutation, useRevokeProjectLinkMutation, useGetPublicProjectQuery,
 } = projectsApi;

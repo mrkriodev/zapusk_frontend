@@ -24,6 +24,12 @@ const ID = Number(import.meta.env.VITE_YM_ID || 0);
 
 let started = false;
 let lastUrl = "";
+/** P5: документ открыт по внешней ссылке /p/{token} — счётчик в нём не запускаем совсем (и после перехода внутри SPA) */
+let blocked = false;
+
+/** P5: страница проекта по внешней ссылке. Токен в адресе даёт доступ к проекту: ни адрес, ни содержимое
+ * (Вебвизор) в Метрику не попадают */
+export const isPrivateLinkPath = (pathname: string) => /^\/p(\/|$)/.test(pathname);
 
 /** Счётчик вообще может работать в этой сборке и в этом браузере (без учёта согласия) */
 export function metrikaAvailable(): boolean {
@@ -35,7 +41,7 @@ export function metrikaAvailable(): boolean {
 const enabled = () => started && typeof window.ym === "function";
 
 function initMetrika() {
-  if (started || !metrikaAvailable() || getConsent() !== "all") return;
+  if (started || blocked || isPrivateLinkPath(location.pathname) || !metrikaAvailable() || getConsent() !== "all") return;
   started = true;
   installFieldGuard();
   // ecommerce: "dataLayer" — как в официальном коде счётчика
@@ -72,16 +78,34 @@ function initMetrika() {
 /** Вызывается один раз при старте приложения: грузит счётчик сразу, если согласие уже дано, иначе — в момент «Принять» */
 export function startMetrika() {
   if (!metrikaAvailable()) return;
+  if (isPrivateLinkPath(location.pathname)) {
+    blocked = true;
+    return;
+  }
   initMetrika();
   if (!started) subscribeConsent(initMetrika);
 }
 
 /** Просмотр страницы при переходе внутри SPA */
 export function hitPage(url: string = location.href) {
+  // P5: /p/{token} — ни hit, ни url (уже загруженный счётчик выгружает перезагрузка, см. leavePrivateLinkWithMetrika)
+  if (isPrivateLinkPath(new URL(url, location.href).pathname)) return;
   if (!enabled() || url === lastUrl) return;
   const referer = lastUrl;
   lastUrl = url;
   window.ym!(ID, "hit", url, { title: document.title, referer });
+}
+
+/** Счётчик уже загружен в этом документе (tag.js и Вебвизор работают) */
+export const metrikaRunning = () => started;
+
+/** P5: переход внутри SPA на /p/{token}, когда счётчик уже загружен (например, «Назад» в истории). tag.js и Вебвизор
+ * не выгрузить и не поставить на паузу, поэтому документ перезагружается: при загрузке с /p/ счётчик не стартует.
+ * Пока идёт перезагрузка, страница проекта ничего не показывает (PublicProjectPage) */
+export function leavePrivateLinkWithMetrika(pathname: string): boolean {
+  if (!started || !isPrivateLinkPath(pathname)) return false;
+  location.reload();
+  return true;
 }
 
 /** Цель Метрики. Без согласия или без счётчика — ничего не делает. */
