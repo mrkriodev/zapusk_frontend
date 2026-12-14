@@ -14,7 +14,8 @@ export const userFilesApi = baseApi.injectEndpoints({
     }),
     createProject: builder.mutation<Project, { title: string }>({
       query: (body) => ({ url: "/projects", method: "POST", body }),
-      invalidatesTags: [{ type: "UserFiles", id: "projects" }],
+      // P1: проекты файлов и «Проекты» (9.6) — одна сущность, сбрасываем оба списка
+      invalidatesTags: [{ type: "UserFiles", id: "projects" }, { type: "Projects", id: "LIST" }],
     }),
     /** Удаление проекта владельцем (zapusk #174). Без cascade пустой проект удаляется, с файлами — 409 project_not_empty
      *  с их числом (detail.files); cascade=true — вместе с файлами, их фрагментами и значениями. 409 project_busy — файлы
@@ -22,7 +23,7 @@ export const userFilesApi = baseApi.injectEndpoints({
     deleteProject: builder.mutation<void, { id: string; cascade?: boolean }>({
       query: ({ id, cascade }) => ({ url: `/projects/${encodeURIComponent(id)}${cascade ? "?cascade=files" : ""}`, method: "DELETE" }),
       invalidatesTags: (_r, error) => (error && (error as { status?: unknown }).status !== 404 ? [] : [
-        { type: "UserFiles", id: "projects" }, { type: "UserFiles", id: "list" },
+        { type: "UserFiles", id: "projects" }, { type: "UserFiles", id: "list" }, { type: "Projects", id: "LIST" },
       ]),
     }),
     /** T177: какие форматы сервер читает сейчас (флаги чтения CDW/SPW/DXF/DWG и др.); 404 — «Мои файлы» выключены на сервере */

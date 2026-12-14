@@ -178,7 +178,7 @@ let uidSeq = 0;
 /** «Мои файлы» (T146): загрузка в личное ядро знаний проекта, статус чтения, «Как я понял», удаление вместе с фрагментами. */
 type ProjectItem = { id: string; role?: string; files_count?: number; created_at?: string };
 // По умолчанию — только свои проекты (role owner): самый старый с файлами, иначе самый старый.
-// Чужие (editor/viewer, у всех автопроект тоже «Мои файлы») выбираются только вручную в списке.
+// Чужие (architect/engineer/viewer/auditor, у всех автопроект тоже «Мои файлы») выбираются только вручную в списке.
 function defaultProject<P extends ProjectItem>(items: P[]): P | null {
   const own = items.filter((p) => p.role === "owner").sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? ""));
   return own.find((p) => (p.files_count ?? 0) > 0) ?? own[0] ?? null;
@@ -210,7 +210,8 @@ export default function UserFilesPage() {
   // Пока список проектов не пришёл, загрузка заблокирована: иначе ensureProject создал бы второй «Мои файлы»
   const projectsReady = projects.isSuccess;
   const activeId = project?.id ?? null;
-  const canEdit = !project || project.role !== "viewer";
+  // Загружать файлы (kb_add, 9.6.2): owner, architect, engineer (editor — старое имя engineer); viewer и auditor — только чтение
+  const canEdit = !project || !["viewer", "auditor"].includes(project.role);
   const files = useGetUserFilesQuery(activeId ?? undefined, { skip: guest || !activeId });
   const items = useMemo(() => files.data?.items ?? [], [files.data]);
   // Пока есть файлы в очереди или в чтении — вторая подписка на тот же запрос опрашивает список раз в 3 с

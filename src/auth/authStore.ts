@@ -17,6 +17,9 @@ export type AccountUser = {
   studio?: { lightweight_only?: boolean; can_download?: boolean } | null;
   /** T180: false — пароля нет, в профиле «Установить пароль» без текущего */
   has_password?: boolean;
+  /** P1 (9.6.1): @id без «@»; сменить можно один раз — пока handle_change_available */
+  handle?: string | null;
+  handle_change_available?: boolean;
 };
 
 type AuthState = {

@@ -82,12 +82,16 @@ export interface UserFileFormats {
   max_bytes?: number | null;
 }
 
-export type ProjectRole = "owner" | "editor" | "viewer";
+/** T146: owner | editor | viewer. С P1 (projects_p1.md) проект один: editor → engineer, добавились architect и auditor.
+ *  editor оставлен для старого сервера. */
+export type ProjectRole = "owner" | "architect" | "engineer" | "editor" | "viewer" | "auditor";
 
 export interface Project {
   id: string;
   title: string;
   role: ProjectRole;
+  /** P1: то же, что role */
+  my_role?: ProjectRole;
   owner_id?: string;
   files_count?: number;
   created_at?: string;

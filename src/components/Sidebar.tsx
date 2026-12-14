@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, ChevronUp, PanelLeft, Plus, X } from "lucide-react";
 import logoMark from "../assets/logo-mark.png";
 import UserAvatar from "./UserAvatar";
-import { accountSections, isAccountPath, navItems } from "./navConfig";
+import { accountSections, isAccountPath, navItems, projectSubItems } from "./navConfig";
 import { brandName, t } from "../i18n/i18n";
 import { displayName, useAuth } from "../auth/authStore";
 import { SHOW_OPEN_SOURCE } from "../config/features";
@@ -36,7 +36,7 @@ export function SectionTitle({ children, open, onToggle }: { children: ReactNode
 export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, onNavigate }: SidebarProps) {
   const [chatsOpen, setChatsOpen] = useState(true);
   const { user, token } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const navigate = useNavigate();
   // Вне Лаборатории «Новый объект» переводит в Лабораторию и сразу открывает окно создания
   const handleNewObject = onNewChat ?? (() => {
@@ -88,7 +88,7 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
           ))}
         </nav>
       ) : (
-      // На низких экранах прокручивается вся середина панели, а «Недавние проекты» не сжимаются до нуля
+      // На низких экранах прокручивается вся середина панели, а «Недавние объекты» не сжимаются до нуля
       <div className="thin-scroll flex min-h-0 flex-1 flex-col overflow-y-auto">
       <nav className="shrink-0 space-y-0.5 px-2">
         <button type="button" onClick={handleNewObject} className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-[14px] text-ink-2 transition-colors hover:bg-panel-3">
@@ -96,18 +96,34 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
           {t("Новый объект")}
         </button>
         {navItems.map(({ path, label, icon: Icon }) => (
-          <NavLink key={path} to={path} end={path === "/"} onClick={onNavigate} className={navClass}>
-            <Icon className="h-[18px] w-[18px]" strokeWidth={1.6} />
-            {t(label)}
-          </NavLink>
+          <Fragment key={path}>
+            <NavLink to={path} end={path === "/"} onClick={onNavigate} className={navClass}>
+              <Icon className="h-[18px] w-[18px]" strokeWidth={1.6} />
+              {t(label)}
+            </NavLink>
+            {/* P2: подпункты «Проектов» — только внутри раздела */}
+            {path === "/projects" && pathname.startsWith("/projects") && (
+              <div data-testid="projects-subnav" className="ml-[22px] space-y-0.5 border-l border-line pl-2">
+                {projectSubItems.map((item) => {
+                  const active = item.match(pathname, search);
+                  return (
+                    <Link key={item.to} to={item.to} onClick={onNavigate} aria-current={active ? "page" : undefined}
+                      className={`block rounded-lg px-2.5 py-1.5 text-[13px] transition-colors ${active ? "bg-sidebar-active font-medium text-ink" : "text-ink-2 hover:bg-panel-3"}`}>
+                      {t(item.label)}
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </Fragment>
         ))}
       </nav>
 
       <div className={`mt-5 flex flex-1 flex-col px-2 ${token && chatsSection && chatsOpen ? "min-h-40" : "min-h-0"}`}>
-        {/* «Недавние проекты» — только после входа (T183) */}
+        {/* «Недавние объекты» — только после входа (T183) */}
         {token && chatsSection && (
           <>
-            <div data-testid="sidebar-recent"><SectionTitle open={chatsOpen} onToggle={() => setChatsOpen((value) => !value)}>{t("Недавние проекты")}</SectionTitle></div>
+            <div data-testid="sidebar-recent"><SectionTitle open={chatsOpen} onToggle={() => setChatsOpen((value) => !value)}>{t("Недавние объекты")}</SectionTitle></div>
             {chatsOpen && <div className="thin-scroll fade-bottom min-h-0 flex-1 overflow-y-auto pb-6">{chatsSection}</div>}
           </>
         )}

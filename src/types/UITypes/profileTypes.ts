@@ -19,4 +19,6 @@ export type ModelItemProps = {
     onWithdraw: (model: Conversation, listing: Listing) => void
     onView: (model: Conversation) => void
     onOrder: (model: Conversation) => void
+    /** P2 (9.6): «В проект» — только при включённом разделе «Проекты» */
+    onAddToProject?: (model: Conversation) => void
 }

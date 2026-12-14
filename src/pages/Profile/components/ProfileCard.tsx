@@ -3,6 +3,8 @@ import type { RefObject } from "react";
 import type { FormEvent } from "react";
 import { Camera, Check, LogIn, LogOut, Pencil, Trash2, UserPlus, X } from "lucide-react";
 import UserAvatar from "../../../components/UserAvatar";
+import HandleRow from "../../../projects/HandleRow";
+import { PROJECTS } from "../../../config/features";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import { EMAIL_RE, MAX_SOURCE_BYTES, imageFileToAvatar, removeAvatar, setAvatar, useProfile } from "../../../profile/profileStore";
 import { authStore, displayName, useAuth } from "../../../auth/authStore";
@@ -184,6 +186,7 @@ export default function ProfileCard({ total, isLoading }: { total: number; isLoa
               </button>
             </div>
           )}
+          {PROJECTS && user && !editing && <HandleRow user={user} />}
         </div>
 
         <div className="hidden text-right sm:block">

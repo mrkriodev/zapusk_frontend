@@ -13,9 +13,10 @@ export const FEATURES = JSON.parse(await readFile(path.join(root, "src/config/fe
 export const helpFlags = (env = process.env) => ({
   USER_FILES: env.VITE_USER_FILES_ENABLED === "1",
   BILLING: env.VITE_BILLING_ENABLED === "1",
+  PROJECTS: env.VITE_PROJECTS_ENABLED === "1",
   OPEN_SOURCE: FEATURES.SHOW_OPEN_SOURCE === true,
 });
-export const KNOWN_FLAGS = ["USER_FILES", "BILLING", "OPEN_SOURCE"];
+export const KNOWN_FLAGS = ["USER_FILES", "BILLING", "PROJECTS", "OPEN_SOURCE"];
 
 /** Публичные страницы src/seo/pages.json, видимые в этой сборке (поле flag — как у статей) */
 export const visibleSeoPages = (pages, env = process.env) => {
