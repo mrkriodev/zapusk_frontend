@@ -46,6 +46,10 @@ BTN = {"ru": ("Паспорт модели", "Скачать ДНК (JSON)", "С
        "en": ("Model passport", "Download DNA (JSON)", "Download passport (JSON)", "Restore this version", "Restore", "Cancel"),
        "zh": ("模型护照", "下载 DNA（JSON）", "下载护照（JSON）", "恢复此版本", "恢复", "取消")}
 RESTORED = {"ru": "восстановлена из v2", "en": "restored from v2", "zh": "恢复自 v2"}
+MARGIN = {
+    "twg_target": {"ru": "Цель расчёта Twg (предел − 50 K)", "en": "Hot-gas-side wall temperature design target", "zh": "燃气侧壁温设计目标"},
+    "dp_over_pc": {"ru": "Потери давления в тракте охлаждения", "en": "Cooling channel pressure loss", "zh": "冷却通道压力损失"},
+}
 ERRORS = {
     "generation_running": "Сейчас идёт генерация модели. Вернуть версию можно, когда она закончится.",
     "already_latest": "Эта версия уже последняя — возвращать нечего.",
@@ -89,7 +93,10 @@ def passport(v, lang, known=True):
                         "warnings": [], "research": None,
                         "unconfirmed_values": [{"key": "OF_ratio", "section": "loads", "value": 3.4, "unit": "", "origin": "default"},
                                                {"key": "expansion_ratio", "section": "design", "value": 8, "unit": "1", "origin": "derived"}] if known else [],
-                        "engineering_margin": [{"id": "twg_limit", "value": 773.15, "unit": "K", "note": "инженерный запас 0.85·Tmelt"}] if known else []},
+                        # как lab.product_class.Criterion.as_dict(): title по-русски; у dp_over_pc подписи нет — словарь фронта
+                        "engineering_margin": [{"id": "twg_target", "title": "Цель расчёта Twg (предел − 50 K)", "value": 723.15, "unit": "K",
+                                                "kind": "max", "basis": "предел − 50 K", "note": "инженерный запас без первичного источника"},
+                                               {"id": "dp_over_pc", "value": 0.25, "unit": "1", "note": "инженерный запас без первичного источника"}] if known else []},
         "dimensions": {"total": 12, "confirmed": 3, "corrected": 1, "extracted": 8, "href": f"/v1/conversations/{CID}/cad/{v}/passport/dimensions"},
         "sources": [{"id": "HH", "registry_id": "NTRS-19710019929", "title": "Huzel & Huang — Design of Liquid Propellant Rocket Engines"},
                     {"id": "STD", "registry_id": "ST-01", "title": "NASA-STD-5012C"}],
@@ -202,7 +209,17 @@ def check_passport(page, mock, lang, theme, width, shot):
     plaque = dlg.locator("[data-passport-unconfirmed]")
     expect(plaque).to_be_visible()
     expect(plaque.locator("[data-unconfirmed]")).to_have_count(2)
-    expect(plaque.locator("[data-margin=twg_limit]")).to_be_visible()
+    # «инженерный запас» — подписью, а не кодом критерия: title сервера на русском, иначе словарь фронта
+    expect(plaque.locator("[data-margin]")).to_have_count(2)
+    expect(plaque.locator("[data-margin=twg_target]")).to_contain_text(MARGIN["twg_target"][lang])
+    expect(plaque.locator("[data-margin=dp_over_pc]")).to_contain_text(MARGIN["dp_over_pc"][lang])
+    margins = " ".join(plaque.locator("[data-margin]").all_inner_texts())
+    assert not re.search(r"twg_target|dp_over_pc|без первичного источника", margins), margins
+    if lang == "ru":
+        # basis «предел − 50 K» уже есть в title — не повторяем
+        expect(plaque.locator("[data-margin=twg_target]")).to_have_text(re.compile(r"^Цель расчёта Twg \(предел − 50 K\): 723,15\s[KК]$"))
+    else:
+        assert not re.search("[А-Яа-яЁё]", plaque.inner_text()), plaque.inner_text()
     expect(dlg.locator("[data-check]")).to_have_count(2)
     expect(dlg.locator("[data-check=twg_limit]")).to_have_attribute("data-verdict", "warn")
     expect(dlg.locator("[data-fem-run=fr-1]")).to_be_visible()

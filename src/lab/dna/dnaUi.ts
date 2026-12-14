@@ -1,5 +1,5 @@
 import type { CadState } from "../../types/apiTypes/CadTypes";
-import { t } from "../../i18n/i18n";
+import { t, getLang } from "../../i18n/i18n";
 
 /** Сервер с C1–C3 (zapusk #224) всегда присылает поле dna_checksum (null — ДНК ещё не построена) */
 export const hasLabDna = (cad: Pick<CadState, "dna_checksum">) => "dna_checksum" in cad;
@@ -35,4 +35,31 @@ export function sameInputAs(cad: CadState, all: CadState[]): number | null {
   if (!cad.dna_checksum) return null;
   const twin = all.find((other) => other.version < cad.version && other.dna_checksum === cad.dna_checksum && other.version !== cad.restored_from);
   return twin?.version ?? null;
+}
+
+/** Подписи критериев приёмки класса ЖРД (lab/classes/lre.py) — на случай, когда сервер не прислал title */
+const CRITERION_LABELS: Record<string, string> = {
+  twg_limit: "Предел температуры стенки со стороны газа",
+  twg_target: "Цель расчёта температуры стенки со стороны газа",
+  dp_over_pc: "Потери давления в тракте охлаждения",
+  p_out_factor: "Давление на выходе тракта охлаждения",
+  rp1_twc_ok: "Коксование керосина: температура стенки без риска",
+  rp1_twc_max: "Коксование керосина: предельная температура стенки",
+  pcrit_margin: "Давление охладителя относительно критического",
+  safety_factor: "Коэффициент запаса прочности",
+  crosscheck_threshold: "Допустимое расхождение расчётов уровней 1 и 2",
+};
+
+/** Человеческая подпись критерия: title сервера (по-русски) на русском сайте, иначе — словарь фронта; код — только если ничего нет */
+export function criterionLabel(id: string, title?: string | null): string {
+  const known = CRITERION_LABELS[id];
+  if (title && (getLang() === "ru" || !known)) return title;
+  return known ? t(known) : id;
+}
+
+/** Пояснение к порогу «инженерного запаса»: note («инженерный запас без первичного источника») повторяет заголовок
+ *  плашки — не выводим; basis сервера (правило вида «предел − 50 K») — по-русски, поэтому только на русском сайте. */
+export function marginBasis(c: { basis?: string | null; title?: string | null }): string | null {
+  if (getLang() !== "ru" || !c.basis) return null;
+  return c.title?.includes(c.basis) ? null : c.basis;
 }

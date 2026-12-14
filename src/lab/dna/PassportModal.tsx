@@ -6,7 +6,7 @@ import { useGetCadPassportQuery, useLazyDownloadDnaQuery, useLazyDownloadPasspor
 import { getLocale, t } from "../../i18n/i18n";
 import { formatQuantity } from "../../utils/units";
 import { useHumanSpec } from "../../modelplace/specLabels";
-import { saveJson, shortChecksum } from "./dnaUi";
+import { criterionLabel, marginBasis, saveJson, shortChecksum } from "./dnaUi";
 
 /** C2 (zapusk #224, zapusk.passport/1): паспорт модели — разделы контракта 3.2. Сервер собирает его при чтении. */
 
@@ -76,7 +76,7 @@ function CheckRow({ check }: { check: PassportCheck }) {
   const verdict = String(check.verdict ?? "");
   return <li data-check={check.check} data-verdict={verdict} className="rounded-lg bg-panel-2 p-2.5">
     <div className="flex flex-wrap items-baseline justify-between gap-2">
-      <span className="font-medium text-ink">{check.title || check.check}</span>
+      <span className="font-medium text-ink">{check.title || criterionLabel(check.check)}</span>
       <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ${VERDICT_TONE[verdict] ?? "bg-panel-3 text-ink-2 ring-line"}`}>{label(VERDICT, verdict)}</span>
     </div>
     <p className="mt-1">{limit ? t("{value} при пределе {limit}", { value, limit }) : value}
@@ -121,7 +121,7 @@ function Body({ passport }: { passport: ModelPassport }) {
       </>}
       {margin.length > 0 && <>
         <p className={`font-medium ${unconfirmed.length ? "mt-3" : ""}`}>{t("Пороги без первичного источника — инженерный запас")}</p>
-        <ul className="mt-1.5 space-y-1">{margin.map((c) => <li key={c.id} data-margin={c.id} className="break-words">{c.id}: {typeof c.value === "number" ? formatQuantity(c.value, c.unit) : text(c.value)}{c.note ? ` — ${c.note}` : ""}</li>)}</ul>
+        <ul className="mt-1.5 space-y-1">{margin.map((c) => <li key={c.id} data-margin={c.id} className="break-words">{criterionLabel(c.id, c.title)}: {typeof c.value === "number" ? formatQuantity(c.value, c.unit) : text(c.value)}{marginBasis(c) ? ` — ${marginBasis(c)}` : ""}</li>)}</ul>
       </>}
     </div>}
 

@@ -8,6 +8,8 @@ export interface DnaSource {
   id?: string | null;
   registry_id?: string | null;
   title?: string | null;
+  basis?: string | null;
+  kind?: "max" | "min" | string | null;
 }
 
 /** Значение ДНК с confirmed = false — в паспорте отдельной плашкой */
@@ -21,6 +23,8 @@ export interface UnconfirmedValue {
 
 export interface AcceptanceCriterion {
   id: string;
+  /** Подпись критерия класса (lab.product_class.Criterion.title), по-русски */
+  title?: string | null;
   value?: number | string | null;
   unit?: string | null;
   note?: string | null;
