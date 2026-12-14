@@ -79,7 +79,7 @@ const notFoundMemo = { value: false };
 export default function Creating() {
   const dispatch = useDispatch<AppDispatch>();
   // гет и мемо список чатов; гостю список проектов не запрашиваем и «Недавние объекты» не показываем (T183)
-  const { token } = useAuth();
+  const { token, user: authUser } = useAuth();
   const { data: conversationsData, isLoading: conversationsLoading, error: conversationsError} = useGetConversationsQuery(undefined, { skip: !token });
   // Объекты-сироты, удаляемые после неудачной загрузки: скрыты сразу, не дожидаясь ответа DELETE и обновления списка
   const [discarded, setDiscarded] = useState<ReadonlySet<string>>(() => new Set());
@@ -1101,7 +1101,8 @@ export default function Creating() {
           onClose={() => setModelsPopoverChatId(null)}
           popoverRef={modelsPopoverRef}
           anchorTop={modelsAnchorTop}
-          canRestore={Boolean(token)}
+          // Вернуть версию может только автор диалога (сервер участнику проекта отвечает 404) — ревью #270
+          canRestore={Boolean(token && authUser?.id && modelsPopoverChat?.user_id === authUser.id)}
         />
       )}
       {viewTarget && (

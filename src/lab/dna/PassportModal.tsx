@@ -8,6 +8,7 @@ import { formatQuantity } from "../../utils/units";
 import { useHumanSpec } from "../../modelplace/specLabels";
 import { criterionLabel, marginBasis, saveJson, shortChecksum } from "./dnaUi";
 import { launchRows } from "./launchRows";
+import { calcRows, calcStatusLabel, classLabel, conformanceLabel, engineLabel, methodLabel, modeLabel } from "./passportLabels";
 
 /** C2 (zapusk #224, zapusk.passport/1): паспорт модели — разделы контракта 3.2. Сервер собирает его при чтении. */
 
@@ -53,9 +54,6 @@ const text = (value: unknown): string => {
   if (Array.isArray(value)) return value.map(text).join(", ");
   return JSON.stringify(value);
 };
-/** Скалярные поля объекта отчёта (engineering, level2) — без вложенных структур */
-const scalars = (value: Record<string, unknown> | null | undefined) =>
-  Object.entries(value ?? {}).filter(([key, item]) => key !== "limitations" && (item == null || typeof item !== "object")).slice(0, 10);
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   const headingId = useId();
@@ -84,7 +82,7 @@ function CheckRow({ check }: { check: PassportCheck }) {
       {typeof check.margin === "number" && <> · {t("запас {margin}", { margin: formatQuantity(check.margin) })}</>}
       {check.uncertainty != null && check.uncertainty !== "" && <> · {t("погрешность {value}", { value: text(check.uncertainty) })}</>}
     </p>
-    <p className="mt-0.5 text-muted">{[check.level && t("уровень {level}", { level: check.level }), check.method && t("метод: {method}", { method: check.method })].filter(Boolean).join(" · ")}
+    <p className="mt-0.5 text-muted">{[check.level && t("уровень {level}", { level: check.level }), methodLabel(check.method) && t("метод: {method}", { method: methodLabel(check.method) ?? "" })].filter(Boolean).join(" · ")}
       {(check.sources?.length ?? 0) > 0 && <> · {t("источники: {list}", { list: (check.sources ?? []).map((s) => typeof s === "string" ? s : s.id || s.registry_id).join(", ") })}</>}
     </p>
   </li>;
@@ -105,7 +103,7 @@ function Body({ passport }: { passport: ModelPassport }) {
   const verdict = status.verdict ?? summary.verdict ?? null;
   return <div className="space-y-4">
     <div data-passport-status className="flex flex-wrap items-center gap-2 text-xs">
-      {status.product_class && <span className="rounded-full bg-panel-2 px-2.5 py-1 text-ink-2">{[status.product_class.title || status.product_class.id, label(CLASS_STATUS, status.product_class.status ?? limitations.class_status)].filter(Boolean).join(" · ")}</span>}
+      {status.product_class && <span className="rounded-full bg-panel-2 px-2.5 py-1 text-ink-2">{[classLabel(status.product_class.id, status.product_class.title), label(CLASS_STATUS, status.product_class.status ?? limitations.class_status)].filter(Boolean).join(" · ")}</span>}
       {verdict && <span data-verdict={verdict} className={`rounded-full px-2.5 py-1 font-medium ring-1 ${VERDICT_TONE[verdict] ?? "bg-panel-2 text-ink-2 ring-line"}`}>{label(VERDICT, verdict)}</span>}
     </div>
 
@@ -148,10 +146,10 @@ function Body({ passport }: { passport: ModelPassport }) {
     <Section id="generator" title={t("Генератор")}>
       {generator.known ? <Rows rows={[
         [t("Сборка платформы"), generator.platform_build ?? "—"],
-        [t("Геометрическое ядро"), generator.geometry_engine ?? "—"],
-        [t("Режим построения"), generator.cad_generation_mode ?? "—"],
+        [t("Геометрическое ядро"), engineLabel(generator.geometry_engine)],
+        [t("Режим построения"), modeLabel(generator.cad_generation_mode)],
         [t("Версия базы знаний"), generator.zapusk_kb_version ?? "—"],
-        [t("Класс изделия"), [generator.lab_class?.id, generator.lab_class?.status && label(CLASS_STATUS, generator.lab_class.status)].filter(Boolean).join(" · ") || "—"],
+        [t("Класс изделия"), [classLabel(generator.lab_class?.id, status.product_class?.id === generator.lab_class?.id ? status.product_class?.title : null), generator.lab_class?.status && label(CLASS_STATUS, generator.lab_class.status)].filter(Boolean).join(" · ") || "—"],
         [t("Версия глоссария"), generator.glossary_version ?? "—"],
         [t("Схема ДНК"), generator.dna_schema ?? "—"],
       ]} /> : <p className="text-muted">{t("Сведения о генераторе для этой версии не сохранялись (версия построена до паспорта).")}</p>}
@@ -160,12 +158,12 @@ function Body({ passport }: { passport: ModelPassport }) {
     <Section id="calculations" title={t("Расчёты")}>
       {!calculations.engineering && !calculations.level2 && runs.length === 0 && <p className="text-muted">{t("Расчётов для этой версии нет.")}</p>}
       {calculations.engineering && <div><p className="font-medium text-ink">{t("Инженерный расчёт")}{calculations.engineering.llm === false ? ` · ${t("без LLM")}` : ""}</p>
-        <div className="mt-1"><Rows rows={scalars(calculations.engineering).filter(([key]) => key !== "llm").map(([key, value]) => [key, text(value)])} /></div></div>}
+        <div className="mt-1"><Rows rows={calcRows(calculations.engineering)} /></div></div>}
       {calculations.level2 && <div className="mt-3"><p className="font-medium text-ink">{t("МКЭ уровня 2")}</p>
-        <div className="mt-1"><Rows rows={scalars(calculations.level2).map(([key, value]) => [key, text(value)])} /></div></div>}
+        <div className="mt-1"><Rows rows={calcRows(calculations.level2)} /></div></div>}
       {runs.length > 0 && <div className="mt-3"><p className="font-medium text-ink">{t("Расчёты МКЭ ({count})", { count: runs.length })}</p>
         <ul className="mt-1 space-y-1">{runs.map((run) => <li key={run.id} data-fem-run={run.id} className="break-words">
-          {run.run_id || run.id} · {run.status ?? "—"}{date(run.created_at) ? ` · ${date(run.created_at)}` : ""}
+          {run.run_id || run.id} · {calcStatusLabel(run.status)}{date(run.created_at) ? ` · ${date(run.created_at)}` : ""}
           {run.from_version != null && run.from_version !== passport.version && <span className="text-muted"> · {t("из v{version}", { version: run.from_version })}</span>}
         </li>)}</ul></div>}
     </Section>
@@ -177,7 +175,7 @@ function Body({ passport }: { passport: ModelPassport }) {
 
     <Section id="conformance" title={t("Соответствие запросу")}>
       <Rows rows={[
-        [t("Статус"), passport.conformance?.status === "checked" ? t("проверено сервером") : passport.conformance?.status === "deviated" ? t("есть отклонения") : text(passport.conformance?.status)],
+        [t("Статус"), conformanceLabel(passport.conformance?.status)],
         [t("Отклонения параметров"), String(mismatches)],
         [t("Корректировки построителя"), String(adjustments)],
       ]} />
