@@ -3,7 +3,7 @@ import { isAccountPath } from "../components/navConfig";
 import Seo from "./Seo";
 import seo from "./pages.json";
 import { useLocation } from "react-router-dom";
-import { SHOW_OPEN_SOURCE } from "../config/features";
+import { SHOW_OPEN_SOURCE, PROJECTS } from "../config/features";
 
 /** Мета-теги по маршруту (S15, SEO этап 1). Тексты публичных страниц — src/seo/pages.json.
  *  Страницы с данными (карточка Моделплейса) дополнительно ставят свой <Seo> с конкретным заголовком. */
@@ -26,6 +26,8 @@ function metaFor(pathname: string): Meta {
   if (path.startsWith("/factory/vendor")) return { name: "Фабрика", title: `Кабинет фабриканта | ${BRAND}`, description: HOME.description, noindex: true };
   // P5: проект по внешней ссылке — только просмотр, в поиск не попадает (заголовок ставит сама страница)
   if (path.startsWith("/p/")) return { name: "Проект по ссылке", title: `Проект по ссылке | ${BRAND}`, description: HOME.description, noindex: true };
+  // P2: раздел «Проекты» (личный, в поиск не попадает); карточка проекта может уточнить заголовок своим <Seo>
+  if (PROJECTS && (path === "/projects" || path.startsWith("/projects/"))) return { name: "Проекты", title: `Проекты | ${BRAND}`, description: HOME.description, noindex: true };
   if (path.startsWith("/billing/")) return { name: "Оплата", title: `Оплата | ${BRAND}`, description: HOME.description, noindex: true };
   if (isAccountPath(path)) return { name: "Личный кабинет", title: `Личный кабинет | ${BRAND}`, description: HOME.description, noindex: true };
   return { name: "Страница не найдена", title: `Страница не найдена | ${BRAND}`, description: HOME.description, noindex: true };
