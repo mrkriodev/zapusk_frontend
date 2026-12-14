@@ -46,11 +46,18 @@ const LIMIT_REASONS = new Set(["generation_limit_reached", "token_limit_reached"
 export const quotaBlocksLaunch = (quota: LaunchQuota | null | undefined) =>
   Boolean(quota && quota.allowed === false && LIMIT_REASONS.has(String(quota.reason)));
 
+const BLOCKED_TEXT: Record<string, string> = {
+  generation_limit_reached: "Генерации на текущем тарифе закончились. Расширьте тариф, чтобы запустить генерацию.",
+  token_limit_reached: "Лимит токенов тарифа исчерпан. Расширьте тариф, чтобы запустить генерацию.",
+};
+
+/** Текст — словарём по коду reason на всех языках (ревью #271); quota.message сервера (по-русски) — запасной
+ *  вариант для неизвестного кода и только на ru. */
 export function quotaBlockedText(quota: LaunchQuota): string {
+  const known = quota.reason ? BLOCKED_TEXT[quota.reason] : undefined;
+  if (known) return t(known);
   if (getLang() === "ru" && quota.message) return quota.message;
-  return quota.reason === "token_limit_reached"
-    ? t("Лимит токенов тарифа исчерпан. Расширьте тариф, чтобы запустить генерацию.")
-    : t("Генерации на текущем тарифе закончились. Расширьте тариф, чтобы запустить генерацию.");
+  return t(BLOCKED_TEXT.generation_limit_reached);
 }
 
 /** «Сейчас: 1 генерация из лимита тарифа (останется 16 из 20)» */

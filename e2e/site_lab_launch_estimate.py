@@ -9,7 +9,7 @@
              «Срок: ~1,5 мин, до 4 мин; перед вами 1 задача», МКЭ уровня 2; ?draft_revision = ревизия черновика,
              после правки в чате — новый запрос с новой ревизией; ДНК черновика: сумма и скачивание dna_draft_r{N}.json;
   credits  — флаг вкл.: «Оценка: 3 000–15 000 кредитов (будет зарезервировано до 15 000) · Пока не списываются»;
-  limit    — quota.allowed = false (generation_limit_reached): текст и ссылка на тариф, «Запустить» и
+  limit    — quota.allowed = false (generation_limit_reached): текст словарём по reason и ссылка на тариф, «Запустить» и
              «Подтвердить и запустить» неактивны (кредиты кнопку не блокируют никогда);
   grey     — ready = false: оценка серая; мало замеров (basis = default) — «ориентир»;
   notowner — 404 (участник проекта, аудитор): оценки нет, ошибок нет;
@@ -191,7 +191,9 @@ def run_ru(browser):
     mock = Mock(features={"credits_estimate_visible": True}, allowed=False)
     page, errors = open_page(browser, mock)
     alert = card_est(page).locator("[data-launch-quota-blocked='generation_limit_reached']")
-    expect(alert).to_contain_text("Генерации на тарифе FREE закончились. Перейдите на тариф PRO.")
+    # текст — словарём по коду reason, а не quota.message сервера (ревью #271)
+    expect(alert).to_contain_text("Генерации на текущем тарифе закончились. Расширьте тариф, чтобы запустить генерацию.")
+    assert "FREE" not in alert.inner_text(), alert.inner_text()
     expect(alert.get_by_role("link", name="Тарифный план")).to_have_attribute("href", "/account/plan")
     expect(cc.cc(page).get_by_role("button", name="Запустить")).to_be_disabled()
     expect(spec(page).get_by_role("button", name="Подтвердить и запустить")).to_be_disabled()
