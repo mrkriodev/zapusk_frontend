@@ -64,3 +64,16 @@ export function Switch({ checked, onChange, label, hint, disabled, name }: { che
     </label>
   );
 }
+
+/** «Показать ещё» для списков по курсору бэкенда */
+export function MorePages({ q }: { q: { hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: () => unknown } }) {
+  if (!q.hasNextPage) return null;
+  return (
+    <div className="mt-3 flex justify-center">
+      <button type="button" data-action="more" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}
+        className="inline-flex h-9 items-center rounded-full bg-panel-2 px-4 text-sm font-medium text-ink-2 ring-1 ring-line/70 transition-colors hover:text-ink disabled:opacity-60">
+        {q.isFetchingNextPage ? t("Загрузка…") : t("Показать ещё")}
+      </button>
+    </div>
+  );
+}

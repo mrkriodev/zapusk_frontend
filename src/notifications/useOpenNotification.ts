@@ -5,6 +5,7 @@ import type { ThunkDispatch, UnknownAction } from "@reduxjs/toolkit";
 import { useMarkNotificationReadMutation } from "../api/repository/NotificationsApi";
 import { conversationApi } from "../api/repository/ConversationsApi";
 import { userFilesApi } from "../api/repository/UserFilesApi";
+import { projectTasksApi } from "../api/repository/ProjectTasksApi";
 import type { AppNotification } from "../types/apiTypes/NotificationTypes";
 import { targetOf, type TargetCheck } from "./meta";
 import { broadcastNotificationsChanged } from "./sync";
@@ -16,6 +17,10 @@ const gone = (status: unknown) => status === 404 || status === 403 || status ===
 async function available(dispatch: Dispatch, check: TargetCheck): Promise<boolean> {
   if (check.kind === "conversation") {
     const res = await dispatch(conversationApi.endpoints.getConservationById.initiate(check.id, { subscribe: false }));
+    return !(res.error && gone((res.error as { status?: unknown }).status));
+  }
+  if (check.kind === "task") {
+    const res = await dispatch(projectTasksApi.endpoints.getTask.initiate({ projectId: check.project, taskId: check.task }, { subscribe: false, forceRefetch: true }));
     return !(res.error && gone((res.error as { status?: unknown }).status));
   }
   // GET /user-files/{id}: 404/403/410 — файла нет; 405 — сервер без ручки, тогда ищем в списке проекта
@@ -30,7 +35,7 @@ async function available(dispatch: Dispatch, check: TargetCheck): Promise<boolea
 
 /**
  * Переход по уведомлению (ТЗ 12.12): отметить прочитанным и открыть ссылку.
- * Диалог или файл мог пропасть — тогда переход не делаем, а под строкой пишем «Объект недоступен» (контракт T157).
+ * Диалог, файл или задача могли пропасть — тогда переход не делаем, а под строкой пишем «Объект недоступен» (контракт T157).
  */
 export function useOpenNotification(after?: () => void) {
   const navigate = useNavigate();

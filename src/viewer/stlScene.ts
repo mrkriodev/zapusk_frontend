@@ -10,6 +10,14 @@ const loader = new STLLoader();
 export function parseStl(data: ArrayBuffer): { geometry: THREE.BufferGeometry; info: ModelInfo } {
   const geometry = loader.parse(data);
   if (!geometry.getAttribute("position")?.count) throw new Error("empty STL");
+  return normalizeGeometry(geometry);
+}
+
+/** STL как есть, в координатах CAD (мм, Z вверх) — для сборки деталей по матрицам (P3) */
+export const parseRawStl = (data: ArrayBuffer): THREE.BufferGeometry => loader.parse(data);
+
+/** Геометрия в координатах CAD → сцена: «Z вверх» в «Y вверх», центровка, габариты и число треугольников */
+export function normalizeGeometry(geometry: THREE.BufferGeometry): { geometry: THREE.BufferGeometry; info: ModelInfo } {
   geometry.rotateX(-Math.PI / 2);
   geometry.computeBoundingBox();
   const box = geometry.boundingBox!;
@@ -36,7 +44,9 @@ export function readColors() {
 
 export function buildScene(geometry: THREE.BufferGeometry, colors = readColors()) {
   const scene = new THREE.Scene();
-  const material = new THREE.MeshStandardMaterial({ color: colors.model, metalness: 0.35, roughness: 0.45, flatShading: false, side: THREE.DoubleSide });
+  // P3: у сборки цвет у каждой детали свой — в атрибуте color вершин
+  const vertexColors = !!geometry.getAttribute("color");
+  const material = new THREE.MeshStandardMaterial({ color: vertexColors ? "#ffffff" : colors.model, vertexColors, metalness: 0.35, roughness: 0.45, flatShading: false, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(geometry, material);
   scene.add(mesh);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f99, 1.6));
