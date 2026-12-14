@@ -134,7 +134,8 @@ class TasksMock(sp.ProjectsMock):
         if role in MANAGE:
             return True, True
         if role == "engineer":
-            mine = t["assignee"] == "me"
+            # fbf9937: принятую задачу (done) инженер не меняет, не переоткрывает и не удаляет — даже свою
+            mine = t["assignee"] == "me" and t["status"] != "done"
             return mine, mine and t["created_by"] == "me"
         return False, False
 
@@ -552,9 +553,25 @@ def main():
         expect(card.get_by_test_id("task-status")).to_have_count(0)
         expect(card.locator("[data-action=save-task], [data-action=delete-task], [data-action=take-task]")).to_have_count(0)
         expect(card.get_by_test_id("task-objects")).to_contain_text("Форсуночная головка")
+        page.keyboard.press("Escape")
+        # своя принятая задача (done) — только просмотр: can_edit=false с сервера (fbf9937)
+        page.locator("[data-filter-status=done]").click()
+        rows(page).filter(has_text="Профиль сопла Лаваля").click()
+        card = page.get_by_test_id("task-card")
+        expect(card.locator("[data-assignee]").first).to_contain_text("@asmirnov")
+        expect(card.locator("[data-status-badge]")).to_have_text("Готова")
+        expect(card.get_by_test_id("task-readonly")).to_have_text("Задача закрыта. Изменить её может владелец или архитектор.")
+        expect(card.get_by_test_id("task-readonly")).not_to_contain_text("ответственный")
+        expect(card.get_by_test_id("task-status")).to_have_count(0)
+        expect(card.get_by_label("Название")).to_have_attribute("readonly", "")
+        expect(card.locator("[data-action=save-task], [data-action=delete-task], [data-action=take-task], [data-action=next-step]")).to_have_count(0)
+        page.wait_for_timeout(300)
+        page.screenshot(path=str(sp.OUT / "p4_task_done_engineer_1440_light.png"))
+        n_patch = len(reqs(mock, "PATCH", "/tasks/t-2"))
+        assert n_patch == 0, reqs(mock, "PATCH", "/tasks/t-2")
         assert not errors, errors
         page.context.close()
-        print("OK 6: инженер — только себе, взять себе, на проверку вместо done, чужая — просмотр")
+        print("OK 6: инженер — только себе, взять себе, на проверку вместо done, чужая — просмотр, своя принятая — только просмотр")
 
         # 7. Наблюдатель, аудитор, архив
         for role in ("viewer", "auditor"):
