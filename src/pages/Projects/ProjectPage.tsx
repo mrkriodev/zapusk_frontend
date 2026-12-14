@@ -15,17 +15,20 @@ import ProjectJournal from "./ProjectJournal";
 import ProjectTasks from "./tasks/ProjectTasks";
 import TaskCard from "./tasks/TaskCard";
 import AssemblyCard from "./assemblies/AssemblyCard";
+import ProjectLinks from "./ProjectLinks";
 
 // P2 (ТЗ 9.6.3): карточка проекта — шапка и вкладки «Объекты», «Задачи», «Участники», «Журнал».
 // P4: «Задачи» с этапами; карточка задачи — /projects/:id/tasks/:taskId поверх вкладки.
 // P3: сборки — в «Объектах»; карточка сборки — /projects/:id/assemblies/:assemblyId (new — создание) поверх вкладки.
+// P5: вкладка «Ссылки» (внешняя ссылка, links_manage) — владельцу и архитекторам.
 // Ядро, Чат, Ассистент — следующие этапы, здесь их пока нет.
 
-type Tab = "objects" | "tasks" | "members" | "journal";
+type Tab = "objects" | "tasks" | "members" | "links" | "journal";
 const TABS: { id: Tab; label: string }[] = [
   { id: "objects", label: "Объекты" },
   { id: "tasks", label: "Задачи" },
   { id: "members", label: "Участники" },
+  { id: "links", label: "Ссылки" },
   { id: "journal", label: "Журнал" },
 ];
 
@@ -172,7 +175,7 @@ export default function ProjectPage() {
   const [params, setParams] = useSearchParams();
   const { data: project, isLoading, error } = useGetProjectQuery(id, { skip: !token || !id });
   const rights = can(project?.my_role, project?.status === "archived");
-  const tabs = TABS.filter((tab) => tab.id !== "journal" || rights.viewAudit);
+  const tabs = TABS.filter((tab) => (tab.id !== "journal" || rights.viewAudit) && (tab.id !== "links" || rights.manageLinks));
   const asked = params.get("tab") as Tab | null;
   const tab: Tab = taskId ? "tasks" : assemblyId ? "objects" : tabs.some((x) => x.id === asked) ? (asked as Tab) : "objects";
   /** вкладку меняем через адрес: из карточки задачи /projects/:id/tasks/:taskId — обратно на /projects/:id */
@@ -218,6 +221,7 @@ export default function ProjectPage() {
                 {tab === "objects" && <ProjectObjects project={project} myId={me?.id} />}
                 {tab === "tasks" && <ProjectTasks project={project} />}
                 {tab === "members" && <ProjectMembers project={project} myId={me?.id} />}
+                {tab === "links" && <ProjectLinks project={project} />}
                 {tab === "journal" && <ProjectJournal project={project} />}
               </div>
               {assemblyId && (

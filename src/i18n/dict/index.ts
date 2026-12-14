@@ -21,6 +21,7 @@ import userFiles from "./userFiles";
 import chatFiles from "./chatFiles";
 import team from "./team";
 import projects from "./projects";
+import projectLinks from "./projectLinks";
 import notifications from "./notifications";
 import billing from "./billing";
 import analytics from "./analytics";
@@ -37,7 +38,7 @@ const parts: DictPart[] = [core, shell, lab, cad, ideas, modelplace, knowledge, 
 if (import.meta.env.VITE_BILLING_ENABLED === "1") parts.push(team);
 if (import.meta.env.VITE_ENABLE_KOMPAS_LAB === "1") parts.push(localDocs);
 // P2: «Проекты» и @id в профиле — за флагом VITE_PROJECTS_ENABLED
-if (import.meta.env.VITE_PROJECTS_ENABLED === "1") parts.push(projects);
+if (import.meta.env.VITE_PROJECTS_ENABLED === "1") parts.push(projects, projectLinks);
 
 export const dictionaries: Record<Exclude<Lang, "ru">, Dict> = {
   en: Object.assign({}, ...parts.map((p) => p.en)),
