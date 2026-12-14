@@ -62,7 +62,7 @@ function Value({ value, source = false, path, product, options }: { value: unkno
   if (source && typeof value === 'string') return <>{sources[value] ? t(sources[value]) : value}</>;
   // T189: топливо и окислитель словами, как в спецификации и чате (Kerosene → керосин)
   if (path && typeof value === 'string') return <>{optionLabel(path.split('.').pop() ?? '', value, options)}</>;
-  return <>{scalar(value)}</>;
+  return <>{scalar(value, path)}</>;
 }
 
 export default function ModelParamsViewer({ conversationId, version, productId, products, onClose }: Props) {

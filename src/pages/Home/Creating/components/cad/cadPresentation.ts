@@ -1,6 +1,7 @@
 import type { CadState, EngineeringCheck, JsonValue } from '../../../../../types/apiTypes/CadTypes';
 import type { DialogDraft } from '../../../../../types/apiTypes/DialogTypes';
 import { getLang, getLocale, t } from '../../../../../i18n/i18n';
+import { booleanLabel } from '../../../../../utils/units';
 
 export interface CadPresentation {
   cad: CadState;
@@ -42,9 +43,10 @@ function itemsCount(n: number): string {
   } else if (n === 1) key = '{n} элемент';
   return t(key, { n });
 }
-export function scalar(value: unknown): string {
+/** Значение для показа; key — путь параметра (T220: extra_features — «включены/выключены»). */
+export function scalar(value: unknown, key?: string): string {
   if (value == null) return '—';
-  if (typeof value === 'boolean') return value ? t('Да') : t('Нет');
+  if (typeof value === 'boolean') return booleanLabel(key, value);
   if (typeof value === 'number') return value.toLocaleString(getLocale(), { maximumFractionDigits: 20 });
   if (typeof value === 'object') return Array.isArray(value) ? itemsCount(value.length) : t('Объект');
   return String(value);
