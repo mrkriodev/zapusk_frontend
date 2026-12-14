@@ -26,7 +26,8 @@ BASE_YM = os.environ.get("SITE_E2E_URL_YM", "http://localhost:4175")
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e/out/p_metrika")
 OUT.mkdir(parents=True, exist_ok=True)
 TOKEN = "pTok_SECRET_9f3a1c"
-SAVE_QUEUE = ("addEventListener('pagehide', () => { try { const q = (window.ym && window.ym.a || []).map((a) => JSON.stringify(a));"
+# Только верхний документ: iframe (FingerprintJS) без своей очереди ym дали бы лишние записи
+SAVE_QUEUE = ("if (window.top === window) addEventListener('pagehide', () => { try { const q = (window.ym && window.ym.a || []).map((a) => JSON.stringify(a));"
               " const all = JSON.parse(sessionStorage.getItem('__ymq') || '[]'); all.push({ href: location.href, q });"
               " sessionStorage.setItem('__ymq', JSON.stringify(all)); } catch (e) {} });")
 
