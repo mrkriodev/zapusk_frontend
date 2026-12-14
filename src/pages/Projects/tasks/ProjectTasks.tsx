@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Box, Flag, ListPlus } from "lucide-react";
-import { flatPages, useGetProjectMembersQuery, useGetProjectObjectsInfiniteQuery, type Project } from "../../../api/repository/ProjectsApi";
+import { flatPages, isLabObject, useGetProjectMembersQuery, useGetProjectObjectsInfiniteQuery, type Project } from "../../../api/repository/ProjectsApi";
 import { TASK_STATUSES, useGetMilestonesQuery, useListTasksInfiniteQuery, type TaskFilters, type TaskStatus } from "../../../api/repository/ProjectTasksApi";
 import { MorePages } from "../../../projects/ProjectBits";
 import { errorText } from "../../../projects/roles";
@@ -65,7 +65,8 @@ export default function ProjectTasks({ project }: { project: Project }) {
     keep.delete("tab");
     navigate({ pathname: `/projects/${project.id}/tasks/${taskId}`, search: keep.toString() });
   };
-  const objectList = flatPages(objects.data);
+  // к задачам привязываются только объекты Лаборатории, сборки (P3) — нет
+  const objectList = flatPages(objects.data).filter(isLabObject);
 
   return (
     <div data-testid="project-tasks">

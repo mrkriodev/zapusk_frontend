@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ListPlus, X } from "lucide-react";
-import { flatPages, useGetProjectMembersQuery, useGetProjectObjectsInfiniteQuery, type Project } from "../../../api/repository/ProjectsApi";
+import { flatPages, isLabObject, useGetProjectMembersQuery, useGetProjectObjectsInfiniteQuery, type Project } from "../../../api/repository/ProjectsApi";
 import { useCreateTaskMutation, useGetMilestonesQuery, type Task } from "../../../api/repository/ProjectTasksApi";
 import { errorText } from "../../../projects/roles";
 import { fromLocalInput, taskRights } from "../../../projects/tasks";
@@ -97,7 +97,7 @@ export default function TaskForm({ project, milestoneId, onClose, onCreated }: {
           )}
           <fieldset>
             <legend className={label}>{t("Объекты")}</legend>
-            <ObjectsPicker objects={flatPages(objects.data)} value={objectIds} onChange={setObjectIds} />
+            <ObjectsPicker objects={flatPages(objects.data).filter(isLabObject)} value={objectIds} onChange={setObjectIds} />
           </fieldset>
         </div>
         {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}

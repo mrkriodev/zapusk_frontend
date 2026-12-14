@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Hand, Trash2, X } from "lucide-react";
-import { flatPages, useGetProjectMembersQuery, useGetProjectObjectsInfiniteQuery, type Project } from "../../../api/repository/ProjectsApi";
+import { flatPages, isLabObject, useGetProjectMembersQuery, useGetProjectObjectsInfiniteQuery, type Project } from "../../../api/repository/ProjectsApi";
 import { TASK_STATUSES, useDeleteTaskMutation, useGetMilestonesQuery, useGetTaskQuery, useUpdateTaskMutation, type Task, type TaskPatch } from "../../../api/repository/ProjectTasksApi";
 import { errorText, fmtDateTime, httpStatus } from "../../../projects/roles";
 import { fromLocalInput, nextStep, statusLabel, taskRights, toLocalInput } from "../../../projects/tasks";
@@ -141,7 +141,7 @@ function Body({ project, task, myHandle, onClose }: { project: Project; task: Ta
         <fieldset>
           <legend className={label}>{t("Объекты")}</legend>
           {editable
-            ? <ObjectsPicker objects={mergeObjects(flatPages(objects.data), task.objects)} value={objectIds} onChange={(ids) => { setObjectIds(ids); setSaved(false); }} />
+            ? <ObjectsPicker objects={mergeObjects(flatPages(objects.data).filter(isLabObject), task.objects)} value={objectIds} onChange={(ids) => { setObjectIds(ids); setSaved(false); }} />
             : task.objects.length
               ? <ul data-testid="task-objects" className="flex flex-wrap gap-1.5">{task.objects.map((o) => <li key={o.object_id} className="rounded-full bg-panel-2 px-2.5 py-1 text-xs text-ink-2">{o.title ?? t("Объект недоступен")}</li>)}</ul>
               : <p className="text-sm text-muted">{t("Объекты не привязаны.")}</p>}

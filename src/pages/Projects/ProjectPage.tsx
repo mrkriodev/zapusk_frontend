@@ -14,9 +14,11 @@ import ProjectMembers from "./ProjectMembers";
 import ProjectJournal from "./ProjectJournal";
 import ProjectTasks from "./tasks/ProjectTasks";
 import TaskCard from "./tasks/TaskCard";
+import AssemblyCard from "./assemblies/AssemblyCard";
 
 // P2 (ТЗ 9.6.3): карточка проекта — шапка и вкладки «Объекты», «Задачи», «Участники», «Журнал».
 // P4: «Задачи» с этапами; карточка задачи — /projects/:id/tasks/:taskId поверх вкладки.
+// P3: сборки — в «Объектах»; карточка сборки — /projects/:id/assemblies/:assemblyId (new — создание) поверх вкладки.
 // Ядро, Чат, Ассистент — следующие этапы, здесь их пока нет.
 
 type Tab = "objects" | "tasks" | "members" | "journal";
@@ -163,7 +165,7 @@ function Header({ project }: { project: Project }) {
 }
 
 export default function ProjectPage() {
-  const { id = "", taskId } = useParams();
+  const { id = "", taskId, assemblyId } = useParams();
   const navigate = useNavigate();
   const { token, user } = useAuth();
   const me = useGetMeQuery(undefined, { skip: !token }).data ?? user;
@@ -172,10 +174,10 @@ export default function ProjectPage() {
   const rights = can(project?.my_role, project?.status === "archived");
   const tabs = TABS.filter((tab) => tab.id !== "journal" || rights.viewAudit);
   const asked = params.get("tab") as Tab | null;
-  const tab: Tab = taskId ? "tasks" : tabs.some((x) => x.id === asked) ? (asked as Tab) : "objects";
+  const tab: Tab = taskId ? "tasks" : assemblyId ? "objects" : tabs.some((x) => x.id === asked) ? (asked as Tab) : "objects";
   /** вкладку меняем через адрес: из карточки задачи /projects/:id/tasks/:taskId — обратно на /projects/:id */
   const switchTab = (next: Tab) => {
-    if (taskId) navigate({ pathname: `/projects/${id}`, search: next === "objects" ? "" : `?tab=${next}` });
+    if (taskId || assemblyId) navigate({ pathname: `/projects/${id}`, search: next === "objects" ? "" : `?tab=${next}` });
     else setParams(next === "objects" ? {} : { tab: next }, { replace: true });
   };
   const closeTask = () => {
@@ -218,6 +220,11 @@ export default function ProjectPage() {
                 {tab === "members" && <ProjectMembers project={project} myId={me?.id} />}
                 {tab === "journal" && <ProjectJournal project={project} />}
               </div>
+              {assemblyId && (
+                <AssemblyCard key={assemblyId} project={project} assemblyId={assemblyId}
+                  onClose={() => navigate({ pathname: `/projects/${id}` })}
+                  onCreated={(aid) => navigate({ pathname: `/projects/${id}/assemblies/${aid}` }, { replace: true })} />
+              )}
               {taskId && <TaskCard project={project} taskId={taskId} myHandle={me?.handle} onClose={closeTask} />}
             </>
           )}
