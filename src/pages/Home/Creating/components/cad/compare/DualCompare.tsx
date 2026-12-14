@@ -163,7 +163,11 @@ export default function DualCompare({ cad, conversationId, title, watchUntil = n
   const windowOver = extended ? rareOver : watchOver;
   const listening = watchUntil != null && !windowOver;
   const [pollMs, setPollMs] = useState(POLL_MS);
-  const { data, error: loadError, requestId, isFetching } = useGetCadVariantsQuery({ conversationId, version }, { pollingInterval: pollMs, skip: !initialBuilding && !listening });
+  const skip = !initialBuilding && !listening;
+  // T234: опрос — свой таймер от последнего ответа, а не pollingInterval RTK. RTK при увеличении интервала (10 → 60 с)
+  // не снимает уже поставленный таймер, и после третьего 404 уходил лишний запрос через 10 с. Здесь смена темпа
+  // переставляет таймер сразу; запрос в пути не трогаем — следующий ставится по его ответу.
+  const { data, error: loadError, requestId, isFetching, refetch } = useGetCadVariantsQuery({ conversationId, version }, { skip });
   const notFound = Boolean(loadError && (loadError as { status?: number }).status === 404);
   // T218: сколько ответов 404 подряд (по requestId запроса); после NOT_FOUND_MAX — редкая проверка (T224).
   // T234: считаем только пришедшие ответы — пока следующий запрос в пути, error ещё от прошлого 404 при новом requestId,
@@ -180,6 +184,11 @@ export default function DualCompare({ cad, conversationId, title, watchUntil = n
     : notFound ? (extended ? (rareOver ? 0 : POLL_RARE_MS) : watching ? POLL_SLOW_MS : 0)
     : POLL_MS;
   if (pollMs && nextPoll !== pollMs) setPollMs(nextPoll);
+  useEffect(() => {
+    if (skip || isFetching || !pollMs) return;
+    const id = window.setTimeout(() => void refetch(), pollMs);
+    return () => window.clearTimeout(id);
+  }, [skip, isFetching, pollMs, requestId, refetch]);
   const live = Boolean(fresh && !initial);
   useEffect(() => { onLive?.(live); }, [live, onLive]);
   const [select, { isLoading: selecting }] = useSelectCadVariantMutation();
