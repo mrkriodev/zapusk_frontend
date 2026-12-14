@@ -25,9 +25,16 @@ const meshUrl = (token: string, o: Obj) =>
   `${API_BASE_URL}/public/projects/${encodeURIComponent(token)}/objects/${encodeURIComponent(o.object_id)}/preview-mesh?part=${o.preview.main ? "main" : "tna"}`;
 const hasPreview = (o: Obj) => o.preview.main || o.preview.tna;
 
-/** Ссылка с токеном не должна уходить в Referer внешних ресурсов */
+/** Ссылка с токеном не должна уходить в Referer внешних ресурсов. Тег обычно уже есть (dist/p.html или
+ *  installPrivateLinkMeta в main.tsx) — тогда не дублируем его, а только проверяем значение */
 function useNoReferrer() {
   useEffect(() => {
+    const existing = document.head.querySelector<HTMLMetaElement>('meta[name="referrer"]');
+    if (existing) {
+      const prev = existing.content;
+      existing.content = "no-referrer";
+      return () => { existing.content = prev; };
+    }
     const el = document.createElement("meta");
     el.name = "referrer";
     el.content = "no-referrer";

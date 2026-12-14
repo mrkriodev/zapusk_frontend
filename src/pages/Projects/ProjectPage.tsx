@@ -8,7 +8,9 @@ import { useDeleteWorkProjectMutation, useGetProjectMembersQuery, useGetProjectQ
 import { can, errorText, fmtTerm, httpStatus, termProgress } from "../../projects/roles";
 import { RoleBadge, TermBar, UserDot, UserStack } from "../../projects/ProjectBits";
 import { card, danger, field, label, primary, secondary } from "../../projects/styles";
-import { t } from "../../i18n/i18n";
+import { brandName, t } from "../../i18n/i18n";
+import Seo from "../../seo/Seo";
+import seo from "../../seo/pages.json";
 import ProjectObjects from "./ProjectObjects";
 import ProjectMembers from "./ProjectMembers";
 import ProjectJournal from "./ProjectJournal";
@@ -191,6 +193,8 @@ export default function ProjectPage() {
 
   return (
     <Layout title={project?.title ?? t("Проект")}>
+      {/* Заголовок вкладки с именем проекта; пока грузится (или ошибка) — общий «Проекты | ЗАПУСК» из PageMeta */}
+      {project && <Seo title={`${project.title} — ${t("Проекты")} | ${brandName()}`} description={seo.pages[0].description} noindex />}
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-10 sm:px-6">
         <div className="mx-auto max-w-4xl pt-4">
           <Link to={project && project.my_role !== "owner" ? "/projects?tab=member" : "/projects"} className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
