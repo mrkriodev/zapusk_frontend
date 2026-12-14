@@ -149,11 +149,13 @@ export default function DualCompare({ cad, conversationId, title, watchUntil = n
   }, [watchUntil, watchOver]);
   const watching = watchUntil != null && !watchOver;
   const [pollMs, setPollMs] = useState(POLL_MS);
-  const { data, error: loadError, requestId } = useGetCadVariantsQuery({ conversationId, version }, { pollingInterval: pollMs, skip: !initialBuilding && !watching });
+  const { data, error: loadError, requestId, isFetching } = useGetCadVariantsQuery({ conversationId, version }, { pollingInterval: pollMs, skip: !initialBuilding && !watching });
   const notFound = Boolean(loadError && (loadError as { status?: number }).status === 404);
-  // T218: сколько ответов 404 подряд (по requestId запроса); после NOT_FOUND_MAX сравнения не ждём
+  // T218: сколько ответов 404 подряд (по requestId запроса); после NOT_FOUND_MAX сравнения не ждём.
+  // T234: считаем только пришедшие ответы — пока следующий запрос в пути, error ещё от прошлого 404 при новом requestId,
+  // и без !isFetching третий «промах» засчитывался до ответа: опрос вставал сразу после ответа «строится».
   const [misses, setMisses] = useState<{ last: string | undefined; count: number }>({ last: undefined, count: 0 });
-  if (requestId !== misses.last && (notFound || data)) setMisses({ last: requestId, count: notFound ? misses.count + 1 : 0 });
+  if (!isFetching && requestId !== misses.last && (notFound || data)) setMisses({ last: requestId, count: notFound ? misses.count + 1 : 0 });
   const gaveUp = notFound && misses.count >= NOT_FOUND_MAX;
   const fresh = (initialBuilding || watchUntil != null) && !notFound && data?.enabled !== false ? data ?? null : null;
   const compare = fresh ?? initial;
