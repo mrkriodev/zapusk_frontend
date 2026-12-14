@@ -1095,6 +1095,7 @@ export default function Creating() {
           onClose={() => setModelsPopoverChatId(null)}
           popoverRef={modelsPopoverRef}
           anchorTop={modelsAnchorTop}
+          canRestore={Boolean(token)}
         />
       )}
       {viewTarget && (

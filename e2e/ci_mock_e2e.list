@@ -101,3 +101,4 @@ site_project_tasks.py
 site_project_assemblies.py
 site_fp_monitoring.py
 site_spec_extra_features.py
+site_lab_dna_passport.py
