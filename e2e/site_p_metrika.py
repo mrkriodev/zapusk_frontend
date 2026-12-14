@@ -6,7 +6,7 @@
 Согласие «Принять» (вся аналитика), запросы к mc.yandex.ru перехватываются (site_metrica_consent.new_page).
 Очередь window.ym.a перед каждой выгрузкой документа сохраняется в sessionStorage — так видно, что ушло бы в Метрику
 до перезагрузки. Проверки:
-  — прямая загрузка /p/{token}: tag.js не запрашивается, window.ym нет;
+  — прямая загрузка /p/{token}: tag.js не запрашивается, window.ym нет, meta referrer=no-referrer и robots=noindex;
   — уход с /p/ внутри SPA (ссылка на главную): счётчик в этом документе так и не стартует;
   — загрузка / — счётчик стартует; затем переход внутри SPA на /p/{token} («Назад»/«Вперёд», popstate):
     документ перезагружается, ни init, ни hit, ни referer с токеном в очереди нет, после перезагрузки tag.js не грузится;
@@ -59,6 +59,8 @@ def main():
         wait_root(page)
         check(not tags, f"/p/: tag.js не запрашивается ({tags})")
         check(page.evaluate("() => typeof window.ym") == "undefined", "/p/: window.ym нет")
+        metas = page.evaluate("() => ({ ref: document.querySelector('meta[name=referrer]')?.content, robots: document.querySelector('meta[name=robots]')?.content })")
+        check(metas["ref"] == "no-referrer" and "noindex" in (metas["robots"] or ""), f"/p/: meta referrer=no-referrer и robots=noindex ({metas})")
         page.evaluate("() => { history.pushState({}, '', '/'); dispatchEvent(new PopStateEvent('popstate')); }")
         page.wait_for_timeout(1500)
         check(page.evaluate("() => location.pathname") == "/", "переход внутри SPA на /")

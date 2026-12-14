@@ -6,7 +6,7 @@ import {
   type Project, type ProjectLink,
 } from "../../api/repository/ProjectsApi";
 import { can, errorText, fmtDate, fmtDateTime } from "../../projects/roles";
-import { DEFAULT_EXPIRY, EXPIRY_DAYS, EXPORT_CHECK, EXPORT_CHECK_HINT, LINK_TONE, NEVER_SHOWN, expiryLabel, linkMask, linkStatusLabel } from "../../projects/links";
+import { DEFAULT_EXPIRY, EXPIRY_DAYS, EXPORT_CHECK, EXPORT_CHECK_HINT, LINK_TONE, NEVER_SHOWN, expiryLabel, visibleByLink, linkMask, linkStatusLabel } from "../../projects/links";
 import { Switch } from "../../projects/ProjectBits";
 import { card, list, danger, field, label, primary, secondary } from "../../projects/styles";
 import { t } from "../../i18n/i18n";
@@ -100,6 +100,7 @@ function CreateLink({ project, onCreated, onCancel }: { project: Project; onCrea
           hint={rights.linkObjects ? t("По умолчанию выключено: объекты группы ЖРД наружу не показываются без проверки.") : t("Включить объекты может только владелец проекта.")} />
       </fieldset>
       {showObjects && <ExportCheck checked={confirmed} onChange={setConfirmed} />}
+      <p data-testid="link-visible" aria-live="polite" className="text-sm leading-relaxed text-ink-2">{t(visibleByLink(showTasks))}</p>
       <p className="text-xs leading-relaxed text-muted">{t(NEVER_SHOWN)}</p>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">

@@ -9,8 +9,11 @@ import { installPreloadRecovery } from './utils/preloadRecovery.ts'
 import { getLang, loadDictionaries } from './i18n/i18n.ts'
 import { startMetrika } from './analytics/metrika.ts'
 import { preloadRoute } from './navigation/routeChunks.ts'
+import { installPrivateLinkMeta } from './seo/privateLinkMeta.ts'
 
 installPreloadRecovery()
+// P5: /p/{token} — noindex и no-referrer до любых запросов
+installPrivateLinkMeta()
 // Яндекс Метрика — только при VITE_YM_ID, не для ботов и пререндера и только после согласия на cookie
 startMetrika()
 

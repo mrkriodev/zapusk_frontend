@@ -241,6 +241,13 @@ def check_owner(browser):
     form.locator("#pl-title").fill("для заказчика — НИИ")
     form.locator("#pl-days").select_option("90")
     expect(form.locator("[data-switch=show_tasks] input")).to_be_checked()
+    # Что увидит получатель: название и описание — всегда, этапы и задачи — по show_tasks
+    visible = form.get_by_test_id("link-visible")
+    expect(visible).to_have_text("По ссылке будут видны название и описание проекта, этапы и задачи без описаний.")
+    form.locator("[data-switch=show_tasks]").click()
+    expect(visible).to_have_text("По ссылке будут видны название и описание проекта.")
+    form.locator("[data-switch=show_tasks]").click()
+    expect(visible).to_contain_text("этапы и задачи")
     obj = form.locator("[data-switch=show_objects] input")
     expect(obj).not_to_be_checked()
     expect(obj).to_be_enabled()
@@ -456,6 +463,9 @@ def check_matrix(browser):
         form = page.get_by_test_id("link-create")
         form.locator("[data-switch=show_objects]").click()
         expect(page.get_by_test_id("export-check")).to_be_visible()
+        expect(form.get_by_test_id("link-visible")).to_have_text({"ru": "По ссылке будут видны название и описание проекта, этапы и задачи без описаний.",
+            "en": "The link will show the project title and description, plus milestones and tasks without their descriptions.",
+            "zh": "通过链接可以看到项目名称和描述，以及阶段和任务（不含描述）。"}[lang])
         sp.shot(page, f"links-create-{tag}")
         page.get_by_test_id("export-check").locator("input").check()
         form.locator("button[type=submit]").click()
