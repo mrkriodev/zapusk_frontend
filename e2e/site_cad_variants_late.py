@@ -6,7 +6,8 @@
 Диалог c-chamber, CAD v1 без поля compare (как в событии сразу после построения). Сценарии:
   late     — свежая карточка (created_at 40 с назад по часам сервера): …/variants сначала PicoGK pending, потом building,
              потом ready — плашка «PicoGK строится…», затем «Модель построена двумя ядрами», опрос останавливается;
-  late404  — первый ответ 404 compare_not_found (вариант ещё не записан): опрос продолжается реже и находит сравнение;
+  late404  — первые два ответа 404 compare_not_found (вариант ещё не записан): опрос продолжается реже и находит сравнение;
+             ожидания — по счётчику запросов мока (T234), а не по фиксированным интервалам;
   old      — версия 3 ч назад: к …/variants запросов нет;
   skew     — по часам браузера карточка свежая, а сервер (заголовок Date) на 10 мин впереди: опроса нет;
   timeout  — до конца 6 мин осталось 8 с, PicoGK всё строится: опрос останавливается, плашка просит обновить страницу позже.
@@ -121,6 +122,15 @@ def open_page(browser, lang, theme, viewport, mock):
     return ctx, page, card, errors
 
 
+def wait_polls(page, mock, n, timeout_s=40):
+    """Ждём n-й запрос …/variants по счётчику мока, а не по таймеру; при остановке опроса — понятная причина."""
+    for _ in range(int(timeout_s * 5)):
+        if mock.polls >= n:
+            return
+        page.wait_for_timeout(200)
+    raise AssertionError(f"опрос …/variants остановился: запросов {mock.polls} из {n}, ответы {mock.steps[:mock.polls]}")
+
+
 def shot(page, card, name):
     # Карточка выше экрана — на время снимка экран выше, чтобы поле ввода внизу не закрывало карточку
     size = page.viewport_size
@@ -146,7 +156,9 @@ def scenario_late(browser, lang, theme, viewport, steps=LATE, tag="late"):
         return
     box = card.locator("[data-cad-compare]")
     plaque = box.locator("[data-variant-pending]")
-    expect(plaque).to_be_visible(timeout=25000)
+    # плашка появляется с первым ответом «строится» (в late404 — третий запрос, после двух 404)
+    wait_polls(page, mock, next(i for i, st in enumerate(steps) if st is not None) + 1)
+    expect(plaque).to_be_visible(timeout=10000)
     expect(plaque).to_contain_text(PLAQUE[lang])
     expect(box).to_contain_text(BUILDING_TEXT[lang])
     expect(box.locator("[data-variant='picogk'][data-status]")).to_be_visible()
@@ -161,7 +173,9 @@ def scenario_late(browser, lang, theme, viewport, steps=LATE, tag="late"):
             expect(card.locator(":scope > dl")).to_contain_text("жидкий кислород")
             assert not re.search(r"\bkerosene\b|\blox\b", card.locator(":scope > dl").inner_text()), card.locator(":scope > dl").inner_text()
         shot(page, card, f"after-{name}-building")
-    expect(box.locator("[data-variant='picogk'][data-status='ready']")).to_be_visible(timeout=40000)
+    # ответ «готово» — последний шаг мока: ждём сам запрос, затем отрисовку
+    wait_polls(page, mock, len(steps))
+    expect(box.locator("[data-variant='picogk'][data-status='ready']")).to_be_visible(timeout=10000)
     expect(plaque).to_have_count(0)
     if lang == "ru":
         expect(box).to_contain_text("Модель построена двумя ядрами")

@@ -1,4 +1,4 @@
-import { formatNumber, optionLabel } from '../../../../../utils/units';
+import { booleanLabel, formatNumber, optionLabel } from '../../../../../utils/units';
 import type { CapabilityField, ProductCapability } from '../../../../../types/apiTypes/CapabilityTypes';
 import type { DialogDraft, DialogGeneration } from '../../../../../types/apiTypes/DialogTypes';
 import type { JsonObject, JsonValue } from '../../../../../types/apiTypes/CadTypes';
@@ -6,6 +6,8 @@ import type { JsonObject, JsonValue } from '../../../../../types/apiTypes/CadTyp
 /** Ключи условий двигателя, если каталог не вернул «ЖРД в сборе» (та же логика, что в CatalogHints). */
 export const FALLBACK_ENGINE_KEYS = ['thrust_N', 'Pc_MPa', 'fuel', 'oxidizer', 'material', 'expansion_ratio', 'OF_ratio', 'safety_factor', 'Pe_MPa'];
 const DIMENSION_UNITS = new Set(['мм', 'mm', '°', 'шт']);
+/** T220: значения, которые сервер берёт по умолчанию, если в черновике поля нет (extra_features — по умолчанию вкл.) */
+const FIELD_DEFAULTS: Record<string, JsonValue> = { extra_features: true };
 
 export type ValueStatus = 'confirmed' | 'proposed' | 'unset';
 export type GroupId = 'engine' | 'dimensions' | 'additional';
@@ -129,13 +131,15 @@ export function buildSpecView({ product, engine, draft, generation, launchedRevi
     const value = fieldValue(params, field.key, alternatives && engineKeys.has(field.key));
     const shown = summary.get(field.key);
     // T189: числа — на языке сайта (10 000, 0,01), коды топлива — словами (Kerosene → керосин)
-    const raw = shown && present(shown.value) ? shown.value : value;
+    const fallback = !present(value) && !(shown && present(shown.value)) ? FIELD_DEFAULTS[field.key] : undefined;
+    const raw = shown && present(shown.value) ? shown.value : present(value) ? value : fallback;
     const display = typeof raw === 'number' ? formatNumber(raw)
       : typeof raw === 'string' ? optionLabel(field.key, raw, field.option_labels)
-      : shown && present(shown.value) && typeof shown.value === 'boolean' ? (shown.value ? yes : no)
+      : typeof raw === 'boolean' ? (field.type === 'boolean' ? booleanLabel(field.key, raw) : raw ? yes : no)
       : formatValue(value, yes, no);
     // O/F по умолчанию для пары (zapusk #111): в params его нет, но сервер его предлагает и берёт в расчёт — «предложено», а не «не задано»
-    const byDefault = !present(value) && shown?.origin === 'default' && present(shown.value);
+    // T220: то же для extra_features — без значения в черновике сервер строит с дополнительными деталями
+    const byDefault = !present(value) && ((shown?.origin === 'default' && present(shown.value)) || fallback !== undefined);
     const status: ValueStatus = byDefault ? 'proposed' : !present(value) ? 'unset' : confirmed.has(field.key) && !missing.has(field.key) ? 'confirmed' : 'proposed';
     return { field, value, display, status, attention: status === 'unset' && (requiredSet.has(field.key) || missing.has(field.key)) };
   };

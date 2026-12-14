@@ -19,9 +19,9 @@ const Violation = ({ text }: { text: string }) => <Suspense fallback={<span clas
 
 const operationLabels: Record<string, string> = { set_cooling_channels_circular: 'Круглые каналы охлаждения', fillet: 'Скругление', chamfer: 'Фаска' };
 
-function DataValue({ value }: { value: unknown }) {
+function DataValue({ value, path }: { value: unknown; path?: string }) {
   if (value && typeof value === 'object') return <details><summary className="cursor-pointer text-muted">{scalar(value)}</summary><dl className="mt-2 space-y-1 border-l border-line pl-3">{Object.entries(value).map(([key, item]) => <div key={key} className="min-w-0"><dt className="break-all text-xs text-muted">{key}</dt><dd className="break-words"><DataValue value={item} /></dd></div>)}</dl></details>;
-  return <>{scalar(value)}</>;
+  return <>{scalar(value, path)}</>;
 }
 function ParameterTable({ value, fields }: { value: unknown; fields: CapabilityField[] }) {
   const entries = leafEntries(value);
@@ -29,7 +29,7 @@ function ParameterTable({ value, fields }: { value: unknown; fields: CapabilityF
   const unknown = entries.filter(([path]) => !known.some(([key]) => key === path));
   const render = (items: typeof entries) => <dl className="mt-2 space-y-2">{items.map(([path, item]) => {
     const field = fields.find((field) => [field.key, `engine_conditions.${field.key}`, `component_params.${field.key}`].includes(path));
-    return <div key={path} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 border-b border-line pb-1"><dt className="break-words text-muted">{field?.label ?? path}{field?.unit ? ` (${field.unit})` : ''}</dt><dd className="min-w-0 break-words"><DataValue value={item} /></dd></div>;
+    return <div key={path} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 border-b border-line pb-1"><dt className="break-words text-muted">{field?.label ?? path}{field?.unit ? ` (${field.unit})` : ''}</dt><dd className="min-w-0 break-words"><DataValue value={item} path={path} /></dd></div>;
   })}</dl>;
   return entries.length ? <>{render(known)}{unknown.length > 0 && <details className="mt-2"><summary className="cursor-pointer text-muted">{t('Другие поля ({count})', { count: unknown.length })}</summary>{render(unknown)}</details>}</> : <p className="mt-2 text-muted">{t('Данные отсутствуют')}</p>;
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Box, Check, Info, Loader2, Rotate3d } from "lucide-react";
+import { AlertCircle, AlertTriangle, Box, Check, Info, Loader2, Rotate3d } from "lucide-react";
 import type { CadCompare, CadState, CadVariant } from "../../../../../../types/apiTypes/CadTypes";
 import { getLocale, t } from "../../../../../../i18n/i18n";
 import { useTheme } from "../../../../../../theme/theme";
@@ -58,6 +58,39 @@ const noPreviewHint = (v: CadVariant) => v.preview_note?.trim()
   || (v.files?.stl && v.stl_size_bytes != null && v.stl_size_bytes > PREVIEW_STL_MAX_BYTES
     ? t("Полная сетка слишком большая для просмотра в браузере ({size}).", { size: formatBytes(v.stl_size_bytes) })
     : t("Сетки для просмотра нет."));
+
+type VariantNote = { text: string; severity: "error" | "warning" };
+
+/** T222: предупреждения варианта — text из warning_items (T214, уже на языке запроса; info не показываем),
+ * без них — строки warnings (#202). Поля нет — пусто. Свой словарь не нужен: переводит сервер.
+ * severity «error» (бэкенд #213) — ошибкой, красным и первой; при повторе текста остаётся более строгая */
+const variantWarnings = (v: CadVariant): VariantNote[] => {
+  const raw: { text: unknown; severity?: string }[] = Array.isArray(v.warning_items)
+    ? v.warning_items.filter((m) => m && m.severity !== "info")
+    : Array.isArray(v.warnings) ? v.warnings.map((text) => ({ text })) : [];
+  const out = new Map<string, VariantNote>();
+  for (const m of raw) {
+    const text = typeof m.text === "string" ? m.text.trim() : "";
+    if (!text) continue;
+    const severity = m.severity === "error" ? "error" : "warning";
+    if (out.get(text)?.severity !== "error") out.set(text, { text, severity });
+  }
+  return [...out.values()].sort((a, b) => Number(b.severity === "error") - Number(a.severity === "error"));
+};
+
+function VariantWarnings({ engine, items }: { engine: string; items: VariantNote[] }) {
+  if (!items.length) return null;
+  return <ul data-variant-warnings={engine} aria-label={t("Предупреждения варианта {engine}", { engine: engineLabel(engine) })} className="mt-3 space-y-1.5">
+    {items.map(({ text, severity }) => {
+      const error = severity === "error";
+      const Icon = error ? AlertCircle : AlertTriangle;
+      return <li key={text} role="note" data-severity={severity} className={`flex gap-2 rounded-lg border px-2.5 py-1.5 text-xs leading-relaxed ${error ? "border-danger/30 bg-danger-soft text-danger" : "border-warning/30 bg-warning-soft text-warning"}`}>
+        <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden />
+        <span className="min-w-0 break-words">{text}</span>
+      </li>;
+    })}
+  </ul>;
+}
 
 function NoPreview({ hint }: { hint: string }) {
   return <div role="img" aria-label={`${t("Превью недоступно")}. ${hint}`} title={hint} data-no-preview className="flex h-[120px] w-full flex-col items-center justify-center gap-1.5 rounded-xl bg-panel-2 px-3 text-center text-xs text-muted ring-1 ring-line/60 sm:h-[140px]">
@@ -163,11 +196,17 @@ export default function DualCompare({ cad, conversationId, title, watchUntil = n
   const windowOver = extended ? rareOver : watchOver;
   const listening = watchUntil != null && !windowOver;
   const [pollMs, setPollMs] = useState(POLL_MS);
-  const { data, error: loadError, requestId } = useGetCadVariantsQuery({ conversationId, version }, { pollingInterval: pollMs, skip: !initialBuilding && !listening });
+  const skip = !initialBuilding && !listening;
+  // T234: опрос — свой таймер от последнего ответа, а не pollingInterval RTK. RTK при увеличении интервала (10 → 60 с)
+  // не снимает уже поставленный таймер, и после третьего 404 уходил лишний запрос через 10 с. Здесь смена темпа
+  // переставляет таймер сразу; запрос в пути не трогаем — следующий ставится по его ответу.
+  const { data, error: loadError, requestId, isFetching, refetch } = useGetCadVariantsQuery({ conversationId, version }, { skip });
   const notFound = Boolean(loadError && (loadError as { status?: number }).status === 404);
-  // T218: сколько ответов 404 подряд (по requestId запроса); после NOT_FOUND_MAX — редкая проверка (T224)
+  // T218: сколько ответов 404 подряд (по requestId запроса); после NOT_FOUND_MAX — редкая проверка (T224).
+  // T234: считаем только пришедшие ответы — пока следующий запрос в пути, error ещё от прошлого 404 при новом requestId,
+  // и без !isFetching промах засчитывался до ответа: после двух настоящих 404 опрос уходил дальше, чем нужно.
   const [misses, setMisses] = useState<{ last: string | undefined; count: number }>({ last: undefined, count: 0 });
-  if (requestId !== misses.last && (notFound || data)) setMisses({ last: requestId, count: notFound ? misses.count + 1 : 0 });
+  if (!isFetching && requestId !== misses.last && (notFound || data)) setMisses({ last: requestId, count: notFound ? misses.count + 1 : 0 });
   if (!extended && notFound && misses.count >= NOT_FOUND_MAX && watchUntil != null) setExtended(true);
   const fresh = (initialBuilding || watchUntil != null) && !notFound && data?.enabled !== false ? data ?? null : null;
   const compare = fresh ?? initial;
@@ -178,6 +217,11 @@ export default function DualCompare({ cad, conversationId, title, watchUntil = n
     : notFound ? (extended ? (rareOver ? 0 : POLL_RARE_MS) : watching ? POLL_SLOW_MS : 0)
     : POLL_MS;
   if (pollMs && nextPoll !== pollMs) setPollMs(nextPoll);
+  useEffect(() => {
+    if (skip || isFetching || !pollMs) return;
+    const id = window.setTimeout(() => void refetch(), pollMs);
+    return () => window.clearTimeout(id);
+  }, [skip, isFetching, pollMs, requestId, refetch]);
   const live = Boolean(fresh && !initial);
   useEffect(() => { onLive?.(live); }, [live, onLive]);
   const [select, { isLoading: selecting }] = useSelectCadVariantMutation();
@@ -245,6 +289,7 @@ export default function DualCompare({ cad, conversationId, title, watchUntil = n
             <Metric label={t("Размер STL")} value={v.status === "ready" ? formatBytes(v.stl_size_bytes) : "—"} />
             <Metric label={t("Замкнутая сетка")} value={v.status !== "ready" || v.watertight == null ? "—" : v.watertight ? t("Да") : t("Нет")} tone={v.status === "ready" && v.watertight != null ? (v.watertight ? "ok" : "warn") : undefined} />
           </dl>
+          <VariantWarnings engine={v.engine} items={variantWarnings(v)} />
           {canChoose && <button type="button" disabled={v.status !== "ready" || selecting} onClick={() => void choose(v)} className="mt-3 w-full rounded-full bg-accent-strong px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-accent-strong/90 disabled:cursor-not-allowed disabled:bg-panel-3 disabled:text-muted">{t("Выбрать этот вариант")}</button>}
         </article>;
       })}

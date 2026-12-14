@@ -38,6 +38,17 @@ const PROPELLANT_KEYS = new Set(['fuel', 'oxidizer']);
 
 /** Подпись варианта поля: option_labels сервера (T191), иначе коды топлива и окислителя — словами
  * по словарю фронта («Kerosene» → «керосин»), остальное (марки материалов) как есть. */
+/** T220: подписи «вкл/выкл» для булевых полей, где «Да/Нет» звучит неестественно (ключ — последний сегмент пути). */
+const BOOLEAN_LABELS: Record<string, [on: string, off: string]> = {
+  extra_features: ['включены', 'выключены'],
+};
+
+/** Булево значение поля на языке сайта: «включены/выключены» для extra_features, иначе «Да/Нет». */
+export function booleanLabel(key: string | null | undefined, value: boolean): string {
+  const pair = key ? BOOLEAN_LABELS[key.split('.').pop() ?? key] : undefined;
+  return t(pair ? pair[value ? 0 : 1] : value ? 'Да' : 'Нет');
+}
+
 export function optionLabel(key: string, value: string, labels?: Record<string, string> | null): string {
   return serverLabel(labels?.[value]) ?? (PROPELLANT_KEYS.has(key) ? propellantLabel(value) : value);
 }

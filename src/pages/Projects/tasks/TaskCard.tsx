@@ -150,7 +150,11 @@ function Body({ project, task, myHandle, onClose }: { project: Project; task: Ta
           <div><dt className="inline">{t("Создал")}: </dt><dd className="inline text-ink-2">{task.created_by ? `@${task.created_by.handle}` : t("участник удалён")}, {fmtDateTime(task.created_at)}</dd></div>
           {task.done_at && <div><dt className="inline">{t("Готова")}: </dt><dd className="inline text-ink-2">{fmtDateTime(task.done_at)}</dd></div>}
         </dl>
-        {!editable && !rights.take(task) && <p role="note" data-testid="task-readonly" className="rounded-xl bg-panel-2 px-3 py-2 text-xs text-ink-2">{project.status === "archived" ? t("Проект в архиве: задачи только для просмотра.") : t("Менять эту задачу может её ответственный, владелец или архитектор.")}</p>}
+        {!editable && !rights.take(task) && <p role="note" data-testid="task-readonly" className="rounded-xl bg-panel-2 px-3 py-2 text-xs text-ink-2">{project.status === "archived"
+          ? t("Проект в архиве: задачи только для просмотра.")
+          : task.status === "done"
+            ? t("Задача закрыта. Изменить её может владелец или архитектор.")
+            : t("Менять эту задачу может её ответственный, владелец или архитектор.")}</p>}
       </div>
       {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
       {saved && !error && <p role="status" className="mt-3 text-sm text-success">{t("Сохранено.")}</p>}
