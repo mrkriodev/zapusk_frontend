@@ -40,7 +40,8 @@ function CopyUrl({ url }: { url: string }) {
     }
   };
   return (
-    <div className="flex flex-col gap-2 sm:flex-row">
+    // ym-hide-content: Вебвизор Метрики не записывает полный адрес ссылки (в нём токен доступа к проекту)
+    <div className="ym-hide-content flex flex-col gap-2 sm:flex-row">
       <input readOnly value={url} onFocus={(e) => e.target.select()} aria-label={t("Ссылка на проект")} className={`${field} h-9 font-mono text-xs sm:text-xs`} />
       <button type="button" data-action="copy-link" onClick={() => void copy()} className={`${primary} h-9 shrink-0`}>
         {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}{copied ? t("Скопировано") : t("Скопировать ссылку")}

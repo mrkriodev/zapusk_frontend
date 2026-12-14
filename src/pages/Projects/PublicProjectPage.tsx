@@ -11,6 +11,7 @@ import { TermBar } from "../../projects/ProjectBits";
 import { card, list, primary, secondary } from "../../projects/styles";
 import { useTheme } from "../../theme/theme";
 import { brandName, t } from "../../i18n/i18n";
+import { metrikaRunning } from "../../analytics/metrika";
 
 // P5 (ТЗ 9.6.10): проект по внешней ссылке zapusk.io/p/{token} — только просмотр, без входа.
 // GET /public/projects/{token}; превью объектов — облегчённая сетка …/objects/{id}/preview-mesh (STL и STEP не отдаются).
@@ -216,7 +217,14 @@ function Objects({ token, items }: { token: string; items: NonNullable<PublicPro
   );
 }
 
+/** P5: если Метрика уже загружена (переход внутри SPA), документ перезагружается (MetrikaRouteTracker) —
+ * до этого проект не запрашиваем и не рисуем, чтобы Вебвизор его не записал */
 export default function PublicProjectPage() {
+  if (metrikaRunning()) return null;
+  return <PublicProjectView />;
+}
+
+function PublicProjectView() {
   const { token = "" } = useParams();
   useNoReferrer();
   const { data: project, isLoading, error, refetch, isFetching } = useGetPublicProjectQuery(token, { skip: !token, refetchOnMountOrArgChange: true });

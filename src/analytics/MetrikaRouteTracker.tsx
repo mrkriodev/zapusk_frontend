@@ -1,6 +1,6 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { useLocation } from "react-router-dom";
-import { hitPage } from "./metrika";
+import { hitPage, leavePrivateLinkWithMetrika } from "./metrika";
 
 /** Служебные параметры Лаборатории: их подставляет сама страница (адрес объекта, T189), это не новый просмотр */
 const SERVICE_PARAMS = ["conversation", "version"];
@@ -17,6 +17,8 @@ function pageKey(pathname: string, search: string, hash: string): string {
 export default function MetrikaRouteTracker() {
   const { pathname, search, hash } = useLocation();
   const key = pageKey(pathname, search, hash);
+  // P5: на /p/{token} с уже загруженным счётчиком — перезагрузка до отрисовки кадра (tag.js и Вебвизор выгружаются)
+  useLayoutEffect(() => { leavePrivateLinkWithMetrika(pathname); }, [pathname]);
   // Зависимость — ключ без conversation/version: navigate(replace) на /?conversation=<id> не даёт лишнего hit
   useEffect(() => {
     // После useEffect в PageMeta заголовок уже новый
