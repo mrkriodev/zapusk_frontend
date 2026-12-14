@@ -25,6 +25,8 @@ export type Project = {
   members_count: number;
   objects_count: number;
   files_count?: number;
+  /** P4: прогресс задач для шапки карточки */
+  tasks?: { total: number; done: number; overdue: number };
   created_at: string;
   updated_at: string;
 };
@@ -129,7 +131,7 @@ const projectsApi = baseApi.injectEndpoints({
     }),
     removeProjectMember: builder.mutation<void, { projectId: string; userId: string }>({
       query: ({ projectId, userId }) => ({ url: `${p(projectId)}/members/${encodeURIComponent(userId)}`, method: "DELETE" }),
-      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "members"), tag(a.projectId), tag(a.projectId, "audit"), LIST, MY_OBJECTS],
+      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "members"), tag(a.projectId), tag(a.projectId, "audit"), tag(a.projectId, "tasks"), LIST, MY_OBJECTS],
     }),
     revokeProjectInvite: builder.mutation<void, { projectId: string; inviteId: string }>({
       query: ({ projectId, inviteId }) => ({ url: `${p(projectId)}/invites/${encodeURIComponent(inviteId)}`, method: "DELETE" }),
@@ -154,7 +156,7 @@ const projectsApi = baseApi.injectEndpoints({
     removeProjectObject: builder.mutation<void, { projectId: string; objectId: string }>({
       // автор отзывает свой объект всегда: даже не участник и в архиве (v2, f33efe3)
       query: ({ projectId, objectId }) => ({ url: `${p(projectId)}/objects/${encodeURIComponent(objectId)}`, method: "DELETE" }),
-      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "objects"), tag(a.projectId), tag(a.projectId, "audit"), LIST, MY_OBJECTS],
+      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "objects"), tag(a.projectId), tag(a.projectId, "audit"), tag(a.projectId, "tasks"), LIST, MY_OBJECTS],
     }),
     getMyProjectObjects: builder.query<{ items: MyProjectObject[] }, void>({
       query: () => "/users/me/project-objects",

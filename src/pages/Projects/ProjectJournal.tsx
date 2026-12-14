@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { flatPages, useGetProjectAuditInfiniteQuery, useGetProjectMembersQuery, type AuditEntry, type Project } from "../../api/repository/ProjectsApi";
-import { fmtDateTime, roleLabel } from "../../projects/roles";
+import { fmtDate, fmtDateTime, roleLabel } from "../../projects/roles";
+import { statusLabel } from "../../projects/tasks";
 import { MorePages, UserDot } from "../../projects/ProjectBits";
 import { card } from "../../projects/styles";
 import { t } from "../../i18n/i18n";
@@ -30,7 +31,61 @@ const ACTIONS: Record<string, string> = {
   "object.removed": "убрал(а) объект «{title}»",
   "object.removed.author": "отозвал(а) свой объект «{title}»",
   "object.removed.outside": "отозвал(а) свой объект «{title}» (уже не участник)",
+  // P4: в details сразу title, number и {id, handle}
+  "milestone.created": "создал(а) этап «{title}»",
+  "milestone.created.due": "создал(а) этап «{title}» со сроком {due}",
+  "milestone.updated": "изменил(а) этап «{title}»: {fields}",
+  "milestone.closed": "завершил(а) этап «{title}»",
+  "milestone.reopened": "открыл(а) снова этап «{title}»",
+  "milestone.deleted": "удалил(а) этап «{title}»",
+  "task.created": "создал(а) задачу #{number} «{title}»",
+  "task.created.assignee": "создал(а) задачу #{number} «{title}» для {who}",
+  "task.updated": "изменил(а) задачу #{number} «{title}»: {fields}",
+  "task.assigned": "назначил(а) задачу #{number} «{title}» на {who}",
+  "task.unassigned.manual": "снял(а) ответственного с задачи #{number} «{title}»",
+  "task.status_changed": "перевёл(а) задачу #{number} «{title}»: {from} → {to}",
+  "task.unassigned": "вышел(ла) из проекта — задача #{number} «{title}» осталась без ответственного",
+  "task.unassigned.removed": "убрал(а) {who} из проекта — задача #{number} «{title}» осталась без ответственного",
+  "task.deleted": "удалил(а) задачу #{number} «{title}»",
 };
+
+/** Поля задачи и этапа в task.updated и milestone.updated */
+const TASK_FIELDS: Record<string, string> = { title: "название", description: "описание", due_at: "срок", milestone_id: "этап", object_ids: "объекты", due_on: "срок", position: "порядок", status: "статус" };
+const who = (v: unknown) => {
+  const h = (v as { handle?: string | null } | null)?.handle;
+  if ((v as { type?: string } | null)?.type === "assistant") return t("ИИ-ассистента");
+  return h ? `@${h}` : "";
+};
+
+function describeTask(e: AuditEntry): string | null {
+  const d = e.details ?? {};
+  const vars = { title: str(d.title) || t("Без названия"), number: str(d.number), who: "", fields: "", from: "", to: "", due: "" };
+  switch (e.action) {
+    case "milestone.created":
+      return d.due_on ? t(ACTIONS["milestone.created.due"], { ...vars, due: fmtDate(str(d.due_on)) }) : t(ACTIONS[e.action], vars);
+    case "milestone.updated": {
+      const changes = (d.changes ?? {}) as Record<string, { from?: unknown; to?: unknown }>;
+      const keys = Object.keys(changes);
+      if (keys.length === 1 && keys[0] === "status") return t(ACTIONS[changes.status.to === "done" ? "milestone.closed" : "milestone.reopened"], vars);
+      return t(ACTIONS[e.action], { ...vars, fields: keys.map((k) => t(TASK_FIELDS[k] ?? k)).join(", ") });
+    }
+    case "task.created":
+      return who(d.assignee) ? t(ACTIONS["task.created.assignee"], { ...vars, who: who(d.assignee) }) : t(ACTIONS[e.action], vars);
+    case "task.updated":
+      return t(ACTIONS[e.action], { ...vars, fields: ((d.changes ?? []) as string[]).map((k) => t(TASK_FIELDS[k] ?? k)).join(", ") });
+    case "task.assigned":
+      return who(d.to) ? t(ACTIONS[e.action], { ...vars, who: who(d.to) }) : t(ACTIONS["task.unassigned.manual"], vars);
+    case "task.status_changed":
+      return t(ACTIONS[e.action], { ...vars, from: statusLabel(str(d.from)).toLowerCase(), to: statusLabel(str(d.to)).toLowerCase() });
+    case "task.unassigned":
+      return t(ACTIONS[d.reason === "removed" ? "task.unassigned.removed" : "task.unassigned"], { ...vars, who: who(d.user) || t("участник") });
+    case "milestone.deleted":
+    case "task.deleted":
+      return t(ACTIONS[e.action], vars);
+    default:
+      return null;
+  }
+}
 
 /** Подписи изменённых полей в project.updated */
 const FIELDS: Record<string, string> = { title: "название", description: "описание", starts_on: "начало", ends_on: "окончание" };
@@ -40,6 +95,8 @@ type Names = { users: Map<string, string>; objects: Map<string, string> };
 const str = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
 
 function describe(e: AuditEntry, names: Names): string {
+  const task = describeTask(e);
+  if (task) return task;
   const d = e.details ?? {};
   const role = d.role as { from?: string; to?: string } | string | undefined;
   const userId = e.action === "project.ownership_transferred" ? str(d.to) : e.target_type === "member" ? str(e.target_id) : "";

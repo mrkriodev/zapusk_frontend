@@ -114,6 +114,7 @@ export default function AppRouter(){
                     {PROJECTS && <Route path="/projects" element={<ProjectsList />} />}
                     {PROJECTS && <Route path="/projects/new" element={<ProjectCreate />} />}
                     {PROJECTS && <Route path="/projects/:id" element={<ProjectPage />} />}
+                    {PROJECTS && <Route path="/projects/:id/tasks/:taskId" element={<ProjectPage />} />}
                     {/* invite_url из контракта P1 — /invite/project/{token}; /project-invites/{token} — как путь API */}
                     {PROJECTS && <Route path="/invite/project/:token" element={<ProjectInvitePage />} />}
                     {PROJECTS && <Route path="/project-invites/:token" element={<ProjectInvitePage />} />}
