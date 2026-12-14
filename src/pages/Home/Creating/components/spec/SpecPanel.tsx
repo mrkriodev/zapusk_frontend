@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import LaunchEstimateBlock from "../../../../../lab/launch/LaunchEstimateBlock";
+import DraftDna from "../../../../../lab/launch/DraftDna";
+import type { LaunchEstimateState } from "../../../../../lab/launch/useLaunchEstimate";
 import { AccessSlot } from '../../../../../access/lazy';
 import { Check, Pencil, X } from 'lucide-react';
 import type { CapabilityField, ProductCapability } from '../../../../../types/apiTypes/CapabilityTypes';
@@ -29,6 +32,9 @@ interface Props {
   onClarify: (text: string) => boolean;
   /** T169: закрыть панель крестиком в правом верхнем углу. */
   onClose: () => void;
+  /** C4: оценка запуска (кредиты по флагу, расход генерации, срок) и ДНК черновика */
+  conversationId?: string | null;
+  launchEstimate?: LaunchEstimateState;
 }
 
 const GROUP_TITLES: Record<GroupId, string> = {
@@ -150,7 +156,7 @@ function Row({ row, product, editing, busy, onEdit, onSave, onCancel }: { row: S
   </li>;
 }
 
-export default function SpecPanel({ product, engine, draft, generation, started, launchedRevision, latestVersion, busy, activeTask, launching, notice, error, onLaunch, onClarify, onClose }: Props) {
+export default function SpecPanel({ product, engine, draft, generation, started, launchedRevision, latestVersion, busy, activeTask, launching, notice, error, onLaunch, onClarify, onClose, conversationId, launchEstimate }: Props) {
   const [editing, setEditing] = useState<string | null>(null);
   const yes = t('Да'), no = t('Нет');
   const view = useMemo(() => product && draft
@@ -167,7 +173,7 @@ export default function SpecPanel({ product, engine, draft, generation, started,
 
   const status = statusLabel(view.status);
   const percent = view.required ? Math.round((view.filled / view.required) * 100) : 100;
-  const canLaunch = Boolean(draft.ready_to_generate) && !activeTask && !busy;
+  const canLaunch = Boolean(draft.ready_to_generate) && !activeTask && !busy && !launchEstimate?.blocked;
   const builtFromModel = view.status.kind === 'confirmed' && draft.base_version != null && draft.base_version === latestVersion && !activeTask;
   const reason = activeTask ? t('Дождитесь завершения текущей генерации')
     : !draft.ready_to_generate ? t('Заполните недостающие параметры в диалоге или в списке') : null;
@@ -210,6 +216,10 @@ export default function SpecPanel({ product, engine, draft, generation, started,
     <footer className="shrink-0 border-t border-line px-4 pb-4 pt-3">
       {notice && <p role="status" className="mb-2 text-xs text-warning">{notice}</p>}
       {error && <p role="alert" className="mb-2 text-xs text-danger">{error}</p>}
+      {launchEstimate?.estimate && <div className="mb-2.5 space-y-2">
+        <LaunchEstimateBlock state={launchEstimate} compact />
+        {conversationId && launchEstimate.estimate.dna_checksum && <DraftDna conversationId={conversationId} checksum={launchEstimate.estimate.dna_checksum} revision={launchEstimate.estimate.draft_revision} />}
+      </div>}
       <AccessSlot ui="launch" wide><button type="button" disabled={!canLaunch || launching} onClick={() => onLaunch(draft)}
         className="flex w-full items-center justify-center gap-2 rounded-full bg-accent-strong px-4 py-2.5 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:bg-panel-3 disabled:text-ink-2">
         <Check aria-hidden className="h-4 w-4" />{launching ? t('Запуск…') : t('Подтвердить и запустить')}

@@ -28,6 +28,7 @@ export interface ProductCapability {
 export interface PropellantPair { fuel: string; oxidizer: string }
 /** T184: возможности сервера; старый сервер поля не отдаёт */
 /** chat_attach — файлы из чатов (T184); project_delete — DELETE /projects/{id} (zapusk #174). Нет поля — сервер не умеет */
-export interface CapabilityFeatures { chat_attach?: boolean; project_delete?: boolean }
+/** credits_estimate_visible — C4 (zapusk #226): показывать кредиты в оценке запуска; само поле есть — сервер умеет C4 */
+export interface CapabilityFeatures { chat_attach?: boolean; project_delete?: boolean; credits_estimate_visible?: boolean }
 
 export interface Capabilities { products: ProductCapability[]; propellant_pairs?: PropellantPair[]; features?: CapabilityFeatures }
