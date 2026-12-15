@@ -122,17 +122,19 @@ export default function Grant() {
           minLength={3}
           hint="От 3 до 500 символов: номер обращения, договор, компенсация. Пишется в журнал (credits.grant)."
           extra={
-            <Field label="Код 2FA" hint="6 цифр из приложения-аутентификатора">
-              <input
-                aria-label="Код 2FA"
-                className={`${inputCls} w-40 text-center font-mono tracking-[0.3em]`}
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                value={totp}
-                onChange={(e) => setTotp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-              />
-            </Field>
+            <div className="mb-4">
+              <Field label="Код 2FA" hint="6 цифр из приложения-аутентификатора">
+                <input
+                  aria-label="Код 2FA"
+                  className={`${inputCls} w-40 text-center font-mono tracking-[0.3em]`}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  value={totp}
+                  onChange={(e) => setTotp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                />
+              </Field>
+            </div>
           }
           onSubmit={async (reason) => {
             if (totp.length !== 6) throw new Error("Введите 6-значный код из приложения 2FA.");

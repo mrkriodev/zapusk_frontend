@@ -6,7 +6,7 @@ import { useGetCapabilitiesQuery } from "../../../api/repository/FemApi";
 import { useGetCreditBalanceQuery, useLazyDownloadCreditLedgerQuery, useLazyGetCreditLedgerQuery } from "../../../api/repository/CreditsApi";
 import type { CreditLedgerItem } from "../../../types/apiTypes/CreditsTypes";
 import {
-  chargeFact, creditsSectionEnabled, entryLabel, formatAmount, formatDate, formatDateTime, lotKindLabel, operationLabel, signedAmount,
+  chargeFact, creditsSectionEnabled, groupLedger, type LedgerRun, entryLabel, formatAmount, formatDate, formatDateTime, lotKindLabel, operationLabel, signedAmount,
 } from "../../../credits/creditsUi";
 import { t } from "../../../i18n/i18n";
 
@@ -85,6 +85,7 @@ function CreditsLedger() {
   const [error, setError] = useState(false);
   const [load, ledger] = useLazyGetCreditLedgerQuery();
   const [download, csv] = useLazyDownloadCreditLedgerQuery();
+  const openChat = (id: string) => navigate("/lab", { state: { chatId: id } });
 
   const fetchPage = async (before?: number) => {
     setError(false);
@@ -132,7 +133,13 @@ function CreditsLedger() {
           {!ledger.isFetching && !error && items.length === 0 && <p className="text-sm text-muted">{t("Записей пока нет.")}</p>}
           {items.length > 0 && (
             <ul data-testid="credits-ledger" className="divide-y divide-line/60 overflow-hidden rounded-2xl bg-card ring-1 ring-line/60">
-              {items.map((item) => <LedgerRow key={item.id} item={item} onOpen={(id) => navigate("/lab", { state: { chatId: id } })} />)}
+              {groupLedger(items).map((row) =>
+                row.type === "run" ? (
+                  <RunRow key={row.run.key} run={row.run} onOpen={openChat} />
+                ) : (
+                  <LedgerRow key={row.item.id} item={row.item} onOpen={openChat} />
+                ),
+              )}
             </ul>
           )}
           {next != null && (
@@ -168,6 +175,60 @@ function LedgerRow({ item, onOpen }: { item: CreditLedgerItem; onOpen: (conversa
         </p>
       </div>
       <span className={`shrink-0 font-medium tabular-nums ${tone}`}>{signedAmount(item.amount)}</span>
+    </li>
+  );
+}
+
+/** Запуск одной строкой: «Генерация сборки −3 000, из резерва 15 000»; резерв, списание и возврат — в подробностях, серым */
+function RunRow({ run, onOpen }: { run: LedgerRun<CreditLedgerItem>; onOpen: (conversationId: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const { head } = run;
+  const conversation = run.items.find((e) => e.conversation_id)?.conversation_id ?? null;
+  const note = run.items.find((e) => e.entry === "release" && e.note)?.note;
+  const status =
+    run.state === "charged"
+      ? t("из резерва {n}", { n: formatAmount(run.reserved) })
+      : run.state === "held"
+        ? t("в резерве — генерация идёт")
+        : (note ?? t("резерв возвращён"));
+  const id = `credits-run-${run.key}`;
+  return (
+    <li className="px-4 py-2.5 text-sm" data-entry="run" data-state={run.state}>
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-ink">{operationLabel(head.operation) ?? t("Запуск")}</p>
+          <p className="text-xs text-muted">
+            <time dateTime={head.at}>{formatDateTime(head.at)}</time> · <span className="break-words">{status}</span>
+            {conversation && (
+              <> · <button type="button" onClick={() => onOpen(conversation)} className="text-accent-text underline-offset-2 hover:underline">{t("Открыть диалог")}</button></>
+            )}
+            {" · "}
+            <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)} className="text-accent-text underline-offset-2 hover:underline">
+              {open ? t("Скрыть записи") : t("Записи запуска")}
+            </button>
+          </p>
+        </div>
+        <span className={`shrink-0 font-medium tabular-nums ${run.state === "charged" ? "text-ink" : "text-muted"}`} data-testid="credits-run-amount">
+          {signedAmount(run.amount)}
+        </span>
+      </div>
+      {open && (
+        <ul id={id} className="mt-2 space-y-1 border-s-2 border-line/70 ps-3 text-xs text-muted" data-testid="credits-run-details">
+          {[...run.items].reverse().map((e) => {
+            const fact = chargeFact(e);
+            return (
+              <li key={e.id} className="flex gap-3" data-entry={e.entry}>
+                <span className="min-w-0 flex-1">
+                  {entryLabel(e.entry)} · <time dateTime={e.at}>{formatDateTime(e.at)}</time>
+                </span>
+                <span className="shrink-0 tabular-nums">
+                  {fact != null ? t("по факту {n}", { n: formatAmount(fact) }) : e.amount > 0 ? formatAmount(e.amount) : signedAmount(e.amount)}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </li>
   );
 }

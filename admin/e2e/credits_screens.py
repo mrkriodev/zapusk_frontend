@@ -6,7 +6,7 @@ npm run build:admin && npx vite preview -c admin/vite.config.ts --port 4240 --st
 BASE=http://localhost:4240 python3 admin/e2e/credits_screens.py [OUT_DIR]
 SHOTS_ONLY=1 — только скриншоты; NO_SHOTS=1 — только проверки.
 
-Скриншоты: /credits, /credits/grant (и окно подтверждения), /credits/reconcile — 1440 светлая и тёмная, 390 светлая и тёмная.
+Скриншоты: /credits (и раскрытый запуск), /credits/grant (и окно подтверждения), /credits/reconcile — 1440 светлая и тёмная, 390 светлая и тёмная.
 """
 import json
 import os
@@ -114,6 +114,9 @@ with sync_playwright() as p:
             if not SHOTS_ONLY:
                 no_hscroll(page, f"{url} {width}")
             shot(page, f"credits_{name}_{suffix}")
+            if name == "ledger":
+                page.locator("tbody tr[data-run=charged]").first.get_by_role("button", name="Записи и замеры").click()
+                shot(page, f"credits_ledger_run_{suffix}")
             if name == "grant":
                 page.get_by_test_id("credits-grant-open").click()
                 reason(page.get_by_role("dialog"), "Компенсация за сбой генерации 14.12, обращение №512")
@@ -149,24 +152,45 @@ with sync_playwright() as p:
     page.goto(BASE + "/credits")
     wait_ready(page)
     rows = page.locator("tbody tr[data-mode]")
-    expect(rows).to_have_count(50)
+    # запуск — одной строкой: 50 записей первой страницы = 16 запусков + начало запуска job-t2 (возврат и списание)
+    expect(rows).to_have_count(17)
+    top = rows.first
+    expect(top).to_have_attribute("data-run", "charged")
+    expect(top).to_contain_text("Генерация сборки")
+    expect(top).to_contain_text("−3 000")
+    expect(top).to_contain_text("из резерва 15 000, возвращено 12 000")
+    expect(page.locator("tbody tr[data-mode]").filter(has_text="Возврат резерва")).to_have_count(0)
     page.get_by_role("button", name="Показать ещё").click()
-    expect(rows).to_have_count(len(st["entries"]))
+    # job-t2 склеился с резервом со второй страницы; всего 20 запусков + 4 одиночные записи
+    expect(rows).to_have_count(24)
     assert any(c[2].get("before_id") for c in st["calls"] if c[1] == "/admin/credits/ledger"), st["calls"]
     expect(page.get_by_role("button", name="Показать ещё")).to_have_count(0)
+    expect(rows.filter(has_text="job-t2")).to_have_count(1)
+    expect(rows.filter(has_text="job-t2")).to_contain_text("из резерва 15 000")
     page.get_by_label("Режим").select_option("shadow")
     page.get_by_role("button", name="Показать", exact=True).click()
-    expect(rows).to_have_count(6)
+    expect(rows).to_have_count(2)
     expect(page.locator("tbody tr[data-mode=live]")).to_have_count(0)
     expect(rows.first).to_contain_text("теневая")
+    expect(rows.first).to_contain_text("не списано")
     assert st["calls"][-1][2].get("mode") == "shadow", st["calls"][-1]
-    charge = page.locator("tbody tr[data-mode]").filter(has_text="Списание").first
-    charge.get_by_role("button", name="Замеры").click()
-    details = page.locator("tbody tr:not([data-mode])").first
+    rows.first.get_by_role("button", name="Записи и замеры").click()
+    details = page.locator("tbody tr[data-run-details]").first
+    expect(details.locator("li")).to_have_count(3)
+    expect(details.locator("li[data-entry=charge]")).to_contain_text("по факту 3 000 (в журнале 0)")
+    expect(details.locator("li[data-entry=release]")).not_to_contain_text("+")
     expect(details).to_contain_text("Токены модели")
     expect(details).to_contain_text("1 200 вх. / 800 вых.")
     expect(details).to_contain_text("Списано по факту")
     expect(details).to_contain_text("Ставки")
+    # фильтр по типу записи — записи как есть, без группировки
+    page.get_by_label("Тип записи").select_option("charge")
+    page.get_by_role("button", name="Показать", exact=True).click()
+    expect(page.locator("tbody tr[data-run]")).to_have_count(0)
+    expect(rows).to_have_count(2)
+    expect(rows.first).to_contain_text("Списание")
+    rows.first.get_by_role("button", name="Замеры").click()
+    expect(page.locator("tbody tr:not([data-mode])").first).to_contain_text("Токены модели")
     with page.expect_download() as d:
         page.get_by_role("button", name="CSV").click()
     assert d.value.suggested_filename == "credits_ledger_admin.csv", d.value.suggested_filename

@@ -6,7 +6,7 @@
   legacy   — /capabilities без credits_visible (старый сервер): раздела нет, /credits/* не запрашивается;
   hidden   — credits_visible = false (CREDITS_ESTIMATE_VISIBLE выкл.): раздела нет, запросов нет;
   profile  — credits_visible: «Доступно 46 000», «В резерве 15 000», по видам (бонус со сроком),
-             «Пока не списываются», «Цены предварительные»; журнал по кнопке: записи live (теневых нет), «по факту 3 000»,
+             «Пока не списываются», «Цены предварительные»; журнал по кнопке: записи live (теневых нет), запуск одной строкой «−3 000, из резерва 15 000»,
              «Показать ещё» → before_id = next_before_id; «Скачать CSV» → credits_ledger.csv; «Открыть диалог»;
   team     — участник «Бюро»: «Общий счёт команды «Бюро»»;
   enforced — features.credits_enforced: «Запустить» → 402 credits_insufficient → «Не хватает кредитов: для запуска нужно
@@ -133,19 +133,36 @@ def run_ru(browser):
     page.get_by_test_id("credits-ledger-toggle").click()
     ledger = page.get_by_test_id("credits-ledger")
     expect(ledger).to_be_visible()
-    expect(ledger.locator("li[data-entry=charge]").first).to_contain_text("по факту 3")
-    expect(ledger).to_contain_text("Генерация сборки")
-    expect(ledger).to_contain_text("Возврат резерва")
-    first = ledger.locator("li").count()
-    live_total = len([e for e in mock.credits.entries if e["mode"] == "live"])
+    rows = ledger.locator(":scope > li")
+    # запуск одной строкой: резерв, списание и возврат одного job_id → «−3 000, из резерва 15 000»
+    run = ledger.locator("li[data-entry=run][data-state=charged]").first
+    expect(run).to_contain_text("Генерация сборки")
+    expect(run).to_contain_text("из резерва 15 000")
+    expect(run.get_by_test_id("credits-run-amount")).to_have_text("−3 000")
+    expect(ledger.locator("li[data-entry=charge], li[data-entry=reserve]")).to_have_count(0)  # пара резерв/возврат — только в записях запуска
+    failed = ledger.locator("li[data-entry=run][data-state=released]")
+    expect(failed).to_have_count(1)
+    expect(failed).to_contain_text("задание упало — резерв возвращён")
+    expect(failed.get_by_test_id("credits-run-amount")).to_have_text("0")
+    run.get_by_role("button", name="Записи запуска").click()
+    details = run.get_by_test_id("credits-run-details")
+    expect(details.locator("li")).to_have_count(3)
+    expect(details.locator("li[data-entry=reserve]")).to_contain_text("−15 000")
+    expect(details.locator("li[data-entry=charge]")).to_contain_text("по факту 3 000")
+    expect(details.locator("li[data-entry=release]")).to_contain_text("12 000")
+    expect(details.locator("li[data-entry=release]")).not_to_contain_text("+")
+    run.get_by_role("button", name="Скрыть записи").click()
+    first = rows.count()
+    live = [e for e in mock.credits.entries if e["mode"] == "live"]
+    live_total = len({e["job_id"] for e in live if e["job_id"]}) + len([e for e in live if not e["job_id"]])  # строк: запуски + одиночные
     to_section(box)
     shot(page, "credits-profile-ru-1440-light.png")
-    assert first == 20, first
+    assert first == 7, first  # 20 записей первой страницы = 7 запусков
     page.get_by_test_id("credits-more").click()
-    expect(ledger.locator("li")).not_to_have_count(first)
+    expect(rows).not_to_have_count(first)
     assert any(c[2].get("before_id") for c in credit_calls(mock)), mock.credits.calls
     expect(page.get_by_test_id("credits-more")).to_have_count(0)
-    expect(ledger.locator("li")).to_have_count(live_total)  # теневых записей пользователь не видит
+    expect(rows).to_have_count(live_total)  # теневых записей пользователь не видит
     with page.expect_download() as d:
         page.get_by_test_id("credits-csv").click()
     assert d.value.suggested_filename == "credits_ledger.csv", d.value.suggested_filename
@@ -200,6 +217,9 @@ def run_theme(browser, lang, theme, width):
     expect(page.get_by_test_id("credits-ledger")).to_be_visible()
     for text in TEXT.get(lang, ()):
         expect(box).to_contain_text(text)
+    ledger = page.get_by_test_id("credits-ledger")
+    ledger.locator("li[data-entry=run][data-state=charged]").first.locator("button[aria-expanded]").click()
+    expect(ledger.get_by_test_id("credits-run-details")).to_be_visible()
     if lang != "ru":
         # заметки (note) — данные сервера, их не переводим
         text = box.inner_text()
@@ -209,6 +229,8 @@ def run_theme(browser, lang, theme, width):
         assert not re.search("[А-Яа-яЁё]", text), text
     no_hscroll(page)
     to_section(box)
+    # прокрученный профиль: у шапки подложка, кнопки и название не лежат на тексте раздела
+    expect(page.locator("header[data-scrolled]")).to_have_count(1)
     shot(page, f"credits-profile-{lang}-{width}-{theme}.png")
     assert not errors, errors
     page.context.close()

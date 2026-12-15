@@ -127,14 +127,15 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
   );
 }
 
-/** Прокручен ли основной <main> под прозрачной шапкой: события scroll не всплывают, поэтому слушаем в фазе захвата
- *  и смотрим только на вертикальную прокрутку <main> (горизонтальные таблицы и формулы внутри не в счёт). */
+/** Прокручен ли основной блок под прозрачной шапкой (<main> или прямой потомок области контента): события scroll не всплывают,
+ *  поэтому слушаем в фазе захвата и смотрим только на вертикальную прокрутку этих блоков (горизонтальные таблицы и формулы внутри не в счёт). */
 function useContentScrolled(enabled: boolean, contentRef: RefObject<HTMLDivElement | null>, pathname: string) {
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const content = contentRef.current;
     if (!enabled || !content) { setScrolled(false); return; }
-    const check = () => setScrolled((content.querySelector(":scope > main")?.scrollTop ?? 0) > 4);
+    // Не только <main>: у «Моих объектов» и других страниц с HEADER_CLEAR прокручивается свой блок (smoke 15.12, профиль на 390)
+    const check = () => setScrolled([...content.children].some((el) => el.scrollTop > 4));
     check();
     // Новая страница: <main> сменился без события scroll
     const raf = requestAnimationFrame(check);

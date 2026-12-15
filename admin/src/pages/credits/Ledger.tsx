@@ -3,7 +3,7 @@ import { ArrowDownToLine } from "lucide-react";
 import { api, buildPath, downloadFile } from "../../api";
 import { fmtDateTime, fmtDuration, fmtNum } from "../../format";
 import {
-  ENTRY_LABEL, OPERATION_LABEL, creditErrorText, credits, signed,
+  ENTRY_LABEL, OPERATION_LABEL, creditErrorText, credits, groupLedger, signed, type LedgerRun,
   type AdminCreditLedgerArgs, type AdminCreditLedgerItem, type AdminCreditLedgerPage, type AdminCreditResources, type CreditEntry, type CreditMode,
 } from "../../credits";
 import { useApi } from "../../useApi";
@@ -69,6 +69,77 @@ function Row({ e }: { e: AdminCreditLedgerItem }) {
         <tr>
           <td colSpan={7} className="bg-panel-2/50 px-4 py-3">
             <Resources r={e.resources} />
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
+
+/** Запуск одной строкой: резерв, списание и возврат одного job_id; итог — −факт «из резерва». Записи и замеры — по кнопке */
+function RunRow({ run }: { run: LedgerRun<AdminCreditLedgerItem> }) {
+  const [open, setOpen] = useState(false);
+  const { head } = run;
+  const shadow = head.mode === "shadow";
+  const charge = run.items.find((e) => e.entry === "charge");
+  const note = run.items.find((e) => e.entry === "release" && e.note)?.note;
+  const status =
+    run.state === "charged"
+      ? `из резерва ${credits(run.reserved)}${run.released ? `, возвращено ${credits(run.released)}` : ""}`
+      : run.state === "held"
+        ? `в резерве ${credits(run.reserved)} — генерация идёт`
+        : `резерв ${credits(run.reserved || run.released)} возвращён${note ? `: ${note}` : ""}`;
+  const tone = run.state !== "charged" || shadow ? "text-muted" : "text-ink";
+  return (
+    <>
+      <tr className={shadow ? "bg-warning-soft/30" : undefined} data-mode={head.mode} data-run={run.state}>
+        <td className={`${td} tabular text-muted`}>{head.id}</td>
+        <td className={`${td} whitespace-nowrap`}>{fmtDateTime(head.at)}</td>
+        <td className={`${td} font-mono text-xs`}>{head.account_id}</td>
+        <td className={td}>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(head.operation && OPERATION_LABEL[head.operation]) ?? head.operation ?? "Запуск"}
+            <ModeBadge mode={head.mode} />
+          </div>
+          <p className="text-xs text-muted">{run.items.length === 1 ? ENTRY_LABEL[head.entry] : `${run.items.length} записи: резерв, списание, возврат`}</p>
+        </td>
+        <td className={`${td} tabular whitespace-nowrap text-right font-medium ${tone}`}>
+          {signed(run.amount)}
+          {shadow && run.state === "charged" && <p className="text-xs font-normal">не списано</p>}
+        </td>
+        <td className={`${td} text-xs text-ink-2`}>
+          {head.actor_owner && <p className="font-mono">{head.actor_owner}</p>}
+          {head.job_id && <p className="font-mono text-muted">{head.job_id}</p>}
+        </td>
+        <td className={`${td} max-w-[18rem] break-words text-xs text-ink-2`}>
+          {status}
+          <div className="mt-1">
+            <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+              {open ? "Скрыть" : charge?.resources ? "Записи и замеры" : "Записи"}
+            </Button>
+          </div>
+        </td>
+      </tr>
+      {open && (
+        <tr data-run-details>
+          <td colSpan={7} className="bg-panel-2/50 px-4 py-3">
+            {/* На телефоне таблица прокручена к кнопке справа — подробности держатся в видимой части */}
+            <div className="sticky left-4 w-[min(100%,calc(100vw-4rem))]">
+              <ul className="mb-3 space-y-1 text-xs text-muted">
+                {[...run.items].reverse().map((e) => (
+                  <li key={e.id} className="flex flex-wrap gap-x-3" data-entry={e.entry}>
+                    <span className="tabular w-12">#{e.id}</span>
+                    <span className="whitespace-nowrap">{fmtDateTime(e.at)}</span>
+                    <span className="min-w-[8rem]">{ENTRY_LABEL[e.entry]}</span>
+                    <span className="tabular">
+                      {e.entry === "charge" && e.resources?.fact != null ? `по факту ${credits(e.resources.fact)} (в журнале 0)` : e.amount > 0 ? credits(e.amount) : signed(e.amount)}
+                    </span>
+                    {e.note && e.entry !== "charge" && <span className="break-words">{e.note}</span>}
+                  </li>
+                ))}
+              </ul>
+              {charge?.resources && <Resources r={charge.resources} />}
+            </div>
           </td>
         </tr>
       )}
@@ -174,9 +245,10 @@ export default function Ledger() {
           {!loading && !error && items.length === 0 && <Empty>Записей нет.</Empty>}
           {items.length > 0 && (
             <Table head={["#", "Время", "Счёт", "Запись", "Сумма", "Кто · задание", "Примечание"]} minWidth={980}>
-              {items.map((e) => (
-                <Row key={e.id} e={e} />
-              ))}
+              {/* Фильтр по типу записи — показываем записи как есть, без группировки по запуску */}
+              {(applied.entry ? items.map((item) => ({ type: "entry" as const, item })) : groupLedger(items)).map((row) =>
+                row.type === "run" ? <RunRow key={row.run.key} run={row.run} /> : <Row key={row.item.id} e={row.item} />,
+              )}
             </Table>
           )}
           {next != null && (
