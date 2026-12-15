@@ -1,3 +1,4 @@
+import type { LaunchActualCredits } from "./CreditsTypes";
 /** C4 Лаборатории (zapusk #226, docs/contracts/lab_launch_estimate.md): оценка перед «Подтвердить и запустить».
  *  Ручки только читают: кредиты не списываются и не резервируются, LLM не вызывается. */
 export type LaunchBlockerCode = "missing_inputs" | "blocking_question" | "propellant_choice" | "launch_problems"
@@ -75,7 +76,8 @@ export interface PassportLaunch {
     credits?: { min?: number | null; max?: number | null; price_list?: LaunchCredits["price_list"] } | null;
     duration?: { p50_s?: number | null; p95_s?: number | null; basis?: string | null } | null;
   } | null;
-  actual?: { duration_s?: number | null; llm_tokens_in?: number | null; llm_tokens_out?: number | null } | null;
+  /** credits — после учёта кредитов (credits_ledger.md, раздел 5), только при credits_estimate_visible */
+  actual?: { duration_s?: number | null; llm_tokens_in?: number | null; llm_tokens_out?: number | null; credits?: LaunchActualCredits | null } | null;
   dna_checksum?: string | null;
   quota_source?: string | null;
 }

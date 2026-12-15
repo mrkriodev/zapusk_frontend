@@ -15,7 +15,7 @@ import { useBilling } from "./ctx";
 
 const clamp = (v: string, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(Number(v) || lo)));
 
-function UserPicker({ value, onChange }: { value: AdminUser | null; onChange: (u: AdminUser | null) => void }) {
+export function UserPicker({ value, onChange }: { value: AdminUser | null; onChange: (u: AdminUser | null) => void }) {
   const [q, setQ] = useState("");
   const onSearch = useCallback((v: string) => setQ(v), []);
   const { data, loading } = useApi<UserList>(q.trim().length >= 2 ? buildPath("/admin/users", { q: q.trim(), limit: 6 }) : null);

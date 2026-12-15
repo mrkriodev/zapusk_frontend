@@ -40,9 +40,11 @@ SHA_B = "9f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a39281706f5e4d3c2b1a0"
 PARAMS = {"product_id": "engine_assembly", "thrust_N": 2000, "Pc_MPa": 2, "fuel": "Methane", "oxidizer": "LOX", "material": "Inconel718"}
 FILES = {"stl": "v.stl", "step": "v.step", "preview_mesh": "v.mesh", "model_params": None}
 REQUEST = "Камера ЖРД 2 кН, метан и кислород, давление 2 МПа"
-LAUNCH = {"ru": ("Оценка срока", "~1,5 мин, до 4 мин", "Фактическое время", "2 мин", "Токены модели (вход / выход)"),
-          "en": ("Estimated time", "~1.5 min, up to 4 min", "Actual time", "Model tokens (in / out)"),
-          "zh": ("预计用时", "实际用时")}
+LAUNCH = {"ru": ("Оценка срока", "~1,5 мин, до 4 мин", "Фактическое время", "2 мин", "Токены модели (вход / выход)",
+                 "Фактически кредитов", "3 000 кредитов · теневой учёт, не списано"),
+          "en": ("Estimated time", "~1.5 min, up to 4 min", "Actual time", "Model tokens (in / out)", "Actual credits",
+                 "3,000 credits · shadow accounting, not charged"),
+          "zh": ("预计用时", "实际用时", "实际积分", "影子记账，未扣除")}
 CALC = {"ru": ("Метод", "База знаний ЗАПУСК", "Версия базы знаний", "Термодинамика", "NASA CEA (равновесие)", "Статус", "выполнен",
                "Ожидание в очереди", "12 с", "Длительность", "1,5 мин"),
         "en": ("Method", "ZAPUSK knowledge base", "Knowledge base version", "NASA CEA (equilibrium)", "completed", "Duration", "1.5 min"),
@@ -85,7 +87,9 @@ def passport(v, lang, known=True):
                     "requested_params": PARAMS,
                     # C4 (zapusk #226): «оценка → факт»; кредиты сервер убирает при выключенном флаге
                     "launch": {"estimate": {"operation": "generation.assembly", "duration": {"p50_s": 95, "p95_s": 240, "basis": "measured_7d"}},
-                               "actual": {"duration_s": 132, "llm_tokens_in": 1200, "llm_tokens_out": 800},
+                               "actual": {"duration_s": 132, "llm_tokens_in": 1200, "llm_tokens_out": 800,
+                                          # credits_ledger.md 5: факт по кредитам (теневой учёт)
+                                          "credits": {"mode": "shadow", "reserved": 15000, "charged": 3000, "released": 12000}},
                                "dna_checksum": SHA_A, "quota_source": "plan"} if known else None},
         "dna": {"schema": "zapusk.dna/1", "checksum": SHA_A, "provenance": "launch" if known else "reconstructed",
                 "href": f"/v1/conversations/{CID}/cad/{v}/dna"},

@@ -22,5 +22,12 @@ export function launchRows(launch: PassportLaunch | null | undefined): [string, 
     const n = (v: number | null | undefined) => (v ?? 0).toLocaleString(getLocale());
     rows.push([t("Токены модели (вход / выход)"), `${n(actual.llm_tokens_in)} / ${n(actual.llm_tokens_out)}`]);
   }
+  // Факт по кредитам (credits_ledger.md, раздел 5): сервер пишет только при CREDITS_ESTIMATE_VISIBLE;
+  // shadow — теневой учёт, с баланса ничего не ушло
+  const spent = actual?.credits;
+  if (spent && typeof spent.charged === "number") {
+    const value = t("{n} кредитов", { n: formatCredits(spent.charged) });
+    rows.push([t("Фактически кредитов"), spent.mode === "shadow" ? `${value} · ${t("теневой учёт, не списано")}` : value]);
+  }
   return rows;
 }
