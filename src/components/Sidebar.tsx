@@ -4,7 +4,7 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, ChevronUp, PanelLeft, Plus, X } from "lucide-react";
 import logoMark from "../assets/logo-mark.png";
 import UserAvatar from "./UserAvatar";
-import { accountSections, isAccountPath, navItems, projectSubItems } from "./navConfig";
+import { accountSections, isAccountPath, projectSubItems, visibleNavItems } from "./navConfig";
 import { brandName, t } from "../i18n/i18n";
 import { displayName, useAuth } from "../auth/authStore";
 import { SHOW_OPEN_SOURCE } from "../config/features";
@@ -95,7 +95,7 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
           <Plus className="h-[18px] w-[18px]" strokeWidth={1.6} />
           {t("Новый объект")}
         </button>
-        {navItems.map(({ path, label, icon: Icon }) => (
+        {visibleNavItems(!!token).map(({ path, label, icon: Icon }) => (
           <Fragment key={path}>
             <NavLink to={path} end={path === "/"} onClick={onNavigate} className={navClass}>
               <Icon className="h-[18px] w-[18px]" strokeWidth={1.6} />

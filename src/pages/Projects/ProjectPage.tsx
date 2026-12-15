@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Archive, ArrowLeft, CalendarDays, ListChecks, Pencil, Trash2 } from "lucide-react";
+import { Archive, ArrowLeft, CalendarDays, ListChecks, LogIn, Pencil, Trash2 } from "lucide-react";
 import Layout from "../../components/Layout";
-import { useAuth } from "../../auth/authStore";
+import { authStore, useAuth } from "../../auth/authStore";
 import { useGetMeQuery } from "../../api/repository/AuthApi";
 import { useDeleteWorkProjectMutation, useGetProjectMembersQuery, useGetProjectQuery, useUpdateProjectMutation, type Project } from "../../api/repository/ProjectsApi";
 import { can, errorText, fmtTerm, httpStatus, termProgress } from "../../projects/roles";
@@ -200,6 +200,13 @@ export default function ProjectPage() {
           <Link to={project && project.my_role !== "owner" ? "/projects?tab=member" : "/projects"} className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
             <ArrowLeft className="h-4 w-4" />{t("Проекты")}
           </Link>
+          {/* Гость по прямой ссылке: заглушка со входом (пункта «Проекты» в меню у него нет) */}
+          {!token && (
+            <div data-testid="projects-guest" className={`${card} flex flex-col items-center p-8 text-center`}>
+              <p className="text-sm text-ink-2">{t("Проекты доступны после входа.")}</p>
+              <button type="button" onClick={() => authStore.openDialog("login")} className={`${primary} mt-4`}><LogIn className="h-4 w-4" />{t("Войти")}</button>
+            </div>
+          )}
           {isLoading && <p className="py-10 text-center text-sm text-muted">{t("Загрузка…")}</p>}
           {error && (
             <div role="alert" data-testid="project-missing" className={`${card} p-8 text-center text-sm text-ink-2`}>
