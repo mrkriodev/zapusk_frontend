@@ -25,6 +25,8 @@ export type AccountUser = {
   /** Текущие версии документов на сервере */
   /** Какие согласия нужно принять заново: пакет условий и/или согласие на обработку ПДн. */
   legal_reaccept?: ("terms_bundle" | "pdn_consent")[];
+  /** Пользователь отозвал согласие на обработку ПДн: pdn_consent в legal_reaccept не приходит, имя в профиле стёрто */
+  pdn_consent_revoked?: boolean;
   legal_current?: { terms_version: string; pdn_consent_version: string } | null;
 };
 

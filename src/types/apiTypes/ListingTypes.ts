@@ -51,6 +51,8 @@ export type Listing = {
   unpublish_comment?: string | null;
   /** Legal v2: автор согласился показывать своё имя в карточке модели (по умолчанию false — «Автор скрыт») */
   show_author_name?: boolean;
+  /** Версия действующего согласия на распространение имени (/legal/consent-modelplace) или null */
+  author_name_consent_version?: string | null;
 };
 
 export type ListingFields = {
@@ -61,6 +63,8 @@ export type ListingFields = {
   lang: ListingLang;
   /** Согласие показывать имя автора всем посетителям (по умолчанию false) */
   show_author_name?: boolean;
+  /** Версия согласия на распространение имени — только при show_author_name=true; PUT /listings/{id} поле игнорирует */
+  author_name_consent_version?: string;
 } & Partial<ListingCatalogFields>;
 
 export type CreateListingArgs = ListingFields & { conversation_id: string; version: number };

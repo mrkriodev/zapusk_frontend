@@ -11,15 +11,19 @@ type Props = {
   invalid?: boolean;
   disabled?: boolean;
   className?: string;
+  /** Какие отметки показать (по умолчанию обе): окно повторного принятия просит только то, что в legal_reaccept */
+  show?: { terms?: boolean; pdn?: boolean };
 };
 
 /** Две отметки согласий: регистрация (AuthDialog), а также окно повторного принятия при новой редакции документов
  *  (legal_reaccept_required) — тот же компонент. Вся подпись кликабельна, ссылки открывают документ в новой вкладке. */
-export function LegalConsentFields({ terms, pdn, onTerms, onPdn, invalid = false, disabled = false, className = "" }: Props) {
+export function LegalConsentFields({ terms, pdn, onTerms, onPdn, invalid = false, disabled = false, className = "", show }: Props) {
+  const showTerms = show?.terms ?? true;
+  const showPdn = show?.pdn ?? true;
   const label = `flex items-start gap-2.5 text-[13px] leading-relaxed text-ink-2 ${disabled ? "" : "cursor-pointer"}`;
   return (
     <div className={`space-y-3 ${disabled ? "opacity-50" : ""} ${className}`}>
-      <label className={label} data-testid="consent-terms">
+      {showTerms && <label className={label} data-testid="consent-terms">
         <input type="checkbox" disabled={disabled} aria-invalid={(invalid && !terms) || undefined} checked={terms} onChange={(e) => onTerms(e.target.checked)} className={checkbox} />
         <span>
           {withDocLinks("Принимаю условия {terms}, {license} и {aup}", {
@@ -28,8 +32,8 @@ export function LegalConsentFields({ terms, pdn, onTerms, onPdn, invalid = false
             aup: ["aup", "Политики допустимого использования"],
           })}
         </span>
-      </label>
-      <label className={label} data-testid="consent-pdn">
+      </label>}
+      {showPdn && <label className={label} data-testid="consent-pdn">
         <input type="checkbox" disabled={disabled} aria-invalid={(invalid && !pdn) || undefined} checked={pdn} onChange={(e) => onPdn(e.target.checked)} className={checkbox} />
         <span>
           {withDocLinks("Даю {consent} на условиях {privacy}", {
@@ -37,7 +41,7 @@ export function LegalConsentFields({ terms, pdn, onTerms, onPdn, invalid = false
             privacy: ["privacy", "Политики обработки персональных данных"],
           })}
         </span>
-      </label>
+      </label>}
     </div>
   );
 }

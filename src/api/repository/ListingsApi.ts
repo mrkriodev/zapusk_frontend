@@ -25,8 +25,8 @@ export const listingsApi = baseApi.injectEndpoints({
     }),
 
     /** Включить или отозвать показ имени автора в карточке модели (без повторной проверки) */
-    setListingAuthorName: builder.mutation<Listing, { id: string; show_author_name: boolean }>({
-      query: ({ id, show_author_name }) => ({ url: `/listings/${encodeURIComponent(id)}/author-name`, method: "PUT", body: { show_author_name } }),
+    setListingAuthorName: builder.mutation<Listing, { id: string; show_author_name: boolean; author_name_consent_version?: string }>({
+      query: ({ id, ...body }) => ({ url: `/listings/${encodeURIComponent(id)}/author-name`, method: "PUT", body }),
       invalidatesTags: ["Listings", "Modelplace"],
     }),
 

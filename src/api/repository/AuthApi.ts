@@ -7,8 +7,9 @@ import type { AccountUser } from "../../auth/authStore";
 export type LegalAcceptance = { terms_version: string; pdn_consent_version: string; lang?: string };
 export type RegisterRequest = { email: string; password: string; name?: string; legal_acceptance?: LegalAcceptance };
 
-/** Повторное принятие новых редакций (legal_reaccept_required) */
-export type LegalReacceptRequest = LegalAcceptance;
+/** Повторное принятие новых редакций (legal_reaccept_required): сервер требует только типы из legal_reaccept —
+ *  при ["terms_bundle"] достаточно terms_version; pdn_consent_version сверх этого — повторное согласие на ПДн */
+export type LegalReacceptRequest = { terms_version?: string; pdn_consent_version?: string; lang?: string };
 
 export type AuthResponse = { token: string; expires_at: string; user: AccountUser; claimed_conversations: number };
 

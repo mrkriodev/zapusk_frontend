@@ -32,7 +32,7 @@ if "--shots-only" in args:
     del args[i:i + 2]
 OUT = Path(args[0] if args else "e2e/out")
 OUT.mkdir(parents=True, exist_ok=True)
-DOCS = ["terms", "license", "aup", "privacy", "consent", "offer", "refund"]
+DOCS = ["terms", "license", "aup", "privacy", "consent", "consent-modelplace", "offer", "refund"]
 # документы со строкой шапки «г. Москва Дата …» (v1: город и даты — отдельными строками)
 CITY_DOCS = {"offer", "refund"}
 # редакция 2 (16.12.2026): шапка одной фразой «г. Москва. Редакция № 2 от 16.12.2026. Вступает в силу …»
@@ -124,6 +124,10 @@ def main():
                     # шапка: «Редакция от …», «г. Москва …» — по левому краю
                     assert any(x["t"].startswith("г. Москва") for x in r["requisites"]), r["requisites"]
                     assert any(x["t"].startswith("Редакция от") for x in r["requisites"]), r["requisites"]
+                if slug == "consent-modelplace":
+                    # шапка «Редакция № 1 от … Адрес публикации: …» — по левому краю, адрес не растягивается
+                    head = [x for x in r["requisites"] if x["t"].startswith("Редакция № 1 от")]
+                    assert head and all(x["align"] in ("left", "start") for x in head), r["requisites"]
                 # шапка «г. Москва Дата …»: город и каждая дата — с новой строки (в DOCX там табуляция)
                 city = page.locator("article.legal-doc > p.legal-requisites").filter(has_text=re.compile(r"^\s*г\. Москва"))
                 if slug in CITY_DOCS:

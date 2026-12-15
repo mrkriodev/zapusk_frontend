@@ -171,6 +171,7 @@ function AccountProfile() {
     if (code === "invalid_price") return t("Цена — число от 0. 0 — бесплатно.");
     if (code === "invalid_license" || code === "invalid_lang") return t("Проверьте лицензию и язык карточки.");
     if (code === "invalid_status") return t("Статус заявки изменился. Обновите страницу.");
+    if (code === "legal_version_outdated") return t("Текст согласия обновился. Обновите страницу и прочитайте новую редакцию.");
     if (code === "account_blocked") return t("Аккаунт заблокирован. Обратитесь в поддержку.");
     if (status === "FETCH_ERROR" || status === "TIMEOUT_ERROR") return t("Нет связи с сервером. Попробуйте ещё раз.");
     return t("Не удалось отправить заявку. Попробуйте ещё раз.");

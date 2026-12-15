@@ -9,18 +9,23 @@
   legal_reaccept: ["terms_bundle"|"pdn_consent"]; 422 legal_acceptance_required / legal_version_unknown;
   серверной блокировки нет — окно держит фронт; 403 legal_reaccept_required фронт понимает на всякий случай;
   POST /listings … show_author_name: bool (по умолчанию false); Listing.show_author_name;
-  PUT /listings/{id}/author-name {show_author_name} → Listing (без повторной проверки);
+  PUT /listings/{id}/author-name {show_author_name, author_name_consent_version?} → Listing (без повторной проверки);
+  author_name_consent_version="1" (/legal/consent-modelplace) — только при включении; PUT /listings/{id} имя не меняет;
+  pdn_consent_revoked: после отзыва pdn_consent не попадает в legal_reaccept, в теле — только требуемые версии.
   AuthorOut.name_hidden=true и name=«Автор скрыт» без согласия.
 Сценарии:
-  1. /legal, /legal/terms, /legal/privacy, /legal/consent: плашки «Проект документа» нет (1440 светлая, 390 тёмная).
+  1. /legal, /legal/terms, /legal/privacy, /legal/consent, /legal/consent-modelplace: плашки «Проект документа» нет (1440 светлая, 390 тёмная).
   2. Повторное принятие (legal_reaccept_required=true): окно поверх профиля, Escape и клик по фону не закрывают,
      Tab не уходит из окна, без галочек — ошибки, с обеими — POST с версиями "2" и lang, окно закрыто;
      «Выйти из аккаунта» — POST /auth/logout, токен забыт; 403 legal_reaccept_required от API — окно появляется.
   3. «Разместить в Моделплейсе»: галочка имени по умолчанию снята, в предпросмотре «Автор скрыт»; отмеченная —
-     имя в предпросмотре и show_author_name=true в POST; снятая — false.
+     имя в предпросмотре, show_author_name=true и author_name_consent_version="1" в POST; снятая — false без версии;
+     ссылка на согласие — новая вкладка, галочку не переключает; повторная подача — без галочки и без поля.
   4. «Мои объекты»: переключатель имени у опубликованной модели — PUT …/author-name true, затем false.
   5. Каталог и карточка: «Автор скрыт» у модели без согласия; en и zh.
   6. Бэкенд без новых ручек (404): в окне — «пока не подключено», выход работает; переключатель возвращается.
+  2а. legal_reaccept=["terms_bundle"] (и после отзыва ПДн): только отметка условий, в теле terms_version;
+     ["pdn_consent"] — только согласие на ПДн; отозвано и ничего не требуется — окна нет.
   7. Телефон 390 тёмная: окно повторного принятия, галочка в размещении; en/zh — окно повторного принятия.
 """
 import json
@@ -46,8 +51,10 @@ HIDDEN = {"ru": "Автор скрыт", "en": "Author hidden", "zh": "作者已
 
 
 class LegalMock(ModelplaceMock):
-    def __init__(self, reaccept=False, block=False, missing=False):
+    def __init__(self, reaccept=False, block=False, missing=False, reaccept_list=None, pdn_revoked=False):
         super().__init__(stl_path=STL)
+        self.reaccept_list = reaccept_list  # legal_reaccept: что просит сервер (None — поле не приходит)
+        self.pdn_revoked = pdn_revoked      # pdn_consent_revoked: согласие на ПДн отозвано
         self.missing = missing  # бэкенд ещё без ручек legal-acceptance и author-name — 404
         self.reaccept = reaccept  # legal_reaccept_required в /users/me
         self.block = block        # защищённые ручки отвечают 403 legal_reaccept_required
@@ -57,7 +64,10 @@ class LegalMock(ModelplaceMock):
             li["show_author_name"] = False
 
     def user(self):
-        return {**USER, "legal_reaccept_required": self.reaccept, "legal_current": CURRENT}
+        u = {**USER, "legal_reaccept_required": self.reaccept, "legal_current": CURRENT, "pdn_consent_revoked": self.pdn_revoked}
+        if self.reaccept_list is not None:
+            u["legal_reaccept"] = self.reaccept_list
+        return u
 
     def route_any(self, route):
         req = route.request
@@ -73,7 +83,11 @@ class LegalMock(ModelplaceMock):
         if url == "/users/me/legal-acceptance" and req.method == "POST":
             body = json.loads(req.post_data or "{}")
             self.accepts.append(body)
-            if {k: body.get(k) for k in CURRENT} != CURRENT:
+            need = {"terms_bundle": "terms_version", "pdn_consent": "pdn_consent_version"}
+            required = [need[x] for x in (self.reaccept_list or need)]
+            if any(k not in body for k in required):
+                return route.fulfill(status=422, content_type="application/json", body=json.dumps({"detail": {"code": "legal_acceptance_required", "missing": required}}))
+            if any(body[k] != CURRENT[k] for k in CURRENT if k in body):
                 return route.fulfill(status=409, content_type="application/json", body=json.dumps({"detail": {"code": "legal_version_outdated", "current": CURRENT}}))
             self.reaccept = False
             self.block = False
@@ -92,6 +106,8 @@ class LegalMock(ModelplaceMock):
                 return self.err(route, 404, "listing_not_found")
             li["show_author_name"] = bool(body.get("show_author_name"))
             return self.ok(route, li)
+        if re.fullmatch(r"/listings/[^/]+", url) and req.method == "PUT":
+            self.log.append(("PUT-BODY", url, json.loads(req.post_data or "{}"), authed))
         if url == "/listings" and req.method == "POST":
             self.log.append(("POST-BODY", url, json.loads(req.post_data or "{}"), authed))
         return super().route_any(route)
@@ -126,7 +142,7 @@ def run_docs(browser):
     for theme, width in (("light", 1440), ("dark", 390)):
         ctx, page, errors = context(browser, theme, width, authed=False)
         LegalMock().install(page)
-        for path in ("/legal", "/legal/terms", "/legal/privacy", "/legal/consent"):
+        for path in ("/legal", "/legal/terms", "/legal/privacy", "/legal/consent", "/legal/consent-modelplace"):
             page.goto(BASE + path)
             expect(page.locator("main")).to_be_visible(timeout=15000)
             if path != "/legal":
@@ -134,6 +150,11 @@ def run_docs(browser):
             expect(page.get_by_text("Проект документа")).to_have_count(0)
             expect(page.get_by_text("Проекты документов")).to_have_count(0)
             no_hscroll(page, f"{path} {width}")
+        page.goto(BASE + "/legal")
+        expect(page.get_by_role("link", name="Согласие на распространение имени в Моделплейсе")).to_have_attribute("href", "/legal/consent-modelplace", timeout=15000)
+        page.goto(BASE + "/legal/consent-modelplace")
+        expect(page.locator(".legal-doc")).to_contain_text("РАЗРЕШЁННЫХ ДЛЯ РАСПРОСТРАНЕНИЯ", timeout=15000)
+        shot(page, f"v2_legal_consent_modelplace_{width}_{theme}")
         page.goto(BASE + "/legal/terms")
         expect(page.locator(".legal-doc")).to_be_visible(timeout=15000)
         shot(page, f"v2_legal_terms_{width}_{theme}")
@@ -244,11 +265,19 @@ def run_publish(browser):
     dlg = open_publish(page)
     box = dlg.get_by_test_id("publish-show-name").locator("input")
     expect(box).not_to_be_checked()
-    expect(dlg.get_by_test_id("publish-show-name")).to_contain_text("Согласен показывать моё имя в карточке модели на Моделплейсе — оно будет видно всем посетителям сайта")
+    expect(dlg.get_by_test_id("publish-show-name")).to_contain_text("Показывать моё имя как автора этой модели всем посетителям сайта — даю согласие на распространение")
+    # ссылка на согласие — в новой вкладке и галочку не переключает
+    link = dlg.get_by_test_id("publish-show-name").get_by_role("link", name="согласие на распространение")
+    expect(link).to_have_attribute("href", "/legal/consent-modelplace")
+    assert link.get_attribute("target") == "_blank" and "noopener" in (link.get_attribute("rel") or "")
+    with page.context.expect_page() as tab:
+        link.click()
+    tab.value.close()
+    expect(box).not_to_be_checked()
     expect(dlg.get_by_text(HIDDEN["ru"], exact=True)).to_have_count(1)
     dlg.get_by_test_id("publish-show-name").scroll_into_view_if_needed()
     shot(page, "v2_publish_name_off_1440_light")
-    dlg.get_by_test_id("publish-show-name").get_by_text("Согласен показывать", exact=False).click()
+    dlg.get_by_test_id("publish-show-name").get_by_text("Без согласия в карточке", exact=False).click()
     expect(box).to_be_checked()
     expect(dlg.get_by_text(USER["name"], exact=True)).to_have_count(1)
     expect(dlg.get_by_text(HIDDEN["ru"], exact=True)).to_have_count(0)
@@ -256,7 +285,7 @@ def run_publish(browser):
     dlg.get_by_role("button", name="Отправить на проверку").click()
     expect(page.get_by_role("dialog")).to_have_count(0, timeout=10000)
     posts = [b for (m, pth, b, _) in mock.log if m == "POST-BODY" and pth == "/listings"]
-    assert posts and posts[-1].get("show_author_name") is True, posts
+    assert posts and posts[-1].get("show_author_name") is True and posts[-1].get("author_name_consent_version") == "1", posts
     assert not errors, errors
     ctx.close()
 
@@ -267,7 +296,25 @@ def run_publish(browser):
     dlg.get_by_role("button", name="Отправить на проверку").click()
     expect(page.get_by_role("dialog")).to_have_count(0, timeout=10000)
     posts = [b for (m, pth, b, _) in mock.log if m == "POST-BODY" and pth == "/listings"]
-    assert posts and posts[-1].get("show_author_name") is False, posts
+    assert posts and posts[-1].get("show_author_name") is False and "author_name_consent_version" not in posts[-1], posts
+    assert not errors, errors
+    ctx.close()
+
+    # Повторная подача отклонённой заявки: PUT /listings/{id} показ имени не меняет — галочки нет, поле не уходит
+    ctx, page, errors = context(browser)
+    mock = LegalMock()
+    mock.install(page)
+    page.goto(BASE + "/profile")
+    item = page.locator("#listing-lst-4")
+    expect(item).to_be_visible(timeout=15000)
+    item.get_by_role("button", name="Исправить и отправить", exact=False).first.click()
+    dlg = page.get_by_role("dialog")
+    expect(dlg.get_by_test_id("publish-show-name-note")).to_contain_text("Изменить это можно переключателем в карточке модели в профиле.", timeout=15000)
+    expect(dlg.get_by_test_id("publish-show-name")).to_have_count(0)
+    dlg.locator("button[type=submit]").click()
+    expect(page.get_by_role("dialog")).to_have_count(0, timeout=10000)
+    puts = [b for (m, pth, b, _) in mock.log if m == "PUT-BODY" and pth == "/listings/lst-4"]
+    assert puts and "show_author_name" not in puts[-1] and "author_name_consent_version" not in puts[-1], puts
     assert not errors, errors
     ctx.close()
     print("ok publish")
@@ -284,15 +331,24 @@ def run_toggle(browser):
     sw = tg.get_by_role("switch")
     expect(sw).not_to_be_checked()
     expect(tg).to_contain_text("Сейчас в карточке — «Автор скрыт».")
+    expect(tg).to_contain_text("Показывать моё имя как автора этой модели всем посетителям сайта — даю согласие на распространение")
+    expect(sw).to_have_attribute("aria-label", "Показывать моё имя как автора этой модели всем посетителям сайта — даю согласие на распространение")
+    link = tg.get_by_role("link", name="согласие на распространение")
+    expect(link).to_have_attribute("href", "/legal/consent-modelplace")
+    with page.context.expect_page() as tab:
+        link.click()
+    tab.value.close()
+    expect(sw).not_to_be_checked()
+    assert not mock.author_puts, mock.author_puts
     for rid in ("lst-1", "lst-2", "lst-5"):
         expect(page.locator(f"#listing-{rid}").get_by_test_id("author-name-toggle")).to_have_count(1)
     expect(page.locator("#listing-lst-4").get_by_test_id("author-name-toggle")).to_have_count(0)  # отклонена
-    tg.locator("label").click()
+    tg.locator("label > span[aria-hidden]").click()
     expect(sw).to_be_checked()
     expect(tg).to_contain_text(f"Имя «{USER['name']}» видно всем посетителям Моделплейса.")
     item.scroll_into_view_if_needed()
     shot(page, "v2_toggle_on_1440_light")
-    assert mock.author_puts[-1] == ("lst-3", {"show_author_name": True}), mock.author_puts
+    assert mock.author_puts[-1] == ("lst-3", {"show_author_name": True, "author_name_consent_version": "1"}), mock.author_puts
     # клавиатура: пробел на переключателе отзывает
     sw.focus()
     page.keyboard.press("Space")
@@ -364,12 +420,61 @@ def run_phone_and_langs(browser):
         expect(page.get_by_test_id("legal-reaccept")).to_have_count(0, timeout=10000)
         assert mock.accepts[-1] == {**CURRENT, "lang": lang}, mock.accepts
         dlg = open_publish(page, lang=lang)
-        expect(dlg.get_by_test_id("publish-show-name")).not_to_contain_text("Согласен")
+        expect(dlg.get_by_test_id("publish-show-name")).not_to_contain_text("Показывать")
+        expect(dlg.get_by_test_id("publish-show-name").get_by_role("link")).to_have_attribute("href", "/legal/consent-modelplace")
         dlg.get_by_test_id("publish-show-name").scroll_into_view_if_needed()
         shot(page, f"v2_publish_name_{lang}_{theme}")
         assert not errors, errors
         ctx.close()
     print("ok phone and langs")
+
+
+def run_partial(browser):
+    """legal_reaccept=["terms_bundle"] (в т.ч. после отзыва согласия на ПДн): только отметка условий, в теле — terms_version"""
+    for lst, revoked in ((["terms_bundle"], False), (["terms_bundle"], True)):
+        ctx, page, errors = context(browser)
+        mock = LegalMock(reaccept=True, reaccept_list=lst, pdn_revoked=revoked)
+        mock.install(page)
+        page.goto(BASE + "/profile")
+        dlg = reaccept_dialog(page)
+        expect(dlg.get_by_test_id("consent-pdn")).to_have_count(0)
+        terms = dlg.get_by_test_id("consent-terms").locator("input")
+        dlg.get_by_test_id("reaccept-submit").click(force=True)
+        expect(dlg.get_by_role("alert")).to_contain_text("Чтобы продолжить, примите условия")
+        assert not mock.accepts
+        if not revoked:
+            shot(page, "v2_reaccept_terms_only_1440_light")
+        terms.check()
+        dlg.get_by_test_id("reaccept-submit").click()
+        expect(page.get_by_test_id("legal-reaccept")).to_have_count(0, timeout=10000)
+        assert mock.accepts == [{"terms_version": CURRENT["terms_version"], "lang": "ru"}], mock.accepts
+        assert not errors, errors
+        ctx.close()
+
+    # Только pdn_consent: отметка согласия на ПДн, без условий
+    ctx, page, errors = context(browser)
+    mock = LegalMock(reaccept=True, reaccept_list=["pdn_consent"])
+    mock.install(page)
+    page.goto(BASE + "/profile")
+    dlg = reaccept_dialog(page)
+    expect(dlg.get_by_test_id("consent-terms")).to_have_count(0)
+    dlg.get_by_test_id("consent-pdn").locator("input").check()
+    dlg.get_by_test_id("reaccept-submit").click()
+    expect(page.get_by_test_id("legal-reaccept")).to_have_count(0, timeout=10000)
+    assert mock.accepts == [{"pdn_consent_version": CURRENT["pdn_consent_version"], "lang": "ru"}], mock.accepts
+    assert not errors, errors
+    ctx.close()
+
+    # Отозвано и сервер больше ничего не просит (legal_reaccept_required=false) — окна нет
+    ctx, page, errors = context(browser)
+    mock = LegalMock(reaccept=False, reaccept_list=[], pdn_revoked=True)
+    mock.install(page)
+    page.goto(BASE + "/profile")
+    expect(page.get_by_test_id("password-block")).to_be_visible(timeout=15000)
+    expect(page.get_by_test_id("legal-reaccept")).to_have_count(0)
+    assert not errors, errors
+    ctx.close()
+    print("ok partial")
 
 
 def run_not_connected(browser):
@@ -397,10 +502,10 @@ def run_not_connected(browser):
     page.goto(BASE + "/profile")
     tg = page.locator("#listing-lst-3").get_by_test_id("author-name-toggle")
     expect(tg).to_be_visible(timeout=15000)
-    tg.locator("label").click()
+    tg.locator("label > span[aria-hidden]").click()
     expect(tg.get_by_role("alert")).to_have_text("Настройка пока не подключена на сервере.")
     expect(tg.get_by_role("switch")).not_to_be_checked()
-    assert ("PUT", "/listings/lst-3/author-name", {"show_author_name": True}, True) in mock.log, mock.log[-3:]
+    assert ("PUT", "/listings/lst-3/author-name", {"show_author_name": True, "author_name_consent_version": "1"}, True) in mock.log, mock.log[-3:]
     assert not errors, errors
     ctx.close()
     print("ok not connected")
@@ -411,6 +516,7 @@ if __name__ == "__main__":
         browser = p.chromium.launch(args=ARGS)
         run_docs(browser)
         run_reaccept(browser)
+        run_partial(browser)
         run_publish(browser)
         run_toggle(browser)
         run_not_connected(browser)

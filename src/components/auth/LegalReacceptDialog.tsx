@@ -2,26 +2,37 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { FileCheck2, LogOut } from "lucide-react";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import { t } from "../../i18n/i18n";
-import { authStore } from "../../auth/authStore";
+import { authStore, useAuth, type AccountUser } from "../../auth/authStore";
 import { baseApi } from "../../api/baseApi";
 import { store } from "../../store/store";
 import { useAcceptLegalMutation, useLogoutMutation } from "../../api/repository/AuthApi";
 import { LegalConsentFields } from "./LegalConsent";
 import { legalAcceptance } from "./legalLinks";
 
+/** Что просит сервер: legal_reaccept (["terms_bundle"], ["pdn_consent"] или оба). Без списка — оба.
+ *  Если согласие на ПДн отозвано (pdn_consent_revoked), его повторно не просим — сервер так же исключает pdn_consent. */
+const reacceptNeeds = (user: AccountUser | null | undefined) => {
+  const list = user?.legal_reaccept;
+  const has = (k: "terms_bundle" | "pdn_consent") => (list && list.length ? list.includes(k) : true);
+  const pdn = has("pdn_consent") && !user?.pdn_consent_revoked;
+  return { terms: has("terms_bundle") || !pdn, pdn };
+};
+
 const errorText = (error: unknown) => {
   const e = error as FetchBaseQueryError | undefined;
   const code = (e?.data as { detail?: { code?: string } } | undefined)?.detail?.code;
   if (code === "legal_version_outdated" || code === "legal_version_unknown") return t("Документы снова обновились. Обновите страницу, чтобы прочитать актуальные редакции.");
-  if (code === "legal_acceptance_required") return t("Чтобы продолжить, отметьте обе галочки.");
+  if (code === "legal_acceptance_required") return t("Чтобы продолжить, отметьте все галочки.");
   if (e?.status === 404 || e?.status === 405) return t("Повторное принятие документов пока не подключено на сервере.");
   if (e?.status === "FETCH_ERROR" || e?.status === "TIMEOUT_ERROR") return t("Нет связи с сервером. Попробуйте ещё раз.");
   return t("Не удалось сохранить согласие. Попробуйте ещё раз.");
 };
 
 /** Legal v2: принятые редакции документов устарели (legal_reaccept_required в /users/me или 403 от API).
- *  Окно поверх всего приложения, закрыть нельзя: только принять обе отметки или выйти из аккаунта. */
+ *  Окно поверх всего приложения, закрыть нельзя: только принять отметки (те, что просит сервер) или выйти из аккаунта. */
 export default function LegalReacceptDialog() {
+  const { user } = useAuth();
+  const need = reacceptNeeds(user);
   const [terms, setTerms] = useState(false);
   const [pdn, setPdn] = useState(false);
   const [tried, setTried] = useState(false);
@@ -30,7 +41,7 @@ export default function LegalReacceptDialog() {
   const [logout, logoutState] = useLogoutMutation();
   const busy = acceptState.isLoading || logoutState.isLoading;
   const box = useRef<HTMLFormElement>(null);
-  const missing = !terms || !pdn;
+  const missing = (need.terms && !terms) || (need.pdn && !pdn);
 
   // Фокус — в окно; фон не прокручивается
   useEffect(() => {
@@ -56,11 +67,12 @@ export default function LegalReacceptDialog() {
     e.preventDefault();
     if (busy) return;
     if (missing) setTried(true);
-    if (!terms) return setError(t("Чтобы продолжить, примите условия Пользовательского соглашения, Лицензионных условий и Политики допустимого использования."));
-    if (!pdn) return setError(t("Чтобы продолжить, дайте согласие на обработку персональных данных."));
+    if (need.terms && !terms) return setError(t("Чтобы продолжить, примите условия Пользовательского соглашения, Лицензионных условий и Политики допустимого использования."));
+    if (need.pdn && !pdn) return setError(t("Чтобы продолжить, дайте согласие на обработку персональных данных."));
     setError(null);
     try {
-      const user = await accept(legalAcceptance()).unwrap();
+      const { terms_version, pdn_consent_version, lang } = legalAcceptance();
+      const user = await accept({ ...(need.terms ? { terms_version } : {}), ...(need.pdn ? { pdn_consent_version } : {}), lang }).unwrap();
       authStore.reacceptDone({ ...user, legal_reaccept_required: false });
       // Запросы, которые сервер отклонил до принятия, перечитываются
       store.dispatch(baseApi.util.resetApiState());
@@ -108,6 +120,7 @@ export default function LegalReacceptDialog() {
         <LegalConsentFields
           terms={terms}
           pdn={pdn}
+          show={need}
           invalid={tried}
           onTerms={(v) => { setTerms(v); setError(null); }}
           onPdn={(v) => { setPdn(v); setError(null); }}
