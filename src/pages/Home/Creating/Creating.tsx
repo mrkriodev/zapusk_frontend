@@ -63,6 +63,7 @@ import AttachButton, { DropZone } from "../../../chatFiles/AttachButton";
 import { useLabAttachments } from "../../../chatFiles/useLabAttachments";
 import { jobStartedAt, savedJobStartedAt, saveJobStartedAt } from "./utils/jobClock";
 import { serverAgeMs } from "../../../api/serverClock";
+import { sameUserId } from "../../../utils/userId";
 // T184: сообщение-вложение и карточка «Как я понял» по файлу — отдельный чанк, только в сборке с «Моими файлами»
 const ChatAttachment = lazy(() => import("../../../chatFiles/ChatAttachment"));
 // Окно «Параметры модели» открывается по кнопке — отдельным чанком вместе с карточками глоссария (T76)
@@ -1101,8 +1102,8 @@ export default function Creating() {
           onClose={() => setModelsPopoverChatId(null)}
           popoverRef={modelsPopoverRef}
           anchorTop={modelsAnchorTop}
-          // Вернуть версию может только автор диалога (сервер участнику проекта отвечает 404) — ревью #270
-          canRestore={Boolean(token && authUser?.id && modelsPopoverChat?.user_id === authUser.id)}
+          // Вернуть версию может только автор диалога (сервер участнику проекта отвечает 404) — ревью #270; user_id диалога приходит с «u:», а id в /users/me без него
+          canRestore={Boolean(token && sameUserId(modelsPopoverChat?.user_id, authUser?.id))}
         />
       )}
       {viewTarget && (

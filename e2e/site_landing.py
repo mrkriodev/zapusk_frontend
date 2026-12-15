@@ -249,12 +249,21 @@ def run(p):
         page.goto("/")
         expect(page.get_by_test_id("landing-page")).to_be_visible(timeout=20000)
         link = page.get_by_test_id("landing-faq-factory")
+        # словари грузятся лениво (import("./dict")): ждём текст на языке сайта, а не читаем его сразу (ревью #275)
+        try:
+            expect(link).to_have_text(label, timeout=20000)
+        except AssertionError:
+            pass  # итог — в check ниже, с фактическим текстом
         check(link.count() == 1 and link.get_attribute("href") == "/factory" and link.inner_text().strip() == label,
-              f"{lang}: FAQ «{label}» → /factory ({link.count() and link.get_attribute('href')})")
+              f"{lang}: FAQ «{label}» → /factory ({link.count() and link.get_attribute('href')}, {link.count() and link.inner_text()!r})")
         check(link.evaluate("(a) => a.closest('[data-testid=landing-faq] dd') !== null"), f"{lang}: ссылка внутри ответа FAQ")
         logo = page.locator("a[href='/'] > span")
-        brand = logo.first.inner_text().strip() if logo.count() else ""
         want = "ЗАПУСК" if lang == "ru" else "ZAPUSK"
+        try:
+            expect(logo.first).to_have_text(want, timeout=10000)
+        except AssertionError:
+            pass
+        brand = logo.first.inner_text().strip() if logo.count() else ""
         check(brand == want, f"{lang}: бренд в сайдбаре «{want}» ({brand!r})")
         if lang == "en":
             link.click()

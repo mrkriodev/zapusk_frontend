@@ -1,6 +1,7 @@
 import { getLang, getLocale, t } from "../../i18n/i18n";
 import { formatQuantity } from "../../utils/units";
 import { formatSeconds } from "../launch/launchUi";
+import { femMessage } from "./limitations";
 
 /** Подписи паспорта вместо сырых ключей отчёта (ревью #270): раздел «Расчёты», метод проверки, класс изделия,
  *  статусы МКЭ и соответствия. Неизвестный ключ — как есть (запасной вариант, как у критериев). */
@@ -31,8 +32,28 @@ const METHODS: Record<string, string> = {
   zapusk_kb: "База знаний ЗАПУСК",
   Bartz: "формула Барца",
   Lame: "формулы Ламе",
+  "NASA CEA (IAC, равновесие)": "NASA CEA (IAC, равновесие)",
 };
 const THERMO: Record<string, string> = { cea: "NASA CEA (равновесие)" };
+/** Расчётный модуль термодинамики (mcp-server/tools/thermochemistry.py, agent/engine_calc.py): сервер пишет по-русски,
+ *  на en/zh строку не прячем, а переводим (smoke после #274) */
+const BACKEND_WORDS: [RegExp, string][] = [
+  [/равновесное расширение/g, "равновесное расширение"],
+  [/равновесие/g, "равновесие"],
+  [/замороженный состав/g, "замороженный состав"],
+  [/аналитическая модель \(запасная\)/g, "аналитическая модель (запасная)"],
+  [/запасная аналитическая модель/g, "запасная аналитическая модель"],
+];
+export function thermoBackendLabel(raw: string): string | null {
+  if (!raw) return null;
+  if (getLang() === "ru" || !CYRILLIC.test(raw)) return raw;
+  let out = raw;
+  for (const [re, key] of BACKEND_WORDS) out = out.replace(re, t(key));
+  if (!CYRILLIC.test(out)) return out;
+  // незнакомые русские слова: оставляем латинскую часть (название модуля и версию), без пустых скобок
+  const latin = out.replace(/[А-Яа-яЁё][А-Яа-яЁё\s-]*/g, "").replace(/\(\s*[,;]?\s*\)/g, "").replace(/,\s*\)/g, ")").replace(/\(\s*,\s*/g, "(").replace(/\s{2,}/g, " ").trim();
+  return latin || null;
+}
 const CALC_STATUS: Record<string, string> = {
   ok: "выполнен",
   done: "выполнен",
@@ -74,6 +95,8 @@ function value(key: string, raw: unknown): string | null {
   if (key === "method") return methodLabel(String(raw));
   if (key === "thermo_source") return THERMO[String(raw)] ? t(THERMO[String(raw)]) : t("запасная аналитическая модель");
   if (key === "status") return calcStatusLabel(String(raw));
+  if (key === "thermo_backend") return thermoBackendLabel(String(raw));
+  if (key === "message" && typeof raw === "string") return femMessage(raw) ?? serverText(raw);
   if (key.endsWith("_at") && typeof raw === "string") return date(raw);
   if (key.endsWith("_s") && typeof raw === "number") return formatSeconds(raw);
   if (typeof raw === "number") return formatQuantity(raw);

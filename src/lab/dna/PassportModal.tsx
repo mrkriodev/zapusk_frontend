@@ -8,6 +8,7 @@ import { formatQuantity } from "../../utils/units";
 import { useHumanSpec } from "../../modelplace/specLabels";
 import { criterionLabel, marginBasis, saveJson, shortChecksum } from "./dnaUi";
 import { launchRows } from "./launchRows";
+import LimitationsBody from "./LimitationsBody";
 import { calcRows, calcStatusLabel, classLabel, conformanceLabel, engineLabel, methodLabel, modeLabel } from "./passportLabels";
 
 /** C2 (zapusk #224, zapusk.passport/1): паспорт модели — разделы контракта 3.2. Сервер собирает его при чтении. */
@@ -183,9 +184,8 @@ function Body({ passport }: { passport: ModelPassport }) {
 
     <Section id="limitations" title={t("Ограничения")}>
       {limitations.class_status && <p>{t("Статус класса изделия: {status}", { status: label(CLASS_STATUS, limitations.class_status) })}</p>}
-      {warnings.length > 0 ? <ul className="mt-1 list-disc space-y-1 pl-4">{warnings.map((w, i) => <li key={i} className="break-words">{w}</li>)}</ul>
-        : <p className="mt-1 text-muted">{t("Других ограничений и предупреждений нет.")}</p>}
-      {limitations.research != null && <p className="mt-1 break-words">{t("Исследование: {value}", { value: text(limitations.research) })}</p>}
+      <div className="mt-1"><LimitationsBody lines={warnings} research={limitations.research} /></div>
+      {typeof limitations.research === "string" && limitations.research.trim() && <p className="mt-1 break-words">{t("Исследование: {value}", { value: limitations.research })}</p>}
     </Section>
 
     <Section id="dimensions" title={t("Размеры паспорта")}>
