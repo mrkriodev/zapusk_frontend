@@ -166,9 +166,10 @@ export const creditErrorText = (e: unknown) =>
 export type LedgerRun<T> = {
   key: string;
   items: T[];
-  /** charged — списано по факту; held — резерв ещё стоит; released — резерв возвращён целиком (упало, отменено) */
-  state: "charged" | "held" | "released";
-  /** Итог для показа: −факт, −резерв (held) или 0 (released) */
+  /** charged — списано по факту; held — резерв ещё стоит; released — резерв возвращён целиком (упало, отменено);
+   *  partial — загружена не вся группа (страница оборвалась до резерва), вывода не делаем */
+  state: "charged" | "held" | "released" | "partial";
+  /** Итог для показа: −факт, −резерв (held), 0 (released); у partial не показывается */
   amount: number;
   reserved: number;
   released: number;
@@ -180,7 +181,7 @@ type RunItem = { id: number; entry: CreditEntry; amount: number; mode: string; j
 const RUN_ENTRIES: CreditEntry[] = ["reserve", "charge", "release"];
 
 /** Группирует записи загруженных страниц по запуску; порядок — по самой новой записи запуска. Запуск, разрезанный
- *  границей страницы, склеивается после «Показать ещё». */
+ *  границей страницы, — partial до «Показать ещё», потом склеивается. */
 export function groupLedger<T extends RunItem>(items: T[]): LedgerRow<T>[] {
   const rows: LedgerRow<T>[] = [];
   const runs = new Map<string, LedgerRun<T>>();
@@ -203,7 +204,14 @@ export function groupLedger<T extends RunItem>(items: T[]): LedgerRow<T>[] {
     run.reserved = -run.items.filter((e) => e.entry === "reserve").reduce((s, e) => s + e.amount, 0);
     run.released = run.items.filter((e) => e.entry === "release").reduce((s, e) => s + e.amount, 0);
     run.head = charge ?? run.items[0];
-    if (charge) {
+    const hasReserve = run.items.some((e) => e.entry === "reserve");
+    // Журнал идёт от новых к старым, резерв — самая ранняя запись запуска: пока он не загружен, группа может быть
+    // без charge или без части возвратов (ревью #273: обрыв между charge и release давал «резерв возвращён целиком»).
+    // Возврат без списания меньше резерва — тоже неполные данные: charge где-то не дошёл.
+    if (!hasReserve || (!charge && run.released > 0 && run.released < run.reserved)) {
+      run.state = "partial";
+      run.amount = 0;
+    } else if (charge) {
       run.state = "charged";
       const fact = charge.resources?.fact ?? (run.reserved ? run.reserved - run.released : null);
       run.amount = fact == null ? 0 : -fact;

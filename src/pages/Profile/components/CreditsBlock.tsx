@@ -135,7 +135,7 @@ function CreditsLedger() {
             <ul data-testid="credits-ledger" className="divide-y divide-line/60 overflow-hidden rounded-2xl bg-card ring-1 ring-line/60">
               {groupLedger(items).map((row) =>
                 row.type === "run" ? (
-                  <RunRow key={row.run.key} run={row.run} onOpen={openChat} />
+                  <RunRow key={row.run.key} run={row.run} more={next != null} onOpen={openChat} />
                 ) : (
                   <LedgerRow key={row.item.id} item={row.item} onOpen={openChat} />
                 ),
@@ -180,13 +180,17 @@ function LedgerRow({ item, onOpen }: { item: CreditLedgerItem; onOpen: (conversa
 }
 
 /** Запуск одной строкой: «Генерация сборки −3 000, из резерва 15 000»; резерв, списание и возврат — в подробностях, серым */
-function RunRow({ run, onOpen }: { run: LedgerRun<CreditLedgerItem>; onOpen: (conversationId: string) => void }) {
+function RunRow({ run, more, onOpen }: { run: LedgerRun<CreditLedgerItem>; more: boolean; onOpen: (conversationId: string) => void }) {
   const [open, setOpen] = useState(false);
   const { head } = run;
   const conversation = run.items.find((e) => e.conversation_id)?.conversation_id ?? null;
   const note = run.items.find((e) => e.entry === "release" && e.note)?.note;
   const status =
-    run.state === "charged"
+    run.state === "partial"
+      ? more
+        ? t("неполные данные — загрузите ещё")
+        : t("неполные данные")
+      : run.state === "charged"
       ? t("из резерва {n}", { n: formatAmount(run.reserved) })
       : run.state === "held"
         ? t("в резерве — генерация идёт")
@@ -209,7 +213,7 @@ function RunRow({ run, onOpen }: { run: LedgerRun<CreditLedgerItem>; onOpen: (co
           </p>
         </div>
         <span className={`shrink-0 font-medium tabular-nums ${run.state === "charged" ? "text-ink" : "text-muted"}`} data-testid="credits-run-amount">
-          {signedAmount(run.amount)}
+          {run.state === "partial" ? "—" : signedAmount(run.amount)}
         </span>
       </div>
       {open && (

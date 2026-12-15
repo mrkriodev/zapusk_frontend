@@ -77,14 +77,16 @@ function Row({ e }: { e: AdminCreditLedgerItem }) {
 }
 
 /** Запуск одной строкой: резерв, списание и возврат одного job_id; итог — −факт «из резерва». Записи и замеры — по кнопке */
-function RunRow({ run }: { run: LedgerRun<AdminCreditLedgerItem> }) {
+function RunRow({ run, more }: { run: LedgerRun<AdminCreditLedgerItem>; more: boolean }) {
   const [open, setOpen] = useState(false);
   const { head } = run;
   const shadow = head.mode === "shadow";
   const charge = run.items.find((e) => e.entry === "charge");
   const note = run.items.find((e) => e.entry === "release" && e.note)?.note;
   const status =
-    run.state === "charged"
+    run.state === "partial"
+      ? `неполные данные${more ? " — загрузите ещё" : ""}: в журнале нет резерва запуска, итог не считаем`
+      : run.state === "charged"
       ? `из резерва ${credits(run.reserved)}${run.released ? `, возвращено ${credits(run.released)}` : ""}`
       : run.state === "held"
         ? `в резерве ${credits(run.reserved)} — генерация идёт`
@@ -101,10 +103,10 @@ function RunRow({ run }: { run: LedgerRun<AdminCreditLedgerItem> }) {
             {(head.operation && OPERATION_LABEL[head.operation]) ?? head.operation ?? "Запуск"}
             <ModeBadge mode={head.mode} />
           </div>
-          <p className="text-xs text-muted">{run.items.length === 1 ? ENTRY_LABEL[head.entry] : `${run.items.length} записи: резерв, списание, возврат`}</p>
+          <p className="text-xs text-muted">{run.items.map((e) => ENTRY_LABEL[e.entry].toLowerCase()).reverse().join(", ")}</p>
         </td>
         <td className={`${td} tabular whitespace-nowrap text-right font-medium ${tone}`}>
-          {signed(run.amount)}
+          {run.state === "partial" ? "—" : signed(run.amount)}
           {shadow && run.state === "charged" && <p className="text-xs font-normal">не списано</p>}
         </td>
         <td className={`${td} text-xs text-ink-2`}>
@@ -247,7 +249,7 @@ export default function Ledger() {
             <Table head={["#", "Время", "Счёт", "Запись", "Сумма", "Кто · задание", "Примечание"]} minWidth={980}>
               {/* Фильтр по типу записи — показываем записи как есть, без группировки по запуску */}
               {(applied.entry ? items.map((item) => ({ type: "entry" as const, item })) : groupLedger(items)).map((row) =>
-                row.type === "run" ? <RunRow key={row.run.key} run={row.run} /> : <Row key={row.item.id} e={row.item} />,
+                row.type === "run" ? <RunRow key={row.run.key} run={row.run} more={next != null} /> : <Row key={row.item.id} e={row.item} />,
               )}
             </Table>
           )}

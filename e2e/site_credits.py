@@ -25,7 +25,7 @@ from playwright.sync_api import expect, sync_playwright
 sys.path.insert(0, str(Path(__file__).parent))
 import site_confirm_card as cc  # noqa: E402
 import site_lab_launch_estimate as le  # noqa: E402
-from site_credits_mock import CreditsState, credits_features, generation, handle_credits, insufficient  # noqa: E402
+from site_credits_mock import CreditsState, credits_features, entry, generation, handle_credits, insufficient  # noqa: E402
 
 BASE = cc.BASE
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e/out/credits")
@@ -116,6 +116,8 @@ def run_ru(browser):
     state = CreditsState()
     for i, job in enumerate(("job-4", "job-5", "job-6", "job-7")):
         state.entries[:0] = generation(100 + 10 * i, job, "c-chamber", 1.5 - 0.3 * i, 3000)
+    # ещё два начисления сверху: первая страница (20) обрывается на возврате job-1 — его списание и резерв на второй (ревью #273)
+    state.entries[:0] = [entry(201, "grant", 500, 0.2, "live", "bonus", note="пилот"), entry(200, "grant", 700, 0.3, "live", "bonus", note="акция")]
     state.lots[0]["held"] = 15000
     mock = Mock(features=credits_features(), state=state)
     page, errors = open_profile(browser, mock)
@@ -152,17 +154,25 @@ def run_ru(browser):
     expect(details.locator("li[data-entry=release]")).to_contain_text("12 000")
     expect(details.locator("li[data-entry=release]")).not_to_contain_text("+")
     run.get_by_role("button", name="Скрыть записи").click()
+    # обрыв страницы между charge и release: вывода «резерв возвращён» нет — «неполные данные, загрузите ещё»
+    partial = ledger.locator("li[data-entry=run][data-state=partial]")
+    expect(partial).to_have_count(1)
+    expect(partial).to_contain_text("неполные данные — загрузите ещё")
+    expect(partial).not_to_contain_text("резерв возвращён")
+    expect(partial.get_by_test_id("credits-run-amount")).to_have_text("—")
     first = rows.count()
     live = [e for e in mock.credits.entries if e["mode"] == "live"]
     live_total = len({e["job_id"] for e in live if e["job_id"]}) + len([e for e in live if not e["job_id"]])  # строк: запуски + одиночные
     to_section(box)
     shot(page, "credits-profile-ru-1440-light.png")
-    assert first == 7, first  # 20 записей первой страницы = 7 запусков
+    assert first == 9, first  # 20 записей первой страницы = 2 начисления + 7 запусков (последний — неполный)
     page.get_by_test_id("credits-more").click()
     expect(rows).not_to_have_count(first)
     assert any(c[2].get("before_id") for c in credit_calls(mock)), mock.credits.calls
     expect(page.get_by_test_id("credits-more")).to_have_count(0)
-    expect(rows).to_have_count(live_total)  # теневых записей пользователь не видит
+    expect(rows).to_have_count(live_total)
+    expect(partial).to_have_count(0)  # после «Показать ещё» запуск job-1 склеился: списано 3 000
+    expect(ledger.locator("li[data-entry=run][data-state=charged]")).to_have_count(6)  # теневых записей пользователь не видит
     with page.expect_download() as d:
         page.get_by_test_id("credits-csv").click()
     assert d.value.suggested_filename == "credits_ledger.csv", d.value.suggested_filename

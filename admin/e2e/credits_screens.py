@@ -159,13 +159,20 @@ with sync_playwright() as p:
     expect(top).to_contain_text("Генерация сборки")
     expect(top).to_contain_text("−3 000")
     expect(top).to_contain_text("из резерва 15 000, возвращено 12 000")
-    expect(page.locator("tbody tr[data-mode]").filter(has_text="Возврат резерва")).to_have_count(0)
+    expect(page.locator("tbody tr[data-mode]:not([data-run])").filter(has_text="Возврат резерва")).to_have_count(0)
+    # страница оборвалась до резерва job-t2 (ревью #273): итога нет — «неполные данные, загрузите ещё»
+    cut = rows.filter(has_text="job-t2")
+    expect(cut).to_have_attribute("data-run", "partial")
+    expect(cut).to_contain_text("неполные данные — загрузите ещё")
+    expect(cut).not_to_contain_text("−3 000")
     page.get_by_role("button", name="Показать ещё").click()
     # job-t2 склеился с резервом со второй страницы; всего 20 запусков + 4 одиночные записи
     expect(rows).to_have_count(24)
     assert any(c[2].get("before_id") for c in st["calls"] if c[1] == "/admin/credits/ledger"), st["calls"]
     expect(page.get_by_role("button", name="Показать ещё")).to_have_count(0)
     expect(rows.filter(has_text="job-t2")).to_have_count(1)
+    expect(rows.filter(has_text="job-t2")).to_have_attribute("data-run", "charged")
+    expect(page.locator("tbody tr[data-run=partial]")).to_have_count(0)
     expect(rows.filter(has_text="job-t2")).to_contain_text("из резерва 15 000")
     page.get_by_label("Режим").select_option("shadow")
     page.get_by_role("button", name="Показать", exact=True).click()
