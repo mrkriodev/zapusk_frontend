@@ -5,7 +5,7 @@ import UserAvatar from "./UserAvatar";
 import RailTooltip from "./RailTooltip";
 import { guardProfile } from "../auth/guard";
 import { useAuth } from "../auth/authStore";
-import { accountSections, isAccountPath, navItems } from "./navConfig";
+import { accountSections, isAccountPath, visibleNavItems } from "./navConfig";
 import { brandName, t } from "../i18n/i18n";
 
 const btn = "flex h-11 w-11 items-center justify-center rounded-xl transition-colors";
@@ -20,7 +20,7 @@ export default function SidebarRail({ onExpand, onNewChat }: { onExpand: () => v
   const accountMode = isAccountPath(pathname);
   const handleNewObject = onNewChat ?? (() => navigate("/lab", { state: { openCreate: true } }));
   const homeLabel = t("{brand} — на главную", { brand: brandName() });
-  const items = accountMode ? accountSections.flatMap((section) => section.items) : navItems;
+  const items = accountMode ? accountSections.flatMap((section) => section.items) : visibleNavItems(!!token);
 
   return (
     <div className="flex h-full w-full flex-col items-center bg-sidebar py-3">
