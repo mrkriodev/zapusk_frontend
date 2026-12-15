@@ -22,7 +22,8 @@ const errorText = (error: unknown) => {
   const e = error as FetchBaseQueryError | undefined;
   const code = (e?.data as { detail?: { code?: string } } | undefined)?.detail?.code;
   if (code === "legal_version_outdated" || code === "legal_version_unknown") return t("Документы снова обновились. Обновите страницу, чтобы прочитать актуальные редакции.");
-  if (code === "legal_acceptance_required") return t("Чтобы продолжить, отметьте все галочки.");
+  // Своё сообщение окна: message сервера («Для регистрации нужно…») написан для формы регистрации — его не показываем
+  if (code === "legal_acceptance_required") return t("Чтобы продолжить, отметьте согласия.");
   if (e?.status === 404 || e?.status === 405) return t("Повторное принятие документов пока не подключено на сервере.");
   if (e?.status === "FETCH_ERROR" || e?.status === "TIMEOUT_ERROR") return t("Нет связи с сервером. Попробуйте ещё раз.");
   return t("Не удалось сохранить согласие. Попробуйте ещё раз.");
@@ -32,7 +33,11 @@ const errorText = (error: unknown) => {
  *  Окно поверх всего приложения, закрыть нельзя: только принять отметки (те, что просит сервер) или выйти из аккаунта. */
 export default function LegalReacceptDialog() {
   const { user } = useAuth();
-  const need = reacceptNeeds(user);
+  // 422 legal_acceptance_required с missing: сервер просит больше, чем было в legal_reaccept (данные устарели) —
+  // показываем и недостающие отметки
+  const [more, setMore] = useState<{ terms?: boolean; pdn?: boolean }>({});
+  const base = reacceptNeeds(user);
+  const need = { terms: base.terms || !!more.terms, pdn: base.pdn || !!more.pdn };
   const [terms, setTerms] = useState(false);
   const [pdn, setPdn] = useState(false);
   const [tried, setTried] = useState(false);
@@ -77,6 +82,12 @@ export default function LegalReacceptDialog() {
       // Запросы, которые сервер отклонил до принятия, перечитываются
       store.dispatch(baseApi.util.resetApiState());
     } catch (err) {
+      const detail = ((err as FetchBaseQueryError | undefined)?.data as { detail?: { code?: string; missing?: string[] } } | undefined)?.detail;
+      if (detail?.code === "legal_acceptance_required") {
+        const missing = detail.missing ?? [];
+        setMore((m) => ({ terms: m.terms || missing.includes("terms_version"), pdn: m.pdn || missing.includes("pdn_consent_version") }));
+        setTried(true);
+      }
       setError(errorText(err));
     }
   };
