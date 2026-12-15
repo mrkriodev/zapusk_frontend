@@ -11,6 +11,10 @@ POST …/restore). Проверяем:
   list     — список версий: у последней кнопки нет, у старых — «Вернуть эту версию» с подтверждением (Отмена — без
              запроса); после возврата v2 — v4 «восстановлена из v2» в списке и карточкой в ленте; «тот же вход, что v1»;
   errors   — 409 generation_running, 409 already_latest, 404 (не автор) — понятными текстами, версия не создаётся;
+  smoke274 — user_id диалога с «u:» (как /conversations на zapusk.io) — «Вернуть эту версию» видна автору;
+             «Ограничения»: группы «Критично/Предупреждения/Справочно», «[warn] CODE @ path» — бейдж и подпись,
+             путь свёрнут, внутренние ключи — в «Технических деталях построения», исследование — списком со ссылкой
+             «Исследователь»; «Сообщение» МКЭ — подписями; «Расчётный модуль: NASA CEA 3.3» на en/zh;
   i18n     — en/zh: заголовки и подписи на языке сайта (кириллица только в данных); тёмная тема, 390 px — без
              горизонтальной прокрутки.
 Скриншоты: 1440 светлая/тёмная, 390 тёмная (ru), 1440 en и zh.
@@ -46,9 +50,58 @@ LAUNCH = {"ru": ("Оценка срока", "~1,5 мин, до 4 мин", "Фа�
                  "3,000 credits · shadow accounting, not charged"),
           "zh": ("预计用时", "实际用时", "实际积分", "影子记账，未扣除")}
 CALC = {"ru": ("Метод", "База знаний ЗАПУСК", "Версия базы знаний", "Термодинамика", "NASA CEA (равновесие)", "Статус", "выполнен",
-               "Ожидание в очереди", "12 с", "Длительность", "1,5 мин"),
-        "en": ("Method", "ZAPUSK knowledge base", "Knowledge base version", "NASA CEA (equilibrium)", "completed", "Duration", "1.5 min"),
-        "zh": ("ZAPUSK 知识库", "NASA CEA（平衡）", "已完成")}
+               "Ожидание в очереди", "12 с", "Длительность", "1,5 мин", "Расчётный модуль", "NASA CEA 3.3 (IAC, равновесие)",
+               "Максимальная температура — не проходит; Предел текучести — справочно"),
+        "en": ("Method", "ZAPUSK knowledge base", "Knowledge base version", "NASA CEA (equilibrium)", "completed", "Duration", "1.5 min",
+               "Solver module", "NASA CEA 3.3 (IAC, equilibrium)", "Maximum temperature — fails; Yield strength — for reference"),
+        "zh": ("ZAPUSK 知识库", "NASA CEA（平衡）", "已完成", "计算模块", "NASA CEA 3.3 (IAC, 平衡)", "最高温度 — 未通过; 屈服强度 — 仅供参考")}
+# smoke после #274: строки «Ограничений» как на zapusk.io (engine_calc limitations + meta.notes построителя)
+METHOD_LIMITS = [
+    "1D-регенеративка: без осевой теплопроводности стенки и без завесы; однофазная (кипение — только проверка Tb < Tsat(p)).",
+    "Материалы: [σ] = σ0,2(T)/1,2 по таблице владельца; выше 500 °C — нарушение.",
+]
+WARNINGS = [
+    "[warn] WALL_OVERHEATED @ chamber: стенка 1407 K выше целевой 983 K для Inconel718 — поднять расход охладителя",
+    "[error] OVER_SERVICE_TEMPERATURE @ chamber: Inconel718: 1407 K выше рабочей 1033 K — сменить материал",
+    "[info] PINN_WALL_ESTIMATE_OUT_OF_RANGE @ chamber: оценка heat PINN 3420 K вне области применимости",
+    "[warn] STRUCTURAL_PINN_FAILED @ dimensions.chamber.wall_thickness: прочностной PINN не подтвердил запас: sigma_vm=368 МПа — утолщить стенку",
+    "Близко к критической точке, возможна деградация теплоотдачи: давление на выходе тракта 2.4 МПа < 1,1·p_крит.",
+    "Не проходит: коксование RP-1 — стенка со стороны охладителя Twc 1331 K > 644 K.",
+    "Порог Twc 644 K для RP-1 — эмпирическое правило 600–700 °F, NTRS-20050158764.",
+    "Справочно, с сажевым слоем: Twc ≈ 1331 K — оценка, неопределённость высокая.",
+    "Что можно сделать: очищенное топливо или RP-2, выше скорость охладителя в каналах.",
+    "Цель Twg 983 K = предел 1033 K − 50 K — инженерный запас без первичного источника.",
+    "nozzle.ring_with_holes не строится — конус не разделён на upper/lower",
+    "chamber.wall_thickness=3.5 — стенка вместе с каналом охлаждения. См. cooling_channels.",
+    "ribs.inside_start_offset/inside_end_offset отсутствуют — рёбра не заходят внутрь сопла",
+    "стыки объявлены, но не построены: cooling_jacket↔convergent",
+    # ревью #275: критичное и предупреждения со snake_case-ключами не уходят в «Технические детали»
+    "Не проходит: запас прочности sigma_vm 368 МПа выше предела 300 МПа",
+    "Нарушение: давление в cooling_channels выше максимального",
+    "Не проходит: lre.wall_pressure_stress — нет данных материала",
+    "Возможна деградация теплоотдачи: inside_start_offset не задан",
+]
+# сырой ключ в видимой строке → подпись (ключ без подписи — моноширинным)
+VISIBLE_KEYS = {"critical": ("эквивалентное напряжение σ (Мизес) 368 МПа", "давление в каналы охлаждения выше",
+                             "Не проходит: прочность огневой стенки от давления охладителя — нет данных материала"),
+                "warning": ("эквивалентное напряжение σ (Мизес) = 368 МПа",)}
+# lab/research.py assess(): блок research паспорта
+RESEARCH = {"mode": "class", "class": {"id": "lre", "title": "Жидкостный ракетный двигатель", "status": "working", "responsible": True},
+            "status_title": "рабочий", "message": "Класс «Жидкостный ракетный двигатель», статус: рабочий. Не хватает данных: 1.",
+            "gaps": [{"id": "class_material_allowable", "kind": "material_data", "kind_title": "данные материала",
+                      "title": "Допускаемые напряжения материала при рабочей T", "why": "проверки класса не выполнены без данных материала",
+                      "where": ["справочник материалов ядра (spec/material_data, таблица владельца МКЭ)",
+                                "Исследователь ЗАПУСК: сбор источников в реестр ядра (registry.csv)"],
+                      "blocks": ["lre.wall_pressure_stress"], "level_now": None, "level_with": None, "class_candidate": True,
+                      "details": {"material": "Inconel718"}}],
+            "gaps_count": {"material_data": 1}}
+LIMITS = {
+    "ru": ("Критично", "Предупреждения", "Справочно", "Стенка перегрета", "предупреждение", "Температура выше рабочей для материала",
+           "Технические детали построения (4)", "Исследование: каких знаний не хватает (1)", "Что нужно:", "данные материала", "Исследователь"),
+    "en": ("Critical", "Warnings", "For reference", "Wall overheated", "warning", "Temperature above the material service limit",
+           "Technical build details (4)", "Research: missing knowledge (1)", "What is needed:", "material data", "Researcher"),
+    "zh": ("严重", "警告", "参考", "壁面过热", "温度超过材料使用温度", "建模技术细节（4）", "研究：缺少的知识（1）", "材料数据", "研究员"),
+}
 CLASS = {"ru": "ЖРД (камера)", "en": "Liquid rocket engine", "zh": "液体火箭发动机"}
 METHOD = {"ru": "метод: формула Барца", "en": "Bartz correlation", "zh": "Bartz 关联式"}
 SECTIONS = ["request", "dna", "generator", "calculations", "checks", "conformance", "limitations", "dimensions", "sources"]
@@ -97,9 +150,10 @@ def passport(v, lang, known=True):
                       "zapusk_kb_version": "1.2", "lab_class": {"id": "lre", "status": "working"}, "glossary_version": "2026-12-11.1",
                       "dna_schema": "zapusk.dna/1"} if known else {"known": False},
         "calculations": {"engineering": {"method": "zapusk_kb", "zapusk_kb_version": "1.2", "llm": False, "thermo_source": "cea",
-                                         "thermo_backend": "rocketcea", "fallback_reason": None, "status": "ok"} if known else None,
+                                         "thermo_backend": "NASA CEA 3.3 (IAC, равновесие)", "fallback_reason": None, "status": "ok"} if known else None,
                          "level2": {"schema": "zapusk.level2/1", "title": "Расчёт уровня 2: МКЭ огневой стенки (статика + тепло)",
-                                    "status": "done", "reason": None, "job_id": "job-l2", "wait_s": 12.0, "duration_s": 95.0,
+                                    "status": "done", "reason": None, "job_id": "job-l2",
+                                    "message": "fem.thermal_max_temperature: fail; fem.static_yield: info", "wait_s": 12.0, "duration_s": 95.0,
                                     "updated_at": ago(hours=5)} if known else None,
                          "fem_runs": [{"id": "fr-1", "run_id": "fem-0042", "status": "done", "summary": {"max_von_mises_MPa": 412},
                                        "from_version": v, "created_at": ago(hours=5)}] if known else []},
@@ -109,8 +163,8 @@ def passport(v, lang, known=True):
                     "verdict": "pass", "method": "Lame", "sources": []}] if known else [],
         "checks_summary": {"verdict": "warn", "counts": {"pass": 1, "warn": 1}} if known else {},
         "conformance": {"status": "checked", "mismatches": [], "adjustments": [{"path": "throat_d", "requested": 20, "applied": 20.4}]},
-        "limitations": {"class_status": "working", "method_limitations": ["Bartz: ±20 % для теплового потока"] if known else [],
-                        "warnings": [], "research": None,
+        "limitations": {"class_status": "working", "method_limitations": ["Bartz: ±20 % для теплового потока", *METHOD_LIMITS] if known else [],
+                        "warnings": WARNINGS if known else [], "research": RESEARCH if known else None,
                         "unconfirmed_values": [{"key": "OF_ratio", "section": "loads", "value": 3.4, "unit": "", "origin": "default"},
                                                {"key": "expansion_ratio", "section": "design", "value": 8, "unit": "1", "origin": "derived"}] if known else [],
                         # как lab.product_class.Criterion.as_dict(): title по-русски; у dp_over_pc подписи нет — словарь фронта
@@ -127,7 +181,8 @@ def passport(v, lang, known=True):
 class Mock(SiteMock):
     def __init__(self, legacy=False, owner=True):
         super().__init__(stl_path=str(STL))
-        self.owner = USER["id"] if owner else "u-2002"  # участник проекта видит чужой диалог
+        # /conversations отдаёт user_id с префиксом «u:», /users/me — без (smoke после #274): сравнение через sameUserId
+        self.owner = "u:" + USER["id"] if owner else "u:u-2002"  # участник проекта видит чужой диалог
         self.versions = [cad(1, SHA_A, legacy=legacy), cad(2, SHA_B, legacy=legacy), cad(3, SHA_A, legacy=legacy)]
         self.messages = [{"id": "m-1", "conversation_id": CID, "role": "user", "content": REQUEST, "cad_state_id": None,
                           "has_model_params": False, "created_at": ago(hours=11)}]
@@ -218,6 +273,64 @@ def open_list(page, width):
     return pop
 
 
+def check_limitations(page, dlg, lang, theme, width, shot):
+    """smoke после #274: «Ограничения» — группы, бейджи кодов, технические детали свёрнуты, исследование списком"""
+    lim = dlg.locator("[data-passport-section=limitations]")
+    for text in LIMITS[lang]:
+        expect(lim).to_contain_text(text)
+    for group in ("critical", "warning", "info"):
+        expect(lim.locator(f"[data-limit-group={group}]")).to_have_count(1)
+    expect(lim.locator("[data-limit-group=critical] [data-limit-code=OVER_SERVICE_TEMPERATURE]")).to_have_attribute("data-limit-level", "error")
+    expect(lim.locator("[data-limit-group=warning] [data-limit-code=WALL_OVERHEATED]")).to_have_count(1)
+    expect(lim.locator("[data-limit-group=info] [data-limit-code=PINN_WALL_ESTIMATE_OUT_OF_RANGE]")).to_have_count(1)
+    # «Не проходит: коксование…» — в «Критично», «Справочно, с сажевым слоем» — в «Справочно»
+    expect(lim.locator("[data-limit-group=critical]")).to_contain_text("коксование RP-1")
+    expect(lim.locator("[data-limit-group=info]")).to_contain_text("с сажевым слоем")
+    for group, texts in VISIBLE_KEYS.items():
+        for t_ in texts:
+            expect(lim.locator(f"[data-limit-group={group}]")).to_contain_text(t_)
+    shown = " ".join(lim.locator("[data-limit-group=critical], [data-limit-group=warning]").all_inner_texts())
+    assert not re.search(r"sigma_vm|cooling_channels|lre\.wall_pressure_stress", shown), shown
+    expect(lim.locator("[data-limit-group=warning] li", has_text="Возможна деградация теплоотдачи").locator("code[data-raw-key]")).to_have_text("inside_start_offset")
+    text = lim.inner_text()
+    assert not re.search(r"\[(warn|error|info)\]|WALL_OVERHEATED|\{\"gaps\"|\"kind\"", text), text
+    # путь замечания — свёрнут в «Подробности»
+    item = lim.locator("[data-limit-code=STRUCTURAL_PINN_FAILED]")
+    path = item.get_by_text("dimensions.chamber.wall_thickness")
+    expect(path).to_be_hidden()
+    # внутренние ключи — только в свёрнутом блоке «Технические детали построения»
+    tech = lim.locator("[data-limit-technical]")
+    expect(tech).not_to_have_attribute("open", "")
+    expect(tech.locator("li")).to_have_count(4)
+    for key in ("nozzle.ring_with_holes", "chamber.wall_thickness=", "ribs.inside_start_offset", "cooling_jacket↔convergent"):
+        expect(tech.get_by_text(key, exact=False)).to_be_hidden()
+        assert key not in " ".join(lim.locator("[data-limit-group] li").all_inner_texts())
+    gap = lim.locator("[data-gap=class_material_allowable]")
+    expect(gap).to_contain_text("Допускаемые напряжения материала при рабочей T")
+    expect(gap).to_contain_text("проверки класса не выполнены без данных материала")
+    link = gap.locator("a[data-researcher-link]")
+    expect(link).to_have_attribute("href", "/knowledge")
+    if lang != "ru":
+        labels = " ".join(lim.locator("[data-limit-group] > span, summary, [data-limit-level] > div, a, [data-research] > p:first-child").all_inner_texts())
+        assert not re.search("[А-Яа-яЁё]", labels), labels
+    if shot:
+        item.locator("summary").click()
+        expect(path).to_be_visible()
+        tech.locator("summary").click()
+        expect(tech.get_by_text("cooling_jacket↔convergent", exact=False)).to_be_visible()
+        lim.evaluate("e => e.scrollIntoView({block: 'start'})")
+        page.wait_for_timeout(200)
+        if width < 600:  # секция выше экрана: снимок экрана, а не элемента (иначе шапка и поле ввода ложатся поверх)
+            page.screenshot(path=str(OUT / f"c12-limitations-{lang}-{width}-{theme}.png"))
+            lim.locator("[data-research]").evaluate("e => e.scrollIntoView({block: 'center'})")
+            page.wait_for_timeout(200)
+            page.screenshot(path=str(OUT / f"c12-limitations-{lang}-{width}-{theme}-research.png"))
+        else:
+            lim.screenshot(path=str(OUT / f"c12-limitations-{lang}-{width}-{theme}.png"))
+        item.locator("summary").click()
+        tech.locator("summary").click()
+
+
 def check_passport(page, mock, lang, theme, width, shot):
     b = BTN[lang]
     c3 = card(page, 3)
@@ -233,7 +346,7 @@ def check_passport(page, mock, lang, theme, width, shot):
     calc = dlg.locator("[data-passport-section=calculations]")
     for text in CALC[lang]:
         expect(calc).to_contain_text(text)
-    raw = r"\b(zapusk_kb_version|zapusk_kb|thermo_source|thermo_backend|schema|job_id|updated_at|wait_s|duration_s|done|ok)\b"
+    raw = r"\b(zapusk_kb_version|zapusk_kb|thermo_source|thermo_backend|schema|job_id|updated_at|wait_s|duration_s|done|ok|fail)\b|fem\."
     assert not re.search(raw, calc.inner_text()), calc.inner_text()
     gen = dlg.locator("[data-passport-section=generator]")
     gen.scroll_into_view_if_needed()
@@ -246,6 +359,7 @@ def check_passport(page, mock, lang, theme, width, shot):
     expect(dlg.locator("[data-passport-section=checks]")).to_contain_text(METHOD[lang])
     if lang != "ru":
         assert not re.search("[А-Яа-яЁё]", calc.inner_text() + gen.inner_text()), calc.inner_text() + gen.inner_text()
+    check_limitations(page, dlg, lang, theme, width, shot)
     launch = LAUNCH[lang]
     for text in launch:
         expect(dlg.locator("[data-passport-section=request]")).to_contain_text(text)
