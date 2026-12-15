@@ -3,7 +3,8 @@ import type { AccountUser } from "../../auth/authStore";
 
 // Регистрация и вход по почте и паролю (backend: /auth/*, /users/me).
 /** Какие редакции документов принял пользователь при регистрации (см. src/constants/legal.ts) */
-export type LegalAcceptance = { terms_version: string; pdn_consent_version: string };
+/** lang — язык интерфейса, на котором приняты документы (ru | en | zh) */
+export type LegalAcceptance = { terms_version: string; pdn_consent_version: string; lang?: string };
 export type RegisterRequest = { email: string; password: string; name?: string; legal_acceptance?: LegalAcceptance };
 
 export type AuthResponse = { token: string; expires_at: string; user: AccountUser; claimed_conversations: number };

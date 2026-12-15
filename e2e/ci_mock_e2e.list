@@ -76,6 +76,7 @@ site_t218_poll.py
 site_cad_no_preview.py
 site_billing_sbp.py
 site_auth_guard.py
+site_auth_consent.py
 site_guest_sidebar.py
 site_guest_recent.py
 site_guest_lab_empty.py
