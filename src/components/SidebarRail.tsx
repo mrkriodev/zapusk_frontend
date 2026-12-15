@@ -23,7 +23,7 @@ export default function SidebarRail({ onExpand, onNewChat }: { onExpand: () => v
   const items = accountMode ? accountSections.flatMap((section) => section.items) : navItems;
 
   return (
-    <div className="flex h-full w-full flex-col items-center bg-sidebar py-3">
+    <div className="flex h-full w-full flex-col items-center bg-sidebar pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
       <RailTooltip label={homeLabel}>
         <Link to="/" aria-label={homeLabel} className="flex h-11 w-11 items-center justify-center">
           <img src={logoMark} alt="" className="h-9 w-9 rounded-full" />
@@ -62,7 +62,7 @@ export default function SidebarRail({ onExpand, onNewChat }: { onExpand: () => v
 
       {/* Профиль — только после входа, как в развёрнутом меню */}
       {token && (
-        <div className="pt-2">
+        <div className="shrink-0 pt-2">
           <RailTooltip label={t("Профиль")}>
             <NavLink to="/profile" onClick={guardProfile} aria-label={t("Профиль")} data-testid="rail-profile" className={`flex h-11 w-11 items-center justify-center rounded-xl transition-colors ${accountMode ? "bg-sidebar-active" : "hover:bg-panel-3"}`}>
               <UserAvatar />

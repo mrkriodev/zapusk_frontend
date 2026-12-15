@@ -68,7 +68,7 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
   // позиционированного предка выпадают из overflow-hidden и растягивают документ: страница уезжает
   // целиком, снизу открывается белая полоса (T142, /knowledge при 1024×768).
   return (
-    <div className="relative flex h-dvh w-full overflow-hidden bg-surface text-ink">
+    <div className="relative flex h-app w-full overflow-hidden bg-surface text-ink">
       {collapsed ? (
         <aside className="hidden w-16 shrink-0 border-r border-line/60 lg:block">
           <SidebarRail onNewChat={onNewChat} onExpand={() => setCollapsed(false)} />
@@ -81,7 +81,7 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
 
       {isMobileOpen && <div onClick={() => setMobileOpen(false)} className="fixed inset-0 z-40 bg-black/40 lg:hidden" />}
       {/* Закрытое меню: inert убирает его из табуляции и чтения экранными дикторами, тень — только у открытого (S13) */}
-      <aside className={`fixed inset-y-0 left-0 z-50 w-[78%] max-w-72 transition-transform duration-300 lg:hidden ${isMobileOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"}`} aria-hidden={!isMobileOpen} inert={!isMobileOpen}>
+      <aside className={`fixed left-0 top-0 z-50 h-app w-[78%] max-w-72 transition-transform duration-300 lg:hidden ${isMobileOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"}`} aria-hidden={!isMobileOpen} inert={!isMobileOpen}>
         <Sidebar
           onNewChat={onNewChat ? () => { onNewChat(); } : undefined}
           chatsSection={chatsSection}
