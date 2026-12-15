@@ -72,6 +72,7 @@ jobs:
           VITE_YM_ID=114907777 npx vite build --outDir dist-ym
           VITE_BILLING_ENABLED=1 npx vite build --outDir dist-billing
           VITE_PROJECTS_ENABLED=1 VITE_USER_FILES_ENABLED=1 npx vite build --outDir dist-projects
+          VITE_USER_FILES_ENABLED=1 VITE_PART_PASSPORT_ENABLED=1 npx vite build --outDir dist-part-passport
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"

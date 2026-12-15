@@ -1,7 +1,7 @@
 import { API_BASE_URL, baseApi } from "../baseApi";
 import { authHeaders } from "../authHeaders";
 import type {
-  ChatUploadResult, ConfirmValuesRequest, ConfirmedValueList, ConversationAttachmentList, EngineeringDocument, LabTransfer, Project, ProjectList, UserFile, UserFileFormats, UserFileList,
+  ChatUploadResult, ConfirmValuesRequest, ConfirmedValueList, ConversationAttachmentList, EngineeringDocument, LabTransfer, PartPassport, Project, ProjectList, UserFile, UserFileFormats, UserFileList,
 } from "../../types/apiTypes/UserFilesTypes";
 
 // T146: «Мои файлы» — личное ядро знаний. Контракт T146-A (api/openapi.yaml, тег user-files), только аккаунт по Bearer.
@@ -50,7 +50,13 @@ export const userFilesApi = baseApi.injectEndpoints({
     }),
     confirmUserFileValues: builder.mutation<ConfirmedValueList, { id: string } & ConfirmValuesRequest>({
       query: ({ id, values }) => ({ url: `/user-files/${encodeURIComponent(id)}/values`, method: "POST", body: { values } }),
-      invalidatesTags: (_r, _e, { id }) => [{ type: "UserFiles", id: `values-${id}` }, { type: "UserFiles", id: "list" }],
+      invalidatesTags: (_r, _e, { id }) => [{ type: "UserFiles", id: `values-${id}` }, { type: "UserFiles", id: "list" },
+        { type: "UserFiles", id: `passport-${id}` }],
+    }),
+    /** D2: технический паспорт детали (zapusk.part_passport/1) — за флагом сервера USER_FILES_PASSPORT (иначе 404 feature_disabled) */
+    getUserFilePassport: builder.query<PartPassport, string>({
+      query: (id) => `/user-files/${encodeURIComponent(id)}/passport`,
+      providesTags: (_r, _e, id) => [{ type: "UserFiles", id: `passport-${id}` }],
     }),
     deleteUserFile: builder.mutation<void, string>({
       query: (id) => ({ url: `/user-files/${encodeURIComponent(id)}`, method: "DELETE" }),
@@ -62,6 +68,7 @@ export const userFilesApi = baseApi.injectEndpoints({
       query: ({ id, force }) => ({ url: `/user-files/${encodeURIComponent(id)}/reread${force ? "?force=true" : ""}`, method: "POST" }),
       invalidatesTags: (_r, error, { id }) => (error ? [] : [
         { type: "UserFiles", id: "list" }, { type: "UserFiles", id: `doc-${id}` }, { type: "UserFiles", id: `values-${id}` },
+        { type: "UserFiles", id: `passport-${id}` },
       ]),
     }),
     /** Подтверждённые значения с ключом словаря → confirmed_fields черновика Лаборатории */
@@ -89,7 +96,7 @@ export const {
   useGetProjectsQuery, useCreateProjectMutation, useGetUserFilesQuery, useGetUserFileDocumentQuery,
   useGetUserFileValuesQuery, useConfirmUserFileValuesMutation, useDeleteUserFileMutation, useSendFileToLabMutation,
   useRereadUserFileMutation, useGetUserFileFormatsQuery, useGetConversationAttachmentsQuery, useAttachUserFileMutation,
-  useGetUserFileQuery, useDeleteProjectMutation,
+  useGetUserFileQuery, useDeleteProjectMutation, useGetUserFilePassportQuery,
 } = userFilesApi;
 export const invalidateUserFiles = () => userFilesApi.util.invalidateTags([{ type: "UserFiles", id: "list" }]);
 

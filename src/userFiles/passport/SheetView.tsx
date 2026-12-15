@@ -1,0 +1,188 @@
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent } from "react";
+import { Loader2, Maximize2, ZoomIn, ZoomOut } from "lucide-react";
+import { fetchBinary } from "../../studio/formats";
+import { t } from "../../i18n/i18n";
+import type { PassportItem, PassportSheet } from "../../types/apiTypes/UserFilesTypes";
+
+/** Цвет рамки по статусу: ждёт проверки — жёлтая, подтверждено — зелёная, исправлено — синяя */
+const BOX_TONE: Record<string, string> = {
+  extracted: "var(--color-warning)",
+  confirmed: "var(--color-success)",
+  corrected: "var(--color-accent)",
+};
+
+type Props = {
+  fileId: string;
+  sheet: PassportSheet;
+  items: PassportItem[];
+  selected: string | null;
+  onSelect: (valueId: string) => void;
+};
+
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 12;
+
+/**
+ * Лист чертежа (GET /user-files/{id}/sheets/{n}: SVG у DXF/DWG, PNG у PDF) и рамки значений поверх него.
+ * Рамки — SVG с viewBox листа (width × height в его единицах), поэтому совпадают с картинкой при любом масштабе.
+ * Масштаб — колесо или кнопки, сдвиг — перетаскивание; выбранная в списке рамка выводится в центр.
+ * Родитель меняет key при смене листа — состояние (картинка, масштаб) начинается заново.
+ */
+export default function SheetView({ fileId, sheet, items, selected, onSelect }: Props) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [view, setView] = useState({ zoom: 1, x: 0, y: 0 });
+  const box = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const fit = size.w && size.h ? Math.min(size.w / sheet.width, size.h / sheet.height) : 0;
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    // ResizeObserver сообщает и начальный размер сразу после observe
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    let objectUrl: string | null = null;
+    fetchBinary(`/user-files/${encodeURIComponent(fileId)}/sheets/${sheet.n}`)
+      .then((buf) => {
+        if (!alive) return;
+        // SVG показываем через <img>: скрипты и внешние ссылки в нём браузер не выполняет
+        objectUrl = URL.createObjectURL(new Blob([buf], { type: sheet.kind === "svg" ? "image/svg+xml" : "image/png" }));
+        setUrl(objectUrl);
+      })
+      .catch(() => alive && setFailed(true));
+    return () => {
+      alive = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [fileId, sheet.n, sheet.kind]);
+
+  // Выбранная рамка — в центр окна, с увеличением, если она мелкая. Считаем при смене выбора (не после каждого
+  // подтверждения): производное состояние во время рендера, без эффекта.
+  const target = items.find((i) => i.value_id === selected && i.source.sheet_n === sheet.n && i.source.bbox);
+  const targetKey = target && fit ? `${target.value_id}|${target.source.bbox?.join(",")}|${size.w}x${size.h}` : null;
+  const [centered, setCentered] = useState<string | null>(null);
+  if (targetKey && targetKey !== centered && target?.source.bbox) {
+    setCentered(targetKey);
+    const b = target.source.bbox;
+    const bw = Math.max(b[2] - b[0], sheet.width / 200) * fit;
+    const bh = Math.max(b[3] - b[1], sheet.height / 200) * fit;
+    const cx = offset(size.w, sheet.width * fit) + ((b[0] + b[2]) / 2) * fit;
+    const cy = offset(size.h, sheet.height * fit) + ((b[1] + b[3]) / 2) * fit;
+    const zoom = Math.max(view.zoom, Math.min(4, (size.w * 0.3) / bw, (size.h * 0.3) / bh));
+    setView({ zoom, x: size.w / 2 - cx * zoom, y: size.h / 2 - cy * zoom });
+  }
+
+  const zoomAt = (factor: number, px?: number, py?: number) => {
+    const el = box.current;
+    if (!el) return;
+    const cx = px ?? el.clientWidth / 2;
+    const cy = py ?? el.clientHeight / 2;
+    setView((prev) => {
+      const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, prev.zoom * factor));
+      if (zoom === MIN_ZOOM) return { zoom, x: 0, y: 0 };
+      const k = zoom / prev.zoom;
+      return { zoom, x: cx - (cx - prev.x) * k, y: cy - (cy - prev.y) * k };
+    });
+  };
+
+  const onWheel = (event: WheelEvent<HTMLDivElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    zoomAt(event.deltaY < 0 ? 1.2 : 1 / 1.2, event.clientX - rect.left, event.clientY - rect.top);
+  };
+  const onDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    drag.current = { x: event.clientX, y: event.clientY, vx: view.x, vy: view.y, moved: false };
+  };
+  const onMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d) return;
+    const dx = event.clientX - d.x;
+    const dy = event.clientY - d.y;
+    if (!d.moved && Math.hypot(dx, dy) < 4) return;
+    if (!d.moved) event.currentTarget.setPointerCapture(event.pointerId);
+    d.moved = true;
+    setView((prev) => ({ ...prev, x: d.vx + dx, y: d.vy + dy }));
+  };
+  const onUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    window.setTimeout(() => { drag.current = null; }, 0);
+  };
+
+  const onSheet = items.filter((i) => i.source.sheet_n === sheet.n && i.source.bbox);
+  const boxes = sameBoxOnce(onSheet, selected);
+  const stroke = Math.max(sheet.width, sheet.height) / 500;
+  const selBox = onSheet.find((i) => i.value_id === selected)?.source.bbox ?? null;
+
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col" data-sheet-view={sheet.n}>
+      <div ref={box} onWheel={onWheel} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+        className="relative min-h-[260px] flex-1 cursor-grab touch-none overflow-hidden rounded-2xl bg-white ring-1 ring-line active:cursor-grabbing">
+        {failed ? (
+          <p role="alert" className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-danger">{t("Не удалось загрузить лист")}</p>
+        ) : !url ? (
+          <p role="status" className="absolute inset-0 flex items-center justify-center gap-2 text-sm text-muted"><Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />{t("Загружаем лист…")}</p>
+        ) : (
+          <div className="absolute left-0 top-0 origin-top-left" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}>
+            <div className="absolute" style={{ left: offset(size.w, sheet.width * fit), top: offset(size.h, sheet.height * fit), width: sheet.width * fit, height: sheet.height * fit }}>
+              <img src={url} alt={t("Лист {n}", { n: sheet.n })} draggable={false} className="absolute inset-0 h-full w-full select-none" />
+              <svg data-sheet-boxes viewBox={`0 0 ${sheet.width} ${sheet.height}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
+                {boxes.map((item) => {
+                  const [x0, y0, x1, y1] = item.source.bbox as number[];
+                  const on = item.value_id === selected;
+                  const pad = stroke * 1.5;
+                  return (
+                    <rect key={item.value_id} data-box={item.value_id} data-box-status={item.status} data-selected={on || undefined}
+                      x={x0 - pad} y={y0 - pad} width={Math.max(x1 - x0, 0) + pad * 2} height={Math.max(y1 - y0, 0) + pad * 2}
+                      rx={stroke} fill={BOX_TONE[item.status]} fillOpacity={on ? 0.3 : 0.12} stroke={BOX_TONE[item.status]}
+                      strokeWidth={(on ? 2.5 : 1.2) / view.zoom} vectorEffect="non-scaling-stroke"
+                      className="cursor-pointer" onClick={() => { if (!drag.current?.moved) onSelect(item.value_id); }}>
+                      <title>{item.shown ?? String(item.value ?? "")}</title>
+                    </rect>
+                  );
+                })}
+                {/* Выбранная рамка — поверх остальных, с обводкой акцентом */}
+                {selBox && (
+                  <rect data-box-focus x={selBox[0] - stroke * 4} y={selBox[1] - stroke * 4} width={selBox[2] - selBox[0] + stroke * 8}
+                    height={selBox[3] - selBox[1] + stroke * 8} rx={stroke * 2} fill="none" stroke="var(--color-accent)"
+                    strokeWidth={2 / view.zoom} strokeDasharray={`${6 / view.zoom} ${4 / view.zoom}`} vectorEffect="non-scaling-stroke" pointerEvents="none" />
+                )}
+              </svg>
+            </div>
+          </div>
+        )}
+      </div>
+      <div className="absolute right-2 top-2 flex gap-1 rounded-full bg-card/90 p-1 shadow ring-1 ring-line">
+        <button type="button" data-zoom-in onClick={() => zoomAt(1.4)} aria-label={t("Крупнее")} className="rounded-full p-1.5 text-ink-2 hover:bg-panel-3"><ZoomIn aria-hidden="true" className="h-4 w-4" /></button>
+        <button type="button" data-zoom-out onClick={() => zoomAt(1 / 1.4)} aria-label={t("Мельче")} className="rounded-full p-1.5 text-ink-2 hover:bg-panel-3"><ZoomOut aria-hidden="true" className="h-4 w-4" /></button>
+        <button type="button" data-zoom-fit onClick={() => setView({ zoom: 1, x: 0, y: 0 })} aria-label={t("Весь лист")} className="rounded-full p-1.5 text-ink-2 hover:bg-panel-3"><Maximize2 aria-hidden="true" className="h-4 w-4" /></button>
+      </div>
+    </div>
+  );
+}
+
+/** У полей штампа одна рамка на всех: рисуем её один раз — за выбранное поле или первое, цвет — «ждёт проверки»,
+ *  пока хоть одно поле в ней не проверено. Иначе шесть полупрозрачных рамок сливаются в тёмное пятно. */
+function sameBoxOnce(items: PassportItem[], selected: string | null): PassportItem[] {
+  const groups = new Map<string, PassportItem[]>();
+  for (const i of items) {
+    const key = (i.source.bbox as number[]).join(",");
+    groups.set(key, [...(groups.get(key) ?? []), i]);
+  }
+  return [...groups.values()].map((g) => {
+    const lead = g.find((i) => i.value_id === selected) ?? g[0];
+    const status = g.some((i) => i.status === "extracted") ? "extracted" : g.some((i) => i.status === "corrected") ? "corrected" : "confirmed";
+    return { ...lead, status };
+  });
+}
+
+/** Отступ листа внутри окна по одной оси при масштабе 1 (лист вписан и отцентрован) */
+function offset(viewport: number, content: number) {
+  return Math.max(0, (viewport - content) / 2);
+}
