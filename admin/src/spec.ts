@@ -37,6 +37,16 @@ export type SpecRevisionItem = {
   update_id: string | null;
   sections_changed: number | null;
   changes_count?: number | null;
+  /** Что синк сделал с карточкой ленты (контракт §6): conflict — карточку правил человек, предложение — в её истории */
+  card_sync?: CardSync | null;
+};
+
+export type CardSync = "created" | "updated" | "unchanged" | "conflict";
+export const CARD_SYNC: Record<CardSync, [string, "neutral" | "success" | "warning" | "accent"]> = {
+  created: ["карточка создана", "accent"],
+  updated: ["карточка обновлена", "success"],
+  unchanged: ["карточка без изменений", "neutral"],
+  conflict: ["предложение в истории карточки", "warning"],
 };
 
 /** Ревизия целиком (5.1) */

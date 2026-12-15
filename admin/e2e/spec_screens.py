@@ -19,7 +19,7 @@ from playwright.sync_api import expect, sync_playwright
 sys.path.insert(0, str(Path(__file__).parent))
 from mock_api import ME, SUPPORT, install_mocks  # noqa: E402
 from ideas2_screens_helpers import ARGS  # noqa: E402
-from mock_updates import initial_state, install_updates  # noqa: E402
+from mock_updates import initial_state, install_updates, spec_card  # noqa: E402
 from mock_spec import initial_spec, install_spec  # noqa: E402
 
 BASE = os.environ.get("BASE", "http://localhost:4240").rstrip("/")
@@ -47,7 +47,10 @@ def admin_page(browser, me=ME, width=1440, dark=False, state=None):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     install_mocks(page, STL, me=me)
-    install_updates(page, initial_state(me))
+    ust = initial_state(me)
+    card = spec_card()
+    ust["updates"][card["id"]] = card
+    install_updates(page, ust)
     st = state or initial_spec(me)
     st["me"] = me
     install_spec(page, st)
@@ -236,6 +239,8 @@ with sync_playwright() as p:
     rows = page.get_by_test_id("spec-revision")
     expect(rows).to_have_count(3)
     expect(rows.first).to_contain_text("Текущая")
+    expect(rows.first.locator("[data-card-sync=created]")).to_have_text("карточка создана")
+    expect(rows.nth(1).locator("[data-card-sync]")).to_have_count(0)
     expect(page.get_by_role("radio", name="Было: v7.41").first).to_be_checked()
     page.get_by_role("radio", name="Было: v7.41").last.check()
     page.get_by_test_id("spec-compare").click()
@@ -302,6 +307,42 @@ with sync_playwright() as p:
     all_errors += errs
     page.context.close()
     print("OK синхронизация")
+
+    # 7б. Синк правки той же версии: карточку правил человек → card_sync=conflict, предложение — в истории карточки
+    page, errs, st = admin_page(browser)
+    st["sync_next"] = "conflict"
+    page.goto(BASE + "/updates/spec")
+    wait_ready(page)
+    page.get_by_test_id("spec-sync").click()
+    notice = page.get_by_test_id("spec-sync-notice")
+    expect(notice).to_contain_text("Карточку правил человек — она не перезаписана")
+    expect(notice.get_by_test_id("spec-sync-conflict")).to_have_attribute("href", re.compile(r"/updates/upd-spec-742#history$"))
+    shot(page, "sync_conflict_notice", full=False)
+    page.goto(BASE + "/updates/spec/history")
+    wait_ready(page)
+    expect(page.get_by_test_id("spec-revision").first.locator("[data-card-sync=conflict]")).to_have_text("предложение в истории карточки")
+    shot(page, "history_card_sync")
+    all_errors += errs
+    page.context.close()
+
+    page, errs, st = admin_page(browser)
+    page.goto(BASE + "/updates/upd-spec-742#history")
+    prop = page.locator("[data-revision=spec_sync_conflict]")
+    expect(prop).to_contain_text("Предложение синхронизации ТЗ")
+    expect(prop).to_contain_text("агент синхронизация ТЗ")
+    expect(prop).to_contain_text("8f5816a → b7e6d5c")
+    expect(prop.locator("[data-proposal-field=summary]")).to_contain_text("в карточке: Изменения в версии 7.42: кредиты и журнал — проверено")
+    expect(prop.locator("[data-proposal-field=summary]")).to_contain_text("предложение: Изменения в версии 7.42: 9 пунктов")
+    expect(prop.locator("[data-proposal-field=spec_revision]")).to_have_count(0)
+    expect(prop.locator("s")).to_have_count(0)
+    body = prop.locator("[data-proposal-field=body]")
+    body.get_by_text("Предложение целиком").click()
+    expect(body.locator("pre")).to_contain_text("Раздел 9.8: уточнены правила тарификации")
+    expect(page.locator("#history")).to_be_in_viewport()
+    shot(page, "card_sync_proposal", full=False)
+    all_errors += errs
+    page.context.close()
+    print("OK предложение синхронизации в карточке")
 
     # 8. ТЗ ещё не загружено; ошибка последней синхронизации; автосинхронизация выключена
     page, errs, st = admin_page(browser, state=initial_spec(ME, empty=True, enabled=False))

@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { GitCompare } from "lucide-react";
 import { fmtDateTime } from "../../../format";
 import { Badge, Button, Empty, ErrorBox, Spinner } from "../../../components/ui";
-import { pointsText, versionLabel } from "../../../spec";
+import { CARD_SYNC, pointsText, versionLabel } from "../../../spec";
 import { useRevisions } from "./useRevisions";
 import { SpecShell } from "./Shell";
 
@@ -59,6 +59,11 @@ export default function SpecHistory() {
                     <span className="font-mono text-xs text-muted">{r.short}</span>
                     {r.is_current && <Badge tone="success">Текущая</Badge>}
                     {r.update_id && <Link to={`/updates/${r.update_id}`} className="text-xs text-accent-text hover:underline">карточка</Link>}
+                    {r.card_sync && CARD_SYNC[r.card_sync] && (
+                      <span data-card-sync={r.card_sync} title={r.card_sync === "conflict" ? "Карточку правил человек: синхронизация её не перезаписала, а сохранила предложение в истории правок" : undefined}>
+                        <Badge tone={CARD_SYNC[r.card_sync][1]}>{CARD_SYNC[r.card_sync][0]}</Badge>
+                      </span>
+                    )}
                   </div>
                   {r.changes_count ? <p className="text-xs text-muted">«Изменения в версии»: {pointsText(r.changes_count)}</p> : null}
                 </div>

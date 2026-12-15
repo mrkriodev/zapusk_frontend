@@ -220,14 +220,14 @@ def diff(md_from, md_to):
     return res, summary
 
 
-def make_rev(version, sha, gist_at, synced_at, update_id=None, prev_md=None):
+def make_rev(version, sha, gist_at, synced_at, update_id=None, prev_md=None, card_sync=None):
     md = spec_text(version)
     toc, changes = parse(md)
     return {
         "revision_id": sha, "short": sha[:7], "version": version, "file_name": f"ZAPUSK_funkcionalnoe_opisanie_v{version}.md",
         "sha256": "e3b0" + sha[:60], "size": len(md.encode()), "lines": md.count("\n") + 1,
         "gist_updated_at": gist_at, "synced_at": synced_at, "is_current": False,
-        "gist_url": f"https://gist.github.com/Igor-Zapusk/{GIST}/{sha}", "update_id": update_id,
+        "gist_url": f"https://gist.github.com/Igor-Zapusk/{GIST}/{sha}", "update_id": update_id, "card_sync": card_sync,
         "sections_changed": None if prev_md is None else len(diff(prev_md, md)[0]),
         "changes_count": len(changes[0]["items"]) if changes else 0,
         "toc": toc, "changes": changes,
@@ -240,7 +240,7 @@ def initial_spec(me, empty=False, last_error=None, enabled=True):
     r40 = make_rev("7.41", "1c0ffee0d15ea5e5" * 2 + "abcd1234", "2026-12-13T09:12:00Z", "2026-12-13T10:00:03Z")
     r41 = make_rev("7.41", "2b5e1d0c9a8f7e6d" * 2 + "0f0f0f0f", "2026-12-13T18:40:00Z", "2026-12-13T19:00:02Z", prev_md=r40["content_md"])
     r41["sections_changed"] = 0
-    r42 = make_rev("7.42", "8f5816a1b4801547b4e6a4cb820112cb0b7ff010", "2026-12-14T14:36:52Z", "2026-12-15T13:00:04Z", update_id="upd-spec-742", prev_md=r41["content_md"])
+    r42 = make_rev("7.42", "8f5816a1b4801547b4e6a4cb820112cb0b7ff010", "2026-12-14T14:36:52Z", "2026-12-15T13:00:04Z", update_id="upd-spec-742", prev_md=r41["content_md"], card_sync="created")
     revs = [] if empty else [r42, r41, r40]
     if revs:
         revs[0]["is_current"] = True
@@ -253,7 +253,7 @@ def initial_spec(me, empty=False, last_error=None, enabled=True):
 
 
 def item(r):
-    return {k: r[k] for k in ("revision_id", "short", "version", "gist_updated_at", "synced_at", "sha256", "size", "is_current", "update_id", "sections_changed", "changes_count")}
+    return {k: r[k] for k in ("revision_id", "short", "version", "gist_updated_at", "synced_at", "sha256", "size", "is_current", "update_id", "card_sync", "sections_changed", "changes_count")}
 
 
 def find(state, rev):
@@ -312,7 +312,15 @@ def install_spec(page, state):
             if nxt == "not_modified" or not state["revs"]:
                 return okr({"status": "not_modified", "revision": item(state["revs"][0]) if state["revs"] else None, "version": None, "created_update_id": None, "backfilled": [], "sync": state["sync"]})
             prev = state["revs"][0]
-            new = make_rev("7.43", "a4c3b2e1f0d9c8b7a6f5e4d3c2b1a0f9e8d7c6b5", "2026-12-15T13:20:00Z", "2026-12-15T13:30:01Z", update_id="upd-spec-743", prev_md=prev["content_md"])
+            if nxt == "conflict":
+                # правка той же версии 7.42: карточку правил человек → предложение в её истории (admin_spec §6)
+                new = make_rev("7.42", "b7e6d5c4b3a2918f7e6d5c4b3a2918f7e6d5c4b", "2026-12-15T13:20:00Z", "2026-12-15T13:30:01Z", update_id="upd-spec-742", prev_md=prev["content_md"], card_sync="conflict")
+                prev["is_current"] = False
+                new["is_current"] = True
+                state["revs"].insert(0, new)
+                state["sync_next"] = "not_modified"
+                return okr({"status": "stored", "revision": item(new), "version": None, "created_update_id": None, "backfilled": [], "sync": state["sync"]})
+            new = make_rev("7.43", "a4c3b2e1f0d9c8b7a6f5e4d3c2b1a0f9e8d7c6b5", "2026-12-15T13:20:00Z", "2026-12-15T13:30:01Z", update_id="upd-spec-743", prev_md=prev["content_md"], card_sync="created")
             prev["is_current"] = False
             new["is_current"] = True
             state["revs"].insert(0, new)

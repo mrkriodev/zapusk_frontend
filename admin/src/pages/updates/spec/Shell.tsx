@@ -53,11 +53,23 @@ export function SyncButton({ onDone }: { onDone: () => void }) {
       const r = await api<SyncResult>(SPEC_SYNC_PATH, { method: "POST", body: {} });
       const stored = r.status === "stored";
       setNotice({
-        tone: stored ? "ok" : "info",
+        tone: stored && r.revision?.card_sync !== "conflict" ? "ok" : "info",
         text: (
           <>
             {SYNC_STATUS_TEXT[r.status] ?? r.status}
             {stored && r.version && ` Версия ${r.version}.`}
+            {r.revision?.card_sync === "conflict" && r.revision.update_id && (
+              <>
+                {" "}Карточку правил человек — она не перезаписана, предложение синхронизации сохранено в её{" "}
+                <Link to={`/updates/${r.revision.update_id}#history`} data-testid="spec-sync-conflict" className="font-medium underline underline-offset-2">истории правок</Link>.
+              </>
+            )}
+            {r.revision?.card_sync === "updated" && r.revision.update_id && !r.created_update_id && (
+              <>
+                {" "}
+                <Link to={`/updates/${r.revision.update_id}`} className="font-medium underline underline-offset-2">Черновик карточки обновлён</Link>.
+              </>
+            )}
             {r.created_update_id && (
               <>
                 {" "}

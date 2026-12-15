@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Archive, ExternalLink, GitCommitHorizontal, GitPullRequest, Pencil, Rocket, Send, Trash2 } from "lucide-react";
 import { ApiError, api } from "../../api";
 import { useApi } from "../../useApi";
@@ -29,7 +29,63 @@ const show = (field: string, v: unknown) => {
   return text.length > 80 ? `${text.slice(0, 80)}…` : text;
 };
 
+/** Полное значение предложения синка — текстом, для переноса вручную */
+const full = (field: string, v: unknown): string => {
+  if (v === null || v === undefined || v === "") return "";
+  if (Array.isArray(v)) return v.map((x) => one(field, x)).join(", ");
+  return field === "released_at" ? fmtDateTime(String(v)) : one(field, v);
+};
+
+function CopyButton({ text }: { text: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button type="button" className="text-xs font-medium text-accent-text hover:underline" onClick={() => void navigator.clipboard?.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1500); })}>
+      {done ? "Скопировано" : "Скопировать"}
+    </button>
+  );
+}
+
+/** spec_sync_conflict (контракт admin_spec §6): карточку правил человек — синк её не тронул, а сохранил предложение.
+ *  diff: {поле: [значение в карточке, предложение синка], spec_revision: [прошлая, новая]} */
+function SyncProposal({ r }: { r: UpdateRevision }) {
+  const entries = Object.entries(r.diff ?? {});
+  const rev = entries.find(([k]) => k === "spec_revision")?.[1];
+  const fields = entries.filter(([k]) => k !== "spec_revision");
+  const short = (v: unknown) => (typeof v === "string" && v ? v.slice(0, 7) : "—");
+  return (
+    <li data-revision="spec_sync_conflict" className="py-2.5 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
+        <span className="font-medium text-warning">{ACTION.spec_sync_conflict}</span>
+        <span className="text-muted">{r.actor_agent ? `агент ${r.actor_agent}` : personLabel(r.actor)}</span>
+        <span className="tabular text-xs text-muted">{fmtDateTime(r.at)}</span>
+      </div>
+      <p className="mt-1 text-xs text-ink-2">
+        Карточку правил человек, поэтому синхронизация её не перезаписала. Ниже — что предлагает новая ревизия ТЗ{rev ? <> (<span className="font-mono">{short(rev[0])}</span> → <span className="font-mono">{short(rev[1])}</span>)</> : null}; нужное перенесите вручную через «Редактировать».
+      </p>
+      {fields.length > 0 && (
+        <ul className="mt-1.5 space-y-1.5 text-xs">
+          {fields.map(([k, [card, proposal]]) => (
+            <li key={k} data-proposal-field={k} className="rounded-xl bg-panel-2 p-2.5 [overflow-wrap:anywhere]">
+              <div className="font-medium text-ink">{FIELD[k] ?? k}</div>
+              <div className="mt-0.5 text-muted">в карточке: <span className="text-ink-2">{show(k, card)}</span></div>
+              <div className="mt-0.5 text-muted">предложение: <span className="text-ink">{show(k, proposal)}</span></div>
+              {full(k, proposal).length > 80 || (k === "body" && full(k, proposal)) ? (
+                <details className="mt-1">
+                  <summary className="cursor-pointer select-none text-accent-text">Предложение целиком</summary>
+                  <pre className="thin-scroll mt-1 max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-card p-2 font-sans text-ink-2">{full(k, proposal)}</pre>
+                  <div className="mt-1"><CopyButton text={full(k, proposal)} /></div>
+                </details>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
 function Revision({ r }: { r: UpdateRevision }) {
+  if (r.action === "spec_sync_conflict") return <SyncProposal r={r} />;
   const diff = r.diff ? Object.entries(r.diff) : [];
   return (
     <li className="py-2.5 first:pt-0 last:pb-0">
@@ -59,6 +115,12 @@ export default function UpdateCard() {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<"archive" | "delete" | null>(null);
+  const { hash } = useLocation();
+  // ссылка «истории правок» из синхронизации ТЗ (…#history): прокрутить к истории, когда карточка загрузилась
+  const loaded = Boolean(u);
+  useEffect(() => {
+    if (loaded && hash === "#history") document.getElementById("history")?.scrollIntoView({ block: "start" });
+  }, [loaded, hash]);
 
   if (error) return <ErrorBox error={error} onRetry={reload} />;
   if (!u) return loading ? <Spinner /> : null;
@@ -178,9 +240,11 @@ export default function UpdateCard() {
               </dl>
             )}
           </Card>
-          <Card title="История правок">
-            {u.revisions?.length ? <ul className="divide-y divide-line">{u.revisions.map((r) => <Revision key={r.id} r={r} />)}</ul> : <p className="text-sm text-muted">Правок пока нет</p>}
-          </Card>
+          <div id="history" className="scroll-mt-4">
+            <Card title="История правок">
+              {u.revisions?.length ? <ul className="divide-y divide-line">{u.revisions.map((r) => <Revision key={r.id} r={r} />)}</ul> : <p className="text-sm text-muted">Правок пока нет</p>}
+            </Card>
+          </div>
         </div>
       </div>
 
