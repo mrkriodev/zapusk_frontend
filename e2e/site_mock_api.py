@@ -213,7 +213,7 @@ class SiteMock:
         self.materials_ok = True
 
     def convs(self):
-        return [{"id": cid, "user_id": USER["id"], "title": t, "current_version": v, "message_count": 6, "created_at": ago(days=10 + i), "updated_at": ago(hours=2 + i * 7)} for i, (cid, t, v) in enumerate(CONVS)]
+        return [{"id": cid, "user_id": "u:" + USER["id"], "title": t, "current_version": v, "message_count": 6, "created_at": ago(days=10 + i), "updated_at": ago(hours=2 + i * 7)} for i, (cid, t, v) in enumerate(CONVS)]
 
     def install(self, page):
         page.route(re.compile(r"^https://zapusk\.io/api/.*"), self.handle)

@@ -1,0 +1,166 @@
+import { t } from "../../i18n/i18n";
+
+/** Раздел «Ограничения» паспорта (smoke после #274): строки ограничений метода и предупреждений построения разбираем
+ *  на группы «Критично» / «Предупреждения» / «Справочно»; замечания построителя вида «[warn] CODE @ path: текст —
+ *  подсказка» (harness/violation.py, as_note) — бейдж уровня и подпись по словарю кодов, путь — в подробностях;
+ *  строки с внутренними ключами чертежа — в свёрнутый блок «Технические детали построения». Свободный текст
+ *  бэкенда (по-русски) выводим как есть на всех языках. */
+
+export type Level = "error" | "warn" | "info";
+export type Group = "critical" | "warning" | "info";
+
+export interface LimitItem {
+  raw: string;
+  group: Group;
+  /** Замечание построителя: уровень, код, адрес и текст */
+  level?: Level;
+  code?: string;
+  path?: string;
+  message?: string;
+}
+
+export interface ParsedLimitations {
+  groups: Record<Group, LimitItem[]>;
+  technical: string[];
+}
+
+export const GROUP_ORDER: Group[] = ["critical", "warning", "info"];
+export const GROUP_TITLES: Record<Group, string> = { critical: "Критично", warning: "Предупреждения", info: "Справочно" };
+export const LEVEL_TITLES: Record<Level, string> = { error: "ошибка", warn: "предупреждение", info: "справка" };
+const LEVEL_GROUP: Record<Level, Group> = { error: "critical", warn: "warning", info: "info" };
+
+/** Коды замечаний построителя и проверок (harness/checks.py, harness/cad.py, constraints/materials.py) */
+const CODES: Record<string, string> = {
+  WALL_OVERHEATED: "Стенка перегрета",
+  OVER_SERVICE_TEMPERATURE: "Температура выше рабочей для материала",
+  PINN_WALL_ESTIMATE_OUT_OF_RANGE: "Оценка нейросети (PINN) вне области применимости",
+  STRUCTURAL_PINN_FAILED: "Прочность стенки не подтверждена нейросетью (PINN)",
+  WALL_TOO_THIN: "Стенка слишком тонкая",
+  MEASURED_WALL_TOO_THIN: "Измеренная стенка тоньше допустимой",
+  THICKNESS_NOT_MEASURED: "Толщина стенки не измерена",
+  HOT_WALL_UNPRINTABLE: "Огневая стенка тоньше печатаемой",
+  CHANNEL_TOO_NARROW: "Канал охлаждения слишком узкий",
+  CHANNEL_TOO_SHALLOW: "Канал охлаждения слишком мелкий",
+  CHANNEL_DEEPER_THAN_CAP: "Канал охлаждения глубже допустимого",
+  CHANNEL_DEEPER_THAN_CLAMP: "Глубина канала охлаждения ограничена",
+  TOO_MANY_CHANNELS: "Слишком много каналов охлаждения",
+  RELIEF_BREACHES_WALL: "Рельеф прорезает стенку",
+  RELIEF_TOO_FINE: "Рельеф слишком мелкий для печати",
+  INTERFACE_NOT_BUILT: "Стык деталей не построен",
+  DOES_NOT_FIT_PRINTER: "Деталь не помещается в принтер",
+  CAD_PART_ACCEPTANCE: "Деталь не прошла приёмку",
+};
+/** Коды с суффиксом (CAD_PORT_BLOCKED_<id> и т. п.) */
+const CODE_PREFIXES: [string, string][] = [
+  ["CAD_PORT_BLOCKED_", "Канал порта перекрыт"],
+  ["CAD_PORT_MATERIAL_", "Недостаточно материала вокруг порта"],
+  ["CAD_PORT_OUTER_", "Материал за внешним радиусом порта"],
+];
+
+export function codeLabel(code: string): string {
+  if (CODES[code]) return t(CODES[code]);
+  const prefix = CODE_PREFIXES.find(([p]) => code.startsWith(p));
+  return prefix ? t(prefix[1]) : code;
+}
+
+const CODED = /^\[(error|warn|info)\]\s+([A-Z][A-Z0-9_]*)\s+@\s+(\S+?):\s*([\s\S]*)$/;
+/** Внутренние ключи чертежа: chamber.wall_thickness=…, nozzle.ring_with_holes, ribs.inside_start_offset, cooling_jacket↔convergent */
+const INTERNAL = [/\b[a-z]+\.[a-z_]+\s*=/, /\b[a-z]{3,}(?:_[a-z]+)+\b/, /\b[a-z]+\.[a-z]+_[a-z_]+\b/, /↔/];
+const CRITICAL = /не проходит|нарушени|недействител|не обеспечивает|не подтвердил|выше максимальн|выше предела/i;
+const REFERENCE = /^(справочно|что можно сделать)/i;
+const WARNING = /возможн|близко к критич|неопределённ|неопределенн|вне области|не учитыва|без осевой|только проверка/i;
+
+export function parseLimit(raw: string): LimitItem | null {
+  const line = raw.trim();
+  if (!line) return null;
+  const m = CODED.exec(line);
+  if (m) {
+    const level = m[1] as Level;
+    return { raw: line, group: LEVEL_GROUP[level], level, code: m[2], path: m[3], message: m[4].trim() };
+  }
+  if (REFERENCE.test(line)) return { raw: line, group: "info" };
+  if (CRITICAL.test(line)) return { raw: line, group: "critical" };
+  if (WARNING.test(line)) return { raw: line, group: "warning" };
+  return { raw: line, group: "info" };
+}
+
+export const isTechnical = (line: string): boolean => !CODED.test(line.trim()) && INTERNAL.some((re) => re.test(line));
+
+export function parseLimitations(lines: string[]): ParsedLimitations {
+  const groups: Record<Group, LimitItem[]> = { critical: [], warning: [], info: [] };
+  const technical: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line || seen.has(line)) continue;
+    seen.add(line);
+    if (isTechnical(line)) { technical.push(line); continue; }
+    const item = parseLimit(line);
+    if (item) groups[item.group].push(item);
+  }
+  return { groups, technical };
+}
+
+/** Блок research паспорта (lab/research.py, assess): недостающие знания и где их взять */
+export interface ResearchGap {
+  id?: string;
+  kind?: string;
+  kind_title?: string;
+  title?: string;
+  why?: string;
+  where?: string[];
+}
+export interface ResearchBlock {
+  message?: string | null;
+  status_title?: string | null;
+  gaps?: ResearchGap[] | null;
+}
+
+const KINDS: Record<string, string> = {
+  input: "данные изделия (ДНК)",
+  material_data: "данные материала",
+  method: "методика / модель",
+  criterion: "критерий приёмки",
+  standard: "стандарт",
+  golden: "эталонные задачи",
+};
+export const gapKindLabel = (gap: ResearchGap): string | null =>
+  gap.kind && KINDS[gap.kind] ? t(KINDS[gap.kind]) : gap.kind_title || gap.kind || null;
+
+export function researchBlock(value: unknown): ResearchBlock | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const block = value as ResearchBlock;
+  const gaps = Array.isArray(block.gaps) ? block.gaps.filter((g) => g && typeof g === "object") : [];
+  return { message: typeof block.message === "string" ? block.message : null, status_title: block.status_title ?? null, gaps };
+}
+
+/** «Исследователь ЗАПУСК: сбор источников…» — место, где знания собирает Исследователь: ссылкой */
+export const RESEARCHER = /^Исследователь(?:\s+ЗАПУСК)?\s*:?\s*/;
+
+/** «Сообщение» МКЭ уровня 2: «fem.thermal_max_temperature: fail; fem.static_yield: info» */
+const FEM_CHECKS: Record<string, string> = {
+  "fem.thermal_max_temperature": "Максимальная температура",
+  "fem.static_yield": "Предел текучести",
+  "fem.modal_frequency": "Собственная частота",
+};
+/** Статус проверки МКЭ — шаблоном целиком: «не проходит» в других местах сайта переведено по-другому (zh «不可行») */
+const FEM_STATUS: Record<string, string> = {
+  pass: "{name} — проходит",
+  ok: "{name} — проходит",
+  warn: "{name} — есть замечания",
+  fail: "{name} — не проходит",
+  info: "{name} — справочно",
+  error: "{name} — ошибка расчёта",
+  not_run: "{name} — не выполнялась",
+  skipped: "{name} — пропущена",
+};
+const FEM_MESSAGE = /^\s*[a-z][\w.]*\s*:\s*[a-z_]+\s*(?:;\s*[a-z][\w.]*\s*:\s*[a-z_]+\s*)*;?\s*$/;
+
+export function femMessage(message: string): string | null {
+  if (!FEM_MESSAGE.test(message)) return null;
+  return message.split(";").map((part) => part.trim()).filter(Boolean).map((part) => {
+    const [key, status] = part.split(":").map((s) => s.trim());
+    const name = FEM_CHECKS[key] ? t(FEM_CHECKS[key]) : key;
+    return FEM_STATUS[status] ? t(FEM_STATUS[status], { name }) : `${name} — ${status}`;
+  }).join("; ");
+}
