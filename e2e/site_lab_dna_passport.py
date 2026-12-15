@@ -40,6 +40,15 @@ SHA_B = "9f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a39281706f5e4d3c2b1a0"
 PARAMS = {"product_id": "engine_assembly", "thrust_N": 2000, "Pc_MPa": 2, "fuel": "Methane", "oxidizer": "LOX", "material": "Inconel718"}
 FILES = {"stl": "v.stl", "step": "v.step", "preview_mesh": "v.mesh", "model_params": None}
 REQUEST = "Камера ЖРД 2 кН, метан и кислород, давление 2 МПа"
+LAUNCH = {"ru": ("Оценка срока", "~1,5 мин, до 4 мин", "Фактическое время", "2 мин", "Токены модели (вход / выход)"),
+          "en": ("Estimated time", "~1.5 min, up to 4 min", "Actual time", "Model tokens (in / out)"),
+          "zh": ("预计用时", "实际用时")}
+CALC = {"ru": ("Метод", "База знаний ЗАПУСК", "Версия базы знаний", "Термодинамика", "NASA CEA (равновесие)", "Статус", "выполнен",
+               "Ожидание в очереди", "12 с", "Длительность", "1,5 мин"),
+        "en": ("Method", "ZAPUSK knowledge base", "Knowledge base version", "NASA CEA (equilibrium)", "completed", "Duration", "1.5 min"),
+        "zh": ("ZAPUSK 知识库", "NASA CEA（平衡）", "已完成")}
+CLASS = {"ru": "ЖРД (камера)", "en": "Liquid rocket engine", "zh": "液体火箭发动机"}
+METHOD = {"ru": "метод: формула Барца", "en": "Bartz correlation", "zh": "Bartz 关联式"}
 SECTIONS = ["request", "dna", "generator", "calculations", "checks", "conformance", "limitations", "dimensions", "sources"]
 H2 = {"ru": "Паспорт модели · CAD v3", "en": "Model passport · CAD v3", "zh": "模型护照 · CAD v3"}
 BTN = {"ru": ("Паспорт модели", "Скачать ДНК (JSON)", "Скачать паспорт (JSON)", "Вернуть эту версию", "Вернуть", "Отмена"),
@@ -73,14 +82,21 @@ def passport(v, lang, known=True):
         "schema": "zapusk.passport/1", "conversation_id": CID, "version": v, "created_at": ago(hours=10 - v),
         "request": {"text": REQUEST, "message_id": "m-1", "job_id": "job-1" if known else None, "requested_at": ago(hours=10 - v),
                     "draft_revision": 7 if known else None, "base_version": 2 if v == 3 else None, "restored_from": None,
-                    "requested_params": PARAMS},
+                    "requested_params": PARAMS,
+                    # C4 (zapusk #226): «оценка → факт»; кредиты сервер убирает при выключенном флаге
+                    "launch": {"estimate": {"operation": "generation.assembly", "duration": {"p50_s": 95, "p95_s": 240, "basis": "measured_7d"}},
+                               "actual": {"duration_s": 132, "llm_tokens_in": 1200, "llm_tokens_out": 800},
+                               "dna_checksum": SHA_A, "quota_source": "plan"} if known else None},
         "dna": {"schema": "zapusk.dna/1", "checksum": SHA_A, "provenance": "launch" if known else "reconstructed",
                 "href": f"/v1/conversations/{CID}/cad/{v}/dna"},
         "generator": {"known": True, "platform_build": "6770382", "geometry_engine": "cadquery", "cad_generation_mode": "partwise",
                       "zapusk_kb_version": "1.2", "lab_class": {"id": "lre", "status": "working"}, "glossary_version": "2026-12-11.1",
                       "dna_schema": "zapusk.dna/1"} if known else {"known": False},
-        "calculations": {"engineering": {"zapusk_kb_version": "1.2", "thermo_source": "rocketcea", "llm": False} if known else None,
-                         "level2": None,
+        "calculations": {"engineering": {"method": "zapusk_kb", "zapusk_kb_version": "1.2", "llm": False, "thermo_source": "cea",
+                                         "thermo_backend": "rocketcea", "fallback_reason": None, "status": "ok"} if known else None,
+                         "level2": {"schema": "zapusk.level2/1", "title": "Расчёт уровня 2: МКЭ огневой стенки (статика + тепло)",
+                                    "status": "done", "reason": None, "job_id": "job-l2", "wait_s": 12.0, "duration_s": 95.0,
+                                    "updated_at": ago(hours=5)} if known else None,
                          "fem_runs": [{"id": "fr-1", "run_id": "fem-0042", "status": "done", "summary": {"max_von_mises_MPa": 412},
                                        "from_version": v, "created_at": ago(hours=5)}] if known else []},
         "checks": [{"check": "twg_limit", "title": title, "level": "1b", "value": 742.0, "unit": "K", "unit_label": "K", "limit": 773.15,
@@ -105,16 +121,20 @@ def passport(v, lang, known=True):
 
 
 class Mock(SiteMock):
-    def __init__(self, legacy=False):
+    def __init__(self, legacy=False, owner=True):
         super().__init__(stl_path=str(STL))
+        self.owner = USER["id"] if owner else "u-2002"  # участник проекта видит чужой диалог
         self.versions = [cad(1, SHA_A, legacy=legacy), cad(2, SHA_B, legacy=legacy), cad(3, SHA_A, legacy=legacy)]
         self.messages = [{"id": "m-1", "conversation_id": CID, "role": "user", "content": REQUEST, "cad_state_id": None,
                           "has_model_params": False, "created_at": ago(hours=11)}]
         self.fail = None
         self.calls = []
 
+    def convs(self):
+        return [{**c, "user_id": self.owner} if c["id"] == CID else c for c in super().convs()]
+
     def conv(self):
-        return {"id": CID, "user_id": USER["id"], "title": "Камера сгорания ЖРД 2 кН", "current_version": self.versions[-1]["version"],
+        return {"id": CID, "user_id": self.owner, "title": "Камера сгорания ЖРД 2 кН", "current_version": self.versions[-1]["version"],
                 "message_count": len(self.messages), "created_at": ago(days=1), "updated_at": ago(hours=1), "messages": self.messages,
                 "current_cad": self.versions[-1]}
 
@@ -205,6 +225,26 @@ def check_passport(page, mock, lang, theme, width, shot):
     expect(dlg.get_by_role("heading", level=2)).to_have_text(H2[lang])
     for s in SECTIONS:
         expect(dlg.locator(f"[data-passport-section={s}]")).to_have_count(1)
+    # «Расчёты», «Генератор», методы проверок — подписями, без сырых ключей отчёта (ревью #270)
+    calc = dlg.locator("[data-passport-section=calculations]")
+    for text in CALC[lang]:
+        expect(calc).to_contain_text(text)
+    raw = r"\b(zapusk_kb_version|zapusk_kb|thermo_source|thermo_backend|schema|job_id|updated_at|wait_s|duration_s|done|ok)\b"
+    assert not re.search(raw, calc.inner_text()), calc.inner_text()
+    gen = dlg.locator("[data-passport-section=generator]")
+    gen.scroll_into_view_if_needed()
+    dlg.locator("[data-passport-section=generator], [data-passport-section=calculations]").first.screenshot(path=str(OUT / f"c12-generator-{lang}-{width}-{theme}.png"))
+    calc.screenshot(path=str(OUT / f"c12-calc-{lang}-{width}-{theme}.png"))
+    assert not re.search(r"\b(lre|partwise)\b", gen.inner_text()), gen.inner_text()
+    expect(gen).to_contain_text(CLASS[lang])
+    checks = dlg.locator("[data-passport-section=checks]").inner_text()
+    assert lang != "ru" or not re.search(r"\b(Bartz|Lame)\b", checks), checks
+    expect(dlg.locator("[data-passport-section=checks]")).to_contain_text(METHOD[lang])
+    if lang != "ru":
+        assert not re.search("[А-Яа-яЁё]", calc.inner_text() + gen.inner_text()), calc.inner_text() + gen.inner_text()
+    launch = LAUNCH[lang]
+    for text in launch:
+        expect(dlg.locator("[data-passport-section=request]")).to_contain_text(text)
     expect(dlg.locator("[data-passport-checksum]")).to_have_text(SHA_A)
     plaque = dlg.locator("[data-passport-unconfirmed]")
     expect(plaque).to_be_visible()
@@ -330,6 +370,17 @@ def run_ru(browser):
     assert not errors, errors
     page.context.close()
     print("OK list: подтверждение, ошибки, возврат v2 → v4")
+
+    # участник проекта (диалог чужой): паспорт и ДНК — да, «Вернуть эту версию» — нет (сервер вернул бы 404)
+    mock = Mock(owner=False)
+    page, errors = new_page(browser, mock)
+    expect(card(page, 3).get_by_role("button", name="Паспорт модели")).to_be_visible()
+    pop = open_list(page, 1440)
+    expect(pop.locator("section")).to_have_count(3)
+    expect(pop.locator("[data-restore]")).to_have_count(0)
+    assert not errors, errors
+    page.context.close()
+    print("OK member: без «Вернуть эту версию»")
 
 
 def run_theme(browser, lang, theme, width):

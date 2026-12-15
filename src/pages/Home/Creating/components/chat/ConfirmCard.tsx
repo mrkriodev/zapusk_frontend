@@ -8,6 +8,8 @@ import { useParamGlossary } from "../../../../../glossary/paramGlossary";
 import { getLocale, t } from "../../../../../i18n/i18n";
 import type { ConfirmCard as Card, ConfirmCardField, ConfirmLevel, PairCheck as PairCheckData } from "../../../../../types/apiTypes/DialogTypes";
 import PairCheck from "./PairCheck";
+import LaunchEstimateBlock from "../../../../../lab/launch/LaunchEstimateBlock";
+import type { LaunchEstimateState } from "../../../../../lab/launch/useLaunchEstimate";
 
 type Props = {
   card: Card;
@@ -20,6 +22,8 @@ type Props = {
   /** Ранняя проверка пары (draft.pair_check, T83): под карточкой, запуск не блокирует */
   pairCheck?: PairCheckData | null;
   onApplyAlternative?: (text: string) => void;
+  /** C4: оценка запуска; лимит тарифа исчерпан — «Запустить» неактивна */
+  launchEstimate?: LaunchEstimateState;
 };
 
 const rowTone: Record<ConfirmLevel, string> = {
@@ -93,7 +97,7 @@ export function ConfirmRow({ field, product, note: noteOverride, valueTitle, chi
 }
 
 /** Карточка «Как я понял» перед расчётом сборки (T80): значения с единицами СИ и «i», уровни ok / жёлтый / красный. */
-export default function ConfirmCard({ card, product, busy, launching, onLaunch, onFix, pairCheck, onApplyAlternative }: Props) {
+export default function ConfirmCard({ card, product, busy, launching, onLaunch, onFix, pairCheck, onApplyAlternative, launchEstimate }: Props) {
   // «Не спрашивать» хранится у пользователя (GET/PATCH /settings); пока ответа нет — skip_requested из карточки
   const settings = useGetSettingsQuery();
   const [updateSettings, update] = useUpdateSettingsMutation();
@@ -129,6 +133,7 @@ export default function ConfirmCard({ card, product, busy, launching, onLaunch, 
           </p>
         ) : null}
         {card.message && !card.blocking && <p className="mt-2 text-xs text-muted">{t(card.message)}</p>}
+        {launchEstimate?.estimate && <div className="mt-3"><LaunchEstimateBlock state={launchEstimate} /></div>}
         <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <label htmlFor={skipId} className="flex cursor-pointer items-start gap-2 text-[13px] text-ink-2">
             <input id={skipId} type="checkbox" checked={skip} disabled={skipSaving} onChange={(event) => onSkipChange(event.target.checked)}
@@ -145,7 +150,7 @@ export default function ConfirmCard({ card, product, busy, launching, onLaunch, 
             </button>
             {/* T132: вместо «Запустить» — CTA регистрации (гость) или тарифа (FREE) */}
             {!card.blocking && (
-              <AccessSlot ui="launch"><button type="button" onClick={onLaunch} disabled={busy}
+              <AccessSlot ui="launch"><button type="button" onClick={onLaunch} disabled={busy || launchEstimate?.blocked}
                 className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-accent-strong px-4 py-2 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50 sm:flex-none">
                 <Check aria-hidden="true" className="h-4 w-4" />
                 {launching ? t("Запуск…") : t("Запустить")}

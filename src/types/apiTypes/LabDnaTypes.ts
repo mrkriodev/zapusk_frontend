@@ -1,3 +1,4 @@
+import type { PassportLaunch } from "./LaunchEstimateTypes";
 import type { CadState, ChecksSummary, EngineeringCheck } from "./CadTypes";
 
 /** C1–C3 Лаборатории (бэкенд zapusk #224, docs/contracts/lab_dna_passport.md): ДНК, паспорт, возврат к версии */
@@ -62,6 +63,8 @@ export interface ModelPassport {
     base_version?: number | null;
     restored_from?: number | null;
     requested_params?: Record<string, unknown> | null;
+    /** C4 (zapusk #226): «оценка → факт» запуска; у старых версий и у возвращённых — null */
+    launch?: PassportLaunch | null;
   };
   dna: { schema?: string | null; checksum?: string | null; provenance?: DnaProvenance | null; href?: string };
   generator: {
