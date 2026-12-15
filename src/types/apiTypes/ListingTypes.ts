@@ -49,6 +49,8 @@ export type Listing = {
   unpublished_at?: string | null;
   unpublish_reason?: { code: string; text: string } | null;
   unpublish_comment?: string | null;
+  /** Legal v2: автор согласился показывать своё имя в карточке модели (по умолчанию false — «Автор скрыт») */
+  show_author_name?: boolean;
 };
 
 export type ListingFields = {
@@ -57,6 +59,8 @@ export type ListingFields = {
   license: ListingLicense;
   price_rub: number;
   lang: ListingLang;
+  /** Согласие показывать имя автора всем посетителям (по умолчанию false) */
+  show_author_name?: boolean;
 } & Partial<ListingCatalogFields>;
 
 export type CreateListingArgs = ListingFields & { conversation_id: string; version: number };

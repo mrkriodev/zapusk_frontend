@@ -24,6 +24,12 @@ export const listingsApi = baseApi.injectEndpoints({
       invalidatesTags: ["Listings"],
     }),
 
+    /** Включить или отозвать показ имени автора в карточке модели (без повторной проверки) */
+    setListingAuthorName: builder.mutation<Listing, { id: string; show_author_name: boolean }>({
+      query: ({ id, show_author_name }) => ({ url: `/listings/${encodeURIComponent(id)}/author-name`, method: "PUT", body: { show_author_name } }),
+      invalidatesTags: ["Listings", "Modelplace"],
+    }),
+
     withdrawListing: builder.mutation<Listing, string>({
       query: (id) => ({ url: `/listings/${encodeURIComponent(id)}/withdraw`, method: "POST" }),
       invalidatesTags: ["Listings"],
@@ -36,6 +42,7 @@ export const {
   useCreateListingMutation,
   useUpdateListingMutation,
   useWithdrawListingMutation,
+  useSetListingAuthorNameMutation,
 } = listingsApi;
 
 /** Код ошибки сервера из ответа {detail: {code}} */

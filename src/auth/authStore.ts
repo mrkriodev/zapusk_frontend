@@ -20,6 +20,12 @@ export type AccountUser = {
   /** P1 (9.6.1): @id без «@»; сменить можно один раз — пока handle_change_available */
   handle?: string | null;
   handle_change_available?: boolean;
+  /** Legal v2: принятые версии документов ниже текущих — до повторного принятия работать нельзя (окно LegalReacceptDialog) */
+  legal_reaccept_required?: boolean;
+  /** Текущие версии документов на сервере */
+  /** Какие согласия нужно принять заново: пакет условий и/или согласие на обработку ПДн. */
+  legal_reaccept?: ("terms_bundle" | "pdn_consent")[];
+  legal_current?: { terms_version: string; pdn_consent_version: string } | null;
 };
 
 type AuthState = {
@@ -33,6 +39,8 @@ type AuthState = {
   notice: string | null;
   /** T132: открытое экран-ограничение пробного режима или тарифа */
   gate?: import("../access/gate").Gate | null;
+  /** Сервер ответил 403 legal_reaccept_required — окно повторного принятия, даже если /users/me ещё не перечитан */
+  reaccept?: boolean;
 };
 
 const TOKEN_KEY = "zapusk.authToken";
@@ -79,7 +87,7 @@ export const authStore = {
   signOut() {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
-    emit({ token: null, user: null, notice: null });
+    emit({ token: null, user: null, notice: null, reaccept: false });
   },
   openDialog: (mode: "login" | "register" = "login", reason?: "create" | "profile") => {
     // Цель Метрики: открыли форму регистрации (кнопкой «Зарегистрироваться» или переключением из формы входа)
@@ -93,8 +101,18 @@ export const authStore = {
     emit({ dialog: null, reason: null });
   },
   dismissNotice: () => emit({ notice: null }),
+  /** 403 legal_reaccept_required от любой ручки */
+  requireReaccept: () => { if (state.token && !state.reaccept) emit({ reaccept: true }); },
+  /** Повторное принятие сохранено: сервер вернул пользователя с legal_reaccept_required=false */
+  reacceptDone(user: AccountUser) {
+    localStorage.setItem(USER_KEY, JSON.stringify(user));
+    emit({ user, reaccept: false });
+  },
   showGate: (gate: AuthState["gate"]) => emit({ gate }),
 };
 
 /** Имя для показа: имя аккаунта или часть почты до @ */
+/** Нужно ли повторно принять документы (окно поверх всего приложения) */
+export const needsReaccept = (s: Pick<AuthState, "token" | "user" | "reaccept">) => !!s.token && (!!s.user?.legal_reaccept_required || !!s.reaccept);
+
 export const displayName = (user: AccountUser | null) => user?.name?.trim() || user?.email.split("@")[0] || null;

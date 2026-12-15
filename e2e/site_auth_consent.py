@@ -31,7 +31,7 @@ OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e/out")
 OUT.mkdir(parents=True, exist_ok=True)
 EMAIL = "new.user@rocketlab.ru"
 PASSWORD = "Rocket-2026!"
-LEGAL = {"terms_version": "1", "pdn_consent_version": "1", "lang": "ru"}  # lang — язык интерфейса (дополнение юриста)
+LEGAL = {"terms_version": "2", "pdn_consent_version": "2", "lang": "ru"}  # lang — язык интерфейса (дополнение юриста)
 
 TEXT = {
     "ru": {"terms": "Принимаю условия", "pdn": "Даю согласие на обработку персональных данных",

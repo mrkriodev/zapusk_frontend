@@ -329,7 +329,7 @@ function AccountProfile() {
           conversationId={publishTarget.item.id}
           version={publishTarget.item.current_version}
           mode={publishTarget.listing ? "edit" : "create"}
-          initial={publishTarget.listing ? publishTarget.listing.current : undefined}
+          initial={publishTarget.listing ? { ...publishTarget.listing.current, show_author_name: publishTarget.listing.show_author_name ?? false } : undefined}
           fieldComments={publishTarget.listing?.last_decision?.field_comments}
           busy={creating || updating}
           error={publishError}
