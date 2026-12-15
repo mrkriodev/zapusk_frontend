@@ -11,7 +11,8 @@ plan_required в detail.code; v2 (PR #72): 402 generation_limit_reached | token_
           /chat → 402 generation_limit_reached — плашка остановки с «Тарифный план»; в Профиле публикация и заказ — ссылки на тариф;
   pro   — /chat с usage_warning {percent: 85} → «Израсходовано 85 % лимита», затем 402 token_limit_reached → плашка остановки
           с «Тарифный план», поле ввода заблокировано;
-  off   — флаги сервера выключены (лимиты null): ни счётчика, ни плашек, обычный запуск.
+  off   — флаги сервера выключены (лимиты null): у вошедшего без тарифа ни счётчика, ни плашек, обычный запуск;
+          гость объект не открывает (T180) — у него только нет плашек пробного режима.
 Скриншоты: 1440 и 390, светлая и тёмная тема; en и zh на 1440.
 """
 import json
@@ -53,7 +54,7 @@ def trial(mode, used=1):
                 "generations_used": 1, "generations_limit": 1, "features": FEATURES_OFF, "enforce": {"guest": True, "free": True, "limits": True},
                 "period_start": "2026-12-01T00:00:00Z", "period_end": "2027-01-01T00:00:00Z", "device_token": None}
     # pro | off: ограничений нет (флаги сервера выключены — лимиты null, всё разрешено)
-    return {"guest": mode == "off", "plan": "PRO" if mode == "pro" else None, "dialogs_used": None, "dialogs_limit": None, "can_create_dialog": True,
+    return {"guest": False, "plan": "PRO" if mode == "pro" else None, "dialogs_used": None, "dialogs_limit": None, "can_create_dialog": True,
             "can_generate": True, "generations_used": None, "generations_limit": None, "features": {k: True for k in FEATURES_OFF},
             "enforce": {"guest": False, "free": False}, "device_token": None}
 
@@ -247,8 +248,22 @@ def run_pro(p, theme, width):
 
 
 def run_off(p):
-    """Флаги сервера выключены: гость без счётчика и CTA, обычный запуск."""
+    """Флаги сервера выключены (лимиты null): у пользователя без тарифа — ни счётчика, ни плашек, обычный запуск.
+    Гость объект не открывает (T180/T183: пробного режима нет, /lab?conversation= у гостя — стартовая страница Лаборатории,
+    подробно — e2e/site_auth_guard.py): здесь только проверка, что плашек пробного режима у него нет."""
     browser, page, _, errors = context(p, "light", 1440, user=None)
+    mock = TrialMock("off")
+    mock.install(page)
+    page.goto(BASE + "/lab?conversation=c-chamber")
+    expect(page.get_by_role("heading", level=1)).to_be_visible(timeout=15000)
+    page.wait_for_timeout(800)
+    expect(page.get_by_role("button", name="Подтвердить и запустить")).to_have_count(0)
+    for tid in ("trial-bar", "plan-bar", "launch-locked", "usage-warning"):
+        expect(page.get_by_test_id(tid)).to_have_count(0)
+    assert not errors, errors
+    browser.close()
+
+    browser, page, _, errors = context(p, "light", 1440, user={**USER, "plan": None})
     mock = TrialMock("off")
     mock.install(page)
     page.goto(BASE + "/lab?conversation=c-chamber")
