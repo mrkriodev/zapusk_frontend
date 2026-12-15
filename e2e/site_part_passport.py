@@ -11,7 +11,7 @@
   A. У DXF-чертежа кнопка «Технический паспорт», у записки DOCX — нет. Открытие → лист с рамками и список по группам.
   B. Клик по рамке ⌀50 H7 → выбрана строка; клик по строке «Масса» → выбрана рамка штампа.
   C. «Подтвердить» → POST /values {value_id}; «Исправить» массу на 1,3 → POST {value: 1.3, unit: "kg"} → «исправлено»,
-     «было: 1,25 kg»; «Снять подтверждение» → POST {remove: true}; «Подтвердить уверенные (≥ 0,9)» — только обозначение.
+     «было: 1,25 кг» (единицы на языке сайта); «Снять подтверждение» → POST {remove: true}; «Подтвердить уверенные (≥ 0,9)» — только обозначение.
   D. Фильтр «Ждут проверки» прячет проверенные. Масштаб кнопками и колесом; «Весь лист».
   E. PDF-чертёж, прочитанный до D2: подсказка «Перечитайте файл, чтобы увидеть лист», список значений есть.
   F. Сервер без флага (404 feature_disabled) → «Технический паспорт на сервере пока не включён».
@@ -207,12 +207,14 @@ def run_ru(p, theme, width):
         assert mock.passport_posts[-1] == {"values": [{"value_id": dia_id()}]}, mock.passport_posts
         modal(page).locator(f"li[data-item='{mass_id()}'] [data-item-edit]").click()
         expect(modal(page).locator("[data-edit-value]")).to_have_value("1,25")
+        expect(modal(page).locator("[data-edit-unit]")).to_have_value("кг")  # на сервер уходит код читателя «kg»
+        expect(modal(page).locator(f"li[data-item='{mass_id()}'] [data-item-value]")).to_have_text("1,25\u00a0кг")
         modal(page).locator("[data-edit-value]").fill("1,3")
         shot(page, f"04_edit_{tag}")
         modal(page).locator("[data-edit-save]").click()
         expect(modal(page).locator(f"li[data-item='{mass_id()}']")).to_have_attribute("data-item-status", "corrected")
         assert mock.passport_posts[-1] == {"values": [{"value_id": mass_id(), "value": 1.3, "unit": "kg"}]}, mock.passport_posts
-        expect(modal(page).locator(f"li[data-item='{mass_id()}'] [data-item-was]")).to_have_text("было: 1,25 kg")
+        expect(modal(page).locator(f"li[data-item='{mass_id()}'] [data-item-was]")).to_have_text("было: 1,25\u00a0кг")
         # рамка штампа — за выбранную массу, но «ждёт проверки»: другие поля штампа не проверены
         expect(page.locator(f"[data-box='{mass_id()}']")).to_have_attribute("data-box-status", "extracted")
         # уверенные ≥ 0,9 — только обозначение
@@ -261,7 +263,11 @@ def run_lang(p, lang):
     expect(page.locator(f"li[data-file='{F_DXF}']")).to_be_visible()
     open_passport(page)
     expect(page.locator("[data-box]")).to_have_count(10)
+    mass = modal(page).locator(f"li[data-item='{mass_id()}'] [data-item-value]")
+    expect(mass).to_have_text({"en": "1.25\u00a0kg", "zh": "1.25\u00a0千克"}[lang])
     modal(page).locator(f"li[data-item='{mass_id()}'] [data-item-edit]").click()
+    expect(modal(page).locator("[data-edit-unit]")).to_have_value({"en": "kg", "zh": "千克"}[lang])
+    expect(modal(page).locator("[data-edit-value]")).to_have_value("1.25")
     # Текст ТТ и имена блоков (ШТАМП_ГОСТ) — содержимое чертежа
     text = modal(page).evaluate("m => { const c = m.cloneNode(true); c.querySelectorAll('[data-group=tech_requirements] p.whitespace-pre-line').forEach(e => e.remove()); return c.innerText; }")
     text = text.replace("ШТАМП_ГОСТ", "")

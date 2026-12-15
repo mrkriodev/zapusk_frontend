@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import { Check, CheckCheck, FileWarning, Loader2, Pencil, ScanLine, Undo2, X } from "lucide-react";
 import { useConfirmUserFileValuesMutation, useGetUserFilePassportQuery } from "../../api/repository/UserFilesApi";
-import { t } from "../../i18n/i18n";
+import { getLang, t } from "../../i18n/i18n";
 import type { ConfirmValuesRequest, PartPassport, PassportItem, UserFile } from "../../types/apiTypes/UserFilesTypes";
 import { refText } from "../refText";
 import { GROUP_LABEL, GROUP_ORDER, SURE, shownValue, valueText } from "./passportFlag";
+import { passportNumber, passportUnit, unitForServer } from "./passportUnits";
 import SheetView from "./SheetView";
 
 type Filter = "all" | "todo" | "done";
@@ -284,11 +285,13 @@ function Row({ item, canEdit, busy, selected, editing, onSelect, onEdit, onCance
 
 /** «Исправить»: монтируется при открытии, поэтому начальные значения — из useState, без эффекта */
 function EditForm({ item, busy, onCancel, onSend }: Pick<RowProps, "item" | "busy" | "onCancel" | "onSend">) {
-  const [value, setValue] = useState(item.value == null ? "" : String(item.value).replace(/^(-?\d+)\.(\d+)$/, "$1,$2"));
-  const [unit, setUnit] = useState(item.unit ?? "");
+  const lang = getLang();
+  const [value, setValue] = useState(item.value == null ? "" : typeof item.value === "number" ? passportNumber(String(item.value), lang) : String(item.value));
+  // Единица — на языке сайта; на сервер уходит код читателя, если пользователь её не менял (unitForServer)
+  const [unit, setUnit] = useState(passportUnit(item.unit, lang));
   return (
     <form className="mt-2 flex flex-wrap items-end gap-2" data-edit-form
-      onSubmit={(event) => { event.preventDefault(); void onSend({ value_id: item.value_id, value: parseValue(value, item.extracted.value), unit: unit.trim() }); }}>
+      onSubmit={(event) => { event.preventDefault(); void onSend({ value_id: item.value_id, value: parseValue(value, item.extracted.value), unit: unitForServer(unit, item.unit, lang) }); }}>
       <label className="flex min-w-0 flex-1 flex-col gap-0.5 text-[11px] text-muted">{t("Значение")}
         <input autoFocus value={value} onChange={(e) => setValue(e.target.value)} data-edit-value
           className="rounded-lg bg-card px-2 py-1.5 text-sm text-ink ring-1 ring-line focus-visible:outline-2 focus-visible:outline-accent" />
