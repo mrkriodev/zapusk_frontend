@@ -8,6 +8,7 @@ import { assemblyRights } from "../../projects/assembly";
 import { MorePages, UserDot } from "../../projects/ProjectBits";
 import { card, danger, primary, secondary } from "../../projects/styles";
 import { t } from "../../i18n/i18n";
+import { sameUserId } from "../../utils/userId";
 
 // P2: вкладка «Объекты». Объект — диалог Лаборатории (conversations.id). Включает объект только его автор (9.3);
 // остальные участники видят карточку из ProjectObject только на чтение: открыть чужой диалог в P1 нельзя.
@@ -92,7 +93,7 @@ function ObjectRow({ project, object, myId }: { project: Project; object: Projec
   const [remove, removing] = useRemoveProjectObjectMutation();
   const [error, setError] = useState<string | null>(null);
   const title = object.title?.trim() || t("Без названия");
-  const mine = !!myId && object.author?.id === myId;
+  const mine = sameUserId(object.author?.id, myId);
 
   const doRemove = async () => {
     try {

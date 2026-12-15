@@ -9,8 +9,13 @@ import { t } from "../../i18n/i18n";
 export type Level = "error" | "warn" | "info";
 export type Group = "critical" | "warning" | "info";
 
+/** Кусок текста строки: обычный текст или сырой ключ, для которого нет подписи (выводится моноширинным) */
+export type TextPart = string | { key: string };
+
 export interface LimitItem {
   raw: string;
+  /** Текст для показа: известные внутренние ключи заменены подписями */
+  parts: TextPart[];
   group: Group;
   /** Замечание построителя: уровень, код, адрес и текст */
   level?: Level;
@@ -76,12 +81,57 @@ export function parseLimit(raw: string): LimitItem | null {
   const m = CODED.exec(line);
   if (m) {
     const level = m[1] as Level;
-    return { raw: line, group: LEVEL_GROUP[level], level, code: m[2], path: m[3], message: m[4].trim() };
+    const message = m[4].trim();
+    return { raw: line, parts: humanizeKeys(message), group: LEVEL_GROUP[level], level, code: m[2], path: m[3], message };
   }
-  if (REFERENCE.test(line)) return { raw: line, group: "info" };
-  if (CRITICAL.test(line)) return { raw: line, group: "critical" };
-  if (WARNING.test(line)) return { raw: line, group: "warning" };
-  return { raw: line, group: "info" };
+  const group: Group = REFERENCE.test(line) ? "info" : CRITICAL.test(line) ? "critical" : WARNING.test(line) ? "warning" : "info";
+  return { raw: line, parts: humanizeKeys(line), group };
+}
+
+/** Подписи внутренних ключей чертежа и проверок внутри строк бэкенда. Строки — свободный русский текст сервера,
+ *  поэтому и подписи по-русски, без перевода (на en/zh такие строки пока выводятся как есть). */
+const KEY_TEXT: Record<string, string> = {
+  sigma_vm: "эквивалентное напряжение σ (Мизес)",
+  wall_thickness: "толщина стенки",
+  "chamber.wall_thickness": "толщина стенки камеры",
+  "dimensions.chamber.wall_thickness": "толщина стенки камеры",
+  cooling_channels: "каналы охлаждения",
+  cooling_jacket: "рубашка охлаждения",
+  convergent: "сужающаяся часть",
+  divergent: "расширяющаяся часть",
+  throat: "горло",
+  "nozzle.ring_with_holes": "кольцо сопла с отверстиями",
+  nozzle_ring_with_holes: "кольцо сопла с отверстиями",
+  "lre.wall_pressure_stress": "прочность огневой стенки от давления охладителя",
+  "fem.thermal_max_temperature": "максимальная температура (МКЭ)",
+  "fem.static_yield": "предел текучести (МКЭ)",
+  "fem.modal_frequency": "собственная частота (МКЭ)",
+};
+const KEY_TOKEN = /\b[a-z][a-z0-9]*(?:[._][a-z0-9]+)+(?:↔[a-z][a-z0-9_.]*)?\b(\s*=\s*)?/g;
+/** Похоже на ключ, а не на обозначение в тексте («e_t», «registry.csv») */
+const looksLikeKey = (token: string) => /[a-z]{3,}_[a-z]|[a-z]+\.[a-z]+_[a-z]/.test(token) || token.includes("↔");
+
+export function humanizeKeys(text: string): TextPart[] {
+  const parts: TextPart[] = [];
+  let last = 0;
+  for (const m of text.matchAll(KEY_TOKEN)) {
+    const token = m[0].replace(/\s*=\s*$/, "");
+    const label = token.includes("↔")
+      ? token.split("↔").map((k) => KEY_TEXT[k]).every(Boolean) ? token.split("↔").map((k) => KEY_TEXT[k]).join(" ↔ ") : null
+      : KEY_TEXT[token] ?? null;
+    if (!label && !looksLikeKey(token)) continue;
+    if (m.index > last) parts.push(text.slice(last, m.index));
+    parts.push(label ?? { key: token });
+    if (m[1]) parts.push(" = ");
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  // соседние строки склеиваем
+  return parts.reduce<TextPart[]>((acc, p) => {
+    if (typeof p === "string" && typeof acc[acc.length - 1] === "string") acc[acc.length - 1] += p;
+    else acc.push(p);
+    return acc;
+  }, []);
 }
 
 export const isTechnical = (line: string): boolean => !CODED.test(line.trim()) && INTERNAL.some((re) => re.test(line));
@@ -94,9 +144,12 @@ export function parseLimitations(lines: string[]): ParsedLimitations {
     const line = raw.trim();
     if (!line || seen.has(line)) continue;
     seen.add(line);
-    if (isTechnical(line)) { technical.push(line); continue; }
     const item = parseLimit(line);
-    if (item) groups[item.group].push(item);
+    if (!item) continue;
+    // Сначала важность (ревью #275): критичное и предупреждения видны всегда, даже со snake_case-ключами внутри;
+    // в «Технические детали построения» уходят только справочные строки построителя с внутренними ключами
+    if (item.group === "info" && isTechnical(line)) { technical.push(line); continue; }
+    groups[item.group].push(item);
   }
   return { groups, technical };
 }

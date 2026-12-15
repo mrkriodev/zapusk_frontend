@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 import { t } from "../../i18n/i18n";
-import { GROUP_ORDER, GROUP_TITLES, LEVEL_TITLES, RESEARCHER, codeLabel, gapKindLabel, parseLimitations, researchBlock, type Group, type LimitItem } from "./limitations";
+import { type TextPart, GROUP_ORDER, GROUP_TITLES, LEVEL_TITLES, RESEARCHER, codeLabel, gapKindLabel, parseLimitations, researchBlock, type Group, type LimitItem } from "./limitations";
 
 /** Раздел «Ограничения» паспорта: группы по важности, замечания построителя бейджем, технические детали и
  *  недостающие знания исследования — списком (smoke после #274) */
@@ -21,14 +21,18 @@ function Summary({ children, className = "" }: { children: ReactNode; className?
   </summary>;
 }
 
+function Parts({ parts }: { parts: TextPart[] }) {
+  return <>{parts.map((p, i) => typeof p === "string" ? <span key={i}>{p}</span> : <code key={i} data-raw-key className="font-mono text-[11px]">{p.key}</code>)}</>;
+}
+
 function Item({ item }: { item: LimitItem }) {
-  if (!item.code || !item.level) return <li data-limit className="break-words">{item.raw}</li>;
+  if (!item.code || !item.level) return <li data-limit className="break-words"><Parts parts={item.parts} /></li>;
   return <li data-limit data-limit-code={item.code} data-limit-level={item.level} className="break-words">
     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
       <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ${LEVEL_TONE[item.level]}`}>{t(LEVEL_TITLES[item.level])}</span>
       <span className="font-medium text-ink">{codeLabel(item.code)}</span>
     </div>
-    {item.message && <p className="mt-0.5">{item.message}</p>}
+    {item.message && <p className="mt-0.5"><Parts parts={item.parts} /></p>}
     <details className="group/d mt-0.5 text-muted">
       <Summary>{t("Подробности")}</Summary>
       <p className="mt-0.5 break-all font-mono text-[11px]">{item.code} · {item.path}</p>

@@ -75,7 +75,16 @@ WARNINGS = [
     "chamber.wall_thickness=3.5 — стенка вместе с каналом охлаждения. См. cooling_channels.",
     "ribs.inside_start_offset/inside_end_offset отсутствуют — рёбра не заходят внутрь сопла",
     "стыки объявлены, но не построены: cooling_jacket↔convergent",
+    # ревью #275: критичное и предупреждения со snake_case-ключами не уходят в «Технические детали»
+    "Не проходит: запас прочности sigma_vm 368 МПа выше предела 300 МПа",
+    "Нарушение: давление в cooling_channels выше максимального",
+    "Не проходит: lre.wall_pressure_stress — нет данных материала",
+    "Возможна деградация теплоотдачи: inside_start_offset не задан",
 ]
+# сырой ключ в видимой строке → подпись (ключ без подписи — моноширинным)
+VISIBLE_KEYS = {"critical": ("эквивалентное напряжение σ (Мизес) 368 МПа", "давление в каналы охлаждения выше",
+                             "Не проходит: прочность огневой стенки от давления охладителя — нет данных материала"),
+                "warning": ("эквивалентное напряжение σ (Мизес) = 368 МПа",)}
 # lab/research.py assess(): блок research паспорта
 RESEARCH = {"mode": "class", "class": {"id": "lre", "title": "Жидкостный ракетный двигатель", "status": "working", "responsible": True},
             "status_title": "рабочий", "message": "Класс «Жидкостный ракетный двигатель», статус: рабочий. Не хватает данных: 1.",
@@ -277,6 +286,12 @@ def check_limitations(page, dlg, lang, theme, width, shot):
     # «Не проходит: коксование…» — в «Критично», «Справочно, с сажевым слоем» — в «Справочно»
     expect(lim.locator("[data-limit-group=critical]")).to_contain_text("коксование RP-1")
     expect(lim.locator("[data-limit-group=info]")).to_contain_text("с сажевым слоем")
+    for group, texts in VISIBLE_KEYS.items():
+        for t_ in texts:
+            expect(lim.locator(f"[data-limit-group={group}]")).to_contain_text(t_)
+    shown = " ".join(lim.locator("[data-limit-group=critical], [data-limit-group=warning]").all_inner_texts())
+    assert not re.search(r"sigma_vm|cooling_channels|lre\.wall_pressure_stress", shown), shown
+    expect(lim.locator("[data-limit-group=warning] li", has_text="Возможна деградация теплоотдачи").locator("code[data-raw-key]")).to_have_text("inside_start_offset")
     text = lim.inner_text()
     assert not re.search(r"\[(warn|error|info)\]|WALL_OVERHEATED|\{\"gaps\"|\"kind\"", text), text
     # путь замечания — свёрнут в «Подробности»

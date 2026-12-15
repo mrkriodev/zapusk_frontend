@@ -1,5 +1,6 @@
 import type { ProjectRole } from "../api/repository/ProjectsApi";
 import type { AssemblyPart, PartIn, Transform } from "../api/repository/ProjectAssembliesApi";
+import { sameUserId } from "../utils/userId";
 
 // P3: положение детали в сборке. Пользователь вводит смещение X, Y, Z (мм) и углы поворота (°),
 // на сервер уходит матрица 4×4 по строкам — жёсткое преобразование (поворот без масштаба, det = +1).
@@ -78,7 +79,7 @@ export function assemblyRights(role: ProjectRole | undefined, archived: boolean)
   const live = !archived;
   return {
     create: live && (manage || role === "engineer"),
-    edit: (authorId: string | null | undefined, myId?: string) => live && (manage || (role === "engineer" && !!myId && authorId === myId)),
+    edit: (authorId: string | null | undefined, myId?: string) => live && (manage || (role === "engineer" && sameUserId(authorId, myId))),
   };
 }
 
