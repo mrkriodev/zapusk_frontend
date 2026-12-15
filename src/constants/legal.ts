@@ -3,9 +3,10 @@
 export const LEGAL_TERMS_VERSION = "1";
 export const LEGAL_PDN_CONSENT_VERSION = "1";
 
-/** Пока документы — проекты: отметки согласий показываются неактивными и не обязательны для регистрации,
- *  а legal_acceptance не отправляется. Включить (true) после публикации финальных редакций и сохранения согласий на бэкенде. */
-export const LEGAL_CONSENT_REQUIRED = false;
+/** Отметки согласий в окне регистрации активны и обязательны (решение Игоря), в POST /auth/register уходит
+ *  legal_acceptance {terms_version, pdn_consent_version}. Сервер до feature/legal-acceptance лишнее поле игнорирует
+ *  (RegisterRequest без extra=forbid). false — отметки неактивны, legal_acceptance не отправляется. */
+export const LEGAL_CONSENT_REQUIRED = true;
 
 /** Плашка «Проект документа» на /legal и /legal/*: true, пока тексты не финальные.
  *  Снять (false) вместе с публикацией финальных редакций — тот же момент, что и LEGAL_CONSENT_REQUIRED = true. */
