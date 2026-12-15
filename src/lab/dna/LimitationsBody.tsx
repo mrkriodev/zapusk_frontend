@@ -46,8 +46,10 @@ function Where({ place }: { place: string }) {
   return <><Link to="/knowledge" data-researcher-link className="font-medium text-accent-text underline underline-offset-2">{t("Исследователь")}</Link>{rest ? `: ${rest}` : ""}</>;
 }
 
-export default function LimitationsBody({ lines, research }: { lines: string[]; research: unknown }) {
-  const { groups, technical } = parseLimitations(lines);
+/** lines — method_limitations и warnings строками; methodLines — первые из них; items — limitations.items сервера
+ *  (уровень важности задаёт сервер, текст на языке сайта) */
+export default function LimitationsBody({ lines, research, methodLines, items }: { lines: string[]; research: unknown; methodLines?: string[]; items?: unknown }) {
+  const { groups, technical } = parseLimitations(lines, { methodLines, items });
   const block = researchBlock(research);
   const gaps = block?.gaps ?? [];
   const empty = GROUP_ORDER.every((g) => groups[g].length === 0) && technical.length === 0;

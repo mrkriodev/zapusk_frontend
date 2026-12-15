@@ -178,9 +178,59 @@ def passport(v, lang, known=True):
     }
 
 
+# smoke после #276: уровень важности — из limitations.items сервера (api/lab_dna.py limitation_items), а не по словам;
+# методы проверок — подписями вместо ключей (lab/classes/lre_checks.py, lab/crosscheck.py)
+SMOKE_WARNINGS = [
+    ("[error] OVER_SERVICE_TEMPERATURE @ chamber: Inconel718: 1407 K выше рабочей 1033 K — сменить материал", "error"),
+    ("[warn] WALL_OVERHEATED @ chamber: стенка 1407 K выше целевой 983 K для Inconel718 — поднять расход охладителя", "warning"),
+    ("Не проходит: коксование RP-1 — стенка со стороны охладителя Twc 1331 K > 644 K.", "error"),
+    # по словам — «Критично», по серверу — справка
+    ("Нарушений нет: стыки без осевой нагрузки, проверка только по давлению.", "info"),
+    # по словам — «Справочно», по серверу — предупреждение
+    ("Справочно, с сажевым слоем: Twc ≈ 1331 K — оценка, неопределённость высокая.", "warning"),
+    ("nozzle.ring_with_holes не строится — конус не разделён на upper/lower", "info"),
+]
+SMOKE_TEXT_EN = {"limitations.method_limitations[2]": "Materials: [σ] = σ0.2(T)/1.2 from the owner table; above 500 °C — violation."}
+SMOKE_CHECKS = [
+    {"check": "lre.cooling_solution", "title": "Охлаждение 1D: решение и баланс энергии", "level": "1b", "value": 0.001, "unit": "1", "verdict": "pass",
+     "method": "1D-регенеративка zapusk_kb, газ — Бартц, охладитель — gnielinski", "sources": []},
+    {"check": "crosscheck.wall_temperature", "title": "Сверка уровней: температура огневой стенки", "level": "2", "value": 0.04, "unit": "1", "verdict": "pass",
+     "method": "|v1 − v2| / |v2|, v1 — lre.twg (ур. 1b), v2 — fem.thermal_max_temperature (ур. 2)", "sources": []},
+    {"check": "lre.material_temperature", "title": "Материал стенки: макс. расчётная T", "level": "1a", "value": 1407.0, "unit": "K", "verdict": "fail",
+     "method": "таблица материалов владельца; T стенки — lre.twg", "sources": ["zapusk_kb.materials", "NTRS-20070017311"]},
+    {"check": "lre.unmapped_fails", "title": "Прочие непройденные проверки zapusk_kb", "level": "1b", "verdict": "fail", "method": "zapusk_kb", "sources": ["zapusk_kb"]},
+]
+SMOKE_LABELS = {
+    "ru": ("1D-расчёт регенеративного охлаждения (база знаний ЗАПУСК), газ — формула Барца, охладитель — корреляция Гнелински",
+           "v1 — температура огневой стенки Twg (ур. 1b), v2 — максимальная температура МКЭ (ур. 2)",
+           "источники: Справочник материалов ЗАПУСК, NTRS-20070017311", "Прочие непройденные проверки ЗАПУСК", "метод: База знаний ЗАПУСК"),
+    "en": ("1D regenerative cooling (ZAPUSK knowledge base), gas side — Bartz correlation, coolant side — Gnielinski correlation",
+           "v1 — hot-gas wall temperature Twg (level 1b), v2 — FEM maximum temperature (level 2)", "ZAPUSK materials reference, NTRS-20070017311",
+           "ZAPUSK knowledge base"),
+    "zh": ("一维再生冷却（ZAPUSK 知识库），燃气侧 — Bartz 关联式，冷却剂侧 — Gnielinski 关联式", "v1 — 燃气侧壁温 Twg（等级 1b），v2 — 有限元最高温度（等级 2）",
+           "ZAPUSK 材料手册, NTRS-20070017311"),
+}
+
+
+def smoke276_passport(doc, lang):
+    lim = doc["limitations"]
+    lim["warnings"] = [w for w, _ in SMOKE_WARNINGS]
+    items = [{"level": "info", "code": "method.limitation", "path": f"limitations.method_limitations[{i}]", "text_ru": t_, "text": t_, "params": {}}
+             for i, t_ in enumerate(lim["method_limitations"])]
+    items += [{"level": lvl, "code": "text", "path": f"limitations.warnings[{i}]", "text_ru": w, "text": w, "params": {}}
+              for i, (w, lvl) in enumerate(SMOKE_WARNINGS)]
+    items.append({"level": "warning", "code": "research.class", "path": "limitations.research", "text_ru": "Исследование", "text": "Исследование", "params": {}})
+    if lang == "en":
+        for it in items:
+            it["text"] = SMOKE_TEXT_EN.get(it["path"], it["text"])
+    lim["items"] = items
+    doc["checks"] = doc["checks"] + copy.deepcopy(SMOKE_CHECKS)
+
+
 class Mock(SiteMock):
-    def __init__(self, legacy=False, owner=True):
+    def __init__(self, legacy=False, owner=True, smoke276=False):
         super().__init__(stl_path=str(STL))
+        self.smoke276 = smoke276
         # /conversations отдаёт user_id с префиксом «u:», /users/me — без (smoke после #274): сравнение через sameUserId
         self.owner = "u:" + USER["id"] if owner else "u:u-2002"  # участник проекта видит чужой диалог
         self.versions = [cad(1, SHA_A, legacy=legacy), cad(2, SHA_B, legacy=legacy), cad(3, SHA_A, legacy=legacy)]
@@ -211,7 +261,11 @@ class Mock(SiteMock):
             v, what = int(m.group(1)), m.group(2)
             self.calls.append((req.method, what, v, {k: x[0] for k, x in q.items()}))
             if what == "passport":
-                body = json.dumps(passport(v, (q.get("lang") or ["ru"])[0], known=v != 1), ensure_ascii=False)
+                lang_q = (q.get("lang") or ["ru"])[0]
+                doc = passport(v, lang_q, known=v != 1)
+                if self.smoke276 and v != 1:
+                    smoke276_passport(doc, lang_q)
+                body = json.dumps(doc, ensure_ascii=False)
                 headers = {"Content-Type": "application/json"}
                 if q.get("download"):
                     headers["Content-Disposition"] = f'attachment; filename="passport_v{v}.json"'
@@ -530,13 +584,65 @@ def run_theme(browser, lang, theme, width):
     print("OK", lang, theme, width)
 
 
+def run_smoke276(browser, lang, theme, width):
+    """smoke после #276: «Ограничения» — по уровню сервера, «Проверки» — подписи методов и источников"""
+    mock = Mock(smoke276=True)
+    page, errors = new_page(browser, mock, lang=lang, theme=theme, width=width)
+    c3 = card(page, 3)
+    c3.scroll_into_view_if_needed()
+    c3.get_by_role("button", name=BTN[lang][0]).click()
+    dlg = page.locator("dialog[data-passport]")
+    expect(dlg).to_be_visible()
+    lim = dlg.locator("[data-passport-section=limitations]")
+    crit, warn, info = (lim.locator(f"[data-limit-group={g}]") for g in ("critical", "warning", "info"))
+    expect(crit).to_be_visible(timeout=10000)
+    # методические заметки — «Справочно», а не «Критично»/«Предупреждения»
+    first_crit = crit.locator("li[data-limit]").first.inner_text()
+    assert "σ0,2" not in first_crit and "σ0.2" not in first_crit, first_crit
+    for g in (crit, warn):
+        txt = g.inner_text()
+        assert not re.search(r"σ0[,.]2\(T\)|без осевой теплопроводности|without axial|Нарушений нет", txt), txt
+    expect(crit.locator("[data-limit-code=OVER_SERVICE_TEMPERATURE]")).to_have_count(1)
+    expect(crit).to_contain_text("коксование RP-1")
+    expect(warn.locator("[data-limit-code=WALL_OVERHEATED]")).to_have_count(1)
+    expect(warn).to_contain_text("с сажевым слоем")
+    if info.locator("summary").count():
+        info.locator("summary").first.click()
+    expect(info).to_contain_text("без осевой теплопроводности")
+    expect(info).to_contain_text("Нарушений нет")
+    expect(info).to_contain_text("Materials: [σ] = σ0.2(T)/1.2" if lang == "en" else "Материалы: [σ] = σ0,2(T)/1,2")
+    # исследование — своим блоком, не строкой ограничений; служебная строка построителя — в технических деталях
+    assert "Исследование" not in " ".join(lim.locator("[data-limit-group] li").all_inner_texts())
+    expect(lim.locator("[data-limit-technical] li")).to_have_count(1)
+    lim.evaluate("e => e.scrollIntoView({block: 'start'})")
+    page.wait_for_timeout(250)
+    page.screenshot(path=str(OUT / f"s276-limitations-{lang}-{width}-{theme}.png"))
+    # «Проверки»: подписи вместо ключей методов и источников
+    checks = dlg.locator("[data-passport-section=checks]")
+    for text in SMOKE_LABELS[lang]:
+        expect(checks).to_contain_text(text)
+    shown = checks.inner_text()
+    assert not re.search(r"zapusk_kb|gnielinski|\blre\.|\bfem\.", shown), shown
+    row = checks.locator("[data-check='lre.cooling_solution']")
+    row.evaluate("e => e.scrollIntoView({block: 'start'})")
+    page.wait_for_timeout(250)
+    page.screenshot(path=str(OUT / f"s276-checks-{lang}-{width}-{theme}.png"))
+    no_hscroll(page)
+    assert not errors, errors
+    page.context.close()
+    print("OK smoke276", lang, theme, width)
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader"])
-    run_ru(browser)
-    run_theme(browser, "ru", "dark", 1440)
-    run_theme(browser, "ru", "dark", 390)
-    run_theme(browser, "en", "light", 1440)
-    run_theme(browser, "zh", "light", 1440)
-    run_theme(browser, "en", "dark", 390)
+    if not os.environ.get("ONLY_SMOKE276"):  # ONLY_SMOKE276=1 — только сценарии smoke после #276
+        run_ru(browser)
+        run_theme(browser, "ru", "dark", 1440)
+        run_theme(browser, "ru", "dark", 390)
+        run_theme(browser, "en", "light", 1440)
+        run_theme(browser, "zh", "light", 1440)
+        run_theme(browser, "en", "dark", 390)
+    for args in (("ru", "light", 1440), ("en", "light", 1440), ("zh", "dark", 1440), ("ru", "dark", 390)):
+        run_smoke276(browser, *args)
     browser.close()
 print("OK site_lab_dna_passport")
