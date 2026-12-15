@@ -1,12 +1,13 @@
-"""T151-11: «Изготовить деталь» в шапке чата с моделью открывает Фабрику с объектом, а не пустую страницу.
+"""T151-11: Фабрика открывается с объектом, а не пустой страницей; путь — из «Моих объектов».
 
     npm run build && npx vite preview --port 4173 &  # другой порт: BASE=http://localhost:4791
     python3 e2e/site_factory_context.py [OUT_DIR]
 
 Было: ссылка вела на /factory без параметров — на странице только объявление. Стало: /factory?object=<диалог>&version=<v>,
-как из «Мои объекты»: карточка «Объект для заказа» с названием, версией и превью.
-  pro          — обычная кнопка (1440/390, светлая/тёмная);
-  publish-only — тариф закрывает только публикацию: кнопки из ленивого чанка тарифа, ссылка Фабрики тоже с объектом.
+карточка «Объект для заказа» с названием, версией и превью.
+Кнопки «Изготовить деталь» в шапке Лаборатории больше нет (Игорь, 15.12) — проверяем, что её нет, а заказ идёт из Профиля:
+  pro          — «Разместить заказ на производство «…»» в «Моих объектах» → Фабрика с объектом (1440/390, светлая/тёмная);
+  publish-only — тариф закрывает только публикацию: в шапке Лаборатории ни Фабрики, ни ссылок на тариф; заказ из Профиля.
 """
 import json
 import re
@@ -45,20 +46,17 @@ def run(p, theme, width, publish_locked=False):
     page.goto(BASE + "/lab?conversation=c-chamber")
     version = next(c for c in mock.convs() if c["id"] == CONV)["current_version"]
     href = f"/factory?object={CONV}&version={version}"
-    if width < 1024:
-        # T161: на телефоне кнопок модели в шапке нет (Фабрика — из бокового меню); ссылка с объектом в разметке есть, но скрыта
-        link = page.locator(f'a[href="{href}"]')
-        expect(link).to_have_count(1, timeout=20000)
-        expect(link).to_be_hidden()
-        assert not errors, errors
-        browser.close()
-        return
-    button = page.get_by_role("link", name="Изготовить деталь")
-    expect(button).to_have_attribute("href", href, timeout=20000)
-    if publish_locked:
-        # ссылка публикации из чанка тарифа ведёт на тариф, а Фабрика — с объектом
-        expect(page.locator("header").get_by_role("link", name=re.compile("Опубликовать в Моделплейсе"))).to_have_attribute("href", re.compile("/account/plan"))
-    button.click()
+    # В шапке чата с моделью кнопок Фабрики и публикации нет ни на одной ширине
+    expect(page.locator("#lab-chat-input")).to_be_visible(timeout=20000)
+    expect(page.locator("header [data-header-title]").first).not_to_have_text("Лаборатория", timeout=15000)
+    header = page.locator("header").first
+    expect(header.locator("a[href^='/factory'], a[href='/modelplace'], [data-plan-locked]")).to_have_count(0)
+    expect(page.get_by_role("link", name="Изготовить деталь")).to_have_count(0)
+    # Заказ — из «Моих объектов»
+    page.goto(BASE + "/profile")
+    order = page.get_by_role("button", name=f"Разместить заказ на производство «{TITLE}»")
+    expect(order).to_be_visible(timeout=20000)
+    order.click()
     expect(page).to_have_url(BASE + href)
     card = page.get_by_role("region", name="Объект для заказа")
     expect(card).to_be_visible(timeout=15000)

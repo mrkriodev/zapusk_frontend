@@ -7,7 +7,7 @@
 plan_required в detail.code; v2 (PR #72): 402 generation_limit_reached | token_limit_reached, usage_warning {percent, …} в ответе /chat.
 Сценарии:
   guest — пробный режим гостя убран в T180 (сервер: guest_trial_enabled=false); гость и окно входа — e2e/site_auth_guard.py;
-  free  — плашка тарифа, запуск — ссылка на /account/plan, «Изготовить деталь» и «Опубликовать» — ссылки на тариф,
+  free  — плашка тарифа, запуск — ссылка на /account/plan, в шапке чата кнопок Фабрики и публикации нет (Игорь, 15.12),
           /chat → 402 generation_limit_reached — плашка остановки с «Тарифный план»; в Профиле публикация и заказ — ссылки на тариф;
   pro   — /chat с usage_warning {percent: 85} → «Израсходовано 85 % лимита», затем 402 token_limit_reached → плашка остановки
           с «Тарифный план», поле ввода заблокировано;
@@ -185,11 +185,9 @@ def run_free(p, theme, width):
         locked = page.get_by_role("complementary", name="Спецификация").get_by_test_id("launch-locked")
         expect(locked).to_have_text("Доступно на платном тарифе")
         expect(locked).to_have_attribute("href", "/account/plan")
-    # Фабрика и публикация в шапке чата — ссылки на тариф
-    factory = page.locator("[data-plan-locked='factory']").first
-    expect(factory).to_have_attribute("href", "/account/plan", timeout=15000)
-    expect(factory).to_have_attribute("aria-label", "Изготовить деталь: доступно на платном тарифе")
-    expect(page.locator("[data-plan-locked='publish']").first).to_have_attribute("href", "/account/plan")
+    # Кнопок Фабрики и публикации в шапке Лаборатории нет (Игорь, 15.12) — ни ссылок на тариф, ни обычных
+    header = page.locator("header").first
+    expect(header.locator("[data-plan-locked], a[href^='/factory'], a[href='/modelplace']")).to_have_count(0)
     no_overflow(page)
     shot(page, f"free_{tag}_lab.png")
     send(page, "сгенерируй ещё вариант")

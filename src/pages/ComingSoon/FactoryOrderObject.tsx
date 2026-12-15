@@ -15,7 +15,7 @@ export default function FactoryOrderObject() {
   const { data } = useGetConservationByIdQuery(id ?? "", { skip: !id });
   const valid = !!id && Number.isFinite(version) && version > 0;
   // Цель Метрики: начат заказ на производство — в Фабрику пришли с объектом и версией
-  // («Изготовить деталь» в чате Лаборатории или «Заказать» в «Мои объекты»)
+  // («Разместить заказ на производство» в «Моих объектах»)
   useEffect(() => {
     if (valid) reachGoal("factory_order_start", { version });
   }, [valid, id, version]);
