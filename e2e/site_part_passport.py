@@ -242,6 +242,15 @@ def run_ru(p, theme, width):
         after = page.locator(f"[data-box='{dia_id()}']").bounding_box()
         assert after["width"] > before["width"] * 1.3, (before, after)
         page.locator("[data-zoom-fit]").click()
+        # безразмерное значение (лист «1», unit null): пустая единица уходит как null, не "" (ревью #282: si_value)
+        sheet = PASSPORT["groups"]["identification"][3]["value_id"]
+        modal(page).locator(f"li[data-item='{sheet}'] [data-item-edit]").click()
+        expect(modal(page).locator("[data-edit-unit]")).to_have_value("")
+        modal(page).locator("[data-edit-value]").fill("2")
+        modal(page).locator("[data-edit-save]").click()
+        expect(modal(page).locator(f"li[data-item='{sheet}']")).to_have_attribute("data-item-status", "corrected")
+        post = mock.passport_posts[-1]["values"][0]
+        assert post["value_id"] == sheet and "unit" in post and post["unit"] is None, mock.passport_posts
     page.keyboard.press("Escape")
     expect(modal(page)).to_have_count(0)
     # E: старый PDF — подсказка перечитать

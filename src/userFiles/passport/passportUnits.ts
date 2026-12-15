@@ -44,10 +44,11 @@ export function passportUnit(unit: string | null | undefined, lang: Lang): strin
 }
 
 /** Единица из поля «Исправить» → для сервера. Пользователь видит и правит обозначение на своём языке;
- *  если он его не менял (или ввёл то же другим написанием) — отдаём исходный код читателя, иначе — как ввёл. */
-export function unitForServer(typed: string, original: string | null, lang: Lang): string {
+ *  если он его не менял (или ввёл то же другим написанием) — отдаём исходный код читателя, иначе — как ввёл.
+ *  Пустое поле — null (безразмерное значение): "" сервер понимает как единицу и теряет si_value (ревью #282). */
+export function unitForServer(typed: string, original: string | null, lang: Lang): string | null {
   const text = typed.trim();
-  if (!text) return "";
+  if (!text) return null;
   if (original && passportUnit(original, lang) === passportUnit(text, lang)) return original;
   for (const [ru, [en, zh]] of Object.entries(FROM_RU)) {
     if (text === ru || text === en || text === zh) {

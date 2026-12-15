@@ -1,7 +1,7 @@
 // D2: единицы и числа технического паспорта на языке сайта, без браузера: npx jiti e2e/passport_units_check.mts
 import { passportNumber, passportUnit, unitForServer } from "../src/userFiles/passport/passportUnits.ts";
 
-const eq = (got: string, want: string, what: string) => { if (got !== want) throw new Error(`${what}: «${got}» != «${want}»`); };
+const eq = (got: string | null, want: string | null, what: string) => { if (got !== want) throw new Error(`${what}: «${got}» != «${want}»`); };
 
 // Коды читателей и русские обозначения из текста чертежа → ru / en / zh
 const CASES: [string, string, string, string][] = [
@@ -24,7 +24,9 @@ eq(passportUnit(null, "ru"), "", "null"); eq(passportUnit("1", "en"), "", "бе�
 eq(unitForServer("кг", "kg", "ru"), "kg", "кг без изменений"); eq(unitForServer("千克", "kg", "zh"), "kg", "千克 без изменений");
 eq(unitForServer("г", "kg", "ru"), "g", "кг → г"); eq(unitForServer("МПа", null, "ru"), "MPa", "МПа");
 eq(unitForServer("г/см³", "g/cm3", "ru"), "g/cm3", "г/см³"); eq(unitForServer("HRC", null, "en"), "HRC", "HRC");
-eq(unitForServer("", "kg", "ru"), "", "пусто — без единицы");
+eq(unitForServer("", "kg", "ru"), null, "пусто — без единицы (null, не \"\")");
+eq(unitForServer("", null, "en"), null, "безразмерное, поле пустое → null");
+eq(unitForServer("   ", null, "zh"), null, "одни пробелы → null");
 
 eq(passportNumber("20 ±0.1", "ru"), "20 ±0,1", "ru запятая"); eq(passportNumber("20 ±0,1", "en"), "20 ±0.1", "en точка");
 eq(passportNumber("1.25", "zh"), "1.25", "zh");
