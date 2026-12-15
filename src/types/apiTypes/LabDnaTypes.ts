@@ -92,6 +92,8 @@ export interface ModelPassport {
     research?: unknown;
     unconfirmed_values?: UnconfirmedValue[] | null;
     engineering_margin?: AcceptanceCriterion[] | null;
+    /** Структурированные строки (api/lab_dna.py limitation_items): {level: info|warning|error, code, path, text_ru, text, params} */
+    items?: { level?: string | null; code?: string | null; path?: string | null; text?: string | null; text_ru?: string | null; params?: Record<string, unknown> | null }[] | null;
   };
   dimensions: { total?: number; extracted?: number; confirmed?: number; corrected?: number; href?: string; [status: string]: unknown };
   sources?: DnaSource[] | null;

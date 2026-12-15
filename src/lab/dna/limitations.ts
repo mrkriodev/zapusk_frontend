@@ -22,6 +22,8 @@ export interface LimitItem {
   code?: string;
   path?: string;
   message?: string;
+  /** Граница применимости метода (method_limitations): не уходит в «Технические детали построения» */
+  method?: boolean;
 }
 
 export interface ParsedLimitations {
@@ -136,19 +138,64 @@ export function humanizeKeys(text: string): TextPart[] {
 
 export const isTechnical = (line: string): boolean => !CODED.test(line.trim()) && INTERNAL.some((re) => re.test(line));
 
-export function parseLimitations(lines: string[]): ParsedLimitations {
+/** limitations.items паспорта (api/lab_dna.py limitation_items, d45): уровень задаёт сервер, текст — на языке ?lang= */
+export interface LimitationApiItem {
+  level?: string | null;
+  code?: string | null;
+  path?: string | null;
+  text?: string | null;
+  text_ru?: string | null;
+  params?: Record<string, unknown> | null;
+}
+const API_GROUP: Record<string, Group> = { error: "critical", critical: "critical", warning: "warning", warn: "warning", info: "info" };
+/** Строки «Ограничений» в items: границы методов и предупреждения (исследование, неподтверждённые значения
+ *  и инженерный запас паспорт показывает в своих блоках) */
+const LIMIT_PATH = /^limitations\.(method_limitations|warnings)\[/;
+
+/** Строка с уровнем сервера: уровень — из items, разбор кода и ключей — как у строки */
+function fromApi(item: LimitationApiItem): LimitItem | null {
+  const text = String(item.text || item.text_ru || "").trim();
+  const parsed = parseLimit(text);
+  if (!parsed) return null;
+  const group = API_GROUP[String(item.level ?? "")];
+  const method = String(item.path ?? "").startsWith("limitations.method_limitations");
+  return { ...parsed, group: group ?? parsed.group, method };
+}
+
+/** Есть ли в ответе структурированные строки «Ограничений» */
+export const apiLimitItems = (items: unknown): LimitationApiItem[] =>
+  Array.isArray(items) ? items.filter((i): i is LimitationApiItem => !!i && typeof i === "object" && LIMIT_PATH.test(String((i as LimitationApiItem).path ?? ""))) : [];
+
+/** Разбор «Ограничений». Важность — по уровню сервера (limitations.items); без items (старые паспорта) — по тексту,
+ *  но границы метода (method_limitations) без кода замечания — «Справочно», как на сервере (smoke после #276:
+ *  «Материалы: [σ] = σ0,2(T)/1,2 … нарушение» и «1D-регенеративка: без осевой…» — методические заметки). */
+export function parseLimitations(lines: string[], opts: { methodLines?: string[]; items?: unknown } = {}): ParsedLimitations {
+  const api = apiLimitItems(opts.items);
+  const parsed: LimitItem[] = [];
+  if (api.length) {
+    for (const item of api) {
+      const p = fromApi(item);
+      if (p) parsed.push(p);
+    }
+  } else {
+    const method = new Set((opts.methodLines ?? []).map((l) => l.trim()));
+    for (const raw of lines) {
+      const p = parseLimit(raw);
+      if (!p) continue;
+      const isMethod = method.has(p.raw);
+      parsed.push(isMethod ? { ...p, group: p.code ? p.group : "info", method: true } : p);
+    }
+  }
   const groups: Record<Group, LimitItem[]> = { critical: [], warning: [], info: [] };
   const technical: string[] = [];
   const seen = new Set<string>();
-  for (const raw of lines) {
-    const line = raw.trim();
+  for (const item of parsed) {
+    const line = item.raw;
     if (!line || seen.has(line)) continue;
     seen.add(line);
-    const item = parseLimit(line);
-    if (!item) continue;
     // Сначала важность (ревью #275): критичное и предупреждения видны всегда, даже со snake_case-ключами внутри;
     // в «Технические детали построения» уходят только справочные строки построителя с внутренними ключами
-    if (item.group === "info" && isTechnical(line)) { technical.push(line); continue; }
+    if (item.group === "info" && !item.method && isTechnical(line)) { technical.push(line); continue; }
     groups[item.group].push(item);
   }
   return { groups, technical };
