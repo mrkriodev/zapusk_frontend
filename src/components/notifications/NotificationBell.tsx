@@ -51,7 +51,7 @@ function Panel({ id, onClose, unread }: { id: string; onClose: (returnFocus: boo
       role="dialog"
       aria-labelledby={`${id}-title`}
       data-testid="notif-panel"
-      className="notif-sheet fixed inset-0 z-[70] flex flex-col bg-card text-ink sm:absolute sm:inset-auto sm:right-0 sm:top-11 sm:max-h-[min(560px,calc(100vh-5rem))] sm:w-[380px] sm:rounded-2xl sm:shadow-xl sm:ring-1 sm:ring-line"
+      className="notif-sheet fixed inset-0 z-[70] flex flex-col bg-card text-ink sm:absolute sm:inset-auto sm:right-0 sm:top-11 sm:max-h-[min(560px,calc(var(--app-h,100dvh)-5rem))] sm:w-[380px] sm:rounded-2xl sm:shadow-xl sm:ring-1 sm:ring-line"
     >
       <div className="flex items-center gap-2 border-b border-line px-4 pb-2 pt-3">
         <h2 id={`${id}-title`} ref={headRef} tabIndex={-1} className="flex-1 text-base font-medium focus:outline-none">{t("Уведомления")}</h2>

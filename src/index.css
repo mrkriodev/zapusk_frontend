@@ -1,5 +1,20 @@
 @import "tailwindcss";
 
+/* Высота каркаса (Layout, App): видимая область окна. --app-h ставит src/utils/appHeight.ts по innerHeight и visualViewport
+   (dvh на планшетах бывает больше видимого — 15.12, Яндекс Браузер). Без JS — 100dvh, в старых движках без dvh — 100vh
+   или -webkit-fill-available. */
+@utility h-app {
+  height: 100vh;
+  height: 100dvh;
+  height: var(--app-h, 100dvh);
+}
+@supports not (height: 100dvh) {
+  .h-app {
+    height: -webkit-fill-available;
+    height: var(--app-h, 100vh);
+  }
+}
+
 /* Дизайн-токены ZAPUSK (по макету Figma «Zapusk», светлая тема) */
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;

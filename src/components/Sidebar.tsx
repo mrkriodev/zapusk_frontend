@@ -51,7 +51,7 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
 
   return (
     <div className="flex h-full w-full flex-col bg-sidebar">
-      <div className="flex items-center justify-between px-3 pb-4 pt-3">
+      <div className="flex shrink-0 items-center justify-between px-3 pb-4 pt-3">
         <Link to="/" onClick={onNavigate} aria-label={t("{brand} — на главную", { brand: brandName() })} className="flex items-center gap-2.5">
           <img src={logoMark} alt="" className="h-9 w-9 rounded-full" />
           <span className="text-[15px] font-semibold tracking-tight text-ink">{brandName()}</span>
@@ -131,7 +131,7 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
       </div>
       )}
 
-      <div className="px-2 pb-3 pt-2">
+      <div data-testid="sidebar-bottom" className="shrink-0 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
         {/* Блок профиля — только после входа; гость входит из шапки или окна входа */}
         {token && (
           <NavLink to="/profile" onClick={(e) => { onNavigate?.(); guardProfile(e); }} data-testid="sidebar-profile" className={`flex items-center gap-3 rounded-xl px-2 py-2 transition-colors ${accountMode ? "bg-sidebar-active" : "hover:bg-panel-3"}`}>
