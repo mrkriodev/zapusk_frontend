@@ -171,6 +171,11 @@ export interface CadState {
   created_at: string;
   /** T175: две модели (CadQuery и PicoGK) на выбор; поля нет или enabled !== true — прежний интерфейс */
   compare?: CadCompare | null;
+  /** C1 (zapusk #224): sha256 ДНК изделия; null — ДНК ещё не построена (GET …/dna построит).
+   *  Поля нет — сервер без C1–C3: паспорт, ДНК и возврат версии не показываем */
+  dna_checksum?: string | null;
+  /** C3: версия — возврат к версии N без перегенерации */
+  restored_from?: number | null;
 }
 
 /** T175: ядро построения варианта модели */

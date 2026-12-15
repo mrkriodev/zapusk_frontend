@@ -390,6 +390,7 @@ def check_public(browser):
     assert page.evaluate("document.querySelector('meta[name=robots]')?.content") == "noindex"
     assert page.evaluate("document.querySelector('link[rel=canonical]')?.getAttribute('href') ?? null") is None
     assert page.evaluate("document.querySelector('meta[name=referrer]')?.content") == "no-referrer"
+    assert page.evaluate("document.querySelectorAll('meta[name=referrer]').length") == 1, "meta referrer задвоен"
     text = page.locator("main").inner_text()
     for leak in ("@kpetrova", "@dvolkov", "Участники", "Журнал", "@mai.ru", "Скачать STL"):
         assert leak not in text, f"на публичной странице лишнее: {leak}"

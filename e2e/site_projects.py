@@ -712,6 +712,9 @@ def main():
             page, errors = new_page(browser, mock)
             page.goto(BASE_ON + "/account/knowledge")
             expect(page.locator("[data-project-bar]")).to_be_visible(timeout=15000)
+            # один h1 «Мои файлы» (sr-only: видимый заголовок — в шапке)
+            expect(page.locator("h1")).to_have_count(1)
+            expect(page.locator("h1")).to_have_text("Мои файлы")
             page.locator("[data-project-bar] select").select_option("p-rd1")  # чужой проект не выбирается по умолчанию
             expect(page.locator("[data-dropzone]")).to_have_count(1 if can_upload else 0)
             if not can_upload:
@@ -860,6 +863,49 @@ def main():
             assert not errors, errors
             page.context.close()
         print("OK 10: en/zh, темы, 390")
+
+        # 13. Заголовок вкладки карточки проекта: «<имя> — Проекты | ЗАПУСК», пока грузится и при 404 — «Проекты | ЗАПУСК»; noindex
+        mock = ProjectsMock("owner")
+        page, errors = new_page(browser, mock)
+        held = []
+        page.route("**/projects/p-rd1", lambda route: route.fallback() if route.request.resource_type == "document" else held.append(route))
+        page.goto(BASE_ON + "/projects/p-rd1")
+        page.wait_for_function("() => document.title !== ''")
+        for _ in range(100):
+            if held:
+                break
+            page.wait_for_timeout(100)
+        assert held, "GET /projects/p-rd1 не перехвачен"
+        page.wait_for_timeout(300)
+        assert page.title() == "Проекты | ЗАПУСК", page.title()
+        expect(page.get_by_text("Загрузка…")).to_be_visible()
+        print("  title (загрузка):", page.title())
+        page.unroute("**/projects/p-rd1")
+        for r in held:
+            r.fallback()
+        expect(page.get_by_test_id("project-header")).to_be_visible(timeout=15000)
+        expect(page).to_have_title("Двигатель РД-1 для студенческой ракеты — Проекты | ЗАПУСК")
+        print("  title (проект):", page.title())
+        robots = lambda: page.evaluate("() => document.querySelector('meta[name=robots]')?.content")  # noqa: E731
+        assert robots() == "noindex", robots()
+        page.locator("[data-tab=members]").click()
+        expect(page.get_by_test_id("project-member").first).to_be_visible()
+        expect(page).to_have_title("Двигатель РД-1 для студенческой ракеты — Проекты | ЗАПУСК")
+        page.goto(BASE_ON + "/projects/p-none")
+        expect(page.get_by_test_id("project-missing")).to_be_visible(timeout=15000)
+        expect(page).to_have_title("Проекты | ЗАПУСК")
+        assert robots() == "noindex", robots()
+        page.get_by_role("link", name="Проекты").first.click()
+        expect(page.get_by_test_id("project-card").first).to_be_visible(timeout=15000)
+        expect(page).to_have_title("Проекты | ЗАПУСК")
+        assert not errors, errors
+        page.context.close()
+        page, errors = new_page(browser, ProjectsMock("owner"), lang="en")
+        open_project(page)
+        expect(page).to_have_title("Двигатель РД-1 для студенческой ракеты — Projects | ZAPUSK")
+        print("  title (en):", page.title())
+        page.context.close()
+        print("OK 13: заголовок вкладки карточки проекта")
 
         browser.close()
     print("OK site_projects")

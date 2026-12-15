@@ -28,6 +28,16 @@ export interface ProductCapability {
 export interface PropellantPair { fuel: string; oxidizer: string }
 /** T184: возможности сервера; старый сервер поля не отдаёт */
 /** chat_attach — файлы из чатов (T184); project_delete — DELETE /projects/{id} (zapusk #174). Нет поля — сервер не умеет */
-export interface CapabilityFeatures { chat_attach?: boolean; project_delete?: boolean }
+/** credits_estimate_visible — C4 (zapusk #226): показывать кредиты в оценке запуска; само поле есть — сервер умеет C4 */
+/** credits_ledger / credits_enforced / credits_visible — учёт кредитов (zapusk docs/contracts/credits_ledger.md, раздел 5);
+ *  раздел «Кредиты» в профиле — только при credits_visible (= CREDITS_LEDGER && CREDITS_ESTIMATE_VISIBLE) */
+export interface CapabilityFeatures {
+  chat_attach?: boolean;
+  project_delete?: boolean;
+  credits_estimate_visible?: boolean;
+  credits_ledger?: boolean;
+  credits_enforced?: boolean;
+  credits_visible?: boolean;
+}
 
 export interface Capabilities { products: ProductCapability[]; propellant_pairs?: PropellantPair[]; features?: CapabilityFeatures }

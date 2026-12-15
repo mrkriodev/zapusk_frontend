@@ -80,6 +80,7 @@ with sync_playwright() as p:
     expect(page.get_by_text("商品信息不完整").first).to_be_visible()
     assert ("/listings", "zh") in mock.langs, mock.langs
     assert not errors, errors
-    assert not [u for u in mock.unmatched if u[1] not in ("/ideas", "/trial")], mock.unmatched  # идеи вне этой задачи; /trial (T132) старому моку не нужен
+    # идеи вне этой задачи; /trial (T132) старому моку не нужен; /capabilities — блок «Кредиты» в профиле (без ответа его нет)
+    assert not [u for u in mock.unmatched if u[1] not in ("/ideas", "/trial", "/capabilities")], mock.unmatched
     browser.close()
 print("OK")

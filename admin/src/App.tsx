@@ -49,6 +49,8 @@ const UpdatesRoutes = lazy(() => import("./pages/updates/Routes"));
 const AgentRunners = lazy(() => import("./pages/agents/runners/Routes"));
 // Платежи СБП (T179) — отдельный чанк, за флагом billing_enabled
 const BillingRoutes = lazy(() => import("./pages/billing/Routes"));
+// Кредиты (ТЗ 9.2.6) — отдельный чанк: журнал, начисление с 2FA, сверка
+const CreditsRoutes = lazy(() => import("./pages/credits/Routes"));
 const INFRA_LATER = ["queues", "data", "security", "deploys", "incidents", "alert-rules"];
 
 function Guard({ section, children }: { section: Section; children: ReactNode }) {
@@ -106,6 +108,7 @@ export default function App() {
           <Route path="agents/runners/*" element={<Guard section="agents"><AgentRunners /></Guard>} />
           <Route path="agents/:key" element={<Guard section="agents"><AgentCard /></Guard>} />
           <Route path="billing/*" element={<Guard section="billing"><BillingRoutes /></Guard>} />
+          <Route path="credits/*" element={<Guard section="credits"><CreditsRoutes /></Guard>} />
           <Route path="updates/*" element={<Guard section="updates"><UpdatesRoutes /></Guard>} />
           <Route path="infra" element={<Guard section="infra"><InfraSummary /></Guard>} />
           <Route path="infra/servers" element={<Guard section="infra_details"><InfraServers /></Guard>} />

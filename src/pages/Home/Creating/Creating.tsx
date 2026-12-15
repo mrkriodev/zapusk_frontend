@@ -31,6 +31,7 @@ import {
   useLazyDownloadCadFileQuery,
 } from "../../../api/repository/CadApi";
 import CadModalList from "./components/modals/CadModalList";
+import { useLaunchEstimate } from "../../../lab/launch/useLaunchEstimate";
 import FemReports from "./components/fem/FemReports";
 import { useConversationFem } from "./hooks/useConversationFem";
 import { useConversationChat } from "./hooks/useConversationChat";
@@ -78,7 +79,7 @@ const notFoundMemo = { value: false };
 export default function Creating() {
   const dispatch = useDispatch<AppDispatch>();
   // гет и мемо список чатов; гостю список проектов не запрашиваем и «Недавние объекты» не показываем (T183)
-  const { token } = useAuth();
+  const { token, user: authUser } = useAuth();
   const { data: conversationsData, isLoading: conversationsLoading, error: conversationsError} = useGetConversationsQuery(undefined, { skip: !token });
   // Объекты-сироты, удаляемые после неудачной загрузки: скрыты сразу, не дожидаясь ответа DELETE и обновления списка
   const [discarded, setDiscarded] = useState<ReadonlySet<string>>(() => new Set());
@@ -611,6 +612,8 @@ export default function Creating() {
     [rawSpecDraft, glossary, lang]);
   const specGeneration = conversationsIdData?.id === activeChat ? conversationsIdData?.dialog_state?.generation : undefined;
   const specStarted = Boolean(selection.product && specDraft && (messages.length > 0 || currentCad || specDraft.revision > 0));
+  // C4: оценка перед «Подтвердить и запустить» — для текущей ревизии черновика (кнопка в спецификации и карточка «Как я понял»)
+  const launchEstimate = useLaunchEstimate(activeChat, specDraft?.revision);
   // Карточка «Как я понял»: draft.confirm_card из dialog_state (обновляется ответом /chat и телом 409)
   const confirmCard = specDraft?.confirm_card?.awaiting_confirmation ? specDraft.confirm_card : null;
   // Проверка пары ещё считается (pair_check.pending): результат придёт в GET /conversations/{id}, переспрашиваем до 5 раз
@@ -968,6 +971,7 @@ export default function Creating() {
                   busy={isInputBusy || dialog.busy} launching={dialog.isConfirming}
                   onLaunch={() => specDraft && handleSpecLaunch(specDraft)} onFix={handleCardFix}
                   pairCheck={specDraft?.pair_check} onApplyAlternative={handleSpecClarify}
+                  launchEstimate={launchEstimate}
                 />
               </Suspense>
             )}
@@ -1053,6 +1057,8 @@ export default function Creating() {
               onLaunch={handleSpecLaunch}
               onClarify={handleSpecClarify}
               onClose={closeSpec}
+              conversationId={activeChat}
+              launchEstimate={launchEstimate}
             />
           </aside>
           </div>
@@ -1095,6 +1101,8 @@ export default function Creating() {
           onClose={() => setModelsPopoverChatId(null)}
           popoverRef={modelsPopoverRef}
           anchorTop={modelsAnchorTop}
+          // Вернуть версию может только автор диалога (сервер участнику проекта отвечает 404) — ревью #270
+          canRestore={Boolean(token && authUser?.id && modelsPopoverChat?.user_id === authUser.id)}
         />
       )}
       {viewTarget && (

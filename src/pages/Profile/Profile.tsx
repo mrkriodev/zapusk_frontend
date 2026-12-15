@@ -13,6 +13,7 @@ import type { StudioFormat } from "../../studio/formats";
 import { useStudioAccess } from "../../studio/access";
 import PublishModelModal, { STEP_REQUIRED_TEXT, type PublishFormValues } from "./components/PublishModelModal";
 import NotificationsLink from "./components/NotificationsLink";
+import CreditsBlock from "./components/CreditsBlock";
 import { clearPublishIntent, peekPublishIntent, rememberPublishIntent } from "../../modelplace/listingStore";
 import { latestByConversation } from "../../modelplace/listingStatus";
 import {
@@ -233,6 +234,7 @@ function AccountProfile() {
         <div className="mx-auto max-w-6xl">
           <ProfileCard total={total} isLoading={isLoading} />
           <PasswordBlock />
+          {token && <CreditsBlock />}
 
           {token && <NotificationsLink />}
 
