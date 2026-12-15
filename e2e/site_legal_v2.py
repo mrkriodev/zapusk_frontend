@@ -20,7 +20,8 @@
      имя в предпросмотре и show_author_name=true в POST; снятая — false.
   4. «Мои объекты»: переключатель имени у опубликованной модели — PUT …/author-name true, затем false.
   5. Каталог и карточка: «Автор скрыт» у модели без согласия; en и zh.
-  6. Телефон 390 тёмная: окно повторного принятия, галочка в размещении; en/zh — окно повторного принятия.
+  6. Бэкенд без новых ручек (404): в окне — «пока не подключено», выход работает; переключатель возвращается.
+  7. Телефон 390 тёмная: окно повторного принятия, галочка в размещении; en/zh — окно повторного принятия.
 """
 import json
 import os
@@ -45,8 +46,9 @@ HIDDEN = {"ru": "Автор скрыт", "en": "Author hidden", "zh": "作者已
 
 
 class LegalMock(ModelplaceMock):
-    def __init__(self, reaccept=False, block=False):
+    def __init__(self, reaccept=False, block=False, missing=False):
         super().__init__(stl_path=STL)
+        self.missing = missing  # бэкенд ещё без ручек legal-acceptance и author-name — 404
         self.reaccept = reaccept  # legal_reaccept_required в /users/me
         self.block = block        # защищённые ручки отвечают 403 legal_reaccept_required
         self.accepts = []
@@ -65,6 +67,9 @@ class LegalMock(ModelplaceMock):
             return self.err(route, 404, "no_preview")  # ассеты превью для этого теста не нужны
         if url == "/users/me" and authed and req.method == "GET":
             return self.ok(route, self.user())
+        if self.missing and (url == "/users/me/legal-acceptance" or url.endswith("/author-name")):
+            self.log.append((req.method, url, json.loads(req.post_data or "{}"), authed))
+            return self.err(route, 404, "not_found")
         if url == "/users/me/legal-acceptance" and req.method == "POST":
             body = json.loads(req.post_data or "{}")
             self.accepts.append(body)
@@ -367,6 +372,40 @@ def run_phone_and_langs(browser):
     print("ok phone and langs")
 
 
+def run_not_connected(browser):
+    """Бэкенд ещё без новых ручек (404): окно не тупик — понятная ошибка и выход; переключатель возвращается"""
+    ctx, page, errors = context(browser)
+    mock = LegalMock(reaccept=True, missing=True)
+    mock.install(page)
+    page.goto(BASE + "/profile")
+    dlg = reaccept_dialog(page)
+    dlg.get_by_test_id("consent-terms").locator("input").check()
+    dlg.get_by_test_id("consent-pdn").locator("input").check()
+    dlg.get_by_test_id("reaccept-submit").click()
+    expect(dlg.get_by_role("alert")).to_have_text("Повторное принятие документов пока не подключено на сервере.")
+    expect(dlg.get_by_test_id("reaccept-submit")).to_be_enabled()
+    shot(page, "v2_reaccept_404_1440_light")
+    dlg.get_by_test_id("reaccept-logout").click()
+    expect(page.get_by_test_id("legal-reaccept")).to_have_count(0, timeout=10000)
+    assert page.evaluate("() => localStorage.getItem('zapusk.authToken')") is None
+    assert not errors, errors
+    ctx.close()
+
+    ctx, page, errors = context(browser)
+    mock = LegalMock(missing=True)
+    mock.install(page)
+    page.goto(BASE + "/profile")
+    tg = page.locator("#listing-lst-3").get_by_test_id("author-name-toggle")
+    expect(tg).to_be_visible(timeout=15000)
+    tg.locator("label").click()
+    expect(tg.get_by_role("alert")).to_have_text("Настройка пока не подключена на сервере.")
+    expect(tg.get_by_role("switch")).not_to_be_checked()
+    assert ("PUT", "/listings/lst-3/author-name", {"show_author_name": True}, True) in mock.log, mock.log[-3:]
+    assert not errors, errors
+    ctx.close()
+    print("ok not connected")
+
+
 if __name__ == "__main__":
     with sync_playwright() as p:
         browser = p.chromium.launch(args=ARGS)
@@ -374,6 +413,7 @@ if __name__ == "__main__":
         run_reaccept(browser)
         run_publish(browser)
         run_toggle(browser)
+        run_not_connected(browser)
         run_catalog(browser)
         run_phone_and_langs(browser)
         browser.close()
