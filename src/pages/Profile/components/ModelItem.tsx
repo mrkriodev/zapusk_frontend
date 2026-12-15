@@ -3,6 +3,7 @@ import { ArrowUpRight, Download, ExternalLink, Factory, FolderPlus, PenLine, Rot
 import ModelThumbnail from "../../../viewer/ModelThumbnail";
 import PlanDownloadNote from "../../../studio/PlanDownloadNote";
 import ListingStatus, { ListingStatusBadge } from "./ListingStatus";
+import AuthorNameToggle from "./AuthorNameToggle";
 import type { ModelItemProps } from "../../../types/UITypes/profileTypes";
 import { canResubmit, canWithdraw, hasPendingEdit } from "../../../modelplace/listingStatus";
 import { getLocale, t } from "../../../i18n/i18n";
@@ -78,6 +79,9 @@ export default function ModelItem({ model, isDownloading, listing, listingBusy, 
       </div>
 
       {active && <ListingStatus listing={active} />}
+
+      {/* Legal v2: согласие показывать имя автора — включить или отозвать (заявка не отклонена) */}
+      {active && active.status !== "rejected" && <AuthorNameToggle listing={active} />}
 
       {/* скачивание: studio.can_download (родитель) и features.download из GET /trial при STUDIO_FREE_ENFORCE */}
       {onDownload && !access.blocked("download") ? (

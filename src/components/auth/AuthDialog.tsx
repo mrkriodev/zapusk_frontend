@@ -4,7 +4,8 @@ import { reachGoal } from "../../analytics/metrika";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import { AccessSlot } from "../../access/lazy";
 import { t } from "../../i18n/i18n";
-import { authStore, useAuth } from "../../auth/authStore";
+import { authStore, needsReaccept, useAuth } from "../../auth/authStore";
+import LegalReacceptDialog from "./LegalReacceptDialog";
 import { returnPath } from "../../auth/guard";
 import { useLocation, useNavigate } from "react-router-dom";
 import { baseApi } from "../../api/baseApi";
@@ -187,7 +188,9 @@ function IntentReturn() {
 }
 
 export default function AuthDialog() {
-  const { dialog, token, gate, notice, reason } = useAuth();
+  const auth = useAuth();
+  const { dialog, token, gate, notice, reason } = auth;
+  const reaccept = needsReaccept(auth);
 
   useEffect(() => {
     if (!dialog) return;
@@ -199,7 +202,9 @@ export default function AuthDialog() {
   return (
     <>
       {token && <MeRefresher />}
-      {token && <IntentReturn />}
+      {token && !reaccept && <IntentReturn />}
+      {/* Legal v2: новые редакции документов — окно поверх всего, пока не приняты */}
+      {reaccept && <LegalReacceptDialog />}
       {/* T132: экран-ограничение пробного режима или тарифа и сообщение «История перенесена» — ленивый чанк */}
       {(gate || notice) && <AccessSlot ui="host" />}
       {dialog && (

@@ -10,6 +10,8 @@ import ModelThumbnail from "../../../viewer/ModelThumbnail";
 import SelectBox from "../../../components/SelectBox";
 import CatalogTileCard from "../../Modelplace/components/CatalogTileCard";
 import { useHumanSpec } from "../../../modelplace/specLabels";
+import { LEGAL_MODELPLACE_CONSENT_VERSION } from "../../../constants/legal";
+import { AUTHOR_NAME_CONSENT, authorNameConsent } from "./authorNameConsent";
 import type { ListingFieldKey, ListingFields, ListingLang, ListingLicense } from "../../../types/apiTypes/ListingTypes";
 import type { Distribution, ListingDraft, LockedSpecKey, ModelCategory, SpecItem, TechSpecsInput } from "../../../types/apiTypes/ModelplaceTypes";
 
@@ -128,6 +130,8 @@ function PublishForm({ initialTitle, version, conversationId, initial, draft, fi
   const [dist, setDist] = useState<Distribution>(base.distribution ?? defaultDistribution(initial?.license ?? "personal"));
   const [distTouched, setDistTouched] = useState(!!base.distribution);
   const [formError, setFormError] = useState<string | null>(null);
+  // Legal v2: имя автора видно всем посетителям только с отдельного согласия; по умолчанию галочка снята
+  const [showName, setShowName] = useState(initial?.show_author_name ?? false);
   const fc = fieldComments ?? {};
 
   const years = /^years:(\d+)$/.exec(dist.term || "")?.[1] ?? "";
@@ -176,6 +180,8 @@ function PublishForm({ initialTitle, version, conversationId, initial, draft, fi
       tags: splitList(tags).slice(0, 12),
       tech_specs: techSpecs(),
       distribution: { ...dist, max_units: license === "personal" ? dist.max_units : null, resale_forbidden: true, notes: dist.notes?.trim() || null },
+      // Согласие на распространение имени — только при размещении; при повторной подаче сервер поле игнорирует
+      ...(mode === "edit" ? {} : { show_author_name: showName, ...(showName ? { author_name_consent_version: LEGAL_MODELPLACE_CONSENT_VERSION } : {}) }),
     });
   };
 
@@ -382,6 +388,23 @@ function PublishForm({ initialTitle, version, conversationId, initial, draft, fi
         <label className="mt-3 block text-xs text-muted">{t("Дополнительные условия")}<input value={dist.notes ?? ""} maxLength={500} onChange={(e) => patchDist({ notes: e.target.value })} className={`${small} mt-1`} /></label>
       </Group>
 
+      {isEdit ? (
+        // PUT /listings/{id} показ имени не меняет — только переключатель в карточке модели
+        <p className="mb-5 rounded-xl bg-panel-2 px-3.5 py-3 text-xs leading-relaxed text-muted" data-testid="publish-show-name-note">
+          {showName ? t("Имя автора показывается в карточке модели.") : t("Имя автора в карточке скрыто.")} {t("Изменить это можно переключателем в карточке модели в профиле.")}
+        </p>
+      ) : (
+        <label className="mb-5 flex cursor-pointer items-start gap-2.5 rounded-xl bg-panel-2 px-3.5 py-3 text-[13px] leading-relaxed text-ink-2" data-testid="publish-show-name">
+          <input type="checkbox" checked={showName} onChange={(e) => setShowName(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded accent-[var(--color-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" />
+          <span>
+            {authorNameConsent(AUTHOR_NAME_CONSENT)}
+            <span className="mt-0.5 block text-xs text-muted">
+              {showName && !user?.name?.trim() ? t("В профиле не указано имя — пока его нет, в карточке будет «Автор скрыт».") : t("Без согласия в карточке будет «Автор скрыт». Изменить можно позже в карточке модели в профиле.")}
+            </span>
+          </span>
+        </label>
+      )}
+
       <div className="mb-5 border-t border-line pt-4">
         <p className="mb-1 text-sm font-medium text-ink">{t("Предпросмотр плитки")}</p>
         <p className="mb-3 text-xs text-muted">{t("Так модель будет выглядеть в каталоге после проверки.")}</p>
@@ -398,7 +421,7 @@ function PublishForm({ initialTitle, version, conversationId, initial, draft, fi
               key_specs: keySpecs,
               price_rub: Math.max(0, Math.round(Number(price.replace(",", ".").replace(/\s/g, "")) || 0)),
               license,
-              author: { name: user?.name ?? null, is_agent: false, agent_name: null },
+              author: { name: showName ? user?.name ?? null : null, name_hidden: !showName, is_agent: false, agent_name: null },
               lre_label: lre,
               published_at: new Date().toISOString(),
               views: 0,
