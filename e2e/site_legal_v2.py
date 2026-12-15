@@ -25,7 +25,9 @@
   5. Каталог и карточка: «Автор скрыт» у модели без согласия; en и zh.
   6. Бэкенд без новых ручек (404): в окне — «пока не подключено», выход работает; переключатель возвращается.
   2а. legal_reaccept=["terms_bundle"] (и после отзыва ПДн): только отметка условий, в теле terms_version;
-     ["pdn_consent"] — только согласие на ПДн; отозвано и ничего не требуется — окна нет.
+     ["pdn_consent"] — только согласие на ПДн; отозвано и ничего не требуется — окна нет;
+     422 legal_acceptance_required (данные устарели) — «Чтобы продолжить, отметьте согласия.» (ru/en/zh), а не
+     сообщение сервера «Для регистрации…»; недостающая отметка появляется.
   7. Телефон 390 тёмная: окно повторного принятия, галочка в размещении; en/zh — окно повторного принятия.
 """
 import json
@@ -51,10 +53,11 @@ HIDDEN = {"ru": "Автор скрыт", "en": "Author hidden", "zh": "作者已
 
 
 class LegalMock(ModelplaceMock):
-    def __init__(self, reaccept=False, block=False, missing=False, reaccept_list=None, pdn_revoked=False):
+    def __init__(self, reaccept=False, block=False, missing=False, reaccept_list=None, pdn_revoked=False, server_requires=None):
         super().__init__(stl_path=STL)
         self.reaccept_list = reaccept_list  # legal_reaccept: что просит сервер (None — поле не приходит)
         self.pdn_revoked = pdn_revoked      # pdn_consent_revoked: согласие на ПДн отозвано
+        self.server_requires = server_requires  # что на самом деле требует сервер (если legal_reaccept в /users/me устарел)
         self.missing = missing  # бэкенд ещё без ручек legal-acceptance и author-name — 404
         self.reaccept = reaccept  # legal_reaccept_required в /users/me
         self.block = block        # защищённые ручки отвечают 403 legal_reaccept_required
@@ -84,9 +87,13 @@ class LegalMock(ModelplaceMock):
             body = json.loads(req.post_data or "{}")
             self.accepts.append(body)
             need = {"terms_bundle": "terms_version", "pdn_consent": "pdn_consent_version"}
-            required = [need[x] for x in (self.reaccept_list or need)]
-            if any(k not in body for k in required):
-                return route.fulfill(status=422, content_type="application/json", body=json.dumps({"detail": {"code": "legal_acceptance_required", "missing": required}}))
+            required = [need[x] for x in (self.server_requires or self.reaccept_list or need)]
+            lacking = [k for k in required if k not in body]
+            if lacking:
+                # message — как у бэкенда: написан для регистрации, окно его показывать не должно
+                return route.fulfill(status=422, content_type="application/json", body=json.dumps({"detail": {
+                    "code": "legal_acceptance_required", "missing": lacking,
+                    "message": "Для регистрации нужно принять пользовательское соглашение и дать согласие на обработку персональных данных"}}, ensure_ascii=False))
             if any(body[k] != CURRENT[k] for k in CURRENT if k in body):
                 return route.fulfill(status=409, content_type="application/json", body=json.dumps({"detail": {"code": "legal_version_outdated", "current": CURRENT}}))
             self.reaccept = False
@@ -448,6 +455,31 @@ def run_partial(browser):
         dlg.get_by_test_id("reaccept-submit").click()
         expect(page.get_by_test_id("legal-reaccept")).to_have_count(0, timeout=10000)
         assert mock.accepts == [{"terms_version": CURRENT["terms_version"], "lang": "ru"}], mock.accepts
+        assert not errors, errors
+        ctx.close()
+
+    # 422 legal_acceptance_required (legal_reaccept в /users/me устарел, сервер просит и ПДн): своё сообщение окна,
+    # не «Для регистрации…» от сервера; недостающая отметка появляется, после неё — принято
+    for lang, text in (("ru", "Чтобы продолжить, отметьте согласия."), ("en", "To continue, tick the consent boxes."), ("zh", "请勾选同意项后继续。")):
+        ctx, page, errors = context(browser, lang=lang)
+        mock = LegalMock(reaccept=True, reaccept_list=["terms_bundle"], server_requires=["terms_bundle", "pdn_consent"])
+        mock.install(page)
+        page.goto(BASE + "/profile")
+        dlg = reaccept_dialog(page)
+        expect(dlg.get_by_test_id("consent-pdn")).to_have_count(0)
+        dlg.get_by_test_id("consent-terms").locator("input").check()
+        dlg.get_by_test_id("reaccept-submit").click()
+        expect(dlg.get_by_role("alert")).to_have_text(text)
+        expect(dlg).not_to_contain_text("регистрац")
+        pdn = dlg.get_by_test_id("consent-pdn").locator("input")
+        expect(pdn).to_be_visible()
+        expect(pdn).to_have_attribute("aria-invalid", "true")
+        if lang == "ru":
+            shot(page, "v2_reaccept_422_1440_light")
+        pdn.check()
+        dlg.get_by_test_id("reaccept-submit").click()
+        expect(page.get_by_test_id("legal-reaccept")).to_have_count(0, timeout=10000)
+        assert mock.accepts[-1] == {**CURRENT, "lang": lang}, mock.accepts
         assert not errors, errors
         ctx.close()
 
