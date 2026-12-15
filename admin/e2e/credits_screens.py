@@ -256,6 +256,51 @@ with sync_playwright() as p:
     dlg.get_by_role("button", name="Начислить").click()
     expect(dlg).to_contain_text("только из личной сессии сотрудника с 2FA")
     dlg.get_by_role("button", name="Отмена").click()
+    # сумма вне границ (follow-up #230): ≥ 1e11 — кнопка выключена; сервер с более строгой границей — 422 валидации
+    st["service_token"] = False
+    page.get_by_label("Сумма").fill("100000000000")
+    expect(page.get_by_text("Сумма должна быть больше нуля и меньше 100 000 000 000.")).to_be_visible()
+    expect(page.get_by_test_id("credits-grant-open")).to_be_disabled()
+    st["amount_max"] = 1000
+    dlg = open_confirm(page, "5000")
+    reason(dlg, "Проверка границы")
+    dlg.get_by_label("Код 2FA").fill(TOTP_OK)
+    dlg.get_by_role("button", name="Начислить").click()
+    expect(dlg).to_contain_text("Сервер не принял данные: сумма должна быть больше нуля и меньше 100 000 000 000")
+    dlg.get_by_role("button", name="Отмена").click()
+    st.pop("amount_max")
+    # ответ потерян (обрыв): запрос выполнен, request_id прежний; оператор меняет сумму — 409 credits_request_conflict,
+    # номер обновляется, следующий клик — новый запрос
+    st["drop_response"] = True
+    dlg = open_confirm(page, "300")
+    reason(dlg, "Компенсация по обращению №7")
+    dlg.get_by_label("Код 2FA").fill(TOTP_OK)
+    dlg.get_by_role("button", name="Начислить").click()
+    expect(dlg).to_contain_text("Нет связи с сервером")
+    lost = grants(st)[-1]["request_id"]
+    dlg.get_by_role("button", name="Отмена").click()
+    dlg = open_confirm(page, "350")
+    reason(dlg, "Компенсация по обращению №7")
+    dlg.get_by_label("Код 2FA").fill(TOTP_OK)
+    dlg.get_by_role("button", name="Начислить").click()
+    expect(dlg).to_contain_text("Этот запрос уже выполнен с другими данными")
+    assert grants(st)[-1]["request_id"] == lost and grants(st)[-1]["amount"] == 350, grants(st)[-1]
+    dlg.get_by_label("Код 2FA").fill(TOTP_OK)
+    dlg.get_by_role("button", name="Начислить").click()
+    expect(page.get_by_test_id("credits-grant-done")).to_contain_text("+350")
+    assert grants(st)[-1]["request_id"] != lost, grants(st)[-1]
+    # тот же request_id с тем же телом — 200, created: false (повтор без новой записи)
+    n = len(st["entries"])
+    dlg = open_confirm(page, "40")
+    reason(dlg, "Повтор")
+    dlg.get_by_label("Код 2FA").fill(TOTP_OK)
+    st["drop_response"] = True
+    dlg.get_by_role("button", name="Начислить").click()
+    expect(dlg).to_contain_text("Нет связи с сервером")
+    dlg.get_by_label("Код 2FA").fill(TOTP_OK)
+    dlg.get_by_role("button", name="Начислить").click()
+    expect(page.get_by_test_id("credits-grant-done")).to_contain_text("Этот запрос уже выполнен — повтор не создал новой записи")
+    assert len(st["entries"]) == n + 1, (len(st["entries"]), n)
     # команда «Бюро»: team_id и срок партии
     st["service_token"] = False
     page.get_by_role("radio", name="Команда «Бюро»").click()

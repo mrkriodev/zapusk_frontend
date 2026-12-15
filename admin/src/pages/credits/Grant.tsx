@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { api } from "../../api";
+import { ApiError, api } from "../../api";
 import { idemKey } from "../../billing";
-import { creditErrorText, credits, signed, type CreditGrantRequest, type CreditGrantResponse, type GrantDirection, type GrantKind } from "../../credits";
+import { GRANT_AMOUNT_MAX, creditErrorText, credits, signed, type CreditGrantRequest, type CreditGrantResponse, type GrantDirection, type GrantKind } from "../../credits";
 import type { AdminUser } from "../../types";
 import ReasonModal from "../../components/ReasonModal";
 import { Button, Card, Field, PageHeader, inputCls } from "../../components/ui";
@@ -39,7 +39,7 @@ export default function Grant() {
   const [done, setDone] = useState<CreditGrantResponse | null>(null);
 
   const value = Number(amount.replace(",", "."));
-  const amountOk = Number.isFinite(value) && value > 0;
+  const amountOk = Number.isFinite(value) && value > 0 && value < GRANT_AMOUNT_MAX;
   const recipient = owner === "user" ? user?.email : teamId.trim() ? `команда ${teamId.trim()}` : null;
   const debit = kind === "adjust" && direction === "debit";
   const nDays = days.trim() ? Math.max(1, Math.round(Number(days) || 0)) : null;
@@ -89,7 +89,7 @@ export default function Grant() {
                 </Field>
               )}
             </div>
-            {amount && !amountOk && <p className="text-xs text-danger">Сумма должна быть больше нуля.</p>}
+            {amount && !amountOk && <p className="text-xs text-danger">Сумма должна быть больше нуля и меньше 100 000 000 000.</p>}
             <div className="flex flex-wrap items-center gap-3">
               <Button variant={debit ? "danger" : "primary"} disabled={!ready} onClick={() => setConfirm(true)} data-testid="credits-grant-open">
                 {debit ? "Списать…" : "Начислить…"}
@@ -156,6 +156,8 @@ export default function Grant() {
               setDays("");
               setRequestId(idemKey());
             } catch (e) {
+              // Номер уже занят запросом с другим телом — следующий клик уйдёт новым запросом (оператор сперва сверяется с журналом)
+              if (e instanceof ApiError && e.code === "credits_request_conflict") setRequestId(idemKey());
               throw new Error(creditErrorText(e), { cause: e });
             } finally {
               setTotp("");

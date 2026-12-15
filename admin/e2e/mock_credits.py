@@ -106,6 +106,8 @@ def initial_credits(me=None, enabled=True, enforced=False):
         "entries": entries,
         "next_id": 100,
         "grants": {},  # request_id → ответ (идемпотентность)
+        "grant_bodies": {},  # request_id → тело без totp_code и request_id (409 при другом теле)
+        "drop_response": False,
         "posts": [],
         "calls": [],
         # расхождение у acc-u2 (журнал 8000, партии 8500) и висящий резерв — для экрана сверки
@@ -183,8 +185,17 @@ def install_credits(page, state):
             if body["totp_code"] != TOTP_OK:
                 return err(403, "totp_invalid", "Код 2FA неверный")
             rid = body.get("request_id")
+            same = {k: v for k, v in body.items() if k not in ("totp_code", "request_id")}
             if rid and rid in state["grants"]:
+                # follow-up #230: повтор request_id с другим телом — 409 credits_request_conflict
+                if state["grant_bodies"].get(rid) != same:
+                    return err(409, "credits_request_conflict", "request_id уже использован с другим телом")
                 return okr({**state["grants"][rid], "created": False}, 200)
+            amount = body.get("amount")
+            if isinstance(amount, (int, float)) and not isinstance(amount, bool) and amount >= state.get("amount_max", 1e11):
+                # follow-up #230: граница GrantIn (amount < 1e11) — 422 валидации FastAPI, detail — массив
+                return route.fulfill(status=422, content_type="application/json", body=json.dumps(
+                    {"detail": [{"type": "less_than", "loc": ["body", "amount"], "msg": "Input should be less than 100000000000"}]}))
             reason = (body.get("reason") or "").strip()
             if not 3 <= len(reason) <= 500:
                 return err(422, "reason_required", "Причина: 3–500 символов")
@@ -210,6 +221,11 @@ def install_credits(page, state):
             resp = {"entry": copy.deepcopy(e), "created": True, "balance": account_balance(state, acc["id"])}
             if rid:
                 state["grants"][rid] = resp
+                state["grant_bodies"][rid] = same
+            if state.get("drop_response"):
+                # запрос выполнен, ответ потерян (обрыв связи) — оператор видит ошибку, request_id не меняется
+                state["drop_response"] = False
+                return route.abort("connectionreset")
             return okr(resp, 201)
         return err(404, "not_found", "Нет ручки")
 
