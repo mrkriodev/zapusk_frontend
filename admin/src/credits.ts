@@ -8,6 +8,7 @@
  *   GET  /admin/credits/reconcile  — сверка: сумма журнала live = Σ remaining партий; висящие резервы старше TTL
  * Роли: finance, superadmin; остальным — 403 forbidden. Второго ключа нет (решение 15.12).
  */
+import { ApiError } from "./api";
 import type { Role } from "./types";
 
 export const CREDITS_ROLES: Role[] = ["superadmin", "finance"];
@@ -128,3 +129,26 @@ export const CREDIT_ERRORS: Record<string, string> = {
   invalid_amount: "Сумма должна быть больше нуля.",
   invalid_direction: "Списывать можно только корректировкой, не бонусом.",
 };
+
+/** Суммы numeric(14,3): у генерации целые, у диалога по токенам — дробные */
+export const credits = (v: number | null | undefined) => (v === null || v === undefined ? "—" : v.toLocaleString("ru-RU", { maximumFractionDigits: 3 }));
+export const signed = (v: number) => (v > 0 ? `+${credits(v)}` : v < 0 ? `−${credits(-v)}` : "0");
+
+export const ENTRY_LABEL: Record<CreditEntry, string> = {
+  grant: "Начисление",
+  reserve: "Резерв",
+  charge: "Списание",
+  release: "Возврат резерва",
+  expire: "Сгорание",
+  adjust: "Корректировка",
+};
+
+export const OPERATION_LABEL: Record<string, string> = {
+  "generation.assembly": "Генерация сборки",
+  "generation.component": "Генерация детали",
+};
+
+/** Текст ошибки ручек кредитов (5.4): словарём по коду, иначе сообщение сервера */
+export const creditErrorText = (e: unknown) =>
+  e instanceof ApiError ? (CREDIT_ERRORS[e.code] ?? e.message) : e instanceof Error ? e.message : String(e);
+

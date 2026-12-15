@@ -13,6 +13,9 @@ import { createUUID } from '../../../../utils/uuid';
 import { reachGoalOnce } from '../../../../analytics/metrika';
 import { t } from "../../../../i18n/i18n";
 import { gateFromError, type Gate } from '../../../../access/gate';
+import { useGetCapabilitiesQuery } from '../../../../api/repository/FemApi';
+import { creditsErrorText } from '../../../../credits/creditsUi';
+import type { CapabilityFeatures } from '../../../../types/apiTypes/CapabilityTypes';
 
 interface Turn {
   conversationId: string;
@@ -29,7 +32,10 @@ interface Prompt {
   notice?: string;
   requestId?: string;
 }
-function errorMessage(error: unknown) {
+function errorMessage(error: unknown, features?: CapabilityFeatures | null) {
+  // Кредиты (credits_ledger.md 5.4): 402 credits_insufficient — только при features.credits_enforced, 503 credits_unavailable
+  const credits = creditsErrorText(error, features);
+  if (credits) return credits;
   if (error && typeof error === 'object' && 'data' in error) {
     const data = error.data;
     if (data && typeof data === 'object' && 'detail' in data) {
@@ -54,6 +60,7 @@ export function useConversationChat(conversationId: string | null, onCadJob: (id
   const dispatch = useDispatch<AppDispatch>();
   const [sendChat, chat] = useChatMutation();
   const [getConversation] = useLazyGetConservationByIdQuery();
+  const features = useGetCapabilitiesQuery().data?.features;
   const [pending, setPending] = useState<Turn | null>(null);
   const [failures, setFailures] = useState<FailedTurn[]>([]);
   const [prompt, setPrompt] = useState<Prompt | null>(null);
@@ -169,7 +176,7 @@ export function useConversationChat(conversationId: string | null, onCadJob: (id
         const gate = gateFromError(error);
         const fetchError = error && typeof error === 'object' && 'status' in error ? error as FetchBaseQueryError : null;
         const retryable = fetchError && canRetryChat(fetchError);
-        setFailures((items) => [...items.filter((item) => item.turn.request.request_id !== turn.request.request_id), { turn, message: errorMessage(error), retryable: Boolean(retryable), gate,
+        setFailures((items) => [...items.filter((item) => item.turn.request.request_id !== turn.request.request_id), { turn, message: errorMessage(error, features), retryable: Boolean(retryable), gate,
           running: fetchError && isChatStillRunning(fetchError) ? { before } : undefined }]);
         if (gate && turn.confirmation) setPrompt(null);
         else if (turn.confirmation && currentVisit && !confirmationSnapshots.current[turn.request.request_id]?.confirm_card) {
