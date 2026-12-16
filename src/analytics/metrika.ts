@@ -4,6 +4,7 @@
  *  и при пререндере (scripts/prerender.mjs ставит window.__PRERENDER__), чтобы не попасть в статический HTML.
  *  Скрипт подключается из модуля, без inline-кода: работает при CSP script-src 'self' https://mc.yandex.ru …
  *  (шаблон политики — docs/nginx/csp-yandex-metrica.conf). */
+import { stripHandoff } from "../exportPackage/handoffUrl";
 import { isBot } from "../utils/isBot";
 import { closeCookieSettings, getConsent, setConsent, subscribeConsent, type Consent } from "./consent";
 
@@ -60,7 +61,8 @@ function initMetrika() {
     script.src = `${TAG_URL}?id=${ID}`;
     document.head.appendChild(script);
   }
-  lastUrl = location.href;
+  // C6: токен handoff из фрагмента в Метрику не попадает (main.tsx убирает его из адреса раньше; здесь — страховка)
+  lastUrl = stripHandoff(location.href);
   // Параметры — из официального кода счётчика. Первый просмотр init отправляет сам (url, referrer),
   // дальше просмотры шлёт MetrikaRouteTracker при смене маршрута react-router.
   window.ym!(ID, "init", {
@@ -87,7 +89,8 @@ export function startMetrika() {
 }
 
 /** Просмотр страницы при переходе внутри SPA */
-export function hitPage(url: string = location.href) {
+export function hitPage(rawUrl: string = location.href) {
+  const url = stripHandoff(rawUrl);
   // P5: /p/{token} — ни hit, ни url (уже загруженный счётчик выгружает перезагрузка, см. leavePrivateLinkWithMetrika)
   if (isPrivateLinkPath(new URL(url, location.href).pathname)) return;
   if (!enabled() || url === lastUrl) return;

@@ -19,6 +19,12 @@ export type ModelItemProps = {
     onWithdraw: (model: Conversation, listing: Listing) => void
     onView: (model: Conversation) => void
     onOrder: (model: Conversation) => void
+    /** C6 / T93: пакет с паспортом и «Отправить на Фабрику» — только при features.export_package (zapusk #253) */
+    exportActions?: {
+        onDownloadPackage?: (model: Conversation) => void
+        onSendToFactory: (model: Conversation) => void
+        busy: "package" | "handoff" | null
+    }
     /** P2 (9.6): «В проект» — только при включённом разделе «Проекты» */
     onAddToProject?: (model: Conversation) => void
 }

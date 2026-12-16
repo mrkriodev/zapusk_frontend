@@ -217,6 +217,12 @@ export default function Creating() {
     requestAnimationFrame(() => (specReopenRef.current?.offsetParent ? specReopenRef : specTabRef).current?.focus());
   }, []);
   const openSpec = () => { setSpecOpen(true); setMobileView("spec"); };
+  // T207 (d46): «Исправить параметры» у ошибки генерации — «Спецификация» открыта, фокус на ней
+  const specPanelRef = useRef<HTMLElement>(null);
+  const openSpecToFix = () => {
+    openSpec();
+    requestAnimationFrame(() => specPanelRef.current?.focus());
+  };
   useEffect(() => {
     if (handoff) navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- один раз на переход; search нужен только текущий
@@ -959,7 +965,7 @@ export default function Creating() {
               </Suspense>
             ) : lastAssistantMessage?.id === event.message.id && !lastAssistantMessage.content.trim() ? null
               : attachments.enabled && isReadingStub(event.message, timeline[index - 1]) ? null : (
-              <MessageItem key={event.key} message={lastAssistantMessage?.id === event.message.id ? lastAssistantMessage : event.message} knowledge={dialog.knowledge[event.message.id]} clarify={event.message.id === lastAssistantId ? clarifyWithActions : undefined} onRetryKnowledge={event.message.id === lastAssistantId ? () => void handleSpecClarify(KNOWLEDGE_RETRY) : undefined} retryDisabled={isInputBusy || dialog.busy} onDownloadCadFile={studio.canDownload ? handleDownloadMessageCadFile : undefined} isDownloading={isDownloadingCadFile && downloadingCadItemId === event.message.id} />
+              <MessageItem key={event.key} message={lastAssistantMessage?.id === event.message.id ? lastAssistantMessage : event.message} knowledge={dialog.knowledge[event.message.id]} clarify={event.message.id === lastAssistantId ? clarifyWithActions : undefined} onRetryKnowledge={event.message.id === lastAssistantId ? () => void handleSpecClarify(KNOWLEDGE_RETRY) : undefined} retryDisabled={isInputBusy || dialog.busy} onFixParams={openSpecToFix} onDownloadCadFile={studio.canDownload ? handleDownloadMessageCadFile : undefined} isDownloading={isDownloadingCadFile && downloadingCadItemId === event.message.id} />
             ))}
             </MathScope>
             {confirmCard && (
@@ -994,8 +1000,9 @@ export default function Creating() {
               </li>
             ))}
 
-            {jobFailure?.conversationId === activeChat && !activeJob && (
-              <ErrorMessage message={jobFailure.message} />
+            {/* T207: та же ошибка уже пришла сообщением в чате (generation_failure) — второй блок не нужен */}
+            {jobFailure?.conversationId === activeChat && !activeJob && !messages[messages.length - 1]?.generation_failure && (
+              <ErrorMessage message={jobFailure.message} onFix={openSpecToFix} fixDisabled={isInputBusy} />
             )}
           </ul>
 
@@ -1036,7 +1043,7 @@ export default function Creating() {
             />
           </div>
           </DropZone>
-          <aside aria-label={t("Спецификация")}
+          <aside ref={specPanelRef} tabIndex={-1} aria-label={t("Спецификация")}
             onKeyDown={(event) => event.key === "Escape" && closeSpec()}
             className={`relative min-h-0 w-full shrink-0 flex-col lg:mb-4 lg:mr-4 lg:w-[340px] lg:rounded-2xl lg:bg-panel lg:ring-1 lg:ring-line/70 xl:w-[380px] ${mobileView === "spec" ? "flex" : "hidden"} ${specOpen ? "lg:flex" : "lg:hidden"}`}>
             <SpecPanel

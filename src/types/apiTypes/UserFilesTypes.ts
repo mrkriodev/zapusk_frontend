@@ -255,3 +255,67 @@ export interface LabTransfer {
   draft?: unknown;
   draft_revision?: number;
 }
+
+// ── D2 (T95): технический паспорт детали поверх чертежа (zapusk.part_passport/1) ──
+
+export type PassportStatus = "extracted" | "confirmed" | "corrected";
+export type PassportGroup = "identification" | "material" | "mass" | "geometry" | "dimensions" | "roughness" | "params";
+
+/** Источник значения: место в файле; bbox — рамка на листе sheet_n (начало — левый верхний угол, ось y вниз) */
+export interface PassportSource extends DocRef {
+  file_id: string;
+  sheet_n?: number | null;
+}
+
+export interface PassportItem {
+  /** Тот же value_id, что у POST /user-files/{id}/values */
+  value_id: string;
+  label?: string | null;
+  /** Поле основной надписи или геометрии: designation, name, material, mass_kg, scale, sheet, bbox_x… */
+  field?: string | null;
+  key?: string | null;
+  /** С учётом исправления пользователя */
+  value: number | string | boolean | null;
+  unit: string | null;
+  value_raw?: string | null;
+  extracted: { value: number | string | boolean | null; unit: string | null };
+  /** Размер как на чертеже: «⌀50 H7», «30 +0,1 -0,2» */
+  shown?: string | null;
+  tol_plus?: number | null;
+  tol_minus?: number | null;
+  fit?: string | null;
+  prefix?: string | null;
+  status: PassportStatus;
+  confidence: number | null;
+  needs_confirm: boolean;
+  method: string;
+  source: PassportSource;
+  confirmed_by: string | null;
+  confirmed_at: string | null;
+}
+
+export interface PassportSheet {
+  n: number;
+  kind: "svg" | "png";
+  width: number;
+  height: number;
+  unit: "mm" | "pt" | "unit";
+  page?: number;
+  layout?: string;
+}
+
+export interface PartPassport {
+  schema: "zapusk.part_passport/1";
+  file_id: string;
+  part: { designation: string | null; name: string | null };
+  version: { sha256: string; read_at: string | null; reader: string; source_format: string };
+  kind: DocKind | null;
+  status: string;
+  only_confirmed: boolean;
+  counts: { total: number; extracted: number; confirmed: number; corrected: number; needs_confirm: number };
+  groups: Record<PassportGroup, PassportItem[]>;
+  tech_requirements: { text: string; source: PassportSource; method: string }[];
+  sheets: PassportSheet[];
+  /** Листов нет: reread — перечитайте файл; not_supported — у формата листа нет; quota — лист не поместился в квоту */
+  sheets_hint: "reread" | "not_supported" | "quota" | null;
+}

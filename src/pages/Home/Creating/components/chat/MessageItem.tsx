@@ -7,6 +7,7 @@ import ParamLabel from "../../../../../glossary/ParamLabel";
 import SourceBadge from "../../../../../userFiles/SourceBadge";
 import MathText, { MathScope } from "../../../../../math/MathText";
 import { localizeReply } from "../../../../../glossary/capabilityLabels";
+import ErrorMessage from "./ErrorMessage";
 
 /** Параметр из «Нужно уточнить»: `options` — допустимые значения из каталога полей (/capabilities) */
 /** label/unit — как с бэкенда (уходят в /chat «<поле>: <значение>»); title/unitTitle — подпись на языке сайта из глоссария */
@@ -35,6 +36,8 @@ type MessageItemProps = {
   /** T185/T186: повторить последний вопрос в Ядро знаний; undefined — кнопки нет */
   onRetryKnowledge?: () => void;
   retryDisabled?: boolean;
+  /** T207 (d46): «Исправить параметры» у сообщения о неудачной генерации */
+  onFixParams?: () => void;
 };
 
 const knowledgeNotes: Partial<Record<DialogChatOut["knowledge_status"], string>> = {
@@ -50,6 +53,7 @@ export default function MessageItem({
     clarify,
     onRetryKnowledge,
     retryDisabled = false,
+    onFixParams,
 } : MessageItemProps){
 
     const isUser = message.role === "user"
@@ -57,6 +61,11 @@ export default function MessageItem({
 
     // «Повторить» (T185) уходит на сервер текстом и хранится как сообщение пользователя —
     // в ленте это служебная отметка на языке сайта, а не пузырь со словом «Повторить»
+    // T207 (d46): сбой генерации хранится в истории чата — показываем как ошибку, а не как обычный ответ
+    if (!isUser && message.generation_failure) {
+        return <ErrorMessage key={message.id} message={localizeReply(message.content)} onFix={onFixParams} fixDisabled={retryDisabled} />
+    }
+
     if (isUser && message.content.trim() === KNOWLEDGE_RETRY) {
         return (
             <li key={message.id} data-service-note="knowledge-retry" className="mb-4 flex justify-center">
