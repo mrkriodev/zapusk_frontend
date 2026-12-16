@@ -144,11 +144,15 @@ export default function PartPassportModal({ file, canEdit, onClose }: Props) {
                 <div data-sheets-hint={data.sheets_hint ?? "none"} className="flex flex-1 flex-col items-center justify-center gap-2 rounded-2xl bg-panel px-6 text-center ring-1 ring-line/70">
                   <FileWarning aria-hidden="true" className="h-7 w-7 text-muted" strokeWidth={1.6} />
                   <p className="text-sm font-medium text-ink">
-                    {data.sheets_hint === "reread" ? t("Перечитайте файл, чтобы увидеть лист") : t("Для этого формата лист не показываем")}
+                    {data.sheets_hint === "reread" ? t("Перечитайте файл, чтобы увидеть лист")
+                      : data.sheets_hint === "quota" ? t("Лист не поместился в квоту файлов")
+                      : t("Для этого формата лист не показываем")}
                   </p>
                   <p className="max-w-sm text-xs text-muted">
                     {data.sheets_hint === "reread"
                       ? t("Лист с рамками строится при чтении, а этот файл прочитан раньше. Значения ниже можно проверять и без листа.")
+                      : data.sheets_hint === "quota"
+                      ? t("Листы чертежей занимают место в квоте. Освободите место и перечитайте файл. Значения ниже можно проверять и без листа.")
                       : t("Значения паспорта — списком, со ссылкой на место в файле.")}
                   </p>
                 </div>
