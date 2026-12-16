@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowUpRight, Download, ExternalLink, Factory, FolderPlus, PenLine, Rotate3d, Store, Trash2, Undo2 } from "lucide-react";
+import { ArrowUpRight, Download, ExternalLink, Factory, FolderPlus, PackageCheck, PenLine, Rotate3d, Send, Store, Trash2, Undo2 } from "lucide-react";
 import ModelThumbnail from "../../../viewer/ModelThumbnail";
 import PlanDownloadNote from "../../../studio/PlanDownloadNote";
 import ListingStatus, { ListingStatusBadge } from "./ListingStatus";
@@ -15,7 +15,7 @@ const formatDate = (value: string) =>
 
 const secondary = "mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-panel-2 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-panel-3 disabled:opacity-60";
 
-export default function ModelItem({ model, isDownloading, listing, listingBusy, onOpen, onDownload, onPurchasedDownload, onDelete, onPublish, onEditListing, onWithdraw, onView, onOrder, onAddToProject }: ModelItemProps) {
+export default function ModelItem({ model, isDownloading, listing, listingBusy, onOpen, onDownload, onPurchasedDownload, onDelete, onPublish, onEditListing, onWithdraw, onView, onOrder, onAddToProject, exportActions }: ModelItemProps) {
   // T132: на FREE публикация и заказ на Фабрике — на платном тарифе
   const access = useAccess();
   const title = model.title?.trim() || t("Без названия");
@@ -100,6 +100,20 @@ export default function ModelItem({ model, isDownloading, listing, listingBusy, 
         } : undefined} />
       )}
 
+      {/* C6: ZIP с моделью (STEP, 3MF, STL), паспортом изделия, ДНК и manifest — права как у обычного скачивания */}
+      {hasModel && exportActions?.onDownloadPackage && !access.blocked("download") && (
+        <button
+          type="button"
+          onClick={() => exportActions.onDownloadPackage?.(model)}
+          disabled={exportActions.busy !== null}
+          aria-label={t("Скачать пакет с паспортом «{title}»", { title })}
+          className={secondary}
+        >
+          <PackageCheck className="h-4 w-4" strokeWidth={1.7} />
+          {exportActions.busy === "package" ? t("Готовим пакет…") : t("Скачать пакет с паспортом")}
+        </button>
+      )}
+
       {hasModel && !active && access.blocked("publish") && (
         <PlanLink feature="publish" name="Разместить в Моделплейсе" className={secondary}>
           <Store className="h-4 w-4" strokeWidth={1.7} />{t("Разместить в Моделплейсе")}
@@ -157,7 +171,21 @@ export default function ModelItem({ model, isDownloading, listing, listingBusy, 
         </PlanLink>
       )}
 
-      {hasModel && !access.blocked("factory") && (
+      {hasModel && !access.blocked("factory") && exportActions && (
+        <button
+          type="button"
+          onClick={() => exportActions.onSendToFactory(model)}
+          disabled={exportActions.busy !== null}
+          aria-label={t("Отправить на Фабрику «{title}»", { title })}
+          className={secondary}
+        >
+          <Send className="h-4 w-4" strokeWidth={1.7} />
+          {exportActions.busy === "handoff" ? t("Отправка…") : t("Отправить на Фабрику")}
+        </button>
+      )}
+
+      {/* Без C6 (флаг сервера выключен) — прежний переход на Фабрику с объектом */}
+      {hasModel && !access.blocked("factory") && !exportActions && (
         <button
           type="button"
           onClick={() => onOrder(model)}

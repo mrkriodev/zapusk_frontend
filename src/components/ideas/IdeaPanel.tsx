@@ -9,6 +9,7 @@ import type { IdeaSection, IdeaType } from "../../types/apiTypes/IdeaTypes";
 import { IDEA_SECTIONS, IDEA_TYPES, ideasUi, useIdeasUi } from "./ideasUi";
 import { clearIntent, requireAuth, takeIntent } from "../../auth/guard";
 import { ideaTitleFrom } from "./ideaTitle";
+import { stripHandoff } from "../../exportPackage/handoffUrl";
 
 // title — только у черновиков до входа, сохранённых до объединения полей
 type IdeaDraft = { title?: string; description: string; section: IdeaSection; type: IdeaType; shareContext: boolean; contactAllowed: boolean };
@@ -80,7 +81,7 @@ function IdeaForm() {
         type,
         contact_allowed: contactAllowed,
         page_context: shareContext
-          ? { url: window.location.href, user_agent: navigator.userAgent, ui_version: import.meta.env.MODE }
+          ? { url: stripHandoff(window.location.href), user_agent: navigator.userAgent, ui_version: import.meta.env.MODE }
           : null,
         attachment: file,
       }).unwrap();

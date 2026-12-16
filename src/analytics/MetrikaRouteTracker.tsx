@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect } from "react";
 import { useLocation } from "react-router-dom";
+import { stripHandoff } from "../exportPackage/handoffUrl";
 import { hitPage, leavePrivateLinkWithMetrika } from "./metrika";
 
 /** Служебные параметры Лаборатории: их подставляет сама страница (адрес объекта, T189), это не новый просмотр */
@@ -10,7 +11,8 @@ function pageKey(pathname: string, search: string, hash: string): string {
   const params = new URLSearchParams(search);
   for (const key of SERVICE_PARAMS) params.delete(key);
   const rest = params.toString();
-  return `${pathname}${rest ? `?${rest}` : ""}${hash}`;
+  // C6: снятие #handoff=… с адреса — не новый просмотр
+  return `${pathname}${rest ? `?${rest}` : ""}${stripHandoff(hash)}`;
 }
 
 /** Отправляет просмотр в Метрику при каждой смене адреса внутри SPA. Монтируется внутри BrowserRouter. */
