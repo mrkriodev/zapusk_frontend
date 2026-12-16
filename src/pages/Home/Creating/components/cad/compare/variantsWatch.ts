@@ -16,6 +16,9 @@ export function variantsWatchUntil(cad: CadState, latest: boolean): number | nul
   if (!latest || cad.source === "upload") return null;
   // T218: два ядра (CadQuery и PicoGK) строятся только для ЖРД в сборе — у других объектов …/variants не опрашиваем
   if ((cad.params.product_id ?? "engine_assembly") !== "engine_assembly" && cad.compare?.enabled !== true) return null;
+  // d47: сборке с системами вариант PicoGK не строится (сервер ставит его только одному телу) — без cad.compare
+  // …/variants отвечал бы 404 весь срок ожидания
+  if (cad.params.cad_generation_mode === "systems" && cad.compare?.enabled !== true) return null;
   if (cad.compare?.enabled === true && !variantsPending(cad.compare)) return null;
   const age = serverAgeMs(cad.created_at);
   if (!Number.isFinite(age) || age >= VARIANTS_WATCH_MS) return null;
