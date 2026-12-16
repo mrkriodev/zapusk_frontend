@@ -8,6 +8,8 @@ interface ImportMetaEnv {
   readonly VITE_BILLING_ENABLED?: string;
   /** «1» — экран «Мои файлы» и метки источника в ответах (T146), по умолчанию выключено */
   readonly VITE_USER_FILES_ENABLED?: string;
+  /** D2: технический паспорт детали поверх чертежа в «Моих файлах» */
+  readonly VITE_PART_PASSPORT_ENABLED?: string;
   /** Номер счётчика Яндекс Метрики. Пусто — Метрика и баннер cookie не подключаются */
   readonly VITE_YM_ID?: string;
 }

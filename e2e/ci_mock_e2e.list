@@ -109,6 +109,7 @@ site_lab_dna_passport.py
 site_trial_free.py
 site_lab_launch_estimate.py
 site_credits.py
+site_part_passport.py
 site_sidebar_fit.py
 site_c6_export.py
 site_c6_handoff_metrika.py

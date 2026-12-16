@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { saveIntent } from "../auth/guard";
 import { useDispatch } from "react-redux";
 import { useLocation, useNavigate } from "react-router-dom";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import {
-  AlertTriangle, CheckCircle2, ChevronDown, Clock, FileText, FolderOpen, Loader2, LogIn, RotateCw, Table2, Trash2, Upload, UserPlus, X, Box,
+  ClipboardList, AlertTriangle, CheckCircle2, ChevronDown, Clock, FileText, FolderOpen, Loader2, LogIn, RotateCw, Table2, Trash2, Upload, UserPlus, X, Box,
 } from "lucide-react";
 import Layout from "../components/Layout";
 import { HEADER_WIDE_CLEAR } from "../components/pageLayout";
@@ -22,6 +22,10 @@ import RereadFileModal from "./RereadFileModal";
 import DeleteProjectModal from "./DeleteProjectModal";
 import { projectDeleteError, projectDeleteErrorText, useProjectDeleteSupported } from "./projectDelete";
 import { errorText, formatDate, formatSize, STATUS_LABEL } from "./texts";
+import { hasPassport, PART_PASSPORT_ENABLED } from "./passport/passportFlag";
+
+// D2: экран паспорта — отдельный чанк, грузится по кнопке «Технический паспорт»
+const PartPassportModal = lazy(() => import("./passport/PartPassportModal"));
 
 type Upload = {
   uid: string;
@@ -121,9 +125,11 @@ type RowProps = {
   file: UserFile; canEdit: boolean; open: boolean; onToggle: () => void; onDelete: () => void;
   /** Только владельцу проекта и не во время чтения */
   onReread?: () => void; rereading?: boolean; rereadError?: string | null;
+  /** D2: технический паспорт поверх чертежа (флаг VITE_PART_PASSPORT_ENABLED) */
+  onPassport?: () => void;
 };
 
-function FileRow({ file, canEdit, open, onToggle, onDelete, onReread, rereading, rereadError }: RowProps) {
+function FileRow({ file, canEdit, open, onToggle, onDelete, onReread, rereading, rereadError, onPassport }: RowProps) {
   const readable = file.status === "ready" || file.status === "partial";
   const counts = [
     file.chunks != null ? t("фрагментов: {n}", { n: file.chunks }) : null,
@@ -152,6 +158,13 @@ function FileRow({ file, canEdit, open, onToggle, onDelete, onReread, rereading,
               className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[13px] font-medium text-accent-text transition-colors hover:bg-panel-3 focus-visible:outline-2 focus-visible:outline-accent">
               <span className="max-sm:sr-only">{t("Как я понял")}</span>
               <ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} />
+            </button>
+          )}
+          {onPassport && readable && (
+            <button type="button" data-open-passport onClick={onPassport} title={t("Технический паспорт")} aria-label={t("Технический паспорт «{name}»", { name: file.name })}
+              className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[13px] font-medium text-accent-text transition-colors hover:bg-panel-3 focus-visible:outline-2 focus-visible:outline-accent">
+              <ClipboardList aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />
+              <span className="max-sm:sr-only">{t("Технический паспорт")}</span>
             </button>
           )}
           {onReread && (
@@ -266,6 +279,7 @@ export default function UserFilesPage() {
     row.scrollIntoView({ block: "center" });
   }, [scrollTo, deepSearch, items]);
   const [deleting, setDeleting] = useState<UserFile | null>(null);
+  const [passportFile, setPassportFile] = useState<UserFile | null>(null);
   // Перечитывание (zapusk #103): 409 confirmed_values → окно подтверждения → повтор с force=true
   const [rereadFile, rereadState] = useRereadUserFileMutation();
   const [rereadAsk, setRereadAsk] = useState<{ file: UserFile; confirmed: number } | null>(null);
@@ -515,7 +529,8 @@ export default function UserFilesPage() {
                   <FileRow key={file.id} file={file} canEdit={canEdit} open={openId === file.id}
                     onToggle={() => setOpenId((prev) => (prev === file.id ? null : file.id))} onDelete={() => setDeleting(file)}
                     onReread={isOwner && file.status !== "queued" && file.status !== "reading" ? () => void reread(file) : undefined}
-                    rereading={rereadState.isLoading && rereadState.originalArgs?.id === file.id} rereadError={rereadErrors[file.id]} />
+                    rereading={rereadState.isLoading && rereadState.originalArgs?.id === file.id} rereadError={rereadErrors[file.id]}
+                    onPassport={PART_PASSPORT_ENABLED && hasPassport(file) ? () => setPassportFile(file) : undefined} />
                 ))}
               </ul>
             )}
@@ -527,6 +542,11 @@ export default function UserFilesPage() {
         onConfirm={() => reread(rereadAsk.file, true)} />}
       {projectAsk && <DeleteProjectModal project={projectAsk.project} files={projectAsk.files} onCancel={() => setProjectAsk(null)}
         onConfirm={() => removeProject(projectAsk.project, true)} />}
+      {passportFile && (
+        <Suspense fallback={null}>
+          <PartPassportModal file={passportFile} canEdit={canEdit} onClose={() => setPassportFile(null)} />
+        </Suspense>
+      )}
       {deleting && <DeleteFileModal file={deleting} onCancel={() => setDeleting(null)} onDone={() => { if (openId === deleting.id) setOpenId(null); setDeleting(null); }} />}
     </Layout>
   );
