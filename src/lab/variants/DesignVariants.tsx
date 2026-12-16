@@ -57,7 +57,7 @@ function VariantsBlock({ conversationId, draftRevision, product, fields, busy, o
   const refreshConversation = () => dispatch(baseApi.util.invalidateTags([{ type: "Conversations", id: conversationId }]));
   const request = (next: number) => {
     setAttempt(next);
-    load({ conversationId, draftRevision, attempt: next }).unwrap().catch((error: unknown) => {
+    load({ conversationId, draftRevision, attempt: next, lang: getLang() }).unwrap().catch((error: unknown) => {
       const { status } = errorCode(error);
       if (status === 404) onGone();
       // 409 draft_revision_stale: спиннер не оставляем — сообщение и «Повторить» (Body). Свежий черновик из тела 409
@@ -185,7 +185,7 @@ function VariantCard({ variant, base, best, fields, product, disabled, applying,
     best?.mass === variant.key && t("легче всех"),
     best?.margin === variant.key && t("наибольший запас"),
   ].filter((item): item is string => Boolean(item));
-  const changes = changeParts(variant.change, fields, product, glossary);
+  const changes = changeParts(variant.change, variant.change_display, fields, product, glossary);
   const isp = variant.isp_vac_s;
   const ispDelta = isp != null && base?.isp_vac_s != null ? isp - base.isp_vac_s : null;
   const mass = variant.mass;
@@ -210,7 +210,7 @@ function VariantCard({ variant, base, best, fields, product, disabled, applying,
           {variant.status === "fail" && isBase && <span className="rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-medium text-danger">{t("не проходит")}</span>}
         </div>
       )}
-      {!isBase && <p data-variant-change className="mt-1.5 text-[13px] text-ink-2">{changes.length ? changes.join(", ") : t("без изменений")}</p>}
+      {!isBase && <p data-variant-change className="mt-1.5 text-[13px] text-ink-2">{changes.length ? changes.join("; ") : t("без изменений")}</p>}
       <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[13px]">
         <dt className="text-muted">{t("Isp (вакуум)")}</dt>
         <dd data-metric="isp" className="text-right font-medium">
@@ -231,7 +231,10 @@ function VariantCard({ variant, base, best, fields, product, disabled, applying,
         <dt className="text-muted">{t("Запас по коксованию")}</dt><dd data-metric="coking" className="text-right">{pct(m.Twc_coking_pct)}</dd>
         <dt className="text-muted">{t("Запас по Δp/Pc")}</dt><dd data-metric="dp" className="text-right">{pct(m.dp_pct)}</dd>
         <dt className="text-muted">{t("Запас до отрыва")}</dt><dd data-metric="separation" className="text-right">{pct(m.separation_pct)}</dd>
-        <dt className="text-muted">{t("Запас по T материала")}</dt><dd data-metric="material_T" className="text-right">{pct(m.material_T_pct)}</dd>
+        {/* null — то же число, что «Запас по стенке» (zapusk #271): вторую строку не показываем */}
+        {m.material_T_pct != null && <>
+          <dt className="text-muted">{t("Запас по T материала")}</dt><dd data-metric="material_T" className="text-right">{pct(m.material_T_pct)}</dd>
+        </>}
       </dl>
       {!isBase && onApply && (
         <button type="button" onClick={onApply} disabled={disabled}
@@ -245,7 +248,10 @@ function VariantCard({ variant, base, best, fields, product, disabled, applying,
 }
 
 /** «Степень расширения: 16,6; завеса 30 % горючего» — подписи полей с карточки на языке сайта, без сырых ключей. */
-function changeParts(change: DesignVariantChange, fields: ConfirmCardField[], product: string | null | undefined, glossary: ReturnType<typeof useParamGlossary>): string[] {
+/** «CU-04 — …»: неразрывный дефис в коде профиля, чтобы перенос не разрывал «CU-» и «04» */
+const noBreakCode = (text: string) => text.replace(/^([A-Z]{1,4})-(\d+)/, "$1\u2011$2");
+
+function changeParts(change: DesignVariantChange, display: Record<string, string> | null | undefined, fields: ConfirmCardField[], product: string | null | undefined, glossary: ReturnType<typeof useParamGlossary>): string[] {
   const parts: string[] = [];
   for (const [key, value] of Object.entries(change ?? {})) {
     if (key === "film_cooling_pct") {
@@ -253,7 +259,9 @@ function changeParts(change: DesignVariantChange, fields: ConfirmCardField[], pr
       continue;
     }
     if (key === "material_profile_id") {
-      parts.push(value == null ? t("состояние материала: по умолчанию") : t("состояние материала: {value}", { value: String(value) }));
+      // Название состояния, как в спецификации («CU-04 — EOS M 400, …»), — из change_display; нет — код
+      parts.push(value == null ? t("состояние материала: по умолчанию")
+        : t("состояние материала: {value}", { value: noBreakCode(display?.material_profile_id || String(value)) }));
       continue;
     }
     const field = fields.find((item) => item.key === key);
