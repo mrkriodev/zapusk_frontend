@@ -1,4 +1,5 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { lazyChunk } from "../../utils/lazyChunk";
 import { useParams } from "react-router-dom";
 import { AlertTriangle, Archive, Box, CalendarDays, CheckCircle2, Clock, Eye, Flag, Link2Off, Loader2, RefreshCw, X } from "lucide-react";
 import Layout from "../../components/Layout";
@@ -18,7 +19,7 @@ import { metrikaRunning } from "../../analytics/metrika";
 // Страница закрыта от индексации (robots=noindex), Referer с токеном наружу не уходит. Ошибки: 404 link_not_found,
 // 410 link_expired / link_revoked, 429 rate_limited (retry_after_s).
 
-const InlineStlViewer = lazy(() => import("../../viewer/InlineStlViewer"));
+const InlineStlViewer = lazyChunk(() => import("../../viewer/InlineStlViewer"));
 
 type Obj = NonNullable<PublicProject["objects"]>[number];
 const meshUrl = (token: string, o: Obj) =>

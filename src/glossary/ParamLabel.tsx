@@ -1,10 +1,11 @@
-import { lazy, Suspense, useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { Suspense, useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { lazyChunk } from "../utils/lazyChunk";
 import { t } from "../i18n/i18n";
 import { glossaryEntry, useParamGlossary } from "./paramGlossary";
 
 // Карточка грузится отдельным чанком при первом наведении или нажатии: в главном чанке только кнопка «i».
 const loadCard = () => import("./ParamCard");
-const ParamCard = lazy(loadCard);
+const ParamCard = lazyChunk(loadCard);
 
 const HOVER_DELAY = 300;
 const LEAVE_DELAY = 150;

@@ -1,4 +1,5 @@
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
+import { lazyChunk } from "../../../../../utils/lazyChunk";
 import { BookOpen, Download, RotateCcw } from "lucide-react";
 import { KNOWLEDGE_RETRY, type DialogChatOut, type KnowledgeSource } from "../../../../../types/apiTypes/DialogTypes";
 import type { Message } from "../../../../../types/apiTypes/MessageTypes";
@@ -25,7 +26,7 @@ export type ClarifyParams = {
 };
 
 // Чипы с вариантами — отдельный чанк; пока он грузится, показываются те же чипы без списка
-const ClarifyChips = lazy(() => import("./ClarifyChips"));
+const ClarifyChips = lazyChunk(() => import("./ClarifyChips"));
 
 type MessageItemProps = {
   message: Message;

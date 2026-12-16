@@ -1,10 +1,11 @@
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
+import { lazyChunk } from "../../../../../utils/lazyChunk";
 import { LoaderCircle } from "lucide-react";
 import { t } from "../../../../../i18n/i18n";
 import { useGetChatProgressQuery } from "../../../../../api/repository/ConversationsApi";
 import { CHAT_PROGRESS_POLL_MS, stageLabel } from "./chatProgress";
 
-const ChatSlowNotice = lazy(() => import("./ChatSlowNotice"));
+const ChatSlowNotice = lazyChunk(() => import("./ChatSlowNotice"));
 
 interface Props {
     conversationId?: string | null;

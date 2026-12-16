@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { lazyChunk } from '../../utils/lazyChunk';
 import { useSearchParams } from 'react-router-dom';
 import type { FormEvent } from 'react';
 import { ArrowUp, BookOpen, ChevronDown, FileSearch, Lightbulb, RotateCcw, Sparkles, Trash2 } from 'lucide-react';
@@ -18,7 +19,7 @@ import { useChatAttachSupported } from '../../chatFiles/support';
 import { ATTACH_POLL_MS } from '../../chatFiles/useLabAttachments';
 
 // T184: сообщение-вложение и карточка «Как я понял» — отдельный чанк
-const ChatAttachment = lazy(() => import('../../chatFiles/ChatAttachment'));
+const ChatAttachment = lazyChunk(() => import('../../chatFiles/ChatAttachment'));
 
 type ChatMessage =
   | { id: string; role: 'user'; text: string; domain: RagDomain }

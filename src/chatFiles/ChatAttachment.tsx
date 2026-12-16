@@ -1,4 +1,5 @@
-import { lazy, Suspense, useId, useMemo, useState } from "react";
+import { Suspense, useId, useMemo, useState } from "react";
+import { lazyChunk } from "../utils/lazyChunk";
 import { useNavigate } from "react-router-dom";
 import { AlertTriangle, Box, CheckCircle2, FileText, FlaskConical, FolderOpen, Loader2, RotateCcw, X } from "lucide-react";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
@@ -16,7 +17,7 @@ import { DocRemarks } from "../userFiles/DocRemarks";
 import { formatSize, percent, toLabErrorText } from "../userFiles/texts";
 import { attachErrorText, isActive, phaseBar, phaseLabel, type AttachPhase } from "./progress";
 
-const UserFileStudio = lazy(() => import("./UserFileStudio"));
+const UserFileStudio = lazyChunk(() => import("./UserFileStudio"));
 
 /** 3D-файлы, которые открываются в Студии по облегчённой сетке (GET /user-files/{id}/preview-mesh) */
 const STUDIO_EXTS = new Set([".step", ".stp", ".stl", ".obj", ".3mf"]);

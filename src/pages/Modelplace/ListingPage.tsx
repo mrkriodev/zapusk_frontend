@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState } from "react";
+import { Suspense, useState } from "react";
+import { lazyChunk } from "../../utils/lazyChunk";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, BadgeCheck, Bot, Box, CheckCircle2, ChevronDown, Clock, Eye, FileText, ShoppingCart, UserRound } from "lucide-react";
 import Layout from "../../components/Layout";
@@ -13,7 +14,7 @@ import type { CatalogCard } from "../../types/apiTypes/ModelplaceTypes";
 import { useHumanSpec } from "../../modelplace/specLabels";
 import Seo from "../../seo/Seo";
 
-const InlineStlViewer = lazy(() => import("../../viewer/InlineStlViewer"));
+const InlineStlViewer = lazyChunk(() => import("../../viewer/InlineStlViewer"));
 
 
 function Section({ title, children, id }: { title: string; children: React.ReactNode; id?: string }) {

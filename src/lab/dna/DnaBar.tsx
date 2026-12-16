@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState } from "react";
+import { Suspense, useState } from "react";
+import { lazyChunk } from "../../utils/lazyChunk";
 import { Dna, FileBadge } from "lucide-react";
 import type { CadState } from "../../types/apiTypes/CadTypes";
 import { useLazyDownloadDnaQuery } from "../../api/repository/LabDnaApi";
@@ -6,7 +7,7 @@ import { t } from "../../i18n/i18n";
 import { saveJson, shortChecksum } from "./dnaUi";
 
 // Паспорт — отдельный чанк: грузится по нажатию
-const PassportModal = lazy(() => import("./PassportModal"));
+const PassportModal = lazyChunk(() => import("./PassportModal"));
 
 /** C1–C2 на карточке версии: «Паспорт модели», «Скачать ДНК (JSON)» и короткая контрольная сумма ДНК */
 export default function DnaBar({ cad, conversationId }: { cad: CadState; conversationId: string }) {

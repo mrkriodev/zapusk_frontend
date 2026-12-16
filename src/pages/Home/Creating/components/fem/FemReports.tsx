@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useRef } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
+import { lazyChunk } from '../../../../../utils/lazyChunk';
 import { RefreshCcw } from 'lucide-react';
 import { AccessSlot } from '../../../../../access/lazy';
 import type { ConversationFem } from '../../hooks/useConversationFem';
@@ -9,9 +10,9 @@ import type { FemProgress, FemSummary } from '../../../../../types/apiTypes/FemT
 import { getLang, getLocale, t } from '../../../../../i18n/i18n';
 
 // T151-2: выбор профиля материала нужен редко — отдельный чанк
-const FemProfilePicker = lazy(() => import('./FemProfilePicker'));
+const FemProfilePicker = lazyChunk(() => import('./FemProfilePicker'));
 // T187: несовпадение профиля FEM и теплового расчёта — тоже редко
-const FemProfileMismatch = lazy(() => import('./FemProfileMismatch'));
+const FemProfileMismatch = lazyChunk(() => import('./FemProfileMismatch'));
 const isMismatch = (detail: unknown) => (detail as { code?: unknown } | null)?.code === 'material_profile_mismatch';
 
 /** 75 → «1 мин 15 с», 3725 → «1 ч 2 мин» */

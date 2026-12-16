@@ -1,4 +1,5 @@
 import { lazy, useState, type ComponentType } from "react";
+import { guardChunk } from "../utils/preloadRecovery";
 
 /**
  * React.lazy с предзагрузкой: preload() начинает загрузку чанка заранее (main.tsx — до первого рендера),
@@ -14,7 +15,8 @@ export function lazyRoute<P extends object>(load: () => Promise<{ default: Compo
     (m) => { loaded = m.default; return m; },
     (e: unknown) => { promise = null; throw e; },
   ));
-  const Lazy = lazy(preload);
+  // Чанк не загрузился после деплоя — перезагрузка или плашка, а не падение дерева (preloadRecovery)
+  const Lazy = lazy(() => guardChunk(preload()));
   function Route(props: P) {
     // Выбор фиксируется при монтировании: иначе после загрузки чанка перерисовка сменила бы <Lazy> на <Page>
     // и страница смонтировалась бы заново (потеря состояния калькулятора и т. п.)

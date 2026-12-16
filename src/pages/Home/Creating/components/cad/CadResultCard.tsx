@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
+import { lazyChunk } from '../../../../../utils/lazyChunk';
 import { variantsWatchUntil } from './compare/variantsWatch';
 import type { CapabilityField, ProductCapability } from '../../../../../types/apiTypes/CapabilityTypes';
 import type { GenerationMismatch } from '../../../../../types/apiTypes/CadTypes';
@@ -14,9 +15,9 @@ import DnaBar from '../../../../../lab/dna/DnaBar';
 import { hasLabDna } from '../../../../../lab/dna/dnaUi';
 
 // Разбор замечаний as_note() — ленивый чанк: до загрузки строка показывается как есть (главный чанк — не больше +1 кБ)
-const ViolationText = lazy(() => import('./ViolationText'));
+const ViolationText = lazyChunk(() => import('./ViolationText'));
 // T175: сравнение CadQuery и PicoGK — отдельный чанк, только когда сервер прислал compare
-const DualCompare = lazy(() => import('./compare/DualCompare'));
+const DualCompare = lazyChunk(() => import('./compare/DualCompare'));
 const Violation = ({ text }: { text: string }) => <Suspense fallback={<span className="whitespace-pre-wrap break-words">{text}</span>}><ViolationText text={text} /></Suspense>;
 
 const operationLabels: Record<string, string> = { set_cooling_channels_circular: 'Круглые каналы охлаждения', fillet: 'Скругление', chamfer: 'Фаска' };
