@@ -4,13 +4,14 @@ import { AlertTriangle, Check, GitCompareArrows, Loader2 } from "lucide-react";
 import { useGetCapabilitiesQuery } from "../../api/repository/FemApi";
 import { useApplyDesignVariantMutation, useLazyGetDesignVariantsQuery } from "../../api/repository/DesignVariantsApi";
 import { baseApi } from "../../api/baseApi";
+import { conversationApi } from "../../api/repository/ConversationsApi";
 import { paramLabel, paramUnit } from "../../glossary/capabilityLabels";
 import { useParamGlossary } from "../../glossary/paramGlossary";
 import { getLang, getLocale, t } from "../../i18n/i18n";
 import type { AppDispatch } from "../../store/store";
-import type { ConfirmCardField } from "../../types/apiTypes/DialogTypes";
+import type { ConfirmCardField, DialogDraft } from "../../types/apiTypes/DialogTypes";
 import type { DesignVariant, DesignVariantChange, DesignVariants as Data } from "../../types/apiTypes/DesignVariantsTypes";
-import { emptyReason, errorCode, KIND_LABELS, MAX_PENDING_POLLS, PENDING_POLL_MS, unavailableReason } from "./variantsUi";
+import { emptyReason, errorCode, KIND_LABELS, MAX_PENDING_POLLS, PENDING_POLL_MS, staleDraft, unavailableReason } from "./variantsUi";
 
 type Props = {
   conversationId: string;
@@ -50,14 +51,22 @@ function VariantsBlock({ conversationId, draftRevision, product, fields, busy, o
   const pending = data?.status === "pending";
   const slow = pending && attempt >= MAX_PENDING_POLLS;
 
+  const setFreshDraft = (fresh: DialogDraft) => dispatch(conversationApi.util.updateQueryData("getConservationById", conversationId, (conv) => {
+    if (conv.dialog_state && fresh.revision > conv.dialog_state.draft.revision) conv.dialog_state.draft = fresh;
+  }));
   const refreshConversation = () => dispatch(baseApi.util.invalidateTags([{ type: "Conversations", id: conversationId }]));
   const request = (next: number) => {
     setAttempt(next);
     load({ conversationId, draftRevision, attempt: next }).unwrap().catch((error: unknown) => {
       const { status } = errorCode(error);
       if (status === 404) onGone();
-      // 409 draft_revision_stale: спиннер не оставляем — сообщение и «Повторить» (Body), диалог перечитываем
-      else if (status === 409) refreshConversation();
+      // 409 draft_revision_stale: спиннер не оставляем — сообщение и «Повторить» (Body). Свежий черновик из тела 409
+      // сразу кладём в кэш: карточка перемонтируется с новой ревизией, и «Повторить» не получит 409 снова
+      else if (status === 409) {
+        const fresh = staleDraft(error);
+        if (fresh) setFreshDraft(fresh);
+        refreshConversation();
+      }
     });
   };
   // pending: расчёт идёт дольше 8 с — повторяем GET через 1,5 с, пока не будет ready/unavailable
@@ -86,6 +95,8 @@ function VariantsBlock({ conversationId, draftRevision, product, fields, busy, o
       if (status === 404 && !code) onGone();
       else if (code === "draft_revision_stale") {
         setNotice(t("Черновик изменился. Варианты посчитаем для новой ревизии."));
+        const fresh = staleDraft(error);
+        if (fresh) setFreshDraft(fresh);
         refreshConversation();
       } else if (code === "variants_not_ready" || code === "variant_not_found") {
         setNotice(t("Варианты пересчитаны. Выберите вариант ещё раз."));

@@ -1,4 +1,5 @@
 import type { Lang } from "../../i18n/i18n";
+import type { DialogDraft } from "../../types/apiTypes/DialogTypes";
 import { t } from "../../i18n/i18n";
 
 /** B2: подписи вариантов по kind (сервер отдаёт label по-русски) — ключи словаря интерфейса. */
@@ -40,4 +41,12 @@ export function unavailableReason(reason: string | null | undefined, lang: Lang)
   if (/только для сборки/.test(text)) return t("Варианты есть только для сборки ЖРД.");
   if (/топливо, материал и Pc/.test(text)) return t("Варианты появятся, когда в черновике будут топливо, материал и Pc.");
   return t("Варианты сейчас недоступны.");
+}
+
+/** 409 draft_revision_stale (#249): в detail — состояние диалога (dialogue.view), из него берём свежий черновик. */
+export function staleDraft(error: unknown): DialogDraft | null {
+  if (!error || typeof error !== "object" || !("data" in error)) return null;
+  const detail = (error.data as { detail?: { code?: string; draft?: DialogDraft } } | undefined)?.detail;
+  const draft = detail?.code === "draft_revision_stale" ? detail.draft : undefined;
+  return draft && typeof draft.revision === "number" && draft.params && Array.isArray(draft.missing_inputs) ? draft : null;
 }

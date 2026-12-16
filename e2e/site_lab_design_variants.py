@@ -74,8 +74,9 @@ def body(revision, status="ready", variants=None, reason=None, base=True):
 
 
 class Mock(cc.CardMock):
-    def __init__(self, features=None, mode="ready", pending=1, apply_mode="ok", get_stale=0):
+    def __init__(self, features=None, mode="ready", pending=1, apply_mode="ok", get_stale=0, advance=False):
         super().__init__()
+        self.advance = advance
         self.get_stale = get_stale
         self.features = features
         self.mode = mode
@@ -103,6 +104,12 @@ class Mock(cc.CardMock):
             if self.get_stale > 0:  # ревизия успела смениться и вернулась (гонка) — 409 на GET
                 self.get_stale -= 1
                 return self.err(route, 409, "draft_revision_stale", "draft_revision is stale")
+            if self.advance:  # черновик ушёл вперёд (правка в другой вкладке): 409 с состоянием диалога, как в #249
+                self.advance = False
+                fresh_card = {**copy.deepcopy(self.state["confirm_card"]), "revision": rev + 1}
+                self.state = cc.draft(rev + 1, fresh_card)
+                return route.fulfill(status=409, content_type="application/json", body=json.dumps(
+                    {"detail": {"code": "draft_revision_stale", "message": "draft_revision is stale", "draft": self.state, "generation": {}}}, ensure_ascii=False))
             if self.pending > 0:
                 self.pending -= 1
                 return self.ok(route, {**body(rev, "pending", [], "варианты считаются"), "base": None})
@@ -281,6 +288,19 @@ def run_ru(browser):
     assert not errors, errors
     page.context.close()
     print("OK stale GET: сообщение и «Повторить»")
+
+    # stale GET со свежим черновиком в теле 409 (ревью #289): карточка сразу на новой ревизии, повтор без второго 409
+    mock = Mock(features={"design_variants": True}, pending=0, advance=True)
+    page, errors = open_page(browser, mock)
+    toggle(page).click()
+    expect(cc.cc(page)).to_contain_text("Ревизия 4", timeout=8000)
+    toggle(page).click()
+    expect(card(page, "v1")).to_be_visible(timeout=8000)
+    gets = [c[1].get("draft_revision") for c in mock.calls if c[0] == "get"]
+    assert gets == ["3", "4"], mock.calls
+    assert not errors, errors
+    page.context.close()
+    print("OK stale GET: свежий черновик из 409, повтор с ревизией 4")
 
     # empty: честное «других вариантов нет»
     mock = Mock(features={"design_variants": True}, mode="empty", pending=0)
