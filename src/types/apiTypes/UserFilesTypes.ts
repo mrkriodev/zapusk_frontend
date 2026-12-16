@@ -316,6 +316,6 @@ export interface PartPassport {
   groups: Record<PassportGroup, PassportItem[]>;
   tech_requirements: { text: string; source: PassportSource; method: string }[];
   sheets: PassportSheet[];
-  /** Листов нет: reread — перечитайте файл; not_supported — у формата листа нет */
-  sheets_hint: "reread" | "not_supported" | null;
+  /** Листов нет: reread — перечитайте файл; not_supported — у формата листа нет; quota — лист не поместился в квоту */
+  sheets_hint: "reread" | "not_supported" | "quota" | null;
 }

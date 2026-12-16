@@ -16,6 +16,7 @@
   E. PDF-чертёж, прочитанный до D2: подсказка «Перечитайте файл, чтобы увидеть лист», список значений есть.
   F. Сервер без флага (404 feature_disabled) → «Технический паспорт на сервере пока не включён».
   G. Только чтение (viewer) — кнопок подтверждения нет.
+  H. Лист не поместился в квоту файлов (hint=quota) — своя подсказка на ru/en/zh.
 """
 import copy
 import json
@@ -294,6 +295,28 @@ def run_lang(p, lang):
     browser.close()
 
 
+def run_quota_hint(p, lang):
+    """D2 follow-up (zapusk, hint=quota): лист построен, но не поместился в квоту файлов."""
+    mock = PassportMock()
+    mock.docs[F_OLD]["sheets_hint"] = "quota"
+    browser, ctx = context(p, lang, "light", 1440)
+    page = ctx.new_page()
+    mock.install(page)
+    page.goto(f"{BASE}/account/knowledge")
+    expect(page.locator(f"li[data-file='{F_OLD}']")).to_be_visible()
+    open_passport(page, F_OLD)
+    hint = modal(page).locator("[data-sheets-hint='quota']")
+    want = {"ru": "Лист не поместился в квоту файлов", "en": "The sheet did not fit into your file quota",
+            "zh": "图纸超出文件配额，未能保存"}[lang]
+    expect(hint).to_contain_text(want)
+    expect(modal(page).locator("li[data-item]")).to_have_count(15)
+    if lang != "ru":
+        assert not re.search(r"[А-Яа-яЁё]", hint.inner_text()), hint.inner_text()
+    no_overflow(page)
+    shot(page, f"09_sheets_quota_{lang}")
+    browser.close()
+
+
 def run_flag_off_server(p):
     mock = PassportMock(flag=False)
     browser, ctx = context(p, "ru", "light", 1440)
@@ -340,6 +363,8 @@ if __name__ == "__main__":
         run_ru(p, "dark", 390)
         run_lang(p, "en")
         run_lang(p, "zh")
+        for lang in ("ru", "en", "zh"):
+            run_quota_hint(p, lang)
         run_flag_off_server(p)
         run_viewer(p)
         off = os.environ.get("SITE_E2E_URL_USER_FILES")
