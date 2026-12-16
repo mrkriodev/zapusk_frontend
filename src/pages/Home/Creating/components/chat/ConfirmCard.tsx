@@ -10,6 +10,7 @@ import type { ConfirmCard as Card, ConfirmCardField, ConfirmLevel, PairCheck as 
 import PairCheck from "./PairCheck";
 import LaunchEstimateBlock from "../../../../../lab/launch/LaunchEstimateBlock";
 import type { LaunchEstimateState } from "../../../../../lab/launch/useLaunchEstimate";
+import DesignVariants from "../../../../../lab/variants/DesignVariants";
 
 type Props = {
   card: Card;
@@ -24,6 +25,8 @@ type Props = {
   onApplyAlternative?: (text: string) => void;
   /** C4: оценка запуска; лимит тарифа исчерпан — «Запустить» неактивна */
   launchEstimate?: LaunchEstimateState;
+  /** B2: «Показать варианты» — диалог черновика (кнопка только при features.design_variants) */
+  conversationId?: string | null;
 };
 
 const rowTone: Record<ConfirmLevel, string> = {
@@ -44,6 +47,8 @@ function originNote(field: ConfirmCardField) {
   if (field.source_text) return t("вы написали «{text}»", { text: field.source_text });
   if (field.origin === "default") return t("по умолчанию");
   if (field.origin === "previous") return t("из прошлой версии");
+  // B2: значение из выбранного варианта («Показать варианты»)
+  if (field.origin === "variant") return t("из варианта");
   return null;
 }
 
@@ -97,7 +102,7 @@ export function ConfirmRow({ field, product, note: noteOverride, valueTitle, chi
 }
 
 /** Карточка «Как я понял» перед расчётом сборки (T80): значения с единицами СИ и «i», уровни ok / жёлтый / красный. */
-export default function ConfirmCard({ card, product, busy, launching, onLaunch, onFix, pairCheck, onApplyAlternative, launchEstimate }: Props) {
+export default function ConfirmCard({ card, product, busy, launching, onLaunch, onFix, pairCheck, onApplyAlternative, launchEstimate, conversationId }: Props) {
   // «Не спрашивать» хранится у пользователя (GET/PATCH /settings); пока ответа нет — skip_requested из карточки
   const settings = useGetSettingsQuery();
   const [updateSettings, update] = useUpdateSettingsMutation();
@@ -159,6 +164,9 @@ export default function ConfirmCard({ card, product, busy, launching, onLaunch, 
           </div>
         </div>
       </section>
+      {conversationId && (
+        <DesignVariants conversationId={conversationId} draftRevision={card.revision} product={product} fields={card.fields} busy={busy || launching} />
+      )}
       {pairCheck && <PairCheck check={pairCheck} busy={busy} onApply={(text) => onApplyAlternative?.(text)} />}
     </li>
   );

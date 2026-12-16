@@ -31,6 +31,7 @@ export interface PropellantPair { fuel: string; oxidizer: string }
 /** credits_estimate_visible — C4 (zapusk #226): показывать кредиты в оценке запуска; само поле есть — сервер умеет C4 */
 /** credits_ledger / credits_enforced / credits_visible — учёт кредитов (zapusk docs/contracts/credits_ledger.md, раздел 5);
  *  раздел «Кредиты» в профиле — только при credits_visible (= CREDITS_LEDGER && CREDITS_ESTIMATE_VISIBLE) */
+/** design_variants — B2 «Показать варианты» (zapusk #249, LAB_DESIGN_VARIANTS); нет поля или false — кнопки нет */
 /** export_package — C6 / T93 (zapusk #253, LAB_EXPORT_PACKAGE_ENABLED): пакет с паспортом и «Отправить на Фабрику» в «Моих объектах» */
 export interface CapabilityFeatures {
   export_package?: boolean;
@@ -40,6 +41,7 @@ export interface CapabilityFeatures {
   credits_ledger?: boolean;
   credits_enforced?: boolean;
   credits_visible?: boolean;
+  design_variants?: boolean;
 }
 
 export interface Capabilities { products: ProductCapability[]; propellant_pairs?: PropellantPair[]; features?: CapabilityFeatures }
