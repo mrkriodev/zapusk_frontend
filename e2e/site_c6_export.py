@@ -9,11 +9,12 @@ POST …/cad/{v}/factory-handoff → {export, factory_url, …}; флаг сер
   off      — поля features.export_package нет (старый сервер): кнопки пакета нет, «Разместить заказ на производство» ведёт
              на /factory?object=…&version=… без запроса handoff;
   research — флаг включён: кнопка пакета, «Отправить на Фабрику» → 409 research_confirmation_required → окно подтверждения →
-             повтор с confirm_research:true → переход на factory_url, на Фабрике плашка экспортного контроля
+             повтор с confirm_research:true → переход на factory_url целиком (токен во фрагменте #handoff=…), на Фабрике плашка экспортного контроля
              (export_review_required) и пометка «передано с паспортом»; 1440 светлая, 390 тёмная, 1024;
   package  — «Скачать пакет с паспортом»: ZIP с именем из Content-Disposition, в запросе formats и lang; 403 plan_required,
-             404 export_files_not_found и 404 без кода (флаг выключили) — понятные тексты, во втором случае кнопка пропадает;
-  errors   — handoff: 403 plan_required → общий экран тарифа, 409 factory_not_allowed — текст и пояснение сервера, 401 → окно входа;
+             404 export_files_not_found, 503 export_build_failed и 404 feature_disabled — понятные тексты, в последнем кнопка пропадает;
+  errors   — handoff: 403 plan_required → общий экран тарифа, 409 factory_not_allowed — текст и пояснение сервера, 401 → окно входа,
+             503 handoff_not_configured — «временно недоступна», пакет при этом скачивается;
              404 без кода — откат на старый переход;
   free     — тариф FREE (Фабрика и скачивание закрыты): ссылка на тариф вместо «Отправить на Фабрику», кнопки пакета нет;
   en, zh   — подписи кнопок, окно подтверждения и плашка на Фабрике на английском и китайском.
@@ -66,6 +67,8 @@ class Mock(tf.TrialMock):
             self.handoffs.append(body)
             if self.handoff == "off":
                 return route.fulfill(status=404, content_type="application/json", body=json.dumps({"detail": {"code": "feature_disabled", "feature": "export_package"}}))
+            if self.handoff == "unconfigured":
+                return self.err(route, 503, "handoff_not_configured", "Передача на Фабрику не настроена")
             if self.handoff == "auth":
                 return self.err(route, 401, "auth_required", "Чтобы отправить модель на Фабрику, войдите в аккаунт")
             if self.handoff == "plan":
@@ -88,13 +91,15 @@ class Mock(tf.TrialMock):
                 "package": {"manifest": {"schema": "zapusk.export/1"}, "manifest_sha256": "ab" * 32,
                             "href": f"/v1/conversations/{CONV}/cad/{v}/export-package?formats=step,3mf,stl&lang=ru"},
                 "handoff_token": TOKEN, "expires_at": "2026-12-23T01:00:00Z",
-                "factory_url": f"/factory?object={CONV}&version={v}&handoff={TOKEN}"})
+                "factory_url": f"/factory?object={CONV}&version={v}#handoff={TOKEN}"})
         if path == f"/conversations/{CONV}/cad/{v}/export-package":
             self.packages.append(req.url)
             if self.package == "plan":
                 return self.err(route, 403, "plan_required", "Скачивание — на платном тарифе")
             if self.package == "missing":
                 return self.err(route, 404, "export_files_not_found", "Файлов модели нет")
+            if self.package == "build_failed":
+                return self.err(route, 503, "export_build_failed", "Не удалось собрать пакет")
             if self.package == "off":
                 return route.fulfill(status=404, content_type="application/json", body=json.dumps({"detail": {"code": "feature_disabled", "feature": "export_package"}}))
             return route.fulfill(status=200, content_type="application/zip", body=b"PK\x05\x06" + b"\x00" * 18,
@@ -176,7 +181,7 @@ def run_research(p, theme, width):
     send.click()
     expect(dialog).to_be_visible(timeout=10000)
     dialog.get_by_role("button", name="Подтверждаю, отправить").click()
-    expect(page).to_have_url(tf.BASE + f"/factory?object={CONV}&version={v}&handoff={TOKEN}", timeout=10000)
+    expect(page).to_have_url(tf.BASE + f"/factory?object={CONV}&version={v}#handoff={TOKEN}", timeout=10000)
     assert mock.handoffs[-1].get("confirm_research") is True, mock.handoffs
     region = page.get_by_role("region", name="Объект для заказа")
     expect(region).to_be_visible(timeout=15000)
@@ -199,7 +204,7 @@ def run_no_export(p):
     """handoff без пометки экспортного контроля: плашки нет; прямой заход на /factory?object без handoff — тоже нет"""
     browser, page, mobile, errors, mock, card = open_profile(p, "light", 1440, handoff="ok", export=False)
     send_button(card).click()
-    expect(page).to_have_url(re.compile(r"/factory\?object=c-chamber&version=\d+&handoff="), timeout=10000)
+    expect(page).to_have_url(re.compile(r"/factory\?object=c-chamber&version=\d+#handoff=fh1\."), timeout=10000)
     expect(page.get_by_test_id("handoff-done")).to_be_visible(timeout=15000)
     expect(page.get_by_test_id("export-review")).to_have_count(0)
     assert mock.handoffs[0].get("confirm_research") is False
@@ -216,7 +221,8 @@ def run_package(p):
     assert "formats=step%2C3mf%2Cstl" in mock.packages[-1] or "formats=step,3mf,stl" in mock.packages[-1], mock.packages
     assert "lang=ru" in mock.packages[-1], mock.packages
     alert = page.get_by_role("alert")
-    for scenario, text in (("plan", "Скачивание недоступно на тарифе FREE"), ("missing", "У этой версии нет файлов модели для пакета.")):
+    for scenario, text in (("plan", "Скачивание недоступно на тарифе FREE"), ("missing", "У этой версии нет файлов модели для пакета."),
+                           ("build_failed", "Не удалось собрать пакет. Попробуйте ещё раз.")):
         mock.package = scenario
         package_button(card).click()
         expect(alert.filter(has_text=text)).to_be_visible(timeout=10000)
@@ -248,6 +254,18 @@ def run_errors(p):
     expect(blocked).to_contain_text("Ответственное изделие в универсальном режиме")
     tf.no_overflow(page)
     tf.shot(page, "after-handoff-error-1440-light.png")
+    # 503 handoff_not_configured — отправка временно недоступна, пакет по-прежнему скачивается
+    mock.handoff = "unconfigured"
+    send_button(card).click()
+    unconfigured = alert.filter(has_text="Отправка на Фабрику временно недоступна. Пакет с паспортом можно скачать.")
+    expect(unconfigured).to_be_visible(timeout=10000)
+    expect(page).to_have_url(tf.BASE + "/profile")
+    unconfigured.evaluate("e => e.scrollIntoView({block: 'center'})")
+    tf.shot(page, "after-handoff-503-1440-light.png")
+    mock.package = "ok"
+    with page.expect_download() as dl:
+        package_button(card).click()
+    assert dl.value.suggested_filename.endswith("_package.zip"), dl.value.suggested_filename
     # флаг выключили между загрузкой и нажатием — 404 без кода: старый переход на Фабрику
     mock.handoff = "off"
     send_button(card).click()

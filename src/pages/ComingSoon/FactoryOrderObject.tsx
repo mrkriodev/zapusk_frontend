@@ -1,16 +1,18 @@
 import { Factory, ShieldAlert, ShieldCheck, X } from "lucide-react";
 import { useEffect } from "react";
 import { reachGoal } from "../../analytics/metrika";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import ModelThumbnail from "../../viewer/ModelThumbnail";
 import { useGetConservationByIdQuery } from "../../api/repository/ConversationsApi";
 import { t } from "../../i18n/i18n";
-import { readHandoff } from "../../exportPackage/support";
+import { handoffToken, readHandoff } from "../../exportPackage/support";
 
 /** Объект, выбранный для заказа на производство из карточки «Мои объекты» (/factory?object=…&version=…).
- *  C6: после «Отправить на Фабрику» — ещё &handoff=<токен>; пометка экспортного контроля из ответа handoff (sessionStorage) */
+ *  C6: после «Отправить на Фабрику» — ещё #handoff=<токен> во фрагменте (zapusk #253: токен не уходит в логи сервера и Метрику);
+ *  пометка экспортного контроля из ответа handoff (sessionStorage) */
 export default function FactoryOrderObject() {
   const [params, setParams] = useSearchParams();
+  const { hash } = useLocation();
   const id = params.get("object");
   const version = Number(params.get("version"));
   // Диалог по id (из кеша, если пришли из чата), а не поиск среди первых 100 в списке
@@ -23,8 +25,8 @@ export default function FactoryOrderObject() {
   }, [valid, id, version]);
   if (!id || !Number.isFinite(version) || version <= 0) return null;
   const title = data?.title?.trim() || t("Без названия");
-  // Параметр handoff Фабрика пока не проверяет (verify_handoff — в 1б); показываем только то, что вернул сервер этой вкладке
-  const handoff = readHandoff(id, version, params.get("handoff"));
+  // Токен handoff Фабрика пока не проверяет (verify_handoff — в 1б); показываем только то, что вернул сервер этой вкладке
+  const handoff = readHandoff(id, version, handoffToken(hash));
 
   return (
     <section aria-label={t("Объект для заказа")} className="mx-auto mb-4 max-w-2xl rounded-2xl bg-panel p-3 ring-1 ring-line/70">
