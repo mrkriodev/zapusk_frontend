@@ -35,6 +35,11 @@ const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> =
     if (api.type === "mutation" && gateFromError(result.error)?.code === "auth_required" && !getAuthToken()) authStore.openDialog("register", "create");
     return result;
   }
+  // Legal v2: принятые редакции документов устарели — окно повторного принятия поверх приложения
+  if (result.error?.status === 403 && sentToken && (result.error.data as { detail?: { code?: string } } | undefined)?.detail?.code === "legal_reaccept_required") {
+    authStore.requireReaccept();
+    return result;
+  }
   // T132: пробный лимит гостя, генерация без регистрации, функция платного тарифа — экран-ограничение.
   // Диалог (chat) показывает такое ограничение в ленте сам.
   const gate = result.error && api.type === "mutation" && api.endpoint !== "chat" ? gateFromError(result.error) : null;

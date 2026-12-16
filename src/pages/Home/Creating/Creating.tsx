@@ -44,7 +44,6 @@ import { useParamGlossary } from "../../../glossary/paramGlossary";
 import { useProductSelection } from "./hooks/useProductSelection";
 import CatalogWelcome, { CatalogHints } from "./components/catalog/CatalogWelcome";
 import CadResultCard from "./components/cad/CadResultCard";
-import ModelActions from "./components/chat/ModelActions";
 import { useJobPercent } from "./components/cad/useJobPercent";
 import CadJobCard from "./components/cad/CadJobCard";
 import CadReportModal from "./components/cad/CadReportModal";
@@ -858,13 +857,12 @@ export default function Creating() {
   // T177: читатель КОМПАС и PDF включается флагом сборки VITE_ENABLE_KOMPAS_LAB (test и prod), без привязки к домену
   // T183: гостю значок папки (читатель документов) не показываем — объекты доступны только в аккаунте
   const showLocalReader = Boolean(LocalDocumentReader) && Boolean(token);
-  // T161: на телефоне (< lg) кнопок Фабрика, Моделплейс и Студия в шапке нет — место отдано названию проекта;
-  // Фабрика и Моделплейс на телефоне открываются из бокового меню, Студия пока неактивна
-  const modelActions = activeChat && currentCad ? <div className="hidden shrink-0 lg:block"><ModelActions conversationId={activeChat} version={currentCad.version} /></div> : undefined;
+  // Кнопок модели (Фабрика, Моделплейс, Студия) в шапке Лаборатории нет на всех ширинах (Игорь, 15.12):
+  // место отдано названию объекта; Фабрика и публикация — из «Моих объектов» и карточек
   // T169: вернуть закрытую «Спецификацию» на компьютере; на телефоне — вкладка «Спецификация»
-  const headerActions = !specOpen && !showEmptyChatsState ? <>{modelActions}
-    <button ref={specReopenRef} type="button" onClick={openSpec} className="hidden rounded-full bg-panel-2 px-3 py-1.5 text-sm font-medium text-ink ring-1 ring-line hover:bg-panel-3 lg:block">{t("Спецификация")}</button>
-  </> : modelActions;
+  const headerActions = !specOpen && !showEmptyChatsState
+    ? <button ref={specReopenRef} type="button" onClick={openSpec} className="hidden rounded-full bg-panel-2 px-3 py-1.5 text-sm font-medium text-ink ring-1 ring-line hover:bg-panel-3 lg:block">{t("Спецификация")}</button>
+    : undefined;
 
   const chatsSection = (
     <ul className="space-y-0.5">

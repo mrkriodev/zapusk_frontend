@@ -10,8 +10,11 @@ import { getLang, loadDictionaries } from './i18n/i18n.ts'
 import { startMetrika } from './analytics/metrika.ts'
 import { preloadRoute } from './navigation/routeChunks.ts'
 import { installPrivateLinkMeta } from './seo/privateLinkMeta.ts'
+import { installAppHeight } from './utils/appHeight.ts'
 
 installPreloadRecovery()
+// Высота каркаса — видимая область окна (планшеты: dvh бывает больше видимого)
+installAppHeight()
 // P5: /p/{token} — noindex и no-referrer до любых запросов
 installPrivateLinkMeta()
 // Яндекс Метрика — только при VITE_YM_ID, не для ботов и пререндера и только после согласия на cookie

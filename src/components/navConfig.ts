@@ -1,15 +1,21 @@
 import type { LucideIcon } from "lucide-react";
 import { Atom, Bell, BookMarked, BookOpen, Box, Brain, Building2, CodeXml, CreditCard, Factory, FileText, FolderKanban, History, Info, Library, Lightbulb, Settings, ShoppingBag, Store, Tags, Users } from "lucide-react";
 
-/** Пункты главного меню (общие для развёрнутой и свёрнутой панели) */
-export const navItems = [
+type NavItem = { path: string; label: string; icon: LucideIcon; /** только для вошедших: гостю пункт не показываем */ authOnly?: boolean };
+
+/** Пункты главного меню (общие для развёрнутой, свёрнутой и мобильной панели) */
+export const navItems: NavItem[] = [
   { path: "/lab", label: "Лаборатория", icon: Atom },
-  // P2 (ТЗ 9.6): «Проекты» — за флагом VITE_PROJECTS_ENABLED
-  ...(import.meta.env.VITE_PROJECTS_ENABLED === "1" ? [{ path: "/projects", label: "Проекты", icon: FolderKanban }] : []),
+  // P2 (ТЗ 9.6): «Проекты» — за флагом VITE_PROJECTS_ENABLED и только для зарегистрированных (Игорь, 15.12):
+  // гость пункт не видит; прямой заход на /projects… — заглушка «Войти»
+  ...(import.meta.env.VITE_PROJECTS_ENABLED === "1" ? [{ path: "/projects", label: "Проекты", icon: FolderKanban, authOnly: true }] : []),
   { path: "/modelplace", label: "Моделплейс", icon: Store },
   { path: "/factory", label: "Фабрика", icon: Factory },
   { path: "/knowledge", label: "Ядро знаний", icon: Brain },
 ];
+
+/** Пункты меню, видимые пользователю: гостю — без authOnly. Пересчитывается при входе и выходе (useAuth) */
+export const visibleNavItems = (authed: boolean) => navItems.filter((item) => authed || !item.authOnly);
 
 /** Подпункты «Проектов» в развёрнутом меню — раскрываются, когда открыт раздел */
 export const projectSubItems = [

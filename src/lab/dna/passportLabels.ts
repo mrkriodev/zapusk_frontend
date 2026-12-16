@@ -76,8 +76,82 @@ const ENGINES: Record<string, string> = { cadquery: "CadQuery", build123d: "buil
 
 const pick = (map: Record<string, string>, key: string | null | undefined) => (key ? (map[key] ? t(map[key]) : key) : "—");
 
-export const methodLabel = (method: string | null | undefined): string | null =>
-  method ? (METHODS[method] ? t(METHODS[method]) : serverText(method)) : null;
+/** Методы проверок класса ЖРД (lab/classes/lre_checks.py): свободный текст сервера, на en/zh — по словарю */
+const LRE_METHODS: Record<string, string> = {
+  "идеальная формула тяги, pa = 101,325 кПа": "идеальная формула тяги, pa = 101,325 кПа",
+  "парабола Рао, углы θn/θe по рис. 4-14": "парабола Рао, углы θn/θe по рис. 4-14",
+  "p_мин тракта против p_крит": "p_мин тракта против p_крит",
+  "Tb < Tsat(p) по тракту (CoolProp)": "Tb < Tsat(p) по тракту (CoolProp)",
+  "балка с заделкой между рёбрами σ = Δp·(w/t)²/2, [σ] при Twg макс.": "балка с заделкой между рёбрами σ = Δp·(w/t)²/2, [σ] при Twg макс.",
+  "FreeCAD → gmsh → CalculiX, одна сетка": "FreeCAD → gmsh → CalculiX, одна сетка",
+  "запасная аналитическая модель (табличное γ)": "запасная аналитическая модель (табличное γ)",
+};
+/** Ключи проверок внутри текста метода (сверка уровней, lab/crosscheck.py) — подписи по lab/classes/lre_checks.py */
+const CHECK_KEYS: Record<string, string> = {
+  "lre.thermochemistry": "термохимия",
+  "lre.nozzle": "контур сопла",
+  "lre.harness": "правила геометрии и печати",
+  "lre.material_temperature": "макс. расчётная T материала стенки",
+  "lre.cooling_solution": "1D-расчёт охлаждения",
+  "lre.twg": "температура огневой стенки Twg",
+  "lre.dp_over_pc": "потери давления в тракте",
+  "lre.coolant_outlet_pressure": "давление на выходе тракта",
+  "lre.wall_pressure_stress": "прочность огневой стенки",
+  "lre.rp1_coking": "коксование RP-1",
+  "lre.rp1_film": "завеса RP-1",
+  "lre.coolant_pressure": "докритическое кипение охладителя",
+  "lre.boiling": "кипение охладителя",
+  "fem.static_yield": "прочность МКЭ (статика)",
+  "fem.modal_frequency": "собственные частоты МКЭ",
+  "fem.thermal_max_temperature": "максимальная температура МКЭ",
+};
+/** Корреляции теплоотдачи охладителя (agent/engine_calc.py, regen_cooling.correlation) */
+const CORRELATIONS: Record<string, string> = {
+  gnielinski: "корреляция Гнелински",
+  sieder_tate: "корреляция Зидера — Тейта",
+  dittus_boelter: "корреляция Диттуса — Боэлтера",
+  huzel_h2: "корреляция Хузела для водорода",
+};
+/** Источники проверок: служебные ключи ядра — подписью, номера реестра (NTRS-…, IN-01) — как есть */
+const SOURCES: Record<string, string> = {
+  zapusk_kb: "База знаний ЗАПУСК",
+  "zapusk_kb.materials": "Справочник материалов ЗАПУСК",
+  ...CORRELATIONS,
+};
+/** Внутри фразы («Прочие непройденные проверки zapusk_kb») — без заглавной и без падежа */
+const INLINE: Record<string, string> = { zapusk_kb: "ЗАПУСК", "zapusk_kb.materials": "справочник материалов ЗАПУСК" };
+const keyLabel = (key: string) => (CHECK_KEYS[key] ? t(CHECK_KEYS[key]) : key);
+const correlationLabel = (key: string) => (CORRELATIONS[key] ? t(CORRELATIONS[key]) : key);
+
+/** «1D-регенеративка zapusk_kb, газ — Бартц[, охладитель — gnielinski]» (lre_checks._method_1d) */
+const REGEN_1D = /^1D-регенеративка zapusk_kb, газ — Бартц(?:, охладитель — ([\w.-]+))?$/;
+/** «|v1 − v2| / |v2|, v1 — lre.twg (ур. 1b), v2 — fem.thermal_max_temperature (ур. 2)» (lab/crosscheck.py) */
+const CROSSCHECK = /^\|v1 − v2\| \/ \|v2\|, v1 — (\S+) \(ур\. (\w+)\), v2 — (\S+) \(ур\. (\w+)\)$/;
+
+export function methodLabel(method: string | null | undefined): string | null {
+  if (!method) return null;
+  if (METHODS[method]) return t(METHODS[method]);
+  if (LRE_METHODS[method]) return t(LRE_METHODS[method]);
+  const regen = REGEN_1D.exec(method);
+  if (regen) {
+    const base = t("1D-расчёт регенеративного охлаждения (база знаний ЗАПУСК), газ — формула Барца");
+    return regen[1] ? `${base}${t(", охладитель — {name}", { name: correlationLabel(regen[1]) })}` : base;
+  }
+  const cross = CROSSCHECK.exec(method);
+  if (cross) return t("|v1 − v2| / |v2|, v1 — {a} (ур. {la}), v2 — {b} (ур. {lb})", { a: keyLabel(cross[1]), la: cross[2], b: keyLabel(cross[3]), lb: cross[4] });
+  return serverText(replaceKeys(method));
+}
+
+/** Известные служебные ключи в свободном тексте сервера (метод, заголовок проверки) — подписями */
+export const replaceKeys = (text: string): string =>
+  text.replace(/\b[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+\b|\b[a-z]+_[a-z0-9_]+\b/g, (key) =>
+    INLINE[key] ? t(INLINE[key]) : CHECK_KEYS[key] ? t(CHECK_KEYS[key]) : CORRELATIONS[key] ? t(CORRELATIONS[key]) : key);
+
+/** Подпись источника проверки: строка или {id, registry_id} */
+export function sourceLabel(source: string | { id?: string | null; registry_id?: string | null }): string {
+  const id = typeof source === "string" ? source : source.id || source.registry_id || "";
+  return SOURCES[id] ? t(SOURCES[id]) : id;
+}
 export const calcStatusLabel = (status: string | null | undefined) => pick(CALC_STATUS, status);
 export const conformanceLabel = (status: string | null | undefined) => pick(CONFORMANCE, status);
 export const modeLabel = (mode: string | null | undefined) => pick(MODES, mode);

@@ -104,7 +104,12 @@ export default function ProfileCard({ total, isLoading }: { total: number; isLoa
       setEditing(null);
     } catch (err) {
       const code = ((err as FetchBaseQueryError).data as { detail?: { code?: string } } | undefined)?.detail?.code;
-      setEmailError(code === "email_taken" ? t("Эта почта уже зарегистрирована.") : t("Не удалось сохранить. Попробуйте ещё раз."));
+      setEmailError(
+        code === "email_taken" ? t("Эта почта уже зарегистрирована.")
+          // Согласие на обработку ПДн отозвано — сервер не сохраняет имя (409 pdn_consent_revoked)
+          : code === "pdn_consent_revoked" ? t("Вы отозвали согласие на обработку персональных данных — имя сохранить нельзя.")
+          : t("Не удалось сохранить. Попробуйте ещё раз."),
+      );
     }
   };
 

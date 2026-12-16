@@ -53,7 +53,7 @@ export default function ProjectCreate() {
           <h1 className="mb-4 text-2xl font-medium tracking-tight text-ink sm:text-[28px]">{t("Новый проект")}</h1>
 
           {!token ? (
-            <div className={`${card} flex flex-col items-center p-8 text-center`}>
+            <div data-testid="projects-guest" className={`${card} flex flex-col items-center p-8 text-center`}>
               <p className="text-sm text-ink-2">{t("Чтобы создать проект, войдите.")}</p>
               <button type="button" onClick={() => authStore.openDialog("login")} className={`${primary} mt-4`}><LogIn className="h-4 w-4" />{t("Войти")}</button>
             </div>

@@ -32,9 +32,11 @@ if "--shots-only" in args:
     del args[i:i + 2]
 OUT = Path(args[0] if args else "e2e/out")
 OUT.mkdir(parents=True, exist_ok=True)
-DOCS = ["terms", "license", "aup", "privacy", "consent", "offer", "refund"]
-# документы со строкой шапки «г. Москва Дата …»
-CITY_DOCS = {"terms", "license", "aup", "offer", "refund"}
+DOCS = ["terms", "license", "aup", "privacy", "consent", "consent-modelplace", "offer", "refund"]
+# документы со строкой шапки «г. Москва Дата …» (v1: город и даты — отдельными строками)
+CITY_DOCS = {"offer", "refund"}
+# редакция 2 (16.12.2026): шапка одной фразой «г. Москва. Редакция № 2 от 16.12.2026. Вступает в силу …»
+CITY_V2_DOCS = {"terms", "license", "aup"}
 
 
 def new_page(browser, width=1440, height=900, dark=False, lang="ru"):
@@ -122,6 +124,10 @@ def main():
                     # шапка: «Редакция от …», «г. Москва …» — по левому краю
                     assert any(x["t"].startswith("г. Москва") for x in r["requisites"]), r["requisites"]
                     assert any(x["t"].startswith("Редакция от") for x in r["requisites"]), r["requisites"]
+                if slug == "consent-modelplace":
+                    # шапка «Редакция № 1 от … Адрес публикации: …» — по левому краю, адрес не растягивается
+                    head = [x for x in r["requisites"] if x["t"].startswith("Редакция № 1 от")]
+                    assert head and all(x["align"] in ("left", "start") for x in head), r["requisites"]
                 # шапка «г. Москва Дата …»: город и каждая дата — с новой строки (в DOCX там табуляция)
                 city = page.locator("article.legal-doc > p.legal-requisites").filter(has_text=re.compile(r"^\s*г\. Москва"))
                 if slug in CITY_DOCS:
@@ -129,6 +135,11 @@ def main():
                     lines = city.first.evaluate("(e) => e.innerText.split('\\n').map((s) => s.trim())")
                     assert lines[0] == "г. Москва", (slug, lines)
                     assert all(x.startswith("Дата ") for x in lines[1:]) and len(lines) >= 2, (slug, lines)
+                if slug in CITY_V2_DOCS:
+                    expect(city).to_have_count(1)
+                    lines = city.first.evaluate("(e) => e.innerText.split('\\n').map((s) => s.trim()).filter(Boolean)")
+                    assert len(lines) == 1 and re.match(r"^г\. Москва\. Редакция № 2 от \d{2}\.\d{2}\.\d{4}\. Вступает в силу", lines[0]), (slug, lines)
+                    assert city.first.evaluate("(e) => getComputedStyle(e).textAlign") in ("left", "start"), slug
             # плашка «Проект документа» (если включена) — вне текста и не по ширине
             note = page.get_by_role("note").filter(has_text="Проект документа")
             if note.count():
