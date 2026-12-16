@@ -2,7 +2,8 @@ import { Plus } from "lucide-react";
 import Layout from "../../../components/Layout";
 import { HEADER_CLEAR, HERO_CENTER_CLEAR, PAGE_HERO_TOP } from "../../../components/pageLayout";
 import { useLocation, useNavigate } from "react-router-dom";
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState, useRef, useMemo, useSyncExternalStore } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useState, useRef, useMemo, useSyncExternalStore } from "react";
+import { lazyChunk } from "../../../utils/lazyChunk";
 import { useDispatch } from "react-redux";
 import type { CadVersionModel, Chat } from "../../../types/UITypes/creatingTypes";
 import type { Message } from "../../../types/apiTypes/MessageTypes";
@@ -64,13 +65,13 @@ import { jobStartedAt, savedJobStartedAt, saveJobStartedAt } from "./utils/jobCl
 import { serverAgeMs } from "../../../api/serverClock";
 import { sameUserId } from "../../../utils/userId";
 // T184: сообщение-вложение и карточка «Как я понял» по файлу — отдельный чанк, только в сборке с «Моими файлами»
-const ChatAttachment = lazy(() => import("../../../chatFiles/ChatAttachment"));
+const ChatAttachment = lazyChunk(() => import("../../../chatFiles/ChatAttachment"));
 // Окно «Параметры модели» открывается по кнопке — отдельным чанком вместе с карточками глоссария (T76)
-const ModelParamsViewer = lazy(() => import("./components/cad/ModelParamsViewer"));
+const ModelParamsViewer = lazyChunk(() => import("./components/cad/ModelParamsViewer"));
 // Карточка «Как я понял» (T80) — отдельный чанк, грузится только для сборки, когда бэкенд ждёт подтверждения
-const ConfirmCard = lazy(() => import("./components/chat/ConfirmCard"));
+const ConfirmCard = lazyChunk(() => import("./components/chat/ConfirmCard"));
 const LocalDocumentReader = import.meta.env.VITE_ENABLE_KOMPAS_LAB === "1"
-  ? lazy(() => import("./components/local-docs/LocalDocumentReader"))
+  ? lazyChunk(() => import("./components/local-docs/LocalDocumentReader"))
   : null;
 
 /** «Объект не найден» между пересозданиями Creating при смене языка */

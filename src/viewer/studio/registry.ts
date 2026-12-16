@@ -1,4 +1,5 @@
-import { lazy, type ComponentType, type LazyExoticComponent } from "react";
+import { type ComponentType, type LazyExoticComponent } from "react";
+import { lazyChunk } from "../../utils/lazyChunk";
 import type { StudioTool, StudioToolProps } from "./types";
 
 // Инструменты Студии: каждый файл tools/*.tool.ts экспортирует default StudioTool.
@@ -11,5 +12,5 @@ export const studioTools: StudioTool[] = Object.values(modules)
 
 /** Ленивые панели по id инструмента (создаются один раз, вне рендера) */
 export const studioPanels = new Map<string, LazyExoticComponent<ComponentType<StudioToolProps>>>(
-  studioTools.map((tool) => [tool.id, lazy(tool.load)]),
+  studioTools.map((tool) => [tool.id, lazyChunk(tool.load)]),
 );
