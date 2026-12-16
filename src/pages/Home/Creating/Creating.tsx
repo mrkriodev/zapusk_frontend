@@ -970,7 +970,7 @@ export default function Creating() {
                   busy={isInputBusy || dialog.busy} launching={dialog.isConfirming}
                   onLaunch={() => specDraft && handleSpecLaunch(specDraft)} onFix={handleCardFix}
                   pairCheck={specDraft?.pair_check} onApplyAlternative={handleSpecClarify}
-                  launchEstimate={launchEstimate}
+                  launchEstimate={launchEstimate} conversationId={activeChat}
                 />
               </Suspense>
             )}
