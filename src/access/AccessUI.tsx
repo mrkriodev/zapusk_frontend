@@ -1,11 +1,11 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Box, CheckCircle2, Factory, Lock, Sparkles, Store, X } from "lucide-react";
+import { CheckCircle2, Lock, Sparkles, X } from "lucide-react";
 import { authStore, useAuth } from "../auth/authStore";
 import { getLang, t } from "../i18n/i18n";
 import type { Gate } from "./gate";
 import type { DialogChatOut } from "../types/apiTypes/DialogTypes";
-import { useAccess, type Access, type PlanFeature } from "./trial";
+import { useAccess, type PlanFeature } from "./trial";
 
 // T132. Ленивый чанк пробного режима и тарифа FREE: экран-ограничение, сообщение «История перенесена»,
 // счётчик гостя и плашка тарифа в Лаборатории, кнопки-CTA вместо запуска и платных функций.
@@ -211,40 +211,6 @@ export function GateNote({ gate }: { gate: Gate }) {
   );
 }
 
-const pill = "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent";
-
-/** Шапка чата на FREE: «Изготовить деталь» и «Опубликовать» — ссылки на тариф, если функция закрыта */
-function ModelActionsLocked({ access, factoryHref }: { access: Access; factoryHref: string }) {
-  const locked = `${pill} bg-panel-2 text-ink hover:bg-panel-3`;
-  return (
-    <div className="flex shrink-0 items-center gap-1.5">
-      {access.blocked("factory") ? (
-        <PlanLink feature="factory" name="Изготовить деталь" className={locked}>
-          <Factory aria-hidden className="h-4 w-4" strokeWidth={1.7} /><span className="hidden md:inline">{t("Изготовить деталь")}</span>
-        </PlanLink>
-      ) : (
-        <Link to={factoryHref} title={t("Изготовить деталь")} className={`${pill} bg-accent-strong text-white hover:bg-accent-strong-hover`}>
-          <Factory className="h-4 w-4" strokeWidth={1.7} /><span className="hidden md:inline">{t("Изготовить деталь")}</span>
-        </Link>
-      )}
-      {access.blocked("publish") ? (
-        <PlanLink feature="publish" name="Опубликовать в Моделплейсе" className={locked}>
-          <Store aria-hidden className="h-4 w-4" strokeWidth={1.7} /><span className="hidden xl:inline">{t("Опубликовать в Моделплейсе")}</span>
-        </PlanLink>
-      ) : (
-        <Link to="/modelplace" title={t("Опубликовать в Моделплейсе")} className={locked}>
-          <Store className="h-4 w-4" strokeWidth={1.7} /><span className="hidden xl:inline">{t("Опубликовать в Моделплейсе")}</span>
-        </Link>
-      )}
-      <span role="button" aria-disabled="true" tabIndex={0} title={t("Открыть в студии — скоро")} aria-label={t("Открыть в студии — скоро")} className={`${pill} cursor-not-allowed bg-panel-2 text-muted opacity-60`}>
-        <Box className="h-4 w-4" strokeWidth={1.7} />
-        <span className="hidden xl:inline">{t("Открыть в студии")}</span>
-        <span className="hidden rounded-full bg-panel-3 px-1.5 py-px text-[11px] font-medium xl:inline">{t("скоро")}</span>
-      </span>
-    </div>
-  );
-}
-
 /** Подписи кнопок, которые на FREE заменяет ссылка на тариф */
 const PLAN_NAME: Record<PlanFeature, string> = {
   revise: "Пересобрать по рекомендациям",
@@ -255,7 +221,6 @@ const PLAN_NAME: Record<PlanFeature, string> = {
 
 type SlotProps = { children?: ReactNode } & (
   | { ui: "host" }
-  | { ui: "actions"; factoryHref: string }
   | { ui: "bar"; usage?: Usage }
   | { ui: "launch"; wide?: boolean }
   | { ui: "note"; gate: Gate }
@@ -268,7 +233,6 @@ export default function AccessSlot(props: SlotProps) {
   switch (props.ui) {
     case "host": return <AccessHost />;
     case "bar": return <LabAccessBar usage={props.usage} />;
-    case "actions": return access.blocked("factory") || access.blocked("publish") ? <ModelActionsLocked access={access} factoryHref={props.factoryHref} /> : props.children;
     case "launch": return access.lock ? <LockedLaunch wide={props.wide} /> : props.children;
     case "note": return <GateNote gate={props.gate} />;
     default: return access.blocked(props.feature) ? <PlanLink feature={props.feature} name={PLAN_NAME[props.feature]} /> : props.children;

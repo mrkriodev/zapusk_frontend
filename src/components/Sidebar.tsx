@@ -4,7 +4,7 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, ChevronUp, PanelLeft, Plus, X } from "lucide-react";
 import logoMark from "../assets/logo-mark.png";
 import UserAvatar from "./UserAvatar";
-import { accountSections, isAccountPath, navItems, projectSubItems } from "./navConfig";
+import { accountSections, isAccountPath, projectSubItems, visibleNavItems } from "./navConfig";
 import { brandName, t } from "../i18n/i18n";
 import { displayName, useAuth } from "../auth/authStore";
 import { SHOW_OPEN_SOURCE } from "../config/features";
@@ -51,7 +51,7 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
 
   return (
     <div className="flex h-full w-full flex-col bg-sidebar">
-      <div className="flex items-center justify-between px-3 pb-4 pt-3">
+      <div className="flex shrink-0 items-center justify-between px-3 pb-4 pt-3">
         <Link to="/" onClick={onNavigate} aria-label={t("{brand} — на главную", { brand: brandName() })} className="flex items-center gap-2.5">
           <img src={logoMark} alt="" className="h-9 w-9 rounded-full" />
           <span className="text-[15px] font-semibold tracking-tight text-ink">{brandName()}</span>
@@ -95,7 +95,7 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
           <Plus className="h-[18px] w-[18px]" strokeWidth={1.6} />
           {t("Новый объект")}
         </button>
-        {navItems.map(({ path, label, icon: Icon }) => (
+        {visibleNavItems(!!token).map(({ path, label, icon: Icon }) => (
           <Fragment key={path}>
             <NavLink to={path} end={path === "/"} onClick={onNavigate} className={navClass}>
               <Icon className="h-[18px] w-[18px]" strokeWidth={1.6} />
@@ -131,7 +131,7 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
       </div>
       )}
 
-      <div className="px-2 pb-3 pt-2">
+      <div data-testid="sidebar-bottom" className="shrink-0 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
         {/* Блок профиля — только после входа; гость входит из шапки или окна входа */}
         {token && (
           <NavLink to="/profile" onClick={(e) => { onNavigate?.(); guardProfile(e); }} data-testid="sidebar-profile" className={`flex items-center gap-3 rounded-xl px-2 py-2 transition-colors ${accountMode ? "bg-sidebar-active" : "hover:bg-panel-3"}`}>

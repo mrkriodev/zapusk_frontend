@@ -77,6 +77,7 @@ site_cad_no_preview.py
 site_billing_sbp.py
 site_auth_guard.py
 site_auth_consent.py
+site_legal_v2.py
 site_guest_sidebar.py
 site_guest_recent.py
 site_guest_lab_empty.py
@@ -96,6 +97,7 @@ site_lab_empty_account.py
 site_lab_not_found.py
 site_seo_links.py
 site_projects.py
+site_projects_guest.py
 site_t222_warnings.py
 site_project_links.py
 site_p_metrika.py
@@ -108,3 +110,6 @@ site_trial_free.py
 site_lab_launch_estimate.py
 site_credits.py
 site_part_passport.py
+site_sidebar_fit.py
+site_c6_export.py
+site_c6_handoff_metrika.py

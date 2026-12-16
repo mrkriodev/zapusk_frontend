@@ -1,13 +1,18 @@
-"""T161: на телефоне в шапке Лаборатории нет кнопок Фабрика, Моделплейс и Студия; на десктопе они на месте.
+"""Шапка Лаборатории без кнопок модели (Игорь, 15.12: «убери кнопки при нахождении пользователя в Лаборатории»).
+Раньше (T161) кнопки «Изготовить деталь», «Опубликовать в Моделплейсе» и «Открыть в студии (скоро)» были в шапке
+чата с готовой моделью на компьютере; теперь их нет на всех ширинах и тарифах. Фабрика и публикация — из «Моих объектов».
 
     npm run build && python3 spa.py dist 4199 &
     BASE=http://localhost:4199 python3 e2e/site_lab_mobile_header.py OUT_DIR [before|after]
 
-Чат с готовой моделью (моки site_trial_free.TrialMock, без запросов к модели), тарифы PRO и FREE, 390 и 1440, светлая и тёмная тема.
+Чат с готовой моделью (моки site_trial_free.TrialMock, без запросов к модели), тарифы PRO и FREE, 1440, 1024 и 390,
+светлая и тёмная тема. Гость объект в Лаборатории не открывает (T180) — шапки с моделью у него нет.
 В режиме after проверяет:
-  390  — в шапке нет ссылок /factory, /modelplace, /account/plan и кнопки Студии; Лампочка и язык видны;
-         название проекта занимает освободившееся место (шире, чем было с кнопками); Фабрика и Моделплейс есть в боковом меню;
-  1440 — три кнопки в шапке видны, как раньше.
+  — в шапке нет ссылок /factory, /modelplace, ссылок на тариф (data-plan-locked) и кнопки Студии, ни в DOM, ни на экране;
+  — название объекта занимает освободившееся место: до ближайшей видимой кнопки справа — только gap шапки;
+  — шапка не «прыгает»: высота шапки и положение названия те же через 1,5 с после загрузки, горизонтальной прокрутки нет;
+  — Лампочка и язык видны; на телефоне Фабрика и Моделплейс — в боковом меню.
+Режим before только снимает скриншоты и печатает замеры (для сравнения до/после).
 Скриншоты: OUT_DIR/<режим>-<тариф>-<ширина>-<тема>.png.
 """
 import os
@@ -20,15 +25,16 @@ sys.path.insert(0, str(Path(__file__).parent))
 import site_trial_free as tf  # noqa: E402
 from site_mock_api import USER  # noqa: E402
 
-OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e/out/t161")
+OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e/out/lab_header")
 MODE = sys.argv[2] if len(sys.argv) > 2 else "after"
 OUT.mkdir(parents=True, exist_ok=True)
 tf.OUT = OUT
 
 STUDIO = "Открыть в студии — скоро"
-# Замер до правки на 390: название 74 px (PRO) и 34 px (FREE) — кнопки забирали место
 GAP = """(t) => { let n = t.nextElementSibling; while (n && !n.getClientRects().length) n = n.nextElementSibling;
   return n ? n.getBoundingClientRect().left - t.getBoundingClientRect().right : null; }"""
+BOX = """(t) => { const r = t.getBoundingClientRect(), h = t.closest('header').getBoundingClientRect();
+  return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(h.height)]; }"""
 
 
 def header_links(header):
@@ -40,42 +46,47 @@ def run(p, plan, theme, width):
     tf.TrialMock(plan.lower()).install(page)
     page.goto(tf.BASE + "/lab?conversation=c-chamber")
     header = page.locator("header").first
-    # Кнопки рисуются только в чате с готовой моделью: ждём ленту и шапку с названием проекта
+    # Шапка чата с готовой моделью: ждём ленту и название объекта
     expect(page.locator("#lab-chat-input")).to_be_visible(timeout=15000)
     title = header.locator("[data-header-title]")
     expect(title).not_to_have_text("Лаборатория", timeout=15000)
-    page.wait_for_timeout(800)
+    first = title.evaluate(BOX)
+    page.wait_for_timeout(1500)
+    last = title.evaluate(BOX)
     tag = f"{plan.lower()}-{width}-{theme}"
     tf.shot(page, f"{MODE}-{tag}.png")
     links = header_links(header)
     visible = [links.nth(i).is_visible() for i in range(links.count())]
     tw = title.bounding_box()["width"]
-    print(MODE, tag, "кнопок в DOM", len(visible), "видно", sum(visible), "ширина названия", round(tw))
+    gap = title.evaluate(GAP)
+    print(MODE, tag, "кнопок в DOM", len(visible), "видно", sum(visible), "ширина названия", round(tw), "до кнопки справа", gap)
     if MODE == "after":
+        assert len(visible) == 0, ("в шапке остались кнопки модели", visible)
+        for name in ("Изготовить деталь", "Опубликовать в Моделплейсе", "Открыть в студии"):
+            expect(header.get_by_text(name, exact=False)).to_have_count(0)
+        # Название тянется до ближайшей кнопки справа: между ними только gap шапки
+        assert tw > 120 and gap is not None and gap <= 16, ("название не получило место", tw, gap)
+        # не «прыгает»: ни высота шапки, ни положение и ширина названия не меняются после загрузки
+        assert all(abs(a - b) <= 1 for a, b in zip(first, last)), ("шапка сдвинулась", first, last)
+        expect(header.get_by_role("button", name="Идеи и предложения")).to_be_visible()
+        expect(header.get_by_role("button", name="Язык интерфейса", exact=False)).to_be_visible()
+        tf.no_overflow(page)
         if mobile:
-            assert sum(visible) == 0, ("на телефоне кнопки видны", visible)
-            # Название тянется до ближайшей кнопки (Колокольчик): между ними только gap шапки
-            gap = title.evaluate(GAP)
-            assert tw > 120 and gap is not None and gap <= 16, ("название не получило место", tw, gap)
-            expect(header.get_by_role("button", name="Идеи и предложения")).to_be_visible()
-            expect(header.get_by_role("button", name="Язык интерфейса", exact=False)).to_be_visible()
-            tf.no_overflow(page)
-            # Функции кнопок на телефоне — пункты бокового меню
+            # Фабрика и Моделплейс на телефоне — пункты бокового меню
             page.get_by_role("button", name="Открыть панель").click()
             menu = page.locator("aside:visible")
             expect(menu.locator("a[href='/factory']").first).to_be_visible()
             expect(menu.locator("a[href='/modelplace']").first).to_be_visible()
             page.keyboard.press("Escape")
-        else:
-            assert len(visible) == 3 and all(visible), ("на десктопе нужны три кнопки", visible)
     assert not errors, errors
     browser.close()
 
 
 if __name__ == "__main__":
     with sync_playwright() as p:
-        for theme in ("light", "dark"):
-            for width in (390, 1440):
-                for plan in ("PRO", "FREE"):
-                    run(p, plan, theme, width)
+        for width in (1440, 1024, 390):
+            for plan in ("PRO", "FREE"):
+                run(p, plan, "light", width)
+        for width in (1440, 1024, 390):
+            run(p, "PRO", "dark", width)
     print("OK site_lab_mobile_header", MODE)
