@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { saveIntent } from "../../auth/guard";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Plus, UserRound } from "lucide-react";
 import Layout from "../../components/Layout";
 import { HEADER_CLEAR } from "../../components/pageLayout";
@@ -32,6 +32,9 @@ import type { Conversation } from "../../types/apiTypes/ConversationTypes";
 import { getLang, t } from "../../i18n/i18n";
 import { PROJECTS } from "../../config/features";
 import AddToProjectModal from "../../projects/AddToProjectModal";
+import { useFactoryHandoffMutation, useLazyDownloadExportPackageQuery } from "../../exportPackage/api";
+import { exportError, handoffErrorText, isFeatureOff, packageErrorText, rememberHandoff, serverNote, useExportPackageEnabled, type ErrorText } from "../../exportPackage/support";
+import ResearchConfirmModal from "../../exportPackage/ResearchConfirmModal";
 import MyProjectObjects from "../../projects/MyProjectObjects";
 
 const saveBlob = (blob: Blob, fileName: string) => {
@@ -130,6 +133,66 @@ function AccountProfile() {
   // Заказ на производство: переход в Фабрику с выбранным объектом и версией модели
   const handleOrder = (item: Conversation) =>
     navigate(`/factory?object=${encodeURIComponent(item.id)}&version=${item.current_version}`);
+
+  // C6 / T93 (zapusk #253): пакет с паспортом и «Отправить на Фабрику» — при features.export_package.
+  // 404 без кода (флаг выключили после загрузки страницы) — кнопки прячем, заказ идёт прежним переходом
+  const exportEnabled = useExportPackageEnabled();
+  const [exportOff, setExportOff] = useState(false);
+  const [downloadPackage] = useLazyDownloadExportPackageQuery();
+  const [factoryHandoff] = useFactoryHandoffMutation();
+  const [exportBusy, setExportBusy] = useState<{ id: string; kind: "package" | "handoff" } | null>(null);
+  const [exportProblem, setExportProblem] = useState<ErrorText | null>(null);
+  const [toConfirm, setToConfirm] = useState<{ item: Conversation; notes: string[] } | null>(null);
+
+  const resetMessages = () => { setNotice(null); setActionError(null); setExportProblem(null); };
+
+  const handleDownloadPackage = async (item: Conversation) => {
+    if (item.current_version == null) return;
+    resetMessages();
+    setExportBusy({ id: item.id, kind: "package" });
+    try {
+      const file = await downloadPackage({ conversationId: item.id, version: item.current_version, lang: getLang() }).unwrap();
+      saveBlob(file.blob, file.fileName ?? `zapusk_v${item.current_version}_package.zip`);
+    } catch (error) {
+      const e = exportError(error);
+      if (e.status === 401) authStore.openDialog("login");
+      if (isFeatureOff(e)) setExportOff(true);
+      setExportProblem(packageErrorText(e));
+    } finally {
+      setExportBusy(null);
+    }
+  };
+
+  const sendToFactory = async (item: Conversation, confirmResearch = false) => {
+    const version = item.current_version;
+    if (version == null) return;
+    resetMessages();
+    setExportBusy({ id: item.id, kind: "handoff" });
+    try {
+      const res = await factoryHandoff({ conversationId: item.id, version, confirmResearch, lang: getLang() }).unwrap();
+      rememberHandoff(item.id, version, { export: res.export, token: res.handoff_token });
+      setToConfirm(null);
+      navigate(res.factory_url);
+    } catch (error) {
+      const e = exportError(error);
+      if (e.code === "research_confirmation_required") {
+        const notes = [serverNote(e.research?.message), serverNote(e.message)].filter((n): n is string => !!n);
+        setToConfirm({ item, notes: [...new Set(notes)] });
+        return;
+      }
+      setToConfirm(null);
+      if (isFeatureOff(e)) {
+        setExportOff(true);
+        handleOrder(item);
+        return;
+      }
+      // 403 plan_required — экран-ограничение тарифа показывает baseApi (T132), 401 — окно входа (baseApi выходит из аккаунта)
+      if (e.status === 403 && e.code === "plan_required") return;
+      setExportProblem(handoffErrorText(e));
+    } finally {
+      setExportBusy(null);
+    }
+  };
 
   const handleDownload = async (item: Conversation, format: StudioFormat = "stl") => {
     if (item.current_version == null) return;
@@ -249,6 +312,12 @@ function AccountProfile() {
           {actionError && (
             <p role="alert" className="mb-4 rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger">{actionError}</p>
           )}
+          {exportProblem && (
+            <div role="alert" className="mb-4 rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger">
+              <p>{exportProblem.text}{exportProblem.plan && <>{" "}<Link to="/account/plan" className="font-medium underline">{t("Тарифный план")}</Link></>}</p>
+              {exportProblem.note && <p className="mt-1 text-ink-2">{exportProblem.note}</p>}
+            </div>
+          )}
 
           {isLoading && <p className="text-sm text-muted">{t("Загрузка объектов…")}</p>}
 
@@ -291,6 +360,11 @@ function AccountProfile() {
                   onWithdraw={(target, listing) => void handleWithdraw(target, listing)}
                   onView={setToView}
                   onOrder={handleOrder}
+                  exportActions={exportEnabled && !exportOff ? {
+                    onDownloadPackage: access.canDownload ? (target) => void handleDownloadPackage(target) : undefined,
+                    onSendToFactory: (target) => void sendToFactory(target),
+                    busy: exportBusy?.id === item.id ? exportBusy.kind : null,
+                  } : undefined}
                   onAddToProject={PROJECTS && token ? setToProject : undefined}
                 />
               ))}
@@ -308,6 +382,16 @@ function AccountProfile() {
           error={deleteError}
           onCancel={() => setToDelete(null)}
           onConfirm={handleConfirmDelete}
+        />
+      )}
+
+      {toConfirm && (
+        <ResearchConfirmModal
+          title={titleOf(toConfirm.item)}
+          notes={toConfirm.notes}
+          busy={exportBusy?.kind === "handoff"}
+          onCancel={() => setToConfirm(null)}
+          onConfirm={() => void sendToFactory(toConfirm.item, true)}
         />
       )}
 
