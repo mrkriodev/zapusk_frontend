@@ -11,6 +11,7 @@
              масса null — «не оценена», uncertainty_pct null — «погрешность не оценена», коксование null — «—».
              «Выбрать» → POST {draft_revision: 3}: ревизия 4, у поля «из варианта», в чате «Выбран вариант…»;
   stale    — POST 409 draft_revision_stale: сообщение, диалог перечитан;
+             GET 409 — спиннер не остаётся: сообщение и «Повторить», диалог перечитан;
   empty    — ready и variants [] — причина сервера (ru) и перевод по смыслу (en), выбирать нечего;
   unavail  — unavailable — причина, без карточек;
   i18n     — en/zh без кириллицы в блоке; тёмная тема и 390 px без горизонтальной прокрутки.
@@ -73,8 +74,9 @@ def body(revision, status="ready", variants=None, reason=None, base=True):
 
 
 class Mock(cc.CardMock):
-    def __init__(self, features=None, mode="ready", pending=1, apply_mode="ok"):
+    def __init__(self, features=None, mode="ready", pending=1, apply_mode="ok", get_stale=0):
         super().__init__()
+        self.get_stale = get_stale
         self.features = features
         self.mode = mode
         self.pending = pending
@@ -97,6 +99,9 @@ class Mock(cc.CardMock):
                 return route.fulfill(status=404, content_type="application/json", body=json.dumps({"detail": "Not Found"}))
             rev = int(q.get("draft_revision", self.state["revision"]))
             if rev != self.state["revision"]:
+                return self.err(route, 409, "draft_revision_stale", "draft_revision is stale")
+            if self.get_stale > 0:  # ревизия успела смениться и вернулась (гонка) — 409 на GET
+                self.get_stale -= 1
                 return self.err(route, 409, "draft_revision_stale", "draft_revision is stale")
             if self.pending > 0:
                 self.pending -= 1
@@ -258,6 +263,24 @@ def run_ru(browser):
     assert not errors, errors
     page.context.close()
     print("OK stale: 409 при выборе")
+
+    # stale на GET (ревью #289): спиннер не остаётся — сообщение и «Повторить», диалог перечитан
+    mock = Mock(features={"design_variants": True}, pending=0, get_stale=1)
+    page, errors = open_page(browser, mock)
+    before = mock.conv_gets
+    toggle(page).click()
+    alert = block(page).locator("[data-variants-error='stale']")
+    expect(alert).to_contain_text("Черновик изменился. Варианты посчитаем для новой ревизии.", timeout=8000)
+    expect(block(page).get_by_text("Считаю варианты…")).to_have_count(0)
+    page.wait_for_timeout(800)
+    assert mock.conv_gets > before, (before, mock.conv_gets)
+    alert.get_by_role("button", name="Повторить").click()
+    expect(card(page, "v1")).to_be_visible(timeout=8000)
+    expect(block(page).locator("[data-variants-error]")).to_have_count(0)
+    assert [c[0] for c in mock.calls] == ["get", "get"], mock.calls
+    assert not errors, errors
+    page.context.close()
+    print("OK stale GET: сообщение и «Повторить»")
 
     # empty: честное «других вариантов нет»
     mock = Mock(features={"design_variants": True}, mode="empty", pending=0)

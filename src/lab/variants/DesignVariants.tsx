@@ -56,10 +56,8 @@ function VariantsBlock({ conversationId, draftRevision, product, fields, busy, o
     load({ conversationId, draftRevision, attempt: next }).unwrap().catch((error: unknown) => {
       const { status } = errorCode(error);
       if (status === 404) onGone();
-      else if (status === 409) {
-        setNotice(t("Черновик изменился. Варианты посчитаем для новой ревизии."));
-        refreshConversation();
-      }
+      // 409 draft_revision_stale: спиннер не оставляем — сообщение и «Повторить» (Body), диалог перечитываем
+      else if (status === 409) refreshConversation();
     });
   };
   // pending: расчёт идёт дольше 8 с — повторяем GET через 1,5 с, пока не будет ready/unavailable
@@ -109,7 +107,7 @@ function VariantsBlock({ conversationId, draftRevision, product, fields, busy, o
           <h3 id={headingId} className="text-[15px] font-medium leading-snug">{t("Варианты черновика")}</h3>
           <p className="mt-1 text-xs text-muted">{t("Быстрая оценка до генерации: та же модель, что у полного расчёта. Тяга, топливо и заданные вами значения не меняются.")}</p>
           {notice && <p role="status" className="mt-3 rounded-xl bg-panel px-3 py-2 text-[13px] text-ink-2">{notice}</p>}
-          <Body data={data} loading={!data || (pending && !slow)} slow={slow} failed={query.isError && errorCode(query.error).status !== 409}
+          <Body data={data} loading={!data || (pending && !slow)} slow={slow} failed={query.isError} stale={query.isError && errorCode(query.error).status === 409}
             onRetry={() => request(attempt + 1)} fields={fields} product={product}
             disabled={busy || applying.isLoading} applyingKey={applying.isLoading ? applying.originalArgs?.key : undefined} onApply={onApply} />
         </section>
@@ -119,15 +117,16 @@ function VariantsBlock({ conversationId, draftRevision, product, fields, busy, o
 }
 
 type BodyProps = {
-  data?: Data; loading: boolean; slow: boolean; failed: boolean; onRetry: () => void;
+  data?: Data; loading: boolean; slow: boolean; failed: boolean; stale: boolean; onRetry: () => void;
   fields: ConfirmCardField[]; product?: string | null; disabled: boolean; applyingKey?: string; onApply: (v: DesignVariant) => void;
 };
 
-function Body({ data, loading, slow, failed, onRetry, fields, product, disabled, applyingKey, onApply }: BodyProps) {
+function Body({ data, loading, slow, failed, stale, onRetry, fields, product, disabled, applyingKey, onApply }: BodyProps) {
   if (failed || slow) {
     return (
-      <div role="alert" className="mt-3 flex flex-wrap items-center gap-3 text-[13px] text-ink-2">
-        <span>{slow ? t("Варианты считаются дольше обычного.") : t("Не удалось получить варианты.")}</span>
+      <div role="alert" data-variants-error={stale ? "stale" : slow ? "slow" : "failed"} className="mt-3 flex flex-wrap items-center gap-3 text-[13px] text-ink-2">
+        <span>{slow ? t("Варианты считаются дольше обычного.")
+          : stale ? t("Черновик изменился. Варианты посчитаем для новой ревизии.") : t("Не удалось получить варианты.")}</span>
         <button type="button" onClick={onRetry} className="rounded-full bg-panel-2 px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-panel-3">{t("Повторить")}</button>
       </div>
     );
