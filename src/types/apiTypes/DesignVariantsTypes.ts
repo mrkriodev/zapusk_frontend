@@ -20,6 +20,7 @@ export interface DesignVariantMargins {
   Twc_coking_pct?: number | null;
   dp_pct?: number | null;
   separation_pct?: number | null;
+  /** zapusk #271: null, когда это то же число, что Twg_pct (T стенки и предел из одного расчёта) — строку не показываем. */
   material_T_pct?: number | null;
 }
 
@@ -30,6 +31,9 @@ export interface DesignVariant {
   kind: DesignVariantKind | string;
   label: string;
   change: DesignVariantChange;
+  /** zapusk #273: готовые подписи значений патча на языке запроса — material_profile_id → «CU-04 — состояние», как в
+   *  спецификации. Нет поля (бэкенд до #273) — показываем код. */
+  change_display?: Record<string, string> | null;
   status: "ok" | "warn" | "fail" | string;
   reason?: string | null;
   /** Краткое сравнение с базой — по-русски */
@@ -52,7 +56,7 @@ export interface DesignVariants {
   free_fields?: string[];
 }
 
-export interface DesignVariantsArgs { conversationId: string; draftRevision?: number | null; attempt?: number }
+export interface DesignVariantsArgs { conversationId: string; draftRevision?: number | null; attempt?: number; lang?: string }
 
 export interface ApplyDesignVariantArgs { conversationId: string; key: string; draftRevision: number }
 

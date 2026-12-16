@@ -8,7 +8,8 @@
   off      — флаг в /capabilities есть, а ручка отвечает 404 (флаг сняли, диалог чужой): кнопка пропадает, ошибок нет;
   ready    — по клику GET ?draft_revision=3: сначала pending (повтор через 1,5 с), затем база и три варианта.
              Подписи по kind, «лучшие», изменения подписями полей без сырых ключей, масса «≈ X кг (оценка ±30 %)»,
-             масса null — «не оценена», uncertainty_pct null — «погрешность не оценена», коксование null — «—».
+             масса null — «не оценена», uncertainty_pct null — «погрешность не оценена», коксование null — «—»;
+             material_T_pct null (= Twg_pct, #271) — строки нет; состояние материала — из change_display (#273).
              «Выбрать» → POST {draft_revision: 3}: ревизия 4, у поля «из варианта», в чате «Выбран вариант…»;
   stale    — POST 409 draft_revision_stale: сообщение, диалог перечитан;
              GET 409 — спиннер не остаётся: сообщение и «Повторить», диалог перечитан;
@@ -46,7 +47,13 @@ def mass(kg, pct=30, note=None):
 
 
 def margins(twg, dp=72.3, sep=42.9, mat=None):
-    return {"Twg_pct": twg, "Twc_coking_pct": None, "dp_pct": dp, "separation_pct": sep, "material_T_pct": twg if mat is None else mat}
+    # Как реальный бэкенд (zapusk #271): material_T_pct = null, когда это то же число, что Twg_pct
+    return {"Twg_pct": twg, "Twc_coking_pct": None, "dp_pct": dp, "separation_pct": sep, "material_T_pct": mat}
+
+
+# zapusk #273: change_display на языке запроса — как profile_display в спецификации
+CU04 = {"ru": "CU-04 — EOS M 400, 80 мкм, старение на проводимость", "en": "CU-04 — EOS M 400, 80 µm, aged for conductivity",
+        "zh": "CU-04 — EOS M 400，80 µm，导电性时效"}
 
 
 BASE_ROW = {"key": "base", "kind": "base", "label": "Как задано", "change": {}, "status": "ok", "reason": "проходит",
@@ -54,20 +61,27 @@ BASE_ROW = {"key": "base", "kind": "base", "label": "Как задано", "chan
 VARIANTS = [
     {"key": "v1", "kind": "isp", "label": "Больше Isp", "change": {"expansion_ratio": 16.6}, "status": "ok",
      "why": "Isp 328 с (+13); масса ≈ 5.34 кг (+54 %); тепловой запас 8 %", "reason": "проходит",
-     "isp_vac_s": 327.9, "mass": mass(5.34), "margins": margins(8.0, sep=5.2), "metrics": {}},
+     "isp_vac_s": 327.9, "mass": mass(5.34), "margins": margins(8.0, sep=5.2, mat=12.0), "metrics": {}},
     {"key": "v2", "kind": "light", "label": "Легче", "change": {"Pc_MPa": 9.6}, "status": "warn",
      "why": "Isp 316 с (+1); масса ≈ 2.6 кг (−25 %)", "reason": "тепловой запас мал",
-     "isp_vac_s": 316.1, "mass": mass(None, None), "margins": margins(4.1, dp=40.0), "metrics": {}},
+     # zapusk #272: «Легче» всегда с оценённой массой меньше базы
+     "isp_vac_s": 316.1, "mass": mass(2.6), "margins": margins(4.1, dp=40.0), "metrics": {}},
     {"key": "v3", "kind": "margin", "label": "С запасом", "change": {"Pc_MPa": 4.5, "material_profile_id": "CU-04", "film_cooling_pct": 30},
      "status": "ok", "why": "тепловой запас 38 %", "reason": "проходит",
      "isp_vac_s": 309.0, "mass": mass(3.9, None, "не оценена"), "margins": margins(38.0), "metrics": {}},
 ]
 
 
-def body(revision, status="ready", variants=None, reason=None, base=True):
+def body(revision, status="ready", variants=None, reason=None, base=True, lang="ru", display=True):
+    rows = copy.deepcopy(VARIANTS if variants is None else variants)
+    for row in rows:
+        code = row["change"].get("material_profile_id")
+        row["change_display"] = {"material_profile_id": CU04[lang]} if display and code == "CU-04" else {}
+        if not display:
+            row.pop("change_display")
     return {"schema": "zapusk.design_variants/1", "status": status, "reason": reason, "draft_revision": revision, "estimate": True,
             "base": copy.deepcopy(BASE_ROW) if base and status == "ready" else None,
-            "variants": copy.deepcopy(VARIANTS if variants is None else variants),
+            "variants": rows,
             "best": {"isp": "v1", "mass": "v2", "margin": "v3"} if (variants is None and status == "ready") else {},
             "free_fields": ["OF_ratio", "Pc_MPa", "expansion_ratio", "material_profile_id", "film_cooling_pct"],
             "candidates_checked": 8, "elapsed_s": 2.8}
@@ -117,7 +131,11 @@ class Mock(cc.CardMock):
                 return self.ok(route, body(rev, variants=[], reason="все параметры, которые можно менять, заданы вами — других вариантов нет"))
             if self.mode == "unavailable":
                 return self.ok(route, body(rev, "unavailable", [], "варианты появятся, когда в черновике будут топливо, материал и Pc"))
-            return self.ok(route, body(rev))
+            if self.mode == "legacy_nomass":   # бэкенд до #273 (нет change_display) и вариант без массы
+                rows = copy.deepcopy(VARIANTS)
+                rows[0]["mass"] = mass(None, None)
+                return self.ok(route, {**body(rev, variants=rows, display=False), "best": {"isp": "v1", "margin": "v3"}})
+            return self.ok(route, body(rev, lang=q.get("lang", "ru")))
         m = re.fullmatch(rf"/conversations/{CONV}/design-variants/([^/]+)/apply", path)
         if m and req.method == "POST":
             data = json.loads(req.post_data or "{}")
@@ -142,7 +160,8 @@ class Mock(cc.CardMock):
             self.messages.append({"id": f"m-{len(self.messages) + 1}", "conversation_id": CONV, "role": "assistant",
                                   "content": f"Выбран вариант «{row['label']}»: степень расширения 16,6.", "cad_state_id": None,
                                   "has_model_params": False, "created_at": iso(now)})
-            return self.ok(route, {"draft": state, "generation": {}, "applied": {"key": row["key"], "kind": row["kind"], "label": row["label"], "change": row["change"]}})
+            return self.ok(route, {"draft": state, "generation": {}, "applied": {"key": row["key"], "kind": row["kind"], "label": row["label"], "change": row["change"],
+                                                                                  "change_display": {}}})
         return super().handle(route)
 
 
@@ -220,7 +239,7 @@ def run_ru(browser):
     expect(block(page).get_by_role("status")).to_contain_text("Считаю варианты…")
     expect(card(page, "v1")).to_be_visible(timeout=8000)
     gets = [c for c in mock.calls if c[0] == "get"]
-    assert len(gets) == 2 and all(c[1] == {"draft_revision": "3"} for c in gets), mock.calls
+    assert len(gets) == 2 and all(c[1] == {"draft_revision": "3", "lang": "ru"} for c in gets), mock.calls
     expect(card(page, "base")).to_contain_text("Как задано")
     expect(card(page, "base")).to_contain_text("текущий черновик")
     expect(card(page, "base").get_by_role("button")).to_have_count(0)
@@ -235,9 +254,17 @@ def run_ru(browser):
     expect(card(page, "v1").locator("[data-metric='separation']")).to_have_text("5,2 %")
     expect(card(page, "v2")).to_contain_text("легче всех")
     expect(card(page, "v2")).to_contain_text("с оговорками")
-    expect(card(page, "v2").locator("[data-metric='mass']")).to_have_text("не оценена")
+    expect(card(page, "v2").locator("[data-metric='mass']")).to_contain_text("≈ 2,6 кг")
+    expect(card(page, "v2").locator("[data-metric='mass']")).to_contain_text("25 %")
     expect(card(page, "v2").locator("[data-variant-change]")).to_have_text("Давление в камере: 9,6 МПа")
-    expect(card(page, "v3").locator("[data-variant-change]")).to_have_text("Давление в камере: 4,5 МПа, состояние материала: CU-04, завеса 30 % горючего")
+    expect(card(page, "v3").locator("[data-variant-change]")).to_have_text(
+        "Давление в камере: 4,5 МПа; состояние материала: CU\u201104 — EOS M 400, 80 мкм, старение на проводимость; завеса 30 % горючего")
+    # «Запас по T материала»: null (то же, что «по стенке») — строки нет; своё число — есть
+    expect(card(page, "v1").locator("[data-metric='material_T']")).to_have_text("12 %")
+    for key in ("base", "v2", "v3"):
+        expect(card(page, key).locator("[data-metric='material_T']")).to_have_count(0)
+        assert "Запас по T материала" not in card(page, key).inner_text(), key
+    assert all(c[1].get("lang") == "ru" for c in mock.calls if c[0] == "get"), mock.calls
     expect(card(page, "v3").locator("[data-metric='mass']")).to_contain_text("погрешность не оценена")
     assert "±0" not in card(page, "v3").inner_text() and "±30" not in card(page, "v3").inner_text()
     for raw in ("expansion_ratio", "Pc_MPa", "material_profile_id", "film_cooling_pct", "undefined", "NaN"):
@@ -321,6 +348,19 @@ def run_ru(browser):
     page.context.close()
     print("OK unavailable")
 
+    # бэкенд до #273 / вариант без массы: код состояния вместо названия, «не оценена», без «легче всех»
+    mock = Mock(features={"design_variants": True}, mode="legacy_nomass", pending=0)
+    page, errors = open_page(browser, mock)
+    toggle(page).click()
+    expect(card(page, "v1")).to_be_visible(timeout=8000)
+    expect(card(page, "v1").locator("[data-metric='mass']")).to_have_text("не оценена")
+    expect(card(page, "v1")).not_to_contain_text("легче всех")
+    expect(card(page, "v3").locator("[data-variant-change]")).to_have_text(
+        "Давление в камере: 4,5 МПа; состояние материала: CU\u201104; завеса 30 % горючего")
+    assert not errors, errors
+    page.context.close()
+    print("OK legacy без change_display, масса не оценена")
+
 
 def run_i18n(browser):
     for lang, show, empty in (("en", "Show variants", "All parameters that variants may change were set by you."),
@@ -331,6 +371,8 @@ def run_i18n(browser):
         expect(card(page, "v3")).to_be_visible(timeout=8000)
         text = block(page).inner_text()
         assert not CYR.search(text), (lang, CYR.findall(text), text)
+        assert CU04[lang].replace("CU-04", "CU\u201104") in card(page, "v3").locator("[data-variant-change]").inner_text(), lang
+        assert all(c[1].get("lang") == lang for c in mock.calls if c[0] == "get"), mock.calls
         shot(page, f"b2-ready-{lang}-1440-light.png")
         page.context.close()
         mock = Mock(features={"design_variants": True}, mode="empty", pending=0)

@@ -8,9 +8,10 @@ export const designVariantsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     /** status=pending — расчёт идёт дольше 8 с: повторить через 1–2 с (attempt — новый ключ кэша для повтора). */
     getDesignVariants: builder.query<DesignVariants, DesignVariantsArgs>({
-      query: ({ conversationId, draftRevision }) => ({
+      // lang — язык change_display (zapusk #273); в ключе кэша, чтобы смена языка не отдавала старые подписи
+      query: ({ conversationId, draftRevision, lang }) => ({
         url: `/conversations/${conversationId}/design-variants`,
-        params: draftRevision != null ? { draft_revision: draftRevision } : undefined,
+        params: { ...(draftRevision != null ? { draft_revision: draftRevision } : {}), ...(lang ? { lang } : {}) },
       }),
       keepUnusedDataFor: 30,
     }),
