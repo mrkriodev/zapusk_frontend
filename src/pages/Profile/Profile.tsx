@@ -33,7 +33,7 @@ import { getLang, t } from "../../i18n/i18n";
 import { PROJECTS } from "../../config/features";
 import AddToProjectModal from "../../projects/AddToProjectModal";
 import { useFactoryHandoffMutation, useLazyDownloadExportPackageQuery } from "../../exportPackage/api";
-import { exportError, handoffErrorText, isFeatureOff, packageErrorText, rememberHandoff, serverNote, useExportPackageEnabled, type ErrorText } from "../../exportPackage/support";
+import { acceptHandoffUrl, exportError, handoffErrorText, isFeatureOff, packageErrorText, rememberHandoff, serverNote, useExportPackageEnabled, type ErrorText } from "../../exportPackage/support";
 import ResearchConfirmModal from "../../exportPackage/ResearchConfirmModal";
 import MyProjectObjects from "../../projects/MyProjectObjects";
 
@@ -172,7 +172,8 @@ function AccountProfile() {
       const res = await factoryHandoff({ conversationId: item.id, version, confirmResearch, lang: getLang() }).unwrap();
       rememberHandoff(item.id, version, { export: res.export, token: res.handoff_token });
       setToConfirm(null);
-      navigate(res.factory_url);
+      // factory_url целиком: токен из фрагмента #handoff= сверяется и убирается до перехода — в адрес (Метрика, Вебвизор) он не попадает
+      navigate(acceptHandoffUrl(res.factory_url));
     } catch (error) {
       const e = exportError(error);
       if (e.code === "research_confirmation_required") {

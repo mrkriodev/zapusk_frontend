@@ -1,7 +1,6 @@
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import { useGetCapabilitiesQuery } from "../api/repository/FemApi";
 import { getLang, t } from "../i18n/i18n";
-import type { ExportHint } from "./api";
 
 /** Кнопки C6 — только если сервер включил LAB_EXPORT_PACKAGE_ENABLED (features.export_package в GET /capabilities).
  *  Старый сервер поля не отдаёт, пока /capabilities не ответил — кнопок нет: работает прежний переход на Фабрику */
@@ -19,8 +18,8 @@ export function exportError(e: unknown): ExportError {
   return { status: err?.status, code: d?.code, message: d?.message, research: d?.research };
 }
 
-/** 404 без detail.code — ручки нет: флаг сервера выключили (или старый сервер) */
-export const isFeatureOff = (e: ExportError) => e.status === 404 && (!e.code || e.code === "feature_disabled");
+/** Флаг сервера выключен: только 404 с detail.code=feature_disabled. Остальные 404 — обычные ошибки (объект, версия, файлы) */
+export const isFeatureOff = (e: ExportError) => e.status === 404 && e.code === "feature_disabled";
 
 /** Сообщения сервера — на русском: в русском интерфейсе показываем их как пояснение, в en/zh — только свои тексты */
 export const serverNote = (message?: string | null) => (getLang() === "ru" && message ? message : null);
@@ -50,27 +49,4 @@ export function handoffErrorText(e: ExportError): ErrorText {
   return { text: t("Не удалось отправить модель на Фабрику. Попробуйте ещё раз.") };
 }
 
-// Пометка экспортного контроля из ответа handoff — для блока «Объект для заказа» на Фабрике (переживает перезагрузку вкладки)
-const key = (conversationId: string, version: number) => `zapusk.handoff.${conversationId}.${version}`;
-
-export type StoredHandoff = { export: ExportHint; token: string };
-
-export function rememberHandoff(conversationId: string, version: number, value: StoredHandoff) {
-  try { sessionStorage.setItem(key(conversationId, version), JSON.stringify(value)); } catch { /* приватный режим */ }
-}
-
-/** Токен из factory_url: /factory?object=…&version=…#handoff=<токен> */
-export function handoffToken(hash: string): string | null {
-  return new URLSearchParams(hash.replace(/^#/, "")).get("handoff");
-}
-
-export function readHandoff(conversationId: string, version: number, token: string | null): StoredHandoff | null {
-  if (!token) return null;
-  try {
-    const raw = sessionStorage.getItem(key(conversationId, version));
-    const value = raw ? JSON.parse(raw) as StoredHandoff : null;
-    return value && value.token === token ? value : null;
-  } catch {
-    return null;
-  }
-}
+export { acceptHandoffUrl, readHandoff, rememberHandoff, type StoredHandoff } from "./handoffUrl";

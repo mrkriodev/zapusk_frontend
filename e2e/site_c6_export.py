@@ -9,13 +9,15 @@ POST …/cad/{v}/factory-handoff → {export, factory_url, …}; флаг сер
   off      — поля features.export_package нет (старый сервер): кнопки пакета нет, «Разместить заказ на производство» ведёт
              на /factory?object=…&version=… без запроса handoff;
   research — флаг включён: кнопка пакета, «Отправить на Фабрику» → 409 research_confirmation_required → окно подтверждения →
-             повтор с confirm_research:true → переход на factory_url целиком (токен во фрагменте #handoff=…), на Фабрике плашка экспортного контроля
+             повтор с confirm_research:true → переход по factory_url (токен из фрагмента #handoff=… сверяется и убирается до перехода —
+             в адресе Фабрики его нет, и после перезагрузки тоже), на Фабрике плашка экспортного контроля
              (export_review_required) и пометка «передано с паспортом»; 1440 светлая, 390 тёмная, 1024;
   package  — «Скачать пакет с паспортом»: ZIP с именем из Content-Disposition, в запросе formats и lang; 403 plan_required,
-             404 export_files_not_found, 503 export_build_failed и 404 feature_disabled — понятные тексты, в последнем кнопка пропадает;
+             404 export_files_not_found, 503 export_build_failed, 404 без кода (обычная ошибка, кнопка остаётся)
+             и 404 feature_disabled — понятные тексты, в последнем кнопка пропадает;
   errors   — handoff: 403 plan_required → общий экран тарифа, 409 factory_not_allowed — текст и пояснение сервера, 401 → окно входа,
              503 handoff_not_configured — «временно недоступна», пакет при этом скачивается;
-             404 без кода — откат на старый переход;
+             404 без кода — обычная ошибка «Объект или версия не найдены»; 404 feature_disabled — откат на старый переход;
   free     — тариф FREE (Фабрика и скачивание закрыты): ссылка на тариф вместо «Отправить на Фабрику», кнопки пакета нет;
   en, zh   — подписи кнопок, окно подтверждения и плашка на Фабрике на английском и китайском.
 Режим before — только скриншоты «Моих объектов» и Фабрики с объектом (сравнение до/после).
@@ -44,8 +46,8 @@ class Mock(tf.TrialMock):
     def __init__(self, mode="pro", flag=True, handoff="research", package="ok", export=True):
         super().__init__(mode)
         self.flag = flag          # True | False | None (поля нет — старый сервер)
-        self.handoff = handoff    # research | ok | auth | plan | not_allowed | off
-        self.package = package    # ok | plan | missing | off
+        self.handoff = handoff    # research | ok | auth | plan | not_allowed | unconfigured | notfound | off
+        self.package = package    # ok | plan | missing | build_failed | notfound | off
         self.export = export
         self.handoffs = []
         self.packages = []
@@ -67,6 +69,8 @@ class Mock(tf.TrialMock):
             self.handoffs.append(body)
             if self.handoff == "off":
                 return route.fulfill(status=404, content_type="application/json", body=json.dumps({"detail": {"code": "feature_disabled", "feature": "export_package"}}))
+            if self.handoff == "notfound":
+                return route.fulfill(status=404, content_type="application/json", body=json.dumps({"detail": "Not Found"}))
             if self.handoff == "unconfigured":
                 return self.err(route, 503, "handoff_not_configured", "Передача на Фабрику не настроена")
             if self.handoff == "auth":
@@ -98,6 +102,8 @@ class Mock(tf.TrialMock):
                 return self.err(route, 403, "plan_required", "Скачивание — на платном тарифе")
             if self.package == "missing":
                 return self.err(route, 404, "export_files_not_found", "Файлов модели нет")
+            if self.package == "notfound":
+                return route.fulfill(status=404, content_type="application/json", body=json.dumps({"detail": "Not Found"}))
             if self.package == "build_failed":
                 return self.err(route, 503, "export_build_failed", "Не удалось собрать пакет")
             if self.package == "off":
@@ -181,7 +187,8 @@ def run_research(p, theme, width):
     send.click()
     expect(dialog).to_be_visible(timeout=10000)
     dialog.get_by_role("button", name="Подтверждаю, отправить").click()
-    expect(page).to_have_url(tf.BASE + f"/factory?object={CONV}&version={v}#handoff={TOKEN}", timeout=10000)
+    # токен из фрагмента в адрес не попадает (Метрика, Вебвизор): переход сразу на адрес без #handoff=
+    expect(page).to_have_url(tf.BASE + f"/factory?object={CONV}&version={v}", timeout=10000)
     assert mock.handoffs[-1].get("confirm_research") is True, mock.handoffs
     region = page.get_by_role("region", name="Объект для заказа")
     expect(region).to_be_visible(timeout=15000)
@@ -195,6 +202,8 @@ def run_research(p, theme, width):
     # перезагрузка страницы: пометка экспортного контроля сохраняется (sessionStorage)
     page.reload()
     expect(page.get_by_test_id("export-review")).to_be_visible(timeout=15000)
+    expect(page.get_by_test_id("handoff-done")).to_be_visible()
+    assert "handoff" not in page.evaluate("() => location.href"), page.url
     assert not errors, errors
     browser.close()
     print("ok research", width, theme)
@@ -204,7 +213,7 @@ def run_no_export(p):
     """handoff без пометки экспортного контроля: плашки нет; прямой заход на /factory?object без handoff — тоже нет"""
     browser, page, mobile, errors, mock, card = open_profile(p, "light", 1440, handoff="ok", export=False)
     send_button(card).click()
-    expect(page).to_have_url(re.compile(r"/factory\?object=c-chamber&version=\d+#handoff=fh1\."), timeout=10000)
+    expect(page).to_have_url(re.compile(r"/factory\?object=c-chamber&version=\d+$"), timeout=10000)
     expect(page.get_by_test_id("handoff-done")).to_be_visible(timeout=15000)
     expect(page.get_by_test_id("export-review")).to_have_count(0)
     assert mock.handoffs[0].get("confirm_research") is False
@@ -227,6 +236,11 @@ def run_package(p):
         package_button(card).click()
         expect(alert.filter(has_text=text)).to_be_visible(timeout=10000)
     tf.shot(page, "after-package-error-1440-light.png")
+    # 404 без кода — обычная ошибка, фича не считается выключенной: кнопка остаётся
+    mock.package = "notfound"
+    package_button(card).click()
+    expect(alert.filter(has_text="Не удалось скачать пакет. Попробуйте ещё раз.")).to_be_visible(timeout=10000)
+    expect(package_button(card)).to_be_visible()
     mock.package = "off"
     package_button(card).click()
     expect(alert.filter(has_text="Пакет с паспортом сейчас недоступен.")).to_be_visible(timeout=10000)
@@ -266,7 +280,13 @@ def run_errors(p):
     with page.expect_download() as dl:
         package_button(card).click()
     assert dl.value.suggested_filename.endswith("_package.zip"), dl.value.suggested_filename
-    # флаг выключили между загрузкой и нажатием — 404 без кода: старый переход на Фабрику
+    # 404 без кода — обычная ошибка (не выключенная фича): остаёмся в «Моих объектах», кнопка на месте
+    mock.handoff = "notfound"
+    send_button(card).click()
+    expect(alert.filter(has_text="Объект или версия модели не найдены. Обновите страницу.")).to_be_visible(timeout=10000)
+    expect(page).to_have_url(tf.BASE + "/profile")
+    expect(send_button(card)).to_be_visible()
+    # флаг выключили между загрузкой и нажатием — 404 feature_disabled: старый переход на Фабрику
     mock.handoff = "off"
     send_button(card).click()
     expect(page).to_have_url(tf.BASE + f"/factory?object={CONV}&version={mock.version()}", timeout=10000)
