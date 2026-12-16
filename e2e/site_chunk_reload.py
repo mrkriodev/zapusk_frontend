@@ -9,9 +9,11 @@
 - не помогла → вторая перезагрузка не происходит (нет цикла), видна плашка «Вышло обновление, обновите
   страницу» с кнопкой «Обновить» (ru/en/zh), остальная страница жива;
 - нет pageerror, в том числе «Cannot read properties of undefined (reading 'default')» из React.lazy.
-Сценарии: карточка CAD в Лаборатории (lazyChunk), переход на /help со старой вкладки (lazyRoute),
+Сценарии: карточка CAD в Лаборатории (lazyChunk), чанк ограничений тарифа FREE (AccessSlot — нейтральная
+замена вместо исходной кнопки запуска), переход на /help со старой вкладки (lazyRoute),
 import() вне React (unhandledrejection). Скриншоты плашки: ru 1440 светлая, ru 390 тёмная, en, zh.
 """
+import json
 import os
 import re
 import sys
@@ -22,6 +24,7 @@ from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).parent))
 from site_mock_api import SiteMock, USER, ago  # noqa: E402
+from site_trial_free import TrialMock  # noqa: E402
 
 BASE = os.environ.get("BASE", "http://localhost:4173")
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e/out/chunk_reload")
@@ -53,17 +56,18 @@ class Mock(SiteMock):
 class Tab:
     """Вкладка: счётчик загрузок документа, ошибки страницы и чанки, отвечающие 404."""
 
-    def __init__(self, browser, lang="ru", theme="light", width=1440):
+    def __init__(self, browser, lang="ru", theme="light", width=1440, mock=None, user=None):
         mobile = width < 600
         self.ctx = browser.new_context(viewport={"width": width, "height": 844 if mobile else 900}, color_scheme=theme,
                                        has_touch=mobile, is_mobile=mobile, device_scale_factor=2 if mobile else 1)
         self.ctx.add_init_script(f"localStorage.setItem('zapusk.lang','{lang}');localStorage.setItem('zapusk.theme','{theme}');"
-                                 "localStorage.setItem('zapusk.authToken','site-token');")
+                                 "localStorage.setItem('zapusk.authToken','site-token');"
+                                 + ("localStorage.setItem('zapusk.authUser',%s);" % json.dumps(json.dumps(user, ensure_ascii=False)) if user else ""))
         self.page = self.ctx.new_page()
         self.errors, self.loads, self.missing = [], 0, []
         self.page.on("pageerror", lambda e: self.errors.append(str(e)))
         self.page.on("load", lambda: setattr(self, "loads", self.loads + 1))
-        Mock(stl_path="/tmp/test_chamber.stl").install(self.page)
+        (mock or Mock(stl_path="/tmp/test_chamber.stl")).install(self.page)
 
     def gone(self, pattern, times=None):
         """Чанк «удалён деплоем»: 404 всегда или первые `times` запросов."""
@@ -142,6 +146,33 @@ def lab_stale(browser, lang, theme, width):
     tab.close()
 
 
+def access_slot_stale(browser):
+    """Тариф FREE, чанк ограничений (AccessUI) удалён: под плашкой нет исходной кнопки запуска без проверки тарифа.
+
+    Ревью #295: Suspense-fallback AccessSlot — исходная кнопка, и пока висит плашка, FREE мог бы запустить
+    генерацию в обход «Доступно на платном тарифе». Теперь кнопка приглушена и недоступна (inert).
+    """
+    tab = Tab(browser, mock=TrialMock("free"), user={**USER, "plan": "FREE"})
+    tab.gone("**/assets/AccessUI-*.js")
+    tab.page.goto(BASE + "/lab?conversation=c-chamber")
+    tab.banner("ru")
+    tab.settle(2)
+    spec = tab.page.get_by_role("complementary", name="Спецификация")
+    slot = spec.get_by_test_id("access-slot-unavailable")
+    expect(slot).to_have_count(1, timeout=15000)
+    expect(slot.locator("button")).to_have_count(1)
+    state = slot.evaluate("el => ({inert: el.inert, pe: getComputedStyle(el).pointerEvents, op: getComputedStyle(el).opacity,"
+                          " hit: el.contains(document.elementFromPoint(...(r => [r.x + r.width / 2, r.y + r.height / 2])(el.getBoundingClientRect())))})")
+    assert state["inert"] and state["pe"] == "none" and float(state["op"]) < 1 and not state["hit"], state
+    # кнопка недоступна и с клавиатуры: inert не даёт ей фокус
+    focused = slot.locator("button").evaluate("b => { b.focus(); return document.activeElement === b }")
+    assert not focused, "кнопка под inert получила фокус"
+    expect(tab.page.get_by_test_id("plan-bar")).to_have_count(0)
+    tab.page.screenshot(path=str(OUT / "chunk-banner-access-ru-1440-light.png"))
+    print("access slot: neutral under banner", tab.missing)
+    tab.close()
+
+
 def help_stale_tab(browser):
     """Старая вкладка: главная загружена, чанк /help удалён деплоем; переход по ссылке в подвале."""
     tab = Tab(browser)
@@ -184,6 +215,7 @@ with sync_playwright() as p:
     lab_reload_helps(browser)
     lab_stale(browser, "ru", "light", 1440)
     lab_stale(browser, "ru", "dark", 390)
+    access_slot_stale(browser)
     help_stale_tab(browser)
     for lang in ("ru", "en", "zh"):
         raw_import(browser, lang)
