@@ -10,6 +10,15 @@ export interface Message {
   created_at: string
   /** T184: сообщение-вложение «Файл: имя» — файл живёт в «Моих файлах», удаление сообщения его не трогает */
   attachment?: { file_id: string; name: string; size: number; ext: string } | null
+  /** T207 (d46): сообщение ассистента о неудачной генерации; content — понятная причина (как GET /jobs/{id}.error) */
+  generation_failure?: GenerationFailure | null
+}
+
+export interface GenerationFailure {
+  job_id: string
+  /** Этап сборки (turbopump, nozzle, assembly, geometry…) или шаг pipeline */
+  stage: string | null
+  failure_code: string | null
 }
 
 export interface SendMessageRequest {
