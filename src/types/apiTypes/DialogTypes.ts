@@ -32,7 +32,7 @@ export interface ConfirmCardField {
   display: string | null;
   /** Что написал пользователь («60 бар», «5 кН»); null — значение не из текста. */
   source_text: string | null;
-  origin: 'user' | 'user_message' | 'default' | 'previous' | 'user_file' | null;
+  origin: 'user' | 'user_message' | 'default' | 'previous' | 'user_file' | 'variant' | null;
   level: ConfirmLevel;
   message: string | null;
   glossary_key: string | null;
