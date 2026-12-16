@@ -9,6 +9,9 @@
      «handoff=», передача принята («Модель передана на Фабрику…»), после перезагрузки — тоже;
   2) «Отправить на Фабрику» в «Моих объектах»: переход на /factory без фрагмента, hit без «handoff=»;
   3) страховка: переход внутри SPA на /factory#handoff=… и на /lab#handoff=… — hit без «handoff=», /factory снимает фрагмент;
+  3а) прямая загрузка /lab#handoff=<токен> (чужая страница): токен удаляется из адреса до init, но не принимается —
+     на /factory?object=…&version=… отметки о передаче нет; /lab#x&handoff=… → #x, #a=1&handoff=…&b → #a=1&b
+     (остальной фрагмент без изменений), в том числе при смене фрагмента без перезагрузки;
   4) идея с «Приложить адрес страницы…» на /lab#handoff=…: в теле POST /ideas нет «handoff=»;
   ни в одном запросе к mc.yandex.ru нет токена.
 """
@@ -83,6 +86,47 @@ def run_direct(browser):
     print("ok direct")
 
 
+def run_lab(browser):
+    """#handoff на чужой странице: удалить из адреса, не принимать; остальной фрагмент — как был"""
+    ctx, page, tags, other, mock, errors = open_ctx(browser, handoff="ok")
+    v = mock.version()
+    stored = {"export": {"export_class_hint": None, "export_review_required": False, "reasons": [], "message": None}, "token": TOKEN}
+    ctx.add_init_script(f"if (!sessionStorage.getItem('__c6')) {{ sessionStorage.setItem('__c6', '1'); "
+                        f"sessionStorage.setItem('zapusk.handoff.{CONV}.{v}', {json.dumps(json.dumps(stored))}); }}")
+    page.goto(f"/lab#handoff={TOKEN}", wait_until="domcontentloaded")
+    page.wait_for_selector("#root *", timeout=20000)
+    page.wait_for_timeout(1200)
+    assert page.evaluate("() => location.hash") == "", page.url
+    assert page.evaluate("() => location.pathname") == "/lab", page.url
+    assert len(tags) == 1, tags
+    q = no_handoff(page, tags, other, "/lab#handoff")
+    assert any('"init"' in a and "/lab" in a for a in q), q
+    accepted = page.evaluate(f"() => JSON.parse(sessionStorage.getItem('zapusk.handoff.{CONV}.{v}') || 'null')")
+    assert accepted and not accepted.get("accepted"), accepted
+    tf.shot(page, "c6-handoff-lab-1440-light.png")
+    # тот же токен с чужой страницы не открывает отметку на Фабрике
+    page.goto(f"/factory?object={CONV}&version={v}", wait_until="domcontentloaded")
+    expect(page.get_by_role("region", name="Объект для заказа")).to_be_visible(timeout=20000)
+    expect(page.get_by_test_id("handoff-done")).to_have_count(0)
+    # остальной фрагмент сохраняется как был
+    for frag, want in (("x&handoff=" + LEAK, "#x"), ("a=1&handoff=" + LEAK + "&b", "#a=1&b"), ("handoff=" + LEAK + "&sec%20tion", "#sec%20tion")):
+        page.goto("/", wait_until="domcontentloaded")  # другой путь: следующий goto — полная загрузка, а не смена фрагмента
+        page.goto(f"/lab#{frag}", wait_until="domcontentloaded")
+        page.wait_for_selector("#root *", timeout=20000)
+        page.wait_for_timeout(800)
+        got = page.evaluate("() => location.hash")
+        assert got == want, (frag, got, want)
+        no_handoff(page, tags, other, f"/lab#{frag}")
+    # смена только фрагмента в открытом документе (без перезагрузки) — тоже удаляется, остальное как было
+    page.evaluate(f"() => {{ location.hash = 'x&handoff={LEAK}'; }}")
+    page.wait_for_timeout(800)
+    assert page.evaluate("() => location.hash") == "#x", page.url
+    no_handoff(page, tags, other, "hashchange")
+    assert not errors, errors
+    ctx.close()
+    print("ok lab")
+
+
 def run_spa(browser):
     ctx, page, tags, other, mock, errors = open_ctx(browser, handoff="ok")
     v = mock.version()
@@ -131,6 +175,7 @@ if __name__ == "__main__":
     with sync_playwright() as p:
         browser = p.chromium.launch(args=tf.ARGS)
         run_direct(browser)
+        run_lab(browser)
         run_spa(browser)
         browser.close()
     print("OK site_c6_handoff_metrika")
