@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState } from "react";
+import { Suspense, useState } from "react";
+import { lazyChunk } from "../../../src/utils/lazyChunk";
 import { Link, useParams } from "react-router-dom";
 import { Bot, Download, User } from "lucide-react";
 import { apiPath, downloadFile } from "../api";
@@ -10,9 +11,9 @@ import BackLink from "../components/BackLink";
 import DataView from "../components/DataView";
 import { Badge, Button, Card, Empty, ErrorBox, FemStatusBadge, PageHeader, Spinner, StatusBadge, Table, td } from "../components/ui";
 
-const StlPreview = lazy(() => import("../components/StlPreview"));
+const StlPreview = lazyChunk(() => import("../components/StlPreview"));
 // T147: замечания lab_engineer — отдельный чанк, грузится только если они есть
-const AgentReview = lazy(() => import("./agents/runners/AgentReview"));
+const AgentReview = lazyChunk(() => import("./agents/runners/AgentReview"));
 
 function Messages({ items, onVersion }: { items: ConversationDetail["messages"]; onVersion: (v: number) => void }) {
   if (!items.length) return <Empty>Сообщений нет</Empty>;

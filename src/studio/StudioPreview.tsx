@@ -1,9 +1,10 @@
-import { lazy, Suspense, useRef, useState } from "react";
+import { Suspense, useRef, useState } from "react";
+import { lazyChunk } from "../utils/lazyChunk";
 import { Grid3x3, Loader2, Maximize2, RotateCcw } from "lucide-react";
 import { getLocale, t } from "../i18n/i18n";
 import { useStlViewer } from "../viewer/useStlViewer";
 
-const StlViewerModal = lazy(() => import("../viewer/StlViewerModal"));
+const StlViewerModal = lazyChunk(() => import("../viewer/StlViewerModal"));
 
 export type StudioPreviewProps = {
   /** Источник STL (например, файл с админ-токеном) */

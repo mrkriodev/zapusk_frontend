@@ -1,4 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { lazyChunk } from "../utils/lazyChunk";
 import { saveIntent } from "../auth/guard";
 import { useDispatch } from "react-redux";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -25,7 +26,7 @@ import { errorText, formatDate, formatSize, STATUS_LABEL } from "./texts";
 import { hasPassport, PART_PASSPORT_ENABLED } from "./passport/passportFlag";
 
 // D2: экран паспорта — отдельный чанк, грузится по кнопке «Технический паспорт»
-const PartPassportModal = lazy(() => import("./passport/PartPassportModal"));
+const PartPassportModal = lazyChunk(() => import("./passport/PartPassportModal"));
 
 type Upload = {
   uid: string;

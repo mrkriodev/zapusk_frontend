@@ -1,4 +1,5 @@
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
+import { lazyChunk } from "../../../../../utils/lazyChunk";
 import { BookOpen, Download, RotateCcw } from "lucide-react";
 import { KNOWLEDGE_RETRY, type DialogChatOut, type KnowledgeSource } from "../../../../../types/apiTypes/DialogTypes";
 import type { Message } from "../../../../../types/apiTypes/MessageTypes";
@@ -8,6 +9,7 @@ import SourceBadge from "../../../../../userFiles/SourceBadge";
 import MathText, { MathScope } from "../../../../../math/MathText";
 import { localizeReply } from "../../../../../glossary/capabilityLabels";
 import ErrorMessage from "./ErrorMessage";
+import { noEvidenceSourcesNote } from "../../../../../utils/noEvidenceNote";
 
 /** Параметр из «Нужно уточнить»: `options` — допустимые значения из каталога полей (/capabilities) */
 /** label/unit — как с бэкенда (уходят в /chat «<поле>: <значение>»); title/unitTitle — подпись на языке сайта из глоссария */
@@ -25,7 +27,7 @@ export type ClarifyParams = {
 };
 
 // Чипы с вариантами — отдельный чанк; пока он грузится, показываются те же чипы без списка
-const ClarifyChips = lazy(() => import("./ClarifyChips"));
+const ClarifyChips = lazyChunk(() => import("./ClarifyChips"));
 
 type MessageItemProps = {
   message: Message;
@@ -57,6 +59,10 @@ export default function MessageItem({
 } : MessageItemProps){
 
     const isUser = message.role === "user"
+    // no_evidence с фрагментами (бэкенд #282: SELECTED_ONLY_ANSWER): фрагменты найдены, ответа со ссылками нет
+    const selectedOnly = knowledge?.status === "no_evidence" && knowledge.sources.length > 0
+    // Пометка над фрагментами — только если текст ответа сам этого не объясняет (noEvidenceSourcesNote)
+    const selectedNote = selectedOnly ? noEvidenceSourcesNote(message.content) : null
     const hasFile = Boolean(message.cad_state_id)
 
     // «Повторить» (T185) уходит на сервер текстом и хранится как сообщение пользователя —
@@ -111,11 +117,14 @@ export default function MessageItem({
         {clarify && clarify.items.length > 0 && (clarify.onPick
             ? <Suspense fallback={<ClarifyStatic clarify={clarify} />}><ClarifyChips clarify={clarify} /></Suspense>
             : <ClarifyStatic clarify={clarify} />)}
+        {selectedNote && <p data-testid="knowledge-note" className="mt-2 text-xs text-muted">{t(selectedNote)}</p>}
         {knowledge && knowledge.sources.length > 0 && (
             <details className="mt-3 rounded-2xl bg-panel px-4 py-3 text-sm">
                 <summary className="flex cursor-pointer items-center gap-2 font-medium text-ink">
                     <BookOpen className="h-4 w-4" strokeWidth={1.7} />
-                    {t("Источники из ядра знаний ({count})", { count: knowledge.sources.length })}
+                    {selectedOnly
+                        ? t("Найденные фрагменты ({count})", { count: knowledge.sources.length })
+                        : t("Источники из ядра знаний ({count})", { count: knowledge.sources.length })}
                 </summary>
                 <ol className="mt-3 space-y-3">
                     {knowledge.sources.map((source) => (
@@ -133,7 +142,7 @@ export default function MessageItem({
                 </ol>
             </details>
         )}
-        {knowledge && knowledgeNotes[knowledge.status] && (
+        {knowledge && !selectedOnly && knowledgeNotes[knowledge.status] && (
             <p className="mt-2 text-xs text-muted">{t(knowledgeNotes[knowledge.status] ?? "")}</p>
         )}
         {knowledge?.retry && onRetryKnowledge && (
