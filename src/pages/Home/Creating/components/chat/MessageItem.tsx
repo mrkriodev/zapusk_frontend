@@ -41,6 +41,9 @@ type MessageItemProps = {
   onFixParams?: () => void;
 };
 
+/** no_evidence, но фрагменты отобраны: пометка над списком вместо «подтверждения не нашлось» */
+const SELECTED_ONLY_NOTE = "Модель не сослалась на фрагменты — посмотрите их ниже.";
+
 const knowledgeNotes: Partial<Record<DialogChatOut["knowledge_status"], string>> = {
   no_evidence: "В ядре знаний не нашлось подтверждения для этого ответа.",
   unavailable: "Ядро знаний сейчас недоступно, ответ без источников.",
@@ -58,6 +61,8 @@ export default function MessageItem({
 } : MessageItemProps){
 
     const isUser = message.role === "user"
+    // no_evidence с фрагментами (бэкенд #282: SELECTED_ONLY_ANSWER): фрагменты найдены, но модель на них не сослалась
+    const selectedOnly = knowledge?.status === "no_evidence" && knowledge.sources.length > 0
     const hasFile = Boolean(message.cad_state_id)
 
     // «Повторить» (T185) уходит на сервер текстом и хранится как сообщение пользователя —
@@ -112,11 +117,14 @@ export default function MessageItem({
         {clarify && clarify.items.length > 0 && (clarify.onPick
             ? <Suspense fallback={<ClarifyStatic clarify={clarify} />}><ClarifyChips clarify={clarify} /></Suspense>
             : <ClarifyStatic clarify={clarify} />)}
+        {selectedOnly && <p data-testid="knowledge-note" className="mt-2 text-xs text-muted">{t(SELECTED_ONLY_NOTE)}</p>}
         {knowledge && knowledge.sources.length > 0 && (
             <details className="mt-3 rounded-2xl bg-panel px-4 py-3 text-sm">
                 <summary className="flex cursor-pointer items-center gap-2 font-medium text-ink">
                     <BookOpen className="h-4 w-4" strokeWidth={1.7} />
-                    {t("Источники из ядра знаний ({count})", { count: knowledge.sources.length })}
+                    {selectedOnly
+                        ? t("Найденные фрагменты, ответ не сформирован ({count})", { count: knowledge.sources.length })
+                        : t("Источники из ядра знаний ({count})", { count: knowledge.sources.length })}
                 </summary>
                 <ol className="mt-3 space-y-3">
                     {knowledge.sources.map((source) => (
@@ -134,7 +142,7 @@ export default function MessageItem({
                 </ol>
             </details>
         )}
-        {knowledge && knowledgeNotes[knowledge.status] && (
+        {knowledge && !selectedOnly && knowledgeNotes[knowledge.status] && (
             <p className="mt-2 text-xs text-muted">{t(knowledgeNotes[knowledge.status] ?? "")}</p>
         )}
         {knowledge?.retry && onRetryKnowledge && (

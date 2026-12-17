@@ -47,6 +47,9 @@ const steps = [
   { icon: Sparkles, label: 'Формирование ответа', after: 15 },
 ];
 
+/** no_evidence, но фрагменты отобраны: вместо «подтверждение не найдено», чтобы не противоречить списку ниже */
+const SELECTED_ONLY_NOTE = 'Модель не сослалась на фрагменты — посмотрите их ниже.';
+
 const statusNotes: Partial<Record<RagKnowledgeStatus, string>> = {
   no_evidence: 'Подтверждение в документах ядра знаний не найдено.',
   unavailable: 'Ядро знаний сейчас недоступно, ответ без источников.',
@@ -85,12 +88,14 @@ function errorText(error: unknown): string {
   return t('Не удалось получить ответ. Попробуйте ещё раз.');
 }
 
-function Sources({ sources }: { sources: RagSource[] }) {
+function Sources({ sources, selectedOnly = false }: { sources: RagSource[]; selectedOnly?: boolean }) {
   return (
     <details className="group mt-3 rounded-2xl bg-panel px-4 py-3 text-sm">
       <summary className="flex cursor-pointer list-none items-center gap-2 font-medium text-ink [&::-webkit-details-marker]:hidden">
         <BookOpen className="h-4 w-4 shrink-0" strokeWidth={1.7} />
-        {t('Источники из ядра знаний ({count})', { count: sources.length })}
+        {selectedOnly
+          ? t('Найденные фрагменты, ответ не сформирован ({count})', { count: sources.length })
+          : t('Источники из ядра знаний ({count})', { count: sources.length })}
         <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" strokeWidth={1.7} />
       </summary>
       <ol className="mt-3 space-y-3">
@@ -291,12 +296,14 @@ export default function KnowledgeChat() {
                   </div>
                 );
               }
-              const note = statusNotes[message.status];
+              // no_evidence с фрагментами (бэкенд #282: SELECTED_ONLY_ANSWER): фрагменты найдены, но модель на них не сослалась
+              const selectedOnly = message.status === 'no_evidence' && message.sources.length > 0;
+              const note = selectedOnly ? SELECTED_ONLY_NOTE : statusNotes[message.status];
               return (
                 <div key={message.id} className="max-w-full sm:max-w-[85%]">
                   <MathText text={message.text} className="whitespace-pre-wrap text-[15px] leading-relaxed text-ink" />
-                  {note && <p className="mt-2 text-xs text-muted">{t(note)}</p>}
-                  {message.sources.length > 0 && <Sources sources={message.sources} />}
+                  {note && <p data-testid="knowledge-note" className="mt-2 text-xs text-muted">{t(note)}</p>}
+                  {message.sources.length > 0 && <Sources sources={message.sources} selectedOnly={selectedOnly} />}
                 </div>
               );
             })}
