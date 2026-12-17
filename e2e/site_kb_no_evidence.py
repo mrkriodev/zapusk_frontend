@@ -2,14 +2,15 @@
 
     BASE=http://localhost:4173 python3 e2e/site_kb_no_evidence.py [OUT_DIR]
 
-Ответ /rag/ask и /chat со status=no_evidence и непустыми sources — фиксированный текст SELECTED_ONLY_ANSWER и
-отобранные фрагменты. Проверяется:
-- блок фрагментов виден, заголовок «Найденные фрагменты, ответ не сформирован (N)», внутри N фрагментов;
-- пометка нейтральная — «Модель не сослалась на фрагменты — посмотрите их ниже.», стоит над блоком;
-  противоречивой «Подтверждение … не найдено» / «…не нашлось подтверждения…» нет;
+Ответ /rag/ask и /chat со status=no_evidence и непустыми sources. Проверяется:
+- заголовок блока нейтральный — «Найденные фрагменты (N)», внутри N фрагментов;
+- текст SELECTED_ONLY_ANSWER / INVALID_DECISION_ANSWER сам объясняет, что ниже фрагменты, — серой пометки нет;
+- блок проверки величин T151 (answer_checks.explain, ссылки были) — пометка «Ответ не подтверждён — проверьте
+  фрагменты ниже.» над блоком;
+- противоречивой «Подтверждение … не найдено» / «…не нашлось подтверждения…» нет ни в одном случае;
 - no_evidence без sources — прежняя пометка и блока нет; grounded — прежний заголовок «Источники из ядра знаний (N)»;
 - ru/en/zh; нет pageerror.
-Скриншоты: светлая 1440 и тёмная 390 (ru), en и zh на 1440.
+Скриншоты: светлая 1440 и тёмная 390 (ru), en и zh на 1440 — для SELECTED_ONLY и T151.
 """
 import json
 import sys
@@ -26,7 +27,14 @@ OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e/out/kb_no_evidence")
 OUT.mkdir(parents=True, exist_ok=True)
 STL = str(Path(__file__).parent / "fixtures" / "test_chamber.stl")
 QUESTION = "Как выбрать степень расширения сопла?"
-ANSWER = "Ответ по документам не сформирован: модель не сослалась ни на один фрагмент. Ниже — фрагменты, отобранные по вопросу."
+# Тексты api/rag.py: SELECTED_ONLY_ANSWER, INVALID_DECISION_ANSWER и answer_checks.explain (T151)
+SELECTED = ("Модель не сформировала ответ со ссылками на источники. "
+            "Ниже — фрагменты базы знаний, отобранные как относящиеся к вопросу. Прочитайте их или уточните вопрос.")
+INVALID = ("Модель не смогла дать проверяемый ответ по найденным источникам. "
+           "Ниже — фрагменты, найденные поиском; их относимость к вопросу не проверена. Повторите или уточните вопрос.")
+T151 = ("Ответ не показан: проверка величин не пройдена (степень расширения 40 в ответе, в источнике 4,0). "
+        "Вероятно, перепутаны столбцы таблицы. Откройте источники ниже или уточните вопрос.")
+ANSWERS = {"selected": SELECTED, "invalid": INVALID, "t151": T151}
 SOURCES = [
     {"citation_id": 1, "chunk_id": "c-1", "source": "Сопла ЖРД.pdf", "page": 12, "chapter": "2.1",
      "excerpt": "Степень расширения — отношение площади среза сопла к площади горла."},
@@ -34,13 +42,13 @@ SOURCES = [
      "excerpt": "Оптимальная степень расширения соответствует давлению на срезе, равному давлению окружающей среды."},
 ]
 TEXT = {
-    "ru": {"head": "Найденные фрагменты, ответ не сформирован ({n})", "note": "Модель не сослалась на фрагменты — посмотрите их ниже.",
+    "ru": {"head": "Найденные фрагменты ({n})", "note": "Ответ не подтверждён — проверьте фрагменты ниже.",
            "grounded": "Источники из ядра знаний ({n})", "box": "Поиск по ядру знаний",
            "old": ("Подтверждение в документах ядра знаний не найдено.", "В ядре знаний не нашлось подтверждения для этого ответа.")},
-    "en": {"head": "Fragments found, no answer formed ({n})", "note": "The model did not cite the fragments — see them below.",
+    "en": {"head": "Fragments found ({n})", "note": "The answer is not confirmed — check the fragments below.",
            "grounded": "Knowledge core sources ({n})", "box": "Search the knowledge core",
            "old": ("No supporting evidence found in knowledge core documents.", "No supporting evidence for this answer was found in the knowledge core.")},
-    "zh": {"head": "找到的片段，未形成回答（{n}）", "note": "模型未引用这些片段，请在下方查看。",
+    "zh": {"head": "找到的片段（{n}）", "note": "回答未经确认，请查看下方片段。",
            "grounded": "知识核心来源（{n}）", "box": "搜索知识核心",
            "old": ("未在知识核心文档中找到依据。", "知识核心中未找到支持此回答的依据。")},
 }
@@ -59,18 +67,24 @@ def context(browser, lang, theme, width):
     return ctx, page, errors
 
 
-def check_block(page, scope, lang, n):
-    """Нейтральная пометка над блоком «Найденные фрагменты…», N фрагментов, без противоречивой пометки."""
+def check_block(page, scope, lang, n, kind):
+    """Блок «Найденные фрагменты (N)»; пометка над ним только для T151; противоречивой пометки нет."""
     tx = TEXT[lang]
     head = tx["head"].format(n=n)
     summary = scope.locator("summary", has_text=head)
     expect(summary).to_be_visible(timeout=15000)
     expect(scope.locator("summary", has_text=tx["grounded"].format(n=n))).to_have_count(0)
-    note = scope.get_by_test_id("knowledge-note").last
-    expect(note).to_have_text(tx["note"])
     for old in tx["old"]:
         expect(scope.get_by_text(old, exact=True)).to_have_count(0)
-    assert note.bounding_box()["y"] < summary.bounding_box()["y"], "пометка должна стоять над блоком фрагментов"
+    if kind == "t151":
+        note = scope.get_by_test_id("knowledge-note")
+        expect(note).to_have_count(1)
+        expect(note).to_have_text(tx["note"])
+        assert note.bounding_box()["y"] < summary.bounding_box()["y"], "пометка должна стоять над блоком фрагментов"
+    else:
+        # Текст ответа сам говорит «ниже — фрагменты»: серая пометка его не повторяет
+        expect(scope.get_by_test_id("knowledge-note")).to_have_count(0)
+        expect(scope.get_by_text(tx["note"], exact=True)).to_have_count(0)
     summary.click()
     details = summary.locator("xpath=..")
     expect(details.locator("ol > li")).to_have_count(n)
@@ -79,11 +93,11 @@ def check_block(page, scope, lang, n):
     return details
 
 
-def knowledge_page(browser, lang, theme, width, status="no_evidence", sources=SOURCES):
+def knowledge_page(browser, lang, theme, width, status="no_evidence", sources=SOURCES, kind="selected"):
     ctx, page, errors = context(browser, lang, theme, width)
     SiteMock(STL).install(page)
     page.route("**/api/rag/ask*", lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(
-        {"query": QUESTION, "answer": ANSWER if sources else "Подтверждение не найдено.", "knowledge_status": status, "sources": sources},
+        {"query": QUESTION, "answer": ANSWERS[kind] if sources else "Подтверждение не найдено.", "knowledge_status": status, "sources": sources},
         ensure_ascii=False)))
     page.goto(BASE + "/knowledge")
     box = page.get_by_label(TEXT[lang]["box"])
@@ -91,7 +105,7 @@ def knowledge_page(browser, lang, theme, width, status="no_evidence", sources=SO
     box.fill(QUESTION)
     box.press("Enter")
     main = page.locator("main")
-    tag = f"{lang}-{width}-{theme}"
+    tag = f"{kind}-{lang}-{width}-{theme}"
     if status == "grounded":
         expect(main.locator("summary", has_text=TEXT[lang]["grounded"].format(n=len(sources)))).to_be_visible(timeout=15000)
         expect(main.get_by_test_id("knowledge-note")).to_have_count(0)
@@ -101,8 +115,8 @@ def knowledge_page(browser, lang, theme, width, status="no_evidence", sources=SO
         expect(main.locator("details")).to_have_count(0)
         print("knowledge no_evidence without sources ok", tag)
     else:
-        expect(main.get_by_text(ANSWER)).to_be_visible(timeout=15000)
-        details = check_block(page, main, lang, len(sources))
+        expect(main.get_by_text(ANSWERS[kind])).to_be_visible(timeout=15000)
+        details = check_block(page, main, lang, len(sources), kind)
         details.scroll_into_view_if_needed()
         page.wait_for_timeout(300)
         page.screenshot(path=str(OUT / f"kb-no-evidence-knowledge-{tag}.png"))
@@ -112,9 +126,9 @@ def knowledge_page(browser, lang, theme, width, status="no_evidence", sources=SO
 
 
 class LabMock(ProgressMock):
-    def __init__(self, status, sources):
+    def __init__(self, status, sources, kind):
         super().__init__("knowledge")
-        self.kb = (status, sources)
+        self.kb = (status, sources, kind)
 
     def handle(self, route):
         req = route.request
@@ -122,29 +136,29 @@ class LabMock(ProgressMock):
             body = json.loads(req.post_data or "{}")
             if body.get("text") == QUESTION:
                 self.chats.append(body)
-                status, sources = self.kb
-                return self.knowledge(route, QUESTION, status, ANSWER if sources else "Подтверждение не найдено.", sources, [])
+                status, sources, kind = self.kb
+                return self.knowledge(route, QUESTION, status, ANSWERS[kind] if sources else "Подтверждение не найдено.", sources, [])
         return super().handle(route)
 
 
-def lab_chat(browser, lang, theme, width, status="no_evidence", sources=SOURCES):
+def lab_chat(browser, lang, theme, width, status="no_evidence", sources=SOURCES, kind="selected"):
     ctx, page, errors = context(browser, lang, theme, width)
-    LabMock(status, sources).install(page)
+    LabMock(status, sources, kind).install(page)
     page.goto(BASE + "/lab?conversation=c-chamber")
     expect(page.locator("[data-confirm-card]")).to_be_visible(timeout=15000)
     box = page.locator("#lab-chat-input")
     expect(box).to_be_enabled(timeout=15000)
     box.fill(QUESTION)
     box.press("Enter")
-    tag = f"{lang}-{width}-{theme}"
+    tag = f"{kind}-{lang}-{width}-{theme}"
     if not sources:
         expect(page.get_by_text(TEXT[lang]["old"][1], exact=True)).to_be_visible(timeout=15000)
         expect(page.locator("summary", has_text=TEXT[lang]["head"].format(n=0))).to_have_count(0)
         print("lab no_evidence without sources ok", tag)
     else:
-        reply = page.locator("li, article, div").filter(has_text=ANSWER).filter(has=page.locator("details")).last
+        reply = page.locator("li, article, div").filter(has_text=ANSWERS[kind]).filter(has=page.locator("details")).last
         expect(reply).to_be_visible(timeout=15000)
-        details = check_block(page, reply, lang, len(sources))
+        details = check_block(page, reply, lang, len(sources), kind)
         details.scroll_into_view_if_needed()
         page.wait_for_timeout(300)
         page.screenshot(path=str(OUT / f"kb-no-evidence-lab-{tag}.png"))
@@ -156,8 +170,10 @@ def lab_chat(browser, lang, theme, width, status="no_evidence", sources=SOURCES)
 with sync_playwright() as p:
     browser = p.chromium.launch(args=ARGS)
     for lang, theme, width in (("ru", "light", 1440), ("ru", "dark", 390), ("en", "light", 1440), ("zh", "light", 1440)):
-        knowledge_page(browser, lang, theme, width)
-        lab_chat(browser, lang, theme, width)
+        for kind in ("selected", "t151"):
+            knowledge_page(browser, lang, theme, width, kind=kind)
+            lab_chat(browser, lang, theme, width, kind=kind)
+    knowledge_page(browser, "ru", "light", 1440, kind="invalid")
     knowledge_page(browser, "ru", "light", 1440, sources=[])
     knowledge_page(browser, "ru", "light", 1440, status="grounded")
     lab_chat(browser, "ru", "light", 1440, sources=[])
