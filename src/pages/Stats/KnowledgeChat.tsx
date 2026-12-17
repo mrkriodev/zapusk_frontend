@@ -17,6 +17,7 @@ import { phaseOf } from '../../chatFiles/progress';
 import { useGetUserFileQuery } from '../../api/repository/UserFilesApi';
 import { useChatAttachSupported } from '../../chatFiles/support';
 import { ATTACH_POLL_MS } from '../../chatFiles/useLabAttachments';
+import { noEvidenceSourcesNote } from '../../utils/noEvidenceNote';
 
 // T184: сообщение-вложение и карточка «Как я понял» — отдельный чанк
 const ChatAttachment = lazyChunk(() => import('../../chatFiles/ChatAttachment'));
@@ -46,9 +47,6 @@ const steps = [
   { icon: FileSearch, label: 'Поиск в ядре знаний', after: 4 },
   { icon: Sparkles, label: 'Формирование ответа', after: 15 },
 ];
-
-/** no_evidence, но фрагменты отобраны: вместо «подтверждение не найдено», чтобы не противоречить списку ниже */
-const SELECTED_ONLY_NOTE = 'Модель не сослалась на фрагменты — посмотрите их ниже.';
 
 const statusNotes: Partial<Record<RagKnowledgeStatus, string>> = {
   no_evidence: 'Подтверждение в документах ядра знаний не найдено.',
@@ -94,7 +92,7 @@ function Sources({ sources, selectedOnly = false }: { sources: RagSource[]; sele
       <summary className="flex cursor-pointer list-none items-center gap-2 font-medium text-ink [&::-webkit-details-marker]:hidden">
         <BookOpen className="h-4 w-4 shrink-0" strokeWidth={1.7} />
         {selectedOnly
-          ? t('Найденные фрагменты, ответ не сформирован ({count})', { count: sources.length })
+          ? t('Найденные фрагменты ({count})', { count: sources.length })
           : t('Источники из ядра знаний ({count})', { count: sources.length })}
         <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" strokeWidth={1.7} />
       </summary>
@@ -296,9 +294,10 @@ export default function KnowledgeChat() {
                   </div>
                 );
               }
-              // no_evidence с фрагментами (бэкенд #282: SELECTED_ONLY_ANSWER): фрагменты найдены, но модель на них не сослалась
+              // no_evidence с фрагментами (бэкенд #282: SELECTED_ONLY_ANSWER): фрагменты найдены, ответа со ссылками нет
               const selectedOnly = message.status === 'no_evidence' && message.sources.length > 0;
-              const note = selectedOnly ? SELECTED_ONLY_NOTE : statusNotes[message.status];
+              // Текст ответа сам объясняет, что ниже фрагменты, — пометку не дублируем (noEvidenceSourcesNote)
+              const note = selectedOnly ? noEvidenceSourcesNote(message.text) : statusNotes[message.status];
               return (
                 <div key={message.id} className="max-w-full sm:max-w-[85%]">
                   <MathText text={message.text} className="whitespace-pre-wrap text-[15px] leading-relaxed text-ink" />
