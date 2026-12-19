@@ -522,3 +522,19 @@ export type MpLicense = {
   updated_at: string;
   updated_by_email?: string | null;
 };
+
+/** Удаление пользователя суперадмином: GET /admin/users/{id}/deletion-preview */
+export type UserDeletionIssue = { code: string; message: string; details?: Record<string, unknown> | null };
+export type UserDeletionPreview = {
+  user: { id: string; email: string; name: string | null; handle: string | null; status: string; plan: string | null };
+  counts: Record<string, number | { available: number; accounts: number }>;
+  kept: Record<string, number | Record<string, number>>;
+  refund: { amount_kopecks: number; amount_rub?: number; items?: unknown[] } | null;
+  blockers: UserDeletionIssue[];
+  warnings: UserDeletionIssue[];
+  basis_warnings: Record<string, string>;
+  can_delete: boolean;
+  notice_email: boolean;
+};
+export type UserDeleteBasis = "user_request" | "rules_violation";
+export type UserDeleteResult = { deleted: boolean; removed: Record<string, unknown>; notified: boolean };
