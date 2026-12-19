@@ -1,5 +1,5 @@
-import { useCallback } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { buildPath } from "../api";
 import { useApi } from "../useApi";
 import { useQueryState } from "../useQueryState";
@@ -18,6 +18,15 @@ export default function Users() {
   const { data, error, loading, reload } = useApi<UserList>(buildPath("/admin/users", { q: qs.q, status: qs.status, limit: LIMIT, offset }));
   const navigate = useNavigate();
   const onSearch = useCallback((q: string) => set({ q }), [set]);
+  // Уведомление после удаления пользователя (state от карточки); state сразу очищаем, чтобы не всплывало при «назад»
+  const location = useLocation();
+  const [notice, setNotice] = useState<string | null>(() => (location.state as { notice?: string } | null)?.notice ?? null);
+  useEffect(() => {
+    if (!notice) return;
+    window.history.replaceState({ ...window.history.state, usr: null }, "");
+    const timer = window.setTimeout(() => setNotice(null), 8000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   return (
     <>
@@ -25,6 +34,11 @@ export default function Users() {
         title="Пользователи"
         subtitle={data ? `Найдено: ${fmtNum(data.total)} · анонимных владельцев объектов: ${fmtNum(data.anonymous_owners)}` : "Зарегистрированные аккаунты платформы"}
       />
+      {notice && (
+        <div role="status" className="mb-4 rounded-xl bg-success-soft px-4 py-2.5 text-sm text-success" data-testid="users-notice">
+          {notice}
+        </div>
+      )}
       <Card bodyClassName="">
         <div className="flex flex-wrap gap-2 border-b border-line p-3 sm:p-4">
           <SearchInput value={qs.q} onChange={onSearch} placeholder="Поиск по почте или имени" className="min-w-[220px] flex-1" />

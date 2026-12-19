@@ -97,7 +97,8 @@ export const KIND: Record<UpdateKind, [string, "accent" | "success" | "warning" 
   knowledge: ["Ядро знаний", "neutral"],
 };
 
-export const AREAS = ["Лаборатория", "Студия", "Моделплейс", "Фабрика", "Ядро знаний", "Идеи", "Тарифы", "Вход и аккаунт", "Админка", "API и агенты", "Инфраструктура"] as const;
+// «Проекты» и «Справочник» — решение Игоря 19.12 13:47, тот же список, что AREAS в api/platform_updates.py
+export const AREAS = ["Лаборатория", "Студия", "Проекты", "Моделплейс", "Фабрика", "Ядро знаний", "Справочник", "Идеи", "Тарифы", "Вход и аккаунт", "Админка", "API и агенты", "Инфраструктура"] as const;
 
 export const AUDIENCE: Record<UpdateAudience, string> = { users: "Пользователи", admins: "Администраторы", internal: "Внутреннее" };
 export const STATUS: Record<UpdateStatus, [string, "neutral" | "warning" | "success" | "accent"]> = {

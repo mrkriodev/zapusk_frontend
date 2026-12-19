@@ -17,6 +17,9 @@
   F. Сервер без флага (404 feature_disabled) → «Технический паспорт на сервере пока не включён».
   G. Только чтение (viewer) — кнопок подтверждения нет.
   H. Лист не поместился в квоту файлов (hint=quota) — своя подсказка на ru/en/zh.
+  I. Причина «листов нет» (zapusk#296: sheets_hint + sheets_reason): свой текст для каждой пары на ru/en/zh;
+     кнопка «Перечитать файл» только у reread и failed/timeout (у владельца), клик → POST /reread, окно закрывается.
+     Старый ответ без sheets_reason — как раньше (reread). Скриншоты reread и failed/timeout: тёмная 1440 и 390.
 """
 import copy
 import json
@@ -76,6 +79,7 @@ class PassportMock(FilesMock):
         self.files.insert(1, ufile(F_OLD, "Сборочный чертёж.pdf", ".pdf", 940_000, "ready", "drawing", total=15, confirm=15, chunks=4))
         self.docs = {F_DXF: passport_base(), F_OLD: old_pdf_passport()}
         self.passport_posts = []
+        self.reread_posts = []
         self.sheet_gets = 0
 
     def items(self, fid):
@@ -91,12 +95,17 @@ class PassportMock(FilesMock):
     def handle(self, route):
         req = route.request
         path = re.sub(r"^/api", "", urlparse(req.url).path)
-        m = re.fullmatch(r"/user-files/([^/]+)/(passport|sheets(?:/(\d+))?|values)", path)
+        m = re.fullmatch(r"/user-files/([^/]+)/(passport|sheets(?:/(\d+))?|values|reread)", path)
         if not m or m.group(1) not in self.docs:
             return super().handle(route)
         fid, sub = m.group(1), m.group(2)
         if not req.headers.get("authorization", "").startswith("Bearer "):
             return self.err(route, 401, "auth_required")
+        if sub == "reread" and req.method == "POST":
+            self.reread_posts.append(fid)
+            f = next(x for x in self.files if x["id"] == fid)
+            f["status"] = "queued"
+            return self.ok(route, f)
         if not self.flag and sub != "values":
             return self.err(route, 404, "feature_disabled", "Технический паспорт детали пока выключен")
         if sub == "passport":
@@ -317,6 +326,91 @@ def run_quota_hint(p, lang):
     browser.close()
 
 
+# I: (hint, reason, data-sheets-hint, кнопка «Перечитать файл», заголовок ru/en/zh); reason "-" — старый сервер, поля нет
+SHEETS_CASES = [
+    ("reread", "-", "reread", True, {"ru": "Перечитайте файл, чтобы увидеть лист", "en": "Re-read the file to see the sheet", "zh": "重新读取文件即可查看图纸"}),
+    ("reread", None, "reread", True, {"ru": "Перечитайте файл, чтобы увидеть лист", "en": "Re-read the file to see the sheet", "zh": "重新读取文件即可查看图纸"}),
+    ("not_built", "empty", "not_built", False, {"ru": "На чертеже нет листа для показа", "en": "This drawing has no sheet to show", "zh": "此图纸没有可显示的图页"}),
+    ("not_built", "read_error", "not_built", False, {"ru": "Файл не прочитан, листа нет", "en": "The file was not read, so there is no sheet", "zh": "文件未能读取，因此没有图纸"}),
+    ("failed", "timeout", "failed", True, {"ru": "Лист не успел построиться", "en": "The sheet took too long to build", "zh": "图纸生成超时"}),
+    ("failed", "limits", "failed", False, {"ru": "Чертёж слишком большой для листа", "en": "The drawing is too large for the sheet view", "zh": "图纸过大，无法显示"}),
+    ("failed", "write_error", "failed", False, {"ru": "Лист не удалось построить", "en": "The sheet could not be built", "zh": "图纸生成失败"}),
+    ("failed", "render_error", "failed", False, {"ru": "Лист не удалось построить", "en": "The sheet could not be built", "zh": "图纸生成失败"}),
+    ("failed", "invalid", "failed", False, {"ru": "Лист не удалось построить", "en": "The sheet could not be built", "zh": "图纸生成失败"}),
+    ("quota", "quota", "quota", False, {"ru": "Лист не поместился в квоту файлов", "en": "The sheet did not fit into your file quota", "zh": "图纸超出文件配额，未能保存"}),
+    ("not_supported", None, "not_supported", False, {"ru": "Для этого формата лист не показываем", "en": "No sheet view for this format", "zh": "此格式不显示图纸"}),
+    ("something_new", "whatever", "not_built", False, {"ru": "Листа для этого файла нет", "en": "There is no sheet for this file", "zh": "此文件没有图纸"}),
+]
+
+
+def set_sheets(mock, hint, reason):
+    doc = mock.docs[F_OLD]
+    doc["sheets"], doc["sheets_hint"] = [], hint
+    doc.pop("sheets_reason", None)
+    if reason != "-":
+        doc["sheets_reason"] = reason
+
+
+def run_sheets_hints(p, lang):
+    """I: текст и кнопка для каждой пары hint/reason (светлая 1440)"""
+    browser, ctx = context(p, lang, "light", 1440)
+    for hint, reason, attr, button, title in SHEETS_CASES:
+        mock = PassportMock()
+        set_sheets(mock, hint, reason)
+        page = ctx.new_page()
+        mock.install(page)
+        page.goto(f"{BASE}/account/knowledge")
+        expect(page.locator(f"li[data-file='{F_OLD}']")).to_be_visible()
+        open_passport(page, F_OLD)
+        box = modal(page).locator(f"[data-sheets-hint='{attr}']")
+        expect(box).to_contain_text(title[lang])
+        expect(box.locator("[data-sheets-reread]")).to_have_count(1 if button else 0)
+        expect(modal(page).locator("li[data-item]")).to_have_count(15)
+        if lang != "ru":
+            assert not re.search(r"[А-Яа-яЁё]", box.inner_text()), (hint, reason, box.inner_text())
+        no_overflow(page)
+        if button and lang == "ru" and reason in ("-", "timeout"):
+            box.locator("[data-sheets-reread]").click()
+            expect(modal(page)).to_have_count(0)
+            page.wait_for_timeout(300)
+            assert mock.reread_posts == [F_OLD], (hint, reason, mock.reread_posts)
+        page.close()
+    browser.close()
+
+
+def run_sheets_shots(p, width):
+    """I: скриншоты reread и failed/timeout, тёмная тема"""
+    browser, ctx = context(p, "ru", "dark", width)
+    for hint, reason, name in (("reread", "-", "reread"), ("failed", "timeout", "failed_timeout")):
+        mock = PassportMock()
+        set_sheets(mock, hint, reason)
+        page = ctx.new_page()
+        mock.install(page)
+        page.goto(f"{BASE}/account/knowledge")
+        open_passport(page, F_OLD)
+        box = modal(page).locator(f"[data-sheets-hint='{hint}']")
+        expect(box.locator("[data-sheets-reread]")).to_be_visible()
+        box.scroll_into_view_if_needed()
+        no_overflow(page)
+        shot(page, f"10_sheets_{name}_dark_{width}")
+        page.close()
+    browser.close()
+
+
+def run_sheets_viewer(p):
+    """I: у участника без прав владельца кнопки «Перечитать файл» нет"""
+    mock = PassportMock(role="viewer")
+    browser, ctx = context(p, "ru", "light", 1440)
+    page = ctx.new_page()
+    mock.install(page)
+    page.goto(f"{BASE}/account/knowledge")
+    page.locator("select").first.select_option(PROJECT["id"])  # чужой проект выбирается только вручную
+    open_passport(page, F_OLD)
+    expect(modal(page).locator("[data-sheets-hint='reread']")).to_be_visible()
+    expect(modal(page).locator("[data-sheets-reread]")).to_have_count(0)
+    browser.close()
+
+
 def run_flag_off_server(p):
     mock = PassportMock(flag=False)
     browser, ctx = context(p, "ru", "light", 1440)
@@ -365,6 +459,11 @@ if __name__ == "__main__":
         run_lang(p, "zh")
         for lang in ("ru", "en", "zh"):
             run_quota_hint(p, lang)
+        for lang in ("ru", "en", "zh"):
+            run_sheets_hints(p, lang)
+        for width in (1440, 390):
+            run_sheets_shots(p, width)
+        run_sheets_viewer(p)
         run_flag_off_server(p)
         run_viewer(p)
         off = os.environ.get("SITE_E2E_URL_USER_FILES")

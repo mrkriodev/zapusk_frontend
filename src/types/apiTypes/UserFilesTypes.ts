@@ -316,6 +316,12 @@ export interface PartPassport {
   groups: Record<PassportGroup, PassportItem[]>;
   tech_requirements: { text: string; source: PassportSource; method: string }[];
   sheets: PassportSheet[];
-  /** Листов нет: reread — перечитайте файл; not_supported — у формата листа нет; quota — лист не поместился в квоту */
-  sheets_hint: "reread" | "not_supported" | "quota" | null;
+  /** Листов нет: reread — файл прочитан до D2; not_built — рисовать нечего или файл не прочитан; failed — не построены
+   *  или не сохранены; quota — не поместились в квоту; not_supported — у формата листа нет (zapusk#296) */
+  sheets_hint: SheetsHint | null;
+  /** Причина из skipped.json (zapusk#296); старый сервер поля не присылает */
+  sheets_reason?: SheetsReason | null;
 }
+
+export type SheetsHint = "reread" | "not_built" | "failed" | "quota" | "not_supported";
+export type SheetsReason = "empty" | "read_error" | "write_error" | "limits" | "timeout" | "render_error" | "invalid" | "quota";

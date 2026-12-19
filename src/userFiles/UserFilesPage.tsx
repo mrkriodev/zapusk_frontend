@@ -545,7 +545,8 @@ export default function UserFilesPage() {
         onConfirm={() => removeProject(projectAsk.project, true)} />}
       {passportFile && (
         <Suspense fallback={null}>
-          <PartPassportModal file={passportFile} canEdit={canEdit} onClose={() => setPassportFile(null)} />
+          <PartPassportModal file={passportFile} canEdit={canEdit} onClose={() => setPassportFile(null)}
+            onReread={isOwner && passportFile.status !== "queued" && passportFile.status !== "reading" ? () => void reread(passportFile) : undefined} />
         </Suspense>
       )}
       {deleting && <DeleteFileModal file={deleting} onCancel={() => setDeleting(null)} onDone={() => { if (openId === deleting.id) setOpenId(null); setDeleting(null); }} />}
