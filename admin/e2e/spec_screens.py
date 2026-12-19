@@ -145,6 +145,12 @@ with sync_playwright() as p:
         expect(page.get_by_test_id("spec-synced-at")).to_have_text("15.12.2026, 16:00")
         expect(page.get_by_test_id("spec-gist-link")).to_have_attribute("href", "https://gist.github.com/Igor-Zapusk/ddeff5e84dea5ee53c7321989c93835f/8f5816a1b4801547b4e6a4cb820112cb0b7ff010")
         expect(page.get_by_test_id("spec-meta")).to_contain_text("автоматически раз в 60 мин")
+        # Размер — десятичные МБ, как в gist (386 570 байт → 0,39; двоичные дали бы 0,37)
+        expect(page.get_by_test_id("spec-meta")).to_contain_text("· 0,39 МБ")
+        # Имя файла переносится только после «_» и «-» (<wbr>), «v7.42.md» целиком; полное имя в title
+        fname = page.get_by_test_id("spec-file-name")
+        expect(fname).to_have_attribute("title", "ZAPUSK_funkcionalnoe_opisanie_v7.42.md")
+        assert fname.locator("wbr").count() == 3, fname.inner_html()
         expect(page.get_by_test_id("spec-sync")).to_have_count(1 if sync else 0)
         expect(page.get_by_role("link", name="Карточка в ленте")).to_have_attribute("href", re.compile(r"/updates/upd-spec-742$"))
         all_errors += errs

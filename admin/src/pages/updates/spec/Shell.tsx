@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { AlertTriangle, ExternalLink, FileText, RefreshCw } from "lucide-react";
 import { ApiError, api } from "../../../api";
@@ -105,7 +105,24 @@ export function SyncButton({ onDone }: { onDone: () => void }) {
   );
 }
 
-const sizeText = (n: number | null | undefined) => (n ? `${(n / 1024 / 1024).toLocaleString("ru-RU", { maximumFractionDigits: 2 })} МБ` : null);
+// Десятичные мегабайты — как размер файла в gist (1 383 053 байт → «1,38 МБ»)
+const sizeText = (n: number | null | undefined) => (n ? `${(n / 1_000_000).toLocaleString("ru-RU", { maximumFractionDigits: 2 })} МБ` : null);
+
+/** Имя файла с переносом только после «_» и «-», а не посреди слова: «v7.48.md» (версия с расширением) не рвётся.
+ *  Слишком длинный кусок без разделителей переносится как крайняя мера (break-words). */
+function FileName({ name }: { name: string }) {
+  const parts = name.split(/(?<=[_-])/).filter(Boolean);
+  return (
+    <span data-testid="spec-file-name" title={name} className="break-words">
+      {parts.map((p, i) => (
+        <Fragment key={i}>
+          {i > 0 && <wbr />}
+          {p}
+        </Fragment>
+      ))}
+    </span>
+  );
+}
 
 /** Версия, время правки gist и синхронизации, ссылка на gist, состояние автосинхронизации */
 export function SpecMeta({ revision, sync, onSynced, viewingOld }: { revision: SpecRevision | null; sync: SpecSyncState; onSynced: () => void; viewingOld?: boolean }) {
@@ -137,7 +154,7 @@ export function SpecMeta({ revision, sync, onSynced, viewingOld }: { revision: S
               <>
                 <dt className="text-muted">Файл</dt>
                 <dd className="break-words text-ink-2">
-                  <span className="break-all">{revision.file_name}</span>
+                  <FileName name={revision.file_name} />
                   {sizeText(revision.size) && <span className="whitespace-nowrap text-muted"> · {sizeText(revision.size)}</span>}
                   {revision.sections_changed !== null && <span className="text-muted"> · <span className="whitespace-nowrap">разделов изменено: {revision.sections_changed}</span></span>}
                 </dd>
