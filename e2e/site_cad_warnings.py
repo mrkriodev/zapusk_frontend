@@ -30,6 +30,11 @@ PARAMS = {"product_id": "engine_assembly", "thrust_N": 5000, "Pc_MPa": 3, "fuel"
 CAD = {"id": "cad-1", "conversation_id": "c-chamber", "message_id": None, "version": 1, "base_version": None, "params": PARAMS, "physics": None,
        "generation_report": {"warnings": WARNINGS, "requested_params": PARAMS, "applied_params": PARAMS},
        "files": {"stl": "v1.stl", "step": None, "model_params": None}, "created_at": ago(hours=3)}
+# Ревью #300: только «к сведению» — рамка нейтральная; в строке вердикта проверки «с оговорками», не «предупреждений»
+INFO_ONLY = ["[info] SOME_NEW_CODE @ —: новое замечание", "Обычная строка без кода"]
+CAD_INFO = {**CAD, "id": "cad-2", "conversation_id": "c-info",
+            "generation_report": {"warnings": INFO_ONLY, "requested_params": PARAMS, "applied_params": PARAMS,
+                                  "checks_summary": {"verdict": "fail", "counts": {"fail": 1, "warn": 3}, "fails": []}}}
 RAW = re.compile(r"\[(warn|error|info)\]|WALL_OVERHEATED|OVER_SERVICE_TEMPERATURE|@ chamber")
 
 
@@ -38,6 +43,11 @@ class Mock(SiteMock):
         path = re.sub(r"^/api", "", urlparse(route.request.url).path)
         if path == "/conversations/c-chamber/cad":
             return self.ok(route, {"items": [CAD], "current_version": 1})
+        if path == "/conversations/c-info/cad":
+            return self.ok(route, {"items": [CAD_INFO], "current_version": 1})
+        if path == "/conversations/c-info":
+            return self.ok(route, {"id": "c-info", "user_id": USER["id"], "title": "ЖРД в сборе", "current_version": 1, "message_count": 0,
+                                   "created_at": ago(days=1), "updated_at": ago(hours=3), "messages": [], "current_cad": CAD_INFO})
         if path == "/conversations/c-chamber":
             return self.ok(route, {"id": "c-chamber", "user_id": USER["id"], "title": "ЖРД в сборе", "current_version": 1, "message_count": 0,
                                    "created_at": ago(days=1), "updated_at": ago(hours=3), "messages": [], "current_cad": CAD})
@@ -62,6 +72,7 @@ def run(browser, lang, theme, viewport, name):
     # d50: заголовок — «Замечания построения», а не «Предупреждения (5)», с составом по уровням; ошибка — первой
     head = short.locator("h4").inner_text()
     assert short.get_attribute("data-build-notes") == "5", head
+    assert short.get_attribute("data-build-notes-tone") == "warn", head
     assert short.locator("p").first.locator("[data-severity]").get_attribute("data-severity") == "error", text
     if lang == "ru":
         assert head == "Замечания построения (5) · ошибок: 1 · предупреждений: 2 · к сведению: 2", head
@@ -82,6 +93,23 @@ def run(browser, lang, theme, viewport, name):
     short.scroll_into_view_if_needed()
     page.screenshot(path=str(OUT / f"{name}.png"))
     print("saved", OUT / f"{name}.png")
+    assert not errors, errors
+    # только «к сведению»: нейтральная рамка; вердикт — «с оговорками»
+    page.goto(BASE + "/lab?conversation=c-info")
+    notes = page.locator("[data-build-notes]").first
+    expect(notes).to_be_visible(timeout=20000)
+    assert notes.get_attribute("data-build-notes-tone") == "info"
+    cls = notes.get_attribute("class") or ""
+    assert "border-line" in cls and "warning" not in cls, cls
+    verdict = page.locator("[data-cad-verdict]").first.inner_text()
+    if lang == "ru":
+        assert "Не пройдено проверок: 1 · с оговорками: 3" in verdict, verdict
+        assert "предупрежд" not in verdict, verdict
+    else:
+        assert "Failed checks: 1 · passed with reservations: 3" in verdict, verdict
+    notes.scroll_into_view_if_needed()
+    page.screenshot(path=str(OUT / f"{name}-info.png"))
+    print("saved", OUT / f"{name}-info.png")
     assert not errors, errors
     ctx.close()
 
