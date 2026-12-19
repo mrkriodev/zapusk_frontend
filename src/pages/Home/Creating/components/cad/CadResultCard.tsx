@@ -9,6 +9,7 @@ import type { CadVerdict } from './cadPresentation';
 import { formatQuantity, optionLabel, unitLabel } from '../../../../../utils/units';
 import type { CadPresentation } from './cadPresentation';
 import { t } from '../../../../../i18n/i18n';
+import { parseViolation, severityBreakdown } from './violations';
 import ModelThumbnail from '../../../../../viewer/ModelThumbnail';
 import { useHumanSpec } from '../../../../../modelplace/specLabels';
 import DnaBar from '../../../../../lab/dna/DnaBar';
@@ -92,6 +93,9 @@ export default function CadResultCard({ presentation, products, detailsOpen = fa
   const material = materialComparison(presentation);
   const mismatches = report?.conformance?.mismatches ?? [];
   const warnings = [...new Set([...(report?.warnings ?? []), ...(report?.conformance?.warnings ?? [])])];
+  // Сначала ошибки, затем предупреждения: в короткий список попадает главное
+  const rank = (text: string) => ({ error: 0, warn: 1, info: 2 })[parseViolation(text)?.severity ?? 'info'];
+  const shortWarnings = [...warnings].sort((a, b) => rank(a) - rank(b)).slice(0, 2);
   const deviated = material.differs || mismatches.length > 0 || report?.conformance?.status === 'deviated';
   // T189: зелёный — только если проверки пройдены; при fail — красный, при замечаниях или отклонениях — жёлтый
   const verdict = cadVerdict(presentation);
@@ -130,7 +134,9 @@ export default function CadResultCard({ presentation, products, detailsOpen = fa
     {/* C1–C2 (zapusk #224): паспорт и ДНК — только если сервер их отдаёт */}
     {previewId && hasLabDna(cad) && <DnaBar cad={cad} conversationId={previewId} />}
     {mismatches.length > 0 && <p className="mt-3 text-warning">{t('Отклонений параметров: {count}', { count: mismatches.length })}</p>}
-    {warnings.length > 0 && <div className="mt-3 rounded-lg border border-warning/30 p-2 text-xs text-warning"><h4 className="font-medium">{t('Предупреждения ({count})', { count: warnings.length })}</h4>{warnings.slice(0, 2).map((text, index) => <p key={index} className="mt-1"><Violation text={text} /></p>)}</div>}
+    {/* d50: это замечания построителя, а не инженерные проверки из строки вердикта — свой заголовок и состав по уровням,
+        чтобы «Предупреждения (5)» не спорило с «Не пройдено проверок: 1 · предупреждений: 3» */}
+    {warnings.length > 0 && <div data-build-notes={warnings.length} className="mt-3 rounded-lg border border-warning/30 p-2 text-xs text-warning"><h4 className="font-medium">{t('Замечания построения ({count})', { count: warnings.length })}{warnings.length > 1 && <span data-build-notes-breakdown className="font-normal text-ink-2">{` · ${severityBreakdown(warnings)}`}</span>}</h4>{shortWarnings.map((text, index) => <p key={index} className="mt-1"><Violation text={text} /></p>)}{warnings.length > shortWarnings.length && <p className="mt-1 text-muted">{t('Ещё {count} — в подробном отчёте', { count: warnings.length - shortWarnings.length })}</p>}</div>}
     {!report && <p className="mt-3 text-xs text-muted">{t('Отчёт генерации отсутствует')}</p>}
     <details open={detailsOpen} className="mt-3"><summary className="cursor-pointer font-medium text-accent-text hover:text-accent-text-hover">{t('Подробный отчёт CAD v{version}', { version: cad.version })}</summary>
       <div className="mt-3 space-y-4 text-xs">
@@ -142,7 +148,7 @@ export default function CadResultCard({ presentation, products, detailsOpen = fa
           <div><h4 className="font-semibold">{t('Соответствие параметрам')}</h4>{report.conformance ? <>{report.conformance.status === 'checked' && !deviated && <p className="mt-2">{t('Проверка соответствия выполнена сервером')}</p>}{mismatches.length ? <Changes rows={mismatches} fields={fields} /> : <p className="mt-2">{t('Сервер не перечислил отклонений')}</p>}<details className="mt-2"><summary className="cursor-pointer">{t('Данные проверки')}</summary><DataValue value={report.conformance} /></details></> : <p className="mt-2 text-muted">{t('Данные проверки соответствия отсутствуют')}</p>}</div>
           {(report.adjustments?.length ?? 0) > 0 && <div><h4 className="font-semibold">{t('Корректировки построителя')}</h4><Changes rows={report.adjustments ?? []} fields={fields} /></div>}
           <div><h4 className="font-semibold">{t('Выполненные операции')}</h4>{report.applied_operations?.length ? <ul className="mt-2 space-y-3">{report.applied_operations.map((operation, index) => <li key={index}><p className="font-medium text-ink-2">{operationLabels[String(operation.operation)] ? t(operationLabels[String(operation.operation)]) : String(operation.operation ?? t('Операция {n}', { n: index + 1 }))}</p>{operation.requested_size_mm != null && <p>{t('Запрошенный размер: {size} мм', { size: scalar(operation.requested_size_mm) })}</p>}{operation.actual_size_mm != null && <p>{t('Применённый размер: {size} мм', { size: scalar(operation.actual_size_mm) })}</p>}{operation.channel_count != null && <p>{t('Количество каналов: {count}', { count: scalar(operation.channel_count) })}</p>}<DataValue value={operation} /></li>)}</ul> : <p className="mt-2 text-muted">{t('Операции не указаны')}</p>}</div>
-          {warnings.length > 0 && <div><h4 className="font-semibold">{t('Все предупреждения')}</h4><ul className="mt-2 list-disc space-y-2 pl-4">{warnings.map((warning, index) => <li key={index}><Violation text={warning} /></li>)}</ul></div>}
+          {warnings.length > 0 && <div><h4 className="font-semibold">{t('Все замечания построения')}</h4><ul className="mt-2 list-disc space-y-2 pl-4">{warnings.map((warning, index) => <li key={index}><Violation text={warning} /></li>)}</ul></div>}
           {report.advisor_note && <div><h4 className="font-semibold">{t('Примечание построителя')}</h4><p className="mt-2 whitespace-pre-wrap break-words">{report.advisor_note}</p></div>}
           {report.validation && <details><summary className="cursor-pointer">{t('Дополнительная проверка геометрии')}</summary><DataValue value={report.validation} /></details>}
         </>}
