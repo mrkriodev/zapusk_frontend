@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
-import { Check, CheckCheck, FileWarning, Loader2, Pencil, ScanLine, Undo2, X } from "lucide-react";
+import { Check, CheckCheck, FileWarning, Loader2, Pencil, RotateCw, ScanLine, Undo2, X } from "lucide-react";
 import { useConfirmUserFileValuesMutation, useGetUserFilePassportQuery } from "../../api/repository/UserFilesApi";
 import { getLang, t } from "../../i18n/i18n";
 import type { ConfirmValuesRequest, PartPassport, PassportItem, UserFile } from "../../types/apiTypes/UserFilesTypes";
@@ -8,6 +8,7 @@ import { refText } from "../refText";
 import { GROUP_LABEL, GROUP_ORDER, SURE, shownValue, valueText } from "./passportFlag";
 import { passportNumber, passportUnit, unitForServer } from "./passportUnits";
 import SheetView from "./SheetView";
+import { sheetsHintView } from "./sheetsHint";
 
 type Filter = "all" | "todo" | "done";
 
@@ -43,14 +44,15 @@ function parseValue(raw: string, before: PassportItem["value"]): PassportItem["v
   return text;
 }
 
-type Props = { file: UserFile; canEdit: boolean; onClose: () => void };
+/** onReread — перечитывание со страницы (с окном про подтверждённые значения); нет — кнопку не показываем */
+type Props = { file: UserFile; canEdit: boolean; onClose: () => void; onReread?: () => void };
 
 /**
  * Технический паспорт детали (D2, T95): лист чертежа с рамками извлечённых значений и список паспорта
  * (обозначение, материал, масса, габариты, размеры с допусками, шероховатость, ТТ). Клик по рамке выбирает строку,
  * клик по строке — рамку. Подтверждение и исправление — тот же POST /user-files/{id}/values, что у «Как я понял».
  */
-export default function PartPassportModal({ file, canEdit, onClose }: Props) {
+export default function PartPassportModal({ file, canEdit, onClose, onReread }: Props) {
   const passport = useGetUserFilePassportQuery(file.id);
   const [confirm, confirmState] = useConfirmUserFileValuesMutation();
   const [selected, setSelected] = useState<string | null>(null);
@@ -141,21 +143,8 @@ export default function PartPassportModal({ file, canEdit, onClose }: Props) {
               {sheet ? (
                 <SheetView key={sheet.n} fileId={file.id} sheet={sheet} items={items} selected={selected} onSelect={(id) => select(id, true)} />
               ) : (
-                <div data-sheets-hint={data.sheets_hint ?? "none"} className="flex flex-1 flex-col items-center justify-center gap-2 rounded-2xl bg-panel px-6 text-center ring-1 ring-line/70">
-                  <FileWarning aria-hidden="true" className="h-7 w-7 text-muted" strokeWidth={1.6} />
-                  <p className="text-sm font-medium text-ink">
-                    {data.sheets_hint === "reread" ? t("Перечитайте файл, чтобы увидеть лист")
-                      : data.sheets_hint === "quota" ? t("Лист не поместился в квоту файлов")
-                      : t("Для этого формата лист не показываем")}
-                  </p>
-                  <p className="max-w-sm text-xs text-muted">
-                    {data.sheets_hint === "reread"
-                      ? t("Лист с рамками строится при чтении, а этот файл прочитан раньше. Значения ниже можно проверять и без листа.")
-                      : data.sheets_hint === "quota"
-                      ? t("Листы чертежей занимают место в квоте. Освободите место и перечитайте файл. Значения ниже можно проверять и без листа.")
-                      : t("Значения паспорта — списком, со ссылкой на место в файле.")}
-                  </p>
-                </div>
+                <SheetsHintBox hint={data.sheets_hint} reason={data.sheets_reason}
+                  onReread={onReread ? () => { onClose(); onReread(); } : undefined} />
               )}
               {sheet && (
                 <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted" data-sheet-legend>
@@ -320,5 +309,24 @@ function TechRequirements({ data }: { data: PartPassport }) {
       ))}
       <p className="mt-1 text-[11px] text-muted">{t("Текст ТТ — как в файле, без подтверждения")}</p>
     </section>
+  );
+}
+
+function SheetsHintBox({ hint, reason, onReread }: { hint: PartPassport["sheets_hint"]; reason: PartPassport["sheets_reason"]; onReread?: () => void }) {
+  const view = sheetsHintView(hint, reason);
+  return (
+    <div data-sheets-hint={view.hint} data-sheets-reason={reason ?? "none"}
+      className="flex flex-1 flex-col items-center justify-center gap-2 rounded-2xl bg-panel px-6 text-center ring-1 ring-line/70">
+      <FileWarning aria-hidden="true" className="h-7 w-7 text-muted" strokeWidth={1.6} />
+      <p className="text-sm font-medium text-ink">{t(view.title)}</p>
+      <p className="max-w-sm text-xs text-muted">{t(view.body)}</p>
+      {view.reread && onReread && (
+        <button type="button" data-sheets-reread onClick={onReread}
+          className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-accent-strong px-3.5 py-1.5 text-xs font-medium text-white hover:bg-accent-strong-hover active:bg-accent-strong-active">
+          <RotateCw aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.8} />
+          {t("Перечитать файл")}
+        </button>
+      )}
+    </div>
   );
 }
