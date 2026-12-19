@@ -6,6 +6,7 @@ BASE=http://localhost:4240 python3 admin/e2e/agents_ui_screens.py [OUT_DIR]
 SHOTS_ONLY=1 — только скриншоты страниц без проверок (снимки «до» на старой сборке).
 
 Скриншоты: /agents, /agents/runners/support_l1, /agents/log — 1440 светлая и тёмная, 390 светлая.
+Смена режима у работающего агента (Аналитик ядра «Подготовка» → «Авто»): mode_* — 1440 светлая и тёмная, 390 светлая.
 """
 import json
 import os
@@ -219,6 +220,76 @@ with sync_playwright() as p:
     page, errs, *_ = admin_page(browser, me=SUPPORT)
     page.goto(BASE + "/agents")
     expect(page.get_by_test_id("agent-row")).to_have_count(0)
+    page.context.close()
+
+    # 8. Смена режима у работающего агента: кнопка рядом с «Пауза»/«Стоп», диалог с причиной, POST …/resume {reason, mode}
+    for width, dark, suffix in VIEWS:
+        page, errs, st, rs, reqs = admin_page(browser, width=width, dark=dark)
+        page.goto(BASE + "/agents")
+        rows = page.get_by_test_id("agent-row")
+        expect(rows).to_have_count(4)
+        wait_ready(page)
+        ka = rows.filter(has_text="Аналитик ядра знаний")
+        # текущий режим — рядом с плашкой состояния, только у работающих
+        expect(ka.get_by_test_id("agent-mode")).to_have_text("Подготовка")
+        expect(rows.filter(has_text="ИИ-инженер Лаборатории").get_by_test_id("agent-mode")).to_have_text("Авто")
+        expect(rows.filter(has_text="Поддержка первой линии").get_by_test_id("agent-mode")).to_have_count(0)
+        ka.get_by_role("button", name="Подробнее: Аналитик ядра знаний").click()
+        det = page.get_by_test_id("agent-details-knowledge_analyst")
+        btn = det.get_by_role("button", name="Сменить режим: Аналитик ядра знаний")
+        expect(btn).to_have_text("Режим: Подготовка")
+        expect(det.get_by_role("button", name="Пауза: Аналитик ядра знаний")).to_be_visible()
+        expect(det.get_by_role("button", name="Остановить: Аналитик ядра знаний")).to_be_visible()
+        if width == 1440 and not dark:
+            # у агента на паузе смены режима нет — режим выбирается в «Возобновить»
+            rows.filter(has_text="Поддержка первой линии").get_by_role("button", name="Подробнее: Поддержка первой линии").click()
+            sup = page.get_by_test_id("agent-details-support_l1")
+            expect(sup.get_by_role("button", name="Возобновить: Поддержка первой линии")).to_be_visible()
+            expect(sup.get_by_role("button", name="Сменить режим: Поддержка первой линии")).to_have_count(0)
+            rows.filter(has_text="Поддержка первой линии").get_by_role("button", name="Подробнее: Поддержка первой линии").click()
+        btn.click()
+        dlg = page.get_by_role("dialog")
+        expect(dlg).to_contain_text("Сменить режим агента?")
+        expect(dlg).to_contain_text("Новый режим (сейчас: Только подготовка)")
+        expect(dlg.get_by_role("radio", name="Авто")).to_be_checked()
+        expect(dlg).not_to_contain_text("Возобновить агента?")
+        # причина обязательна
+        dlg.get_by_role("button", name="Сменить режим").click()
+        expect(dlg.get_by_text("Укажите причину")).to_be_visible()
+        assert not st.get("mode_calls"), st.get("mode_calls")
+        dlg.get_by_role("textbox").fill("Разметка в норме, переводим в авто")
+        no_hscroll(page, f"mode dialog {width}")
+        shot(page, f"mode_dialog_{suffix}", full=False)
+        dlg.get_by_role("button", name="Сменить режим").click()
+        expect(page.get_by_role("status").first).to_contain_text("режим изменён")
+        assert st["mode_calls"] == [{"key": "knowledge_analyst", "reason": "Разметка в норме, переводим в авто", "mode": "auto"}], st["mode_calls"]
+        assert "/admin/agents/knowledge_analyst/resume" in reqs, reqs
+        ag = st["agents"]["knowledge_analyst"]
+        assert ag["status"] == "active" and ag["mode"] == "auto", (ag["status"], ag["mode"])
+        expect(ka.get_by_test_id("agent-mode")).to_have_text("Авто")
+        expect(ka).to_contain_text("Работает")
+        expect(ka.get_by_role("switch")).to_have_attribute("aria-checked", "true")
+        no_hscroll(page, f"/agents mode {width}")
+        shot(page, f"mode_after_{suffix}")
+        all_errors += errs
+        page.context.close()
+
+    # 9. Карточка агента: та же кнопка в шапке; режим в строке «Режим» обновляется
+    page, errs, st, *_ = admin_page(browser)
+    page.goto(BASE + "/agents/knowledge_analyst")
+    wait_ready(page)
+    btn = page.get_by_role("button", name="Сменить режим: Аналитик ядра знаний")
+    expect(btn).to_have_text("Режим: Подготовка")
+    btn.click()
+    dlg = page.get_by_role("dialog")
+    expect(dlg.get_by_role("radio", name="Авто")).to_be_checked()
+    dlg.get_by_role("textbox").fill("Разметка в норме")
+    dlg.get_by_role("button", name="Сменить режим").click()
+    expect(page.get_by_role("status").first).to_contain_text("Режим агента изменён")
+    expect(page.get_by_role("button", name="Сменить режим: Аналитик ядра знаний")).to_have_text("Режим: Авто")
+    assert st["mode_calls"][-1]["mode"] == "auto" and st["agents"]["knowledge_analyst"]["status"] == "active"
+    shot(page, "mode_card_1440_light", full=False)
+    all_errors += errs
     page.context.close()
 
     browser.close()

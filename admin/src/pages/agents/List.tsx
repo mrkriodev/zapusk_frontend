@@ -232,7 +232,7 @@ export default function AgentsList() {
                           <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? "rotate-180" : ""}`} />
                         </button>
                       </div>
-                      <div className="col-span-2 lg:col-span-1 lg:col-start-2 lg:row-start-1"><AgentStateBadge s={s} compact /></div>
+                      <div className="col-span-2 lg:col-span-1 lg:col-start-2 lg:row-start-1"><AgentStateBadge s={s} compact mode={a.status === "active" ? a.mode : undefined} /></div>
                       <div data-testid="agent-last-run" className="min-w-0 lg:col-start-3 lg:row-start-1">
                         <span className="block text-xs text-muted lg:hidden">Последний запуск</span>
                         <LastRun a={a} r={r} />
@@ -260,7 +260,7 @@ export default function AgentsList() {
           op={op.op}
           onClose={() => setOp(null)}
           onDone={() => {
-            setNotice({ text: `«${op.agent.name}»: ${op.op === "stop" ? "остановлен, токены отозваны" : op.op === "pause" ? "на паузе" : "возобновлён"}`, tone: "ok" });
+            setNotice({ text: `«${op.agent.name}»: ${op.op === "stop" ? "остановлен, токены отозваны" : op.op === "pause" ? "на паузе" : op.op === "mode" ? "режим изменён" : "возобновлён"}`, tone: "ok" });
             refresh();
           }}
         />

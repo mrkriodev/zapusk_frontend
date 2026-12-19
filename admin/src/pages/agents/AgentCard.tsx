@@ -247,7 +247,7 @@ export default function AgentCard() {
           )}
         </Card>
       </div>
-      {op && <ControlDialog agent={a} op={op} onClose={() => setOp(null)} onDone={() => { setNotice(op === "stop" ? "Агент остановлен, токены отозваны" : op === "pause" ? "Агент на паузе" : "Агент возобновлён"); reload(); }} />}
+      {op && <ControlDialog agent={a} op={op} onClose={() => setOp(null)} onDone={() => { setNotice(op === "stop" ? "Агент остановлен, токены отозваны" : op === "pause" ? "Агент на паузе" : op === "mode" ? "Режим агента изменён" : "Агент возобновлён"); reload(); }} />}
       {issue && <IssueDialog agent={a} onClose={() => setIssue(false)} onCreated={(c) => { setIssue(false); setCreated(c); reload(); }} />}
       {created && <TokenShown created={created} onClose={() => { setCreated(null); setNotice(`Токен «${created.item.name}» выпущен`); }} />}
       {settings && <SettingsDialog agent={a} onClose={() => setSettings(false)} onDone={() => { setNotice("Настройки сохранены"); reload(); }} />}

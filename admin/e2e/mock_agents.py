@@ -173,6 +173,13 @@ def install_agents(page, state):
                 ag["tokens_active"] = 0
             elif op == "pause":
                 ag.update(status="paused", status_reason=body["reason"])
+            elif op == "resume" and ag["status"] == "active":
+                # Смена режима у работающего агента: статус и его причина не меняются
+                state.setdefault("mode_calls", []).append({"key": m.group(1), **body})
+                ag.update(mode=body.get("mode") or ag["mode"], mode_reason=body["reason"])
+                if ag["mode"] == "auto":
+                    ag["errors"].update(reviewed=0, errors=0, rate=None, exceeded=False, since=iso(NOW))
+                    ag["mode_reason"] = None
             elif op == "resume":
                 ag.update(status="active", status_reason=body["reason"], mode=body.get("mode") or ag["mode"])
                 if ag["mode"] == "auto":
