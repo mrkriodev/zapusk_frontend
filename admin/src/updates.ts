@@ -62,7 +62,7 @@ export type PlatformUpdate = {
   users_notified_at?: string | null;
 };
 
-export type RevisionAction = "create" | "edit" | "submit" | "publish" | "archive" | "media_add" | "media_edit" | "media_delete" | "import";
+export type RevisionAction = "create" | "edit" | "submit" | "publish" | "archive" | "media_add" | "media_edit" | "media_delete" | "import" | "spec_sync_conflict";
 export type UpdateRevision = { id: string; actor: Person; actor_agent?: string | null; action: RevisionAction; diff?: Record<string, [unknown, unknown]> | null; at: string };
 export type UpdateDetail = PlatformUpdate & { body: string; revisions?: UpdateRevision[]; warnings?: string[] };
 export type UpdateList = { items: PlatformUpdate[]; total: number; page: number; page_size: number };
@@ -77,6 +77,7 @@ export const ACTION: Record<RevisionAction, string> = {
   media_add: "Добавлена картинка",
   media_edit: "Изменена картинка",
   media_delete: "Удалена картинка",
+  spec_sync_conflict: "Предложение синхронизации ТЗ",
   import: "Импорт из PR",
 };
 

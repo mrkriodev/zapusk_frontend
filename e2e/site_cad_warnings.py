@@ -59,10 +59,17 @@ def run(browser, lang, theme, viewport, name):
     text = short.inner_text()
     print(lang, "short:", text.replace("\n", " | "))
     assert not RAW.search(text), text
+    # d50: заголовок — «Замечания построения», а не «Предупреждения (5)», с составом по уровням; ошибка — первой
+    head = short.locator("h4").inner_text()
+    assert short.get_attribute("data-build-notes") == "5", head
+    assert short.locator("p").first.locator("[data-severity]").get_attribute("data-severity") == "error", text
     if lang == "ru":
+        assert head == "Замечания построения (5) · ошибок: 1 · предупреждений: 2 · к сведению: 2", head
+        assert "Ещё 3 — в подробном отчёте" in text, text
         assert "Предупреждение: Перегрев стенки · Камера — стенка 3346 K" in text, text
         assert "Ошибка: Температура выше рабочей для материала · Камера" in text, text
     else:
+        assert head == "Build notes (5) · errors: 1 · warnings: 2 · for information: 2", head
         assert "Warning: Wall overheating · Chamber" in text and "Error: Temperature above the material service limit" in text, text
     card.get_by_text(re.compile("Подробный отчёт|Detailed CAD")).first.click()
     full = card.locator("li [data-violation]")

@@ -10,7 +10,7 @@ import { AREAS, AUDIENCE, KIND, STATUS, canCreate, mediaPath, type ImportResult,
 import SearchInput from "../../components/SearchInput";
 import { selectCls } from "../../components/selectCls";
 import { Button, Empty, ErrorBox, PageHeader, Pagination, Spinner } from "../../components/ui";
-import { AgentMark, BlobImg, KindBadge, UpdateStatusBadge } from "./common";
+import { AgentMark, BlobImg, KindBadge, UpdatesTabs, UpdateStatusBadge } from "./common";
 
 const PAGE = 20;
 const PERIODS: [string, string][] = [["", "За всё время"], ["7", "7 дней"], ["30", "30 дней"], ["90", "90 дней"], ["365", "Год"]];
@@ -150,6 +150,7 @@ export default function UpdatesList() {
           </>
         }
       />
+      <UpdatesTabs />
 
       {notice && (
         <div role={notice.tone === "error" ? "alert" : "status"} data-testid="import-notice" className={`mb-4 rounded-xl border px-4 py-3 text-sm ${notice.tone === "error" ? "border-danger/30 bg-danger-soft text-danger" : notice.tone === "warn" ? "border-warning/30 bg-warning-soft text-warning" : "border-success/30 bg-success-soft text-success"}`}>

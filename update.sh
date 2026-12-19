@@ -21,6 +21,8 @@ VITE_USER_FILES_ENABLED="${VITE_USER_FILES_ENABLED:-1}"
 VITE_ENABLE_KOMPAS_LAB="${VITE_ENABLE_KOMPAS_LAB:-1}"
 # «Проекты» (P2–P5, ТЗ 9.6): включены на test и prod с 14.12.2026; выключить — VITE_PROJECTS_ENABLED=0
 VITE_PROJECTS_ENABLED="${VITE_PROJECTS_ENABLED:-1}"
+# Технический паспорт детали в «Моих файлах» (D2, T95): включён на test и prod; выключить — VITE_PART_PASSPORT_ENABLED=0
+VITE_PART_PASSPORT_ENABLED="${VITE_PART_PASSPORT_ENABLED:-1}"
 # Яндекс Метрика: счётчик 114907777 — только в продовой сборке zapusk.io; на test и локально пусто (Метрика не грузится).
 # Отключить на проде: VITE_YM_ID= ./update.sh
 if [[ "$SITE_NAME" == "zapusk.io" ]]; then
@@ -34,7 +36,7 @@ DEPLOY_USER="${DEPLOY_USER:-$(id -un)}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$SCRIPT_DIR"
 
-echo "Deploy: branch=${BRANCH} site=${SITE_NAME} api=${VITE_API_URL} user_files=${VITE_USER_FILES_ENABLED} kompas_lab=${VITE_ENABLE_KOMPAS_LAB} projects=${VITE_PROJECTS_ENABLED} ym=${VITE_YM_ID:-off}"
+echo "Deploy: branch=${BRANCH} site=${SITE_NAME} api=${VITE_API_URL} user_files=${VITE_USER_FILES_ENABLED} kompas_lab=${VITE_ENABLE_KOMPAS_LAB} projects=${VITE_PROJECTS_ENABLED} part_passport=${VITE_PART_PASSPORT_ENABLED} ym=${VITE_YM_ID:-off}"
 
 echo "Обновляем репозиторий (origin/${BRANCH})..."
 git fetch --all
@@ -52,6 +54,7 @@ export VITE_API_URL
 export VITE_ENABLE_KOMPAS_LAB
 export VITE_USER_FILES_ENABLED
 export VITE_PROJECTS_ENABLED
+export VITE_PART_PASSPORT_ENABLED
 export VITE_YM_ID
 docker compose up -d --build
 

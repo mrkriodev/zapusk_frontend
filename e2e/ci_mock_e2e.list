@@ -31,6 +31,7 @@ site_pricing_about.py
 # админка (T145): сборка admin/dist и preview :4240 — в ci_mock_e2e.sh
 admin/e2e/updates_screens.py
 admin/e2e/updates_notify_screens.py
+admin/e2e/spec_screens.py
 admin/e2e/runners_screens.py
 admin/e2e/agents_screens.py
 admin/e2e/agents_ui_screens.py
