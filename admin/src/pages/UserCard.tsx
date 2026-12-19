@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { Ban, LogOut, Unlock } from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { Ban, LogOut, Trash2, Unlock } from "lucide-react";
 import { api } from "../api";
 import { useApi } from "../useApi";
 import { useSession } from "../session";
@@ -9,6 +9,8 @@ import { fmtDateTime, fmtNum, shortId } from "../format";
 import { roleLabel } from "../roles";
 import BackLink from "../components/BackLink";
 import ReasonModal from "../components/ReasonModal";
+import DeleteUserModal from "../components/DeleteUserModal";
+import { t, tf } from "../i18n";
 import { Badge, Button, Card, Empty, ErrorBox, KV, PageHeader, Spinner, StatusBadge, Table, td } from "../components/ui";
 
 type Action = "block" | "unblock" | "sessions";
@@ -19,6 +21,8 @@ export default function UserCard() {
   const { data: u, error, loading, reload } = useApi<AdminUserDetail>(`/admin/users/${encodeURIComponent(id)}`);
   const [action, setAction] = useState<Action | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const navigate = useNavigate();
 
   const run = async (reason: string) => {
     const base = `/admin/users/${encodeURIComponent(id)}`;
@@ -33,6 +37,8 @@ export default function UserCard() {
   if (!u) return loading ? <Spinner /> : null;
 
   const self = me?.user_id === u.id;
+  // Удаление — только superadmin (на бэкенде тот же запрет: 403 остальным)
+  const superadmin = !!me?.roles?.includes("superadmin");
   return (
     <>
       <PageHeader
@@ -53,6 +59,11 @@ export default function UserCard() {
             <Button onClick={() => setAction("sessions")} disabled={!u.session_count}>
               <LogOut className="h-4 w-4" /> Завершить сессии
             </Button>
+            {superadmin && (
+              <Button variant="danger" onClick={() => setDeleting(true)} data-testid="user-delete">
+                <Trash2 className="h-4 w-4" /> {t("udel.button")}
+              </Button>
+            )}
           </>
         }
       />
@@ -133,6 +144,16 @@ export default function UserCard() {
           <Empty>У пользователя нет объектов</Empty>
         )}
       </Card>
+
+      {deleting && (
+        <DeleteUserModal
+          userId={u.id}
+          onClose={() => setDeleting(false)}
+          onDeleted={(r, email) =>
+            navigate("/users", { replace: true, state: { notice: `${tf("udel.done", { email })}${r.notified ? ` ${t("udel.done.mail")}` : ""}` } })
+          }
+        />
+      )}
 
       {action && (
         <ReasonModal
