@@ -149,10 +149,21 @@ export function useAgentNames() {
 /** Понятное состояние агента одной плашкой + пояснения: статус, режим, флаг и токен исполнителя. */
 export type AgentState = { label: string; tone: Tone; hints: string[]; attention: boolean };
 
-/** Подпись «кто решает» под названием: у работающего агента — по текущему режиму, иначе из паспорта.
- *  Паспорт может говорить «готовит, решает человек», а режим уже «Авто» — подпись не должна спорить с бейджем. */
-export function decidesLabel(a: Pick<Agent, "status" | "mode" | "decides">): string {
-  if (a.status !== "active") return a.decides;
+/** Режим по паспорту (default_mode в api/agents.py PASSPORTS). В ответе /admin/agents его пока нет —
+ *  берём default_mode, если бэкенд начнёт его отдавать, иначе эту таблицу. */
+export const PASSPORT_MODE: Record<string, AgentMode> = {
+  lab_engineer: "auto",
+  knowledge_analyst: "prepare",
+  support_l1: "auto",
+  export_control: "prepare",
+};
+
+/** Подпись «кто решает» под названием: текст паспорта, пока режим совпадает с паспортным.
+ *  Если режим переключили (паспорт — «Подготовка», сейчас «Авто», или наоборот), подпись по текущему
+ *  режиму, чтобы не спорить с бейджем. Паспортный режим неизвестен — подпись паспорта как есть. */
+export function decidesLabel(a: Pick<Agent, "key" | "mode" | "decides"> & { default_mode?: AgentMode | null }): string {
+  const passport = a.default_mode ?? PASSPORT_MODE[a.key];
+  if (!passport || passport === a.mode) return a.decides;
   return a.mode === "auto" ? "действует сам по паспорту" : "готовит, решает человек";
 }
 

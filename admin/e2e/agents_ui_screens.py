@@ -272,7 +272,9 @@ with sync_playwright() as p:
         expect(ka.get_by_test_id("agent-mode")).to_have_text("Авто")
         expect(ka.get_by_test_id("agent-decides")).to_have_text("действует сам по паспорту")
         expect(ka).not_to_contain_text("решает человек")
-        # у неработающих — подпись из паспорта
+        # у ИИ-инженера режим совпадает с паспортным («Авто») — подпись паспорта не меняется
+        expect(rows.filter(has_text="ИИ-инженер Лаборатории").get_by_test_id("agent-decides")).to_have_text("автономно в задаче пользователя")
+        # у агента на паузе режим тоже паспортный («Авто») — подпись из паспорта
         expect(rows.filter(has_text="Поддержка первой линии").get_by_test_id("agent-decides")).to_have_text("отвечает по базе, спорное — человеку")
         expect(ka).to_contain_text("Работает")
         expect(ka.get_by_role("switch")).to_have_attribute("aria-checked", "true")
