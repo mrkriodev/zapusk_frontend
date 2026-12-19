@@ -232,6 +232,9 @@ with sync_playwright() as p:
         ka = rows.filter(has_text="Аналитик ядра знаний")
         # текущий режим — рядом с плашкой состояния, только у работающих
         expect(ka.get_by_test_id("agent-mode")).to_have_text("Подготовка")
+        # подпись под названием — по режиму, паспорт — в подсказке
+        expect(ka.get_by_test_id("agent-decides")).to_have_text("готовит, решает человек")
+        expect(ka.get_by_test_id("agent-decides")).to_have_attribute("title", "Паспорт: готовит, решает человек")
         expect(rows.filter(has_text="ИИ-инженер Лаборатории").get_by_test_id("agent-mode")).to_have_text("Авто")
         expect(rows.filter(has_text="Поддержка первой линии").get_by_test_id("agent-mode")).to_have_count(0)
         ka.get_by_role("button", name="Подробнее: Аналитик ядра знаний").click()
@@ -267,6 +270,10 @@ with sync_playwright() as p:
         ag = st["agents"]["knowledge_analyst"]
         assert ag["status"] == "active" and ag["mode"] == "auto", (ag["status"], ag["mode"])
         expect(ka.get_by_test_id("agent-mode")).to_have_text("Авто")
+        expect(ka.get_by_test_id("agent-decides")).to_have_text("действует сам по паспорту")
+        expect(ka).not_to_contain_text("решает человек")
+        # у неработающих — подпись из паспорта
+        expect(rows.filter(has_text="Поддержка первой линии").get_by_test_id("agent-decides")).to_have_text("отвечает по базе, спорное — человеку")
         expect(ka).to_contain_text("Работает")
         expect(ka.get_by_role("switch")).to_have_attribute("aria-checked", "true")
         no_hscroll(page, f"/agents mode {width}")
@@ -287,6 +294,7 @@ with sync_playwright() as p:
     dlg.get_by_role("button", name="Сменить режим").click()
     expect(page.get_by_role("status").first).to_contain_text("Режим агента изменён")
     expect(page.get_by_role("button", name="Сменить режим: Аналитик ядра знаний")).to_have_text("Режим: Авто")
+    expect(page.locator("main")).to_contain_text("Риск 1 · действует сам по паспорту")
     assert st["mode_calls"][-1]["mode"] == "auto" and st["agents"]["knowledge_analyst"]["status"] == "active"
     shot(page, "mode_card_1440_light", full=False)
     all_errors += errs

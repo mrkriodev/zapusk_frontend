@@ -149,6 +149,13 @@ export function useAgentNames() {
 /** Понятное состояние агента одной плашкой + пояснения: статус, режим, флаг и токен исполнителя. */
 export type AgentState = { label: string; tone: Tone; hints: string[]; attention: boolean };
 
+/** Подпись «кто решает» под названием: у работающего агента — по текущему режиму, иначе из паспорта.
+ *  Паспорт может говорить «готовит, решает человек», а режим уже «Авто» — подпись не должна спорить с бейджем. */
+export function decidesLabel(a: Pick<Agent, "status" | "mode" | "decides">): string {
+  if (a.status !== "active") return a.decides;
+  return a.mode === "auto" ? "действует сам по паспорту" : "готовит, решает человек";
+}
+
 export function agentState(a: Agent, r?: RunnerOut | null): AgentState {
   const [label, tone] = STATUS[a.status] ?? [a.status, "neutral" as const];
   const hints: string[] = [];

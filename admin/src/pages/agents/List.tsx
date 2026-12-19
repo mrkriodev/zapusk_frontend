@@ -4,7 +4,7 @@ import { AlertTriangle, CalendarClock, ChevronDown, FileText, RefreshCw } from "
 import { useApi } from "../../useApi";
 import { useSession } from "../../session";
 import { useQueryState } from "../../useQueryState";
-import { agentState, canControlAgents, errors24h, fmtAgo, hasErrors, pct, rememberAgents, type Agent } from "../../agents";
+import { agentState, canControlAgents, decidesLabel, errors24h, fmtAgo, hasErrors, pct, rememberAgents, type Agent } from "../../agents";
 import { REPORT_AGENT, type RunnerOut } from "../../runners";
 import { fmtDateTime, fmtNum } from "../../format";
 import { Button, Card, Empty, ErrorBox, PageHeader, Spinner } from "../../components/ui";
@@ -217,7 +217,7 @@ export default function AgentsList() {
                     <div className={`grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 px-4 py-3 sm:px-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.8fr)_96px] lg:items-center lg:gap-4 ${a.status === "disabled" ? "text-muted" : ""}`}>
                       <div className="min-w-0">
                         <Link to={`/agents/${a.key}`} className="font-medium text-ink hover:text-accent-text hover:underline">{a.name}</Link>
-                        <div className="text-xs text-muted lg:truncate" title={a.decides}>{a.decides}</div>
+                        <div data-testid="agent-decides" className="text-xs text-muted lg:truncate" title={`Паспорт: ${a.decides}`}>{decidesLabel(a)}</div>
                       </div>
                       <div className="col-start-2 row-start-1 flex items-center gap-2 lg:col-start-5 lg:justify-end">
                         {control && <AgentSwitch agent={a} onOp={(o) => setOp({ agent: a, op: o })} />}
