@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Bot, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { NavLink } from "react-router-dom";
 import { apiBlob } from "../../api";
 import { Badge } from "../../components/ui";
 import { KIND, MEDIA_ROLE, STATUS, mediaPath, type UpdateKind, type UpdateMedia, type UpdateStatus } from "../../updates";
@@ -152,5 +153,31 @@ export function InlineMedia({ updateId, all, id, caption }: { updateId: string; 
       {(caption || m.caption) && <figcaption className="mt-1.5 text-[13px] text-muted [overflow-wrap:anywhere]">{caption || m.caption}</figcaption>}
       {open !== null && <Lightbox updateId={updateId} items={ordered} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />}
     </>
+  );
+}
+
+/** Вкладки раздела: лента обновлений и актуальное ТЗ (пилюли, как у «Кредитов») */
+export function UpdatesTabs() {
+  const tabs: [string, string, boolean][] = [
+    ["/updates", "Лента", true],
+    ["/updates/spec", "ТЗ", false],
+  ];
+  return (
+    <nav aria-label="Обновления платформы" className="thin-scroll -mx-1 mb-4 flex gap-1 overflow-x-auto px-1 py-1">
+      {tabs.map(([to, label, end]) => (
+        <NavLink
+          key={to}
+          to={to}
+          end={end}
+          className={({ isActive }) =>
+            `inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors ${
+              isActive ? "bg-ink text-surface" : "bg-card text-ink-2 ring-1 ring-line-strong hover:bg-panel-2"
+            }`
+          }
+        >
+          {label}
+        </NavLink>
+      ))}
+    </nav>
   );
 }

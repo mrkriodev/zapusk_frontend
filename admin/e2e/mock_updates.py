@@ -151,6 +151,25 @@ def seed():
     return {u["id"]: u for u in (t142, t143, t132, draft_agent, review, base, archived)}
 
 
+def spec_card():
+    """Черновик «ТЗ обновлено» v7.42, который правил человек; синк v7.43 не перезаписал его, а оставил предложение (admin_spec §6)."""
+    proposal = "## Изменения в версии 7.42\n" + "\n".join(f"- Раздел 9.{i}: уточнены правила тарификации и журнал списаний для пункта {i}." for i in range(1, 9))
+    return rec(
+        "upd-spec-742", "ТЗ обновлено до 7.42", "Изменения в версии 7.42: кредиты и журнал — проверено", "## Изменения в версии 7.42\n- Тарификация через кредиты — правка вручную.",
+        "improve", ["Админка"], "internal", "draft", "admin", "7.42", "2026-12-14T14:36:52Z", author=None, agent="синхронизация ТЗ",
+        links=[{"kind": "commit", "repo": "gist:ddeff5e84dea5ee53c7321989c93835f", "ref": "8f5816a1b4801547b4e6a4cb820112cb0b7ff010", "url": "https://gist.github.com/Igor-Zapusk/ddeff5e84dea5ee53c7321989c93835f/8f5816a1b4801547b4e6a4cb820112cb0b7ff010"}],
+        revisions=[
+            rev("sc1", "spec_sync_conflict", ago(minutes=5), {
+                "summary": ["Изменения в версии 7.42: кредиты и журнал — проверено", "Изменения в версии 7.42: 9 пунктов"],
+                "body": ["## Изменения в версии 7.42\n- Тарификация через кредиты — правка вручную.", proposal],
+                "spec_revision": ["8f5816a1b4801547b4e6a4cb820112cb0b7ff010", "b7e6d5c4b3a2918f7e6d5c4b3a2918f7e6d5c4b"],
+            }, actor=None, agent="синхронизация ТЗ"),
+            rev("sc0", "edit", ago(hours=1), {"summary": ["Изменения в версии 7.42: 8 пунктов", "Изменения в версии 7.42: кредиты и журнал — проверено"]}),
+            rev("sc-1", "create", ago(hours=2), actor=None, agent="синхронизация ТЗ"),
+        ],
+    )
+
+
 def initial_state(me):
     # notify=False — сервер до T157: в карточке нет notify_users/users_notified_at
     return {"updates": seed(), "me": me, "import": "ok", "seq": 0, "log": [], "notify": True, "broadcasts": []}
