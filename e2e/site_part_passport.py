@@ -404,6 +404,7 @@ def run_sheets_viewer(p):
     page = ctx.new_page()
     mock.install(page)
     page.goto(f"{BASE}/account/knowledge")
+    page.locator("select").first.select_option(PROJECT["id"])  # чужой проект выбирается только вручную
     open_passport(page, F_OLD)
     expect(modal(page).locator("[data-sheets-hint='reread']")).to_be_visible()
     expect(modal(page).locator("[data-sheets-reread]")).to_have_count(0)
