@@ -181,7 +181,7 @@ export default function DeleteUserModal({ userId, onClose, onDeleted }: { userId
               {touched && !reasonOk && <p className="-mt-3 text-xs text-danger">{t("udel.err.reason")}</p>}
               <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
                 <Field label={t("udel.email")}>
-                  <input aria-label={t("udel.email")} type="email" autoComplete="off" spellCheck={false} placeholder={pv.user.email}
+                  <input aria-label={t("udel.email")} type="email" autoComplete="off" spellCheck={false} placeholder={t("udel.email.placeholder")}
                     className={fieldCls(!emailOk)} value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={touched && !emailOk} />
                 </Field>
                 <Field label={t("udel.totp")} hint={t("udel.totp.hint")}>

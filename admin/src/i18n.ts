@@ -87,6 +87,7 @@ const DICT = {
   "udel.reason.hint": { ru: "От 3 до 500 символов. Пишется в журнал действий администраторов.", en: "3 to 500 characters. Saved to the admin audit log.", zh: "3 至 500 个字符。记录到管理员操作日志。" },
   "udel.reason.placeholder": { ru: "Например: обращение в поддержку №123", en: "For example: support ticket #123", zh: "例如：客服工单 #123" },
   "udel.email": { ru: "Введите e-mail пользователя для подтверждения", en: "Type the user's email to confirm", zh: "输入用户邮箱以确认" },
+  "udel.email.placeholder": { ru: "Введите e-mail пользователя", en: "Type the user's e-mail", zh: "输入用户的邮箱" },
   "udel.totp": { ru: "Код 2FA", en: "2FA code", zh: "2FA 验证码" },
   "udel.totp.hint": { ru: "6 цифр из приложения-аутентификатора", en: "6 digits from the authenticator app", zh: "身份验证器应用中的 6 位数字" },
   "udel.cancel": { ru: "Отмена", en: "Cancel", zh: "取消" },

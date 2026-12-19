@@ -100,6 +100,8 @@ def run():
                 # можно удалить: основание «нарушение правил» → предупреждение
                 open_modal(page, "u-1001")
                 expect(page.get_by_test_id("udel-warnings")).to_be_visible()
+                ph = page.get_by_label("Введите e-mail пользователя для подтверждения").get_attribute("placeholder")
+                assert ph == "Введите e-mail пользователя" and "@" not in ph, ph   # подсказка — не сама почта
                 page.get_by_label("Основание").select_option("rules_violation")
                 expect(page.get_by_test_id("udel-basis-warn")).to_have_text("Порядок расчётов при удалении за нарушение правил согласуйте с юристом")
                 page.get_by_label("Причина (обязательно)").fill("Спам-рассылка, обращение №512")
