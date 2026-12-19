@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { lazyChunk } from '../../utils/lazyChunk';
 import { useSearchParams } from 'react-router-dom';
 import type { FormEvent } from 'react';
 import { ArrowUp, BookOpen, ChevronDown, FileSearch, Lightbulb, RotateCcw, Sparkles, Trash2 } from 'lucide-react';
@@ -16,9 +17,10 @@ import { phaseOf } from '../../chatFiles/progress';
 import { useGetUserFileQuery } from '../../api/repository/UserFilesApi';
 import { useChatAttachSupported } from '../../chatFiles/support';
 import { ATTACH_POLL_MS } from '../../chatFiles/useLabAttachments';
+import { noEvidenceSourcesNote } from '../../utils/noEvidenceNote';
 
 // T184: сообщение-вложение и карточка «Как я понял» — отдельный чанк
-const ChatAttachment = lazy(() => import('../../chatFiles/ChatAttachment'));
+const ChatAttachment = lazyChunk(() => import('../../chatFiles/ChatAttachment'));
 
 type ChatMessage =
   | { id: string; role: 'user'; text: string; domain: RagDomain }
@@ -84,12 +86,14 @@ function errorText(error: unknown): string {
   return t('Не удалось получить ответ. Попробуйте ещё раз.');
 }
 
-function Sources({ sources }: { sources: RagSource[] }) {
+function Sources({ sources, selectedOnly = false }: { sources: RagSource[]; selectedOnly?: boolean }) {
   return (
     <details className="group mt-3 rounded-2xl bg-panel px-4 py-3 text-sm">
       <summary className="flex cursor-pointer list-none items-center gap-2 font-medium text-ink [&::-webkit-details-marker]:hidden">
         <BookOpen className="h-4 w-4 shrink-0" strokeWidth={1.7} />
-        {t('Источники из ядра знаний ({count})', { count: sources.length })}
+        {selectedOnly
+          ? t('Найденные фрагменты ({count})', { count: sources.length })
+          : t('Источники из ядра знаний ({count})', { count: sources.length })}
         <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" strokeWidth={1.7} />
       </summary>
       <ol className="mt-3 space-y-3">
@@ -290,12 +294,15 @@ export default function KnowledgeChat() {
                   </div>
                 );
               }
-              const note = statusNotes[message.status];
+              // no_evidence с фрагментами (бэкенд #282: SELECTED_ONLY_ANSWER): фрагменты найдены, ответа со ссылками нет
+              const selectedOnly = message.status === 'no_evidence' && message.sources.length > 0;
+              // Текст ответа сам объясняет, что ниже фрагменты, — пометку не дублируем (noEvidenceSourcesNote)
+              const note = selectedOnly ? noEvidenceSourcesNote(message.text) : statusNotes[message.status];
               return (
                 <div key={message.id} className="max-w-full sm:max-w-[85%]">
                   <MathText text={message.text} className="whitespace-pre-wrap text-[15px] leading-relaxed text-ink" />
-                  {note && <p className="mt-2 text-xs text-muted">{t(note)}</p>}
-                  {message.sources.length > 0 && <Sources sources={message.sources} />}
+                  {note && <p data-testid="knowledge-note" className="mt-2 text-xs text-muted">{t(note)}</p>}
+                  {message.sources.length > 0 && <Sources sources={message.sources} selectedOnly={selectedOnly} />}
                 </div>
               );
             })}

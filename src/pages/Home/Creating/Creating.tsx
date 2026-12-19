@@ -2,7 +2,8 @@ import { Plus } from "lucide-react";
 import Layout from "../../../components/Layout";
 import { HEADER_CLEAR, HERO_CENTER_CLEAR, PAGE_HERO_TOP } from "../../../components/pageLayout";
 import { useLocation, useNavigate } from "react-router-dom";
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState, useRef, useMemo, useSyncExternalStore } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useState, useRef, useMemo, useSyncExternalStore } from "react";
+import { lazyChunk } from "../../../utils/lazyChunk";
 import { useDispatch } from "react-redux";
 import type { CadVersionModel, Chat } from "../../../types/UITypes/creatingTypes";
 import type { Message } from "../../../types/apiTypes/MessageTypes";
@@ -44,7 +45,6 @@ import { useParamGlossary } from "../../../glossary/paramGlossary";
 import { useProductSelection } from "./hooks/useProductSelection";
 import CatalogWelcome, { CatalogHints } from "./components/catalog/CatalogWelcome";
 import CadResultCard from "./components/cad/CadResultCard";
-import ModelActions from "./components/chat/ModelActions";
 import { useJobPercent } from "./components/cad/useJobPercent";
 import CadJobCard from "./components/cad/CadJobCard";
 import CadReportModal from "./components/cad/CadReportModal";
@@ -63,14 +63,15 @@ import AttachButton, { DropZone } from "../../../chatFiles/AttachButton";
 import { useLabAttachments } from "../../../chatFiles/useLabAttachments";
 import { jobStartedAt, savedJobStartedAt, saveJobStartedAt } from "./utils/jobClock";
 import { serverAgeMs } from "../../../api/serverClock";
+import { sameUserId } from "../../../utils/userId";
 // T184: сообщение-вложение и карточка «Как я понял» по файлу — отдельный чанк, только в сборке с «Моими файлами»
-const ChatAttachment = lazy(() => import("../../../chatFiles/ChatAttachment"));
+const ChatAttachment = lazyChunk(() => import("../../../chatFiles/ChatAttachment"));
 // Окно «Параметры модели» открывается по кнопке — отдельным чанком вместе с карточками глоссария (T76)
-const ModelParamsViewer = lazy(() => import("./components/cad/ModelParamsViewer"));
+const ModelParamsViewer = lazyChunk(() => import("./components/cad/ModelParamsViewer"));
 // Карточка «Как я понял» (T80) — отдельный чанк, грузится только для сборки, когда бэкенд ждёт подтверждения
-const ConfirmCard = lazy(() => import("./components/chat/ConfirmCard"));
+const ConfirmCard = lazyChunk(() => import("./components/chat/ConfirmCard"));
 const LocalDocumentReader = import.meta.env.VITE_ENABLE_KOMPAS_LAB === "1"
-  ? lazy(() => import("./components/local-docs/LocalDocumentReader"))
+  ? lazyChunk(() => import("./components/local-docs/LocalDocumentReader"))
   : null;
 
 /** «Объект не найден» между пересозданиями Creating при смене языка */
@@ -217,6 +218,12 @@ export default function Creating() {
     requestAnimationFrame(() => (specReopenRef.current?.offsetParent ? specReopenRef : specTabRef).current?.focus());
   }, []);
   const openSpec = () => { setSpecOpen(true); setMobileView("spec"); };
+  // T207 (d46): «Исправить параметры» у ошибки генерации — «Спецификация» открыта, фокус на ней
+  const specPanelRef = useRef<HTMLElement>(null);
+  const openSpecToFix = () => {
+    openSpec();
+    requestAnimationFrame(() => specPanelRef.current?.focus());
+  };
   useEffect(() => {
     if (handoff) navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- один раз на переход; search нужен только текущий
@@ -857,13 +864,12 @@ export default function Creating() {
   // T177: читатель КОМПАС и PDF включается флагом сборки VITE_ENABLE_KOMPAS_LAB (test и prod), без привязки к домену
   // T183: гостю значок папки (читатель документов) не показываем — объекты доступны только в аккаунте
   const showLocalReader = Boolean(LocalDocumentReader) && Boolean(token);
-  // T161: на телефоне (< lg) кнопок Фабрика, Моделплейс и Студия в шапке нет — место отдано названию проекта;
-  // Фабрика и Моделплейс на телефоне открываются из бокового меню, Студия пока неактивна
-  const modelActions = activeChat && currentCad ? <div className="hidden shrink-0 lg:block"><ModelActions conversationId={activeChat} version={currentCad.version} /></div> : undefined;
+  // Кнопок модели (Фабрика, Моделплейс, Студия) в шапке Лаборатории нет на всех ширинах (Игорь, 15.12):
+  // место отдано названию объекта; Фабрика и публикация — из «Моих объектов» и карточек
   // T169: вернуть закрытую «Спецификацию» на компьютере; на телефоне — вкладка «Спецификация»
-  const headerActions = !specOpen && !showEmptyChatsState ? <>{modelActions}
-    <button ref={specReopenRef} type="button" onClick={openSpec} className="hidden rounded-full bg-panel-2 px-3 py-1.5 text-sm font-medium text-ink ring-1 ring-line hover:bg-panel-3 lg:block">{t("Спецификация")}</button>
-  </> : modelActions;
+  const headerActions = !specOpen && !showEmptyChatsState
+    ? <button ref={specReopenRef} type="button" onClick={openSpec} className="hidden rounded-full bg-panel-2 px-3 py-1.5 text-sm font-medium text-ink ring-1 ring-line hover:bg-panel-3 lg:block">{t("Спецификация")}</button>
+    : undefined;
 
   const chatsSection = (
     <ul className="space-y-0.5">
@@ -960,7 +966,7 @@ export default function Creating() {
               </Suspense>
             ) : lastAssistantMessage?.id === event.message.id && !lastAssistantMessage.content.trim() ? null
               : attachments.enabled && isReadingStub(event.message, timeline[index - 1]) ? null : (
-              <MessageItem key={event.key} message={lastAssistantMessage?.id === event.message.id ? lastAssistantMessage : event.message} knowledge={dialog.knowledge[event.message.id]} clarify={event.message.id === lastAssistantId ? clarifyWithActions : undefined} onRetryKnowledge={event.message.id === lastAssistantId ? () => void handleSpecClarify(KNOWLEDGE_RETRY) : undefined} retryDisabled={isInputBusy || dialog.busy} onDownloadCadFile={studio.canDownload ? handleDownloadMessageCadFile : undefined} isDownloading={isDownloadingCadFile && downloadingCadItemId === event.message.id} />
+              <MessageItem key={event.key} message={lastAssistantMessage?.id === event.message.id ? lastAssistantMessage : event.message} knowledge={dialog.knowledge[event.message.id]} clarify={event.message.id === lastAssistantId ? clarifyWithActions : undefined} onRetryKnowledge={event.message.id === lastAssistantId ? () => void handleSpecClarify(KNOWLEDGE_RETRY) : undefined} retryDisabled={isInputBusy || dialog.busy} onFixParams={openSpecToFix} onDownloadCadFile={studio.canDownload ? handleDownloadMessageCadFile : undefined} isDownloading={isDownloadingCadFile && downloadingCadItemId === event.message.id} />
             ))}
             </MathScope>
             {confirmCard && (
@@ -971,7 +977,7 @@ export default function Creating() {
                   busy={isInputBusy || dialog.busy} launching={dialog.isConfirming}
                   onLaunch={() => specDraft && handleSpecLaunch(specDraft)} onFix={handleCardFix}
                   pairCheck={specDraft?.pair_check} onApplyAlternative={handleSpecClarify}
-                  launchEstimate={launchEstimate}
+                  launchEstimate={launchEstimate} conversationId={activeChat}
                 />
               </Suspense>
             )}
@@ -995,8 +1001,9 @@ export default function Creating() {
               </li>
             ))}
 
-            {jobFailure?.conversationId === activeChat && !activeJob && (
-              <ErrorMessage message={jobFailure.message} />
+            {/* T207: та же ошибка уже пришла сообщением в чате (generation_failure) — второй блок не нужен */}
+            {jobFailure?.conversationId === activeChat && !activeJob && !messages[messages.length - 1]?.generation_failure && (
+              <ErrorMessage message={jobFailure.message} onFix={openSpecToFix} fixDisabled={isInputBusy} />
             )}
           </ul>
 
@@ -1037,7 +1044,7 @@ export default function Creating() {
             />
           </div>
           </DropZone>
-          <aside aria-label={t("Спецификация")}
+          <aside ref={specPanelRef} tabIndex={-1} aria-label={t("Спецификация")}
             onKeyDown={(event) => event.key === "Escape" && closeSpec()}
             className={`relative min-h-0 w-full shrink-0 flex-col lg:mb-4 lg:mr-4 lg:w-[340px] lg:rounded-2xl lg:bg-panel lg:ring-1 lg:ring-line/70 xl:w-[380px] ${mobileView === "spec" ? "flex" : "hidden"} ${specOpen ? "lg:flex" : "lg:hidden"}`}>
             <SpecPanel
@@ -1101,8 +1108,8 @@ export default function Creating() {
           onClose={() => setModelsPopoverChatId(null)}
           popoverRef={modelsPopoverRef}
           anchorTop={modelsAnchorTop}
-          // Вернуть версию может только автор диалога (сервер участнику проекта отвечает 404) — ревью #270
-          canRestore={Boolean(token && authUser?.id && modelsPopoverChat?.user_id === authUser.id)}
+          // Вернуть версию может только автор диалога (сервер участнику проекта отвечает 404) — ревью #270; user_id диалога приходит с «u:», а id в /users/me без него
+          canRestore={Boolean(token && sameUserId(modelsPopoverChat?.user_id, authUser?.id))}
         />
       )}
       {viewTarget && (

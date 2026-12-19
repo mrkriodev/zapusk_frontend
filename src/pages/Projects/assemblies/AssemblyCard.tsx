@@ -1,4 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { lazyChunk } from "../../../utils/lazyChunk";
 import { AlertTriangle, Boxes, Pencil, RefreshCw, Trash2, X } from "lucide-react";
 import { flatPages, isLabObject, useGetProjectObjectsInfiniteQuery, type Project } from "../../../api/repository/ProjectsApi";
 import {
@@ -16,7 +17,7 @@ import PartsEditor from "./PartsEditor";
 // Превью: манифест …/preview + облегчённые сетки деталей в общем просмотрщике, у каждой детали свой цвет.
 // Правка — PATCH с revision: устарел — 409 assembly_revision_conflict, предлагаем перечитать.
 
-const AssemblyViewer = lazy(() => import("../../../viewer/AssemblyViewer"));
+const AssemblyViewer = lazyChunk(() => import("../../../viewer/AssemblyViewer"));
 
 const n3 = (v: number) => v.toLocaleString(getLocale(), { maximumFractionDigits: 3 });
 

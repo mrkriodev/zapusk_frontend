@@ -46,6 +46,8 @@ export interface CustomFeature {
 
 export interface EngineParams {
   product_id?: string;
+  /** маршрут генерации: systems — сборка с системами (сравнения ядер у неё нет), shape_plan — одно тело */
+  cad_generation_mode?: string | null;
   thrust_N?: number;
   Pc_MPa?: number;
   fuel?: Fuel;

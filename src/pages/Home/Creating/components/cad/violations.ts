@@ -51,6 +51,23 @@ const PARTS: Record<string, string> = {
   nozzle_ring_with_holes: 'Кольцо сопла с отверстиями',
 };
 
+/** d50: состав замечаний построения по уровню; строка без кода — «к сведению». */
+export function severityCounts(texts: string[]): Record<Severity, number> {
+  const out: Record<Severity, number> = { error: 0, warn: 0, info: 0 };
+  for (const text of texts) out[parseViolation(text)?.severity ?? 'info'] += 1;
+  return out;
+}
+
+/** «ошибок: 1 · предупреждений: 2 · к сведению: 2» — только ненулевые уровни. */
+export function severityBreakdown(texts: string[]): string {
+  const c = severityCounts(texts);
+  return [
+    c.error ? t('ошибок: {count}', { count: c.error }) : null,
+    c.warn ? t('предупреждений: {count}', { count: c.warn }) : null,
+    c.info ? t('к сведению: {count}', { count: c.info }) : null,
+  ].filter(Boolean).join(' · ');
+}
+
 export const SEVERITY_LABELS: Record<Severity, string> = { info: 'К сведению', warn: 'Предупреждение', error: 'Ошибка' };
 
 export function violationTitle(code: string): string {

@@ -1,4 +1,5 @@
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
+import { lazyChunk } from "../utils/lazyChunk";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import NotFound from '../pages/NotFound/NotFound';
 import LandingPage from '../pages/Landing/LandingPage';
@@ -13,43 +14,43 @@ import { PROJECTS } from '../config/features';
 
 // S17: редко открываемые разделы грузятся по требованию, отдельными чанками.
 // Кабинет и разделы-заглушки — отдельными чанками (T75): в главном остаются лендинг «/», Лаборатория и 404.
-const Profile = lazy(() => import("../pages/Profile/Profile"));
-const Activity = lazy(() => import("../pages/Activity/Activity"));
-const MyIdeas = lazy(() => import("../pages/Ideas/MyIdeas"));
-const NotificationsPage = lazy(() => import("../pages/Notifications/NotificationsPage"));
+const Profile = lazyChunk(() => import("../pages/Profile/Profile"));
+const Activity = lazyChunk(() => import("../pages/Activity/Activity"));
+const MyIdeas = lazyChunk(() => import("../pages/Ideas/MyIdeas"));
+const NotificationsPage = lazyChunk(() => import("../pages/Notifications/NotificationsPage"));
 const sections = () => import("../pages/ComingSoon/sections");
-const FactoryPage = lazy(() => sections().then((m) => ({ default: m.FactoryPage })));
-const PersonalCorePage = lazy(() => sections().then((m) => ({ default: m.PersonalCorePage })));
+const FactoryPage = lazyChunk(() => sections().then((m) => ({ default: m.FactoryPage })));
+const PersonalCorePage = lazyChunk(() => sections().then((m) => ({ default: m.PersonalCorePage })));
 // T146: «Мои файлы» за флагом VITE_USER_FILES_ENABLED; без флага — прежняя заглушка «Личное ядро знаний»
-const UserFilesPage = lazy(() => import("../userFiles/UserFilesPage"));
+const UserFilesPage = lazyChunk(() => import("../userFiles/UserFilesPage"));
 const USER_FILES = import.meta.env.VITE_USER_FILES_ENABLED === "1";
-const PlanPage = lazy(() => import("../pages/Plan/PlanPage"));
+const PlanPage = lazyChunk(() => import("../pages/Plan/PlanPage"));
 // Тарифы v2: команда «Бюро» — за флагом оплаты VITE_BILLING_ENABLED
-const TeamPage = lazy(() => import("../pages/Team/TeamPage"));
+const TeamPage = lazyChunk(() => import("../pages/Team/TeamPage"));
 const BILLING = import.meta.env.VITE_BILLING_ENABLED === "1";
 // P2 (ТЗ 9.6): «Проекты» — за флагом VITE_PROJECTS_ENABLED, пока backend P1 не выкатан
-const ProjectsList = lazy(() => import("../pages/Projects/ProjectsList"));
-const ProjectCreate = lazy(() => import("../pages/Projects/ProjectCreate"));
-const ProjectPage = lazy(() => import("../pages/Projects/ProjectPage"));
-const ProjectInvitePage = lazy(() => import("../pages/Projects/ProjectInvitePage"));
-const PublicProjectPage = lazy(() => import("../pages/Projects/PublicProjectPage"));
-const Settings = lazy(() => import("../pages/Settings/Settings"));
-const Stats = lazy(() => import("../pages/Stats/Stats"));
-const FactoryJoin = lazy(() => import("../pages/Factory/Join"));
-const FactoryVendor = lazy(() => import("../pages/Factory/Vendor"));
-const FactoryInvite = lazy(() => import("../pages/Factory/Invite"));
-const Catalog = lazy(() => import("../pages/Modelplace/Catalog"));
-const ListingPage = lazy(() => import("../pages/Modelplace/ListingPage"));
-const MyPurchases = lazy(() => import("../pages/Modelplace/MyPurchases"));
-const PayPage = lazy(() => import("../pages/Billing/PayPage"));
-const CancelAutorenewPage = lazy(() => import("../pages/Billing/CancelAutorenewPage"));
-const LegalIndex = lazy(() => import("../pages/Legal/LegalIndex"));
-const LegalDoc = lazy(() => import("../pages/Legal/LegalDoc"));
-const OpenSourcePage = lazy(() => import("../pages/OpenSource/OpenSourcePage"));
+const ProjectsList = lazyChunk(() => import("../pages/Projects/ProjectsList"));
+const ProjectCreate = lazyChunk(() => import("../pages/Projects/ProjectCreate"));
+const ProjectPage = lazyChunk(() => import("../pages/Projects/ProjectPage"));
+const ProjectInvitePage = lazyChunk(() => import("../pages/Projects/ProjectInvitePage"));
+const PublicProjectPage = lazyChunk(() => import("../pages/Projects/PublicProjectPage"));
+const Settings = lazyChunk(() => import("../pages/Settings/Settings"));
+const Stats = lazyChunk(() => import("../pages/Stats/Stats"));
+const FactoryJoin = lazyChunk(() => import("../pages/Factory/Join"));
+const FactoryVendor = lazyChunk(() => import("../pages/Factory/Vendor"));
+const FactoryInvite = lazyChunk(() => import("../pages/Factory/Invite"));
+const Catalog = lazyChunk(() => import("../pages/Modelplace/Catalog"));
+const ListingPage = lazyChunk(() => import("../pages/Modelplace/ListingPage"));
+const MyPurchases = lazyChunk(() => import("../pages/Modelplace/MyPurchases"));
+const PayPage = lazyChunk(() => import("../pages/Billing/PayPage"));
+const CancelAutorenewPage = lazyChunk(() => import("../pages/Billing/CancelAutorenewPage"));
+const LegalIndex = lazyChunk(() => import("../pages/Legal/LegalIndex"));
+const LegalDoc = lazyChunk(() => import("../pages/Legal/LegalDoc"));
+const OpenSourcePage = lazyChunk(() => import("../pages/OpenSource/OpenSourcePage"));
 // «Инструкция»: статьи из src/help/content/*.md
 // (HelpIndex, HelpArticle — в routeChunks.ts)
-const PricingPage = lazy(() => import("../pages/Pricing/PricingPage"));
-const AboutPage = lazy(() => import("../pages/About/AboutPage"));
+const PricingPage = lazyChunk(() => import("../pages/Pricing/PricingPage"));
+const AboutPage = lazyChunk(() => import("../pages/About/AboutPage"));
 // SpravochnikIndex, SpravochnikPage — в routeChunks.ts (предзагрузка до первого рендера)
 
 

@@ -9,6 +9,7 @@
   late404  — первые два ответа 404 compare_not_found (вариант ещё не записан): опрос продолжается реже и находит сравнение;
              ожидания — по счётчику запросов мока (T234), а не по фиксированным интервалам;
   old      — версия 3 ч назад: к …/variants запросов нет;
+  systems  — свежая версия сборки с системами (params.cad_generation_mode=systems, d47): к …/variants запросов нет;
   skew     — по часам браузера карточка свежая, а сервер (заголовок Date) на 10 мин впереди: опроса нет;
   timeout  — до конца 6 мин осталось 8 с, PicoGK всё строится: опрос останавливается, плашка просит обновить страницу позже.
 Скриншоты: 1440 светлая и тёмная, телефон 390 тёмная — «строится» и «готово»; плашка на ru/en/zh.
@@ -59,15 +60,15 @@ def iso(dt):
 class Mock(SiteMock):
     """created_age — возраст версии по часам сервера; skew — насколько часы сервера впереди браузера; steps — ответы …/variants по очереди."""
 
-    def __init__(self, created_age, steps, skew=timedelta(0)):
+    def __init__(self, created_age, steps, skew=timedelta(0), params=PARAMS):
         super().__init__(stl_path=str(STL))
         self.skew = skew
         self.steps = steps
         self.polls = 0
         self.poll_times = []
         created = datetime.now(timezone.utc) - created_age  # по часам браузера; сервер может быть впереди на skew
-        self.cad = {"id": "cad-1", "conversation_id": "c-chamber", "message_id": None, "version": 1, "base_version": None, "params": PARAMS, "physics": None,
-                    "generation_report": {"requested_params": PARAMS, "applied_params": PARAMS}, "files": FILES, "formats": ["stl", "step"],
+        self.cad = {"id": "cad-1", "conversation_id": "c-chamber", "message_id": None, "version": 1, "base_version": None, "params": params, "physics": None,
+                    "generation_report": {"requested_params": params, "applied_params": params}, "files": FILES, "formats": ["stl", "step"],
                     "source": "kernel", "created_at": iso(created)}
 
     def server_date(self):
@@ -197,8 +198,8 @@ def scenario_late(browser, lang, theme, viewport, steps=LATE, tag="late"):
     print(lang, theme, viewport["width"], tag, "OK, опросов", mock.polls)
 
 
-def scenario_no_poll(browser, created_age, skew, tag):
-    mock = Mock(created_age, LATE, skew)
+def scenario_no_poll(browser, created_age, skew, tag, params=PARAMS):
+    mock = Mock(created_age, LATE, skew, params)
     ctx, page, card, errors = open_page(browser, "ru", "light", {"width": 1440, "height": 900}, mock)
     expect(card.get_by_role("button", name=re.compile("Просмотр 3D модели"))).to_be_visible()
     page.wait_for_timeout(8000)
@@ -234,6 +235,8 @@ with sync_playwright() as p:
         scenario_late(browser, "zh", "light", {"width": 390, "height": 844}, LATE_404, tag="late404")
         scenario_no_poll(browser, timedelta(hours=3), timedelta(0), "old")
         scenario_no_poll(browser, timedelta(seconds=40), timedelta(minutes=10), "skew")
+        scenario_no_poll(browser, timedelta(seconds=40), timedelta(0), "systems",
+                         {**PARAMS, "cad_generation_mode": "systems"})
         scenario_timeout(browser, "ru")
         scenario_timeout(browser, "en")
     browser.close()

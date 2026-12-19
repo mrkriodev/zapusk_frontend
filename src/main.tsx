@@ -8,12 +8,18 @@ import I18nProvider from './i18n/I18nProvider.tsx'
 import { installPreloadRecovery } from './utils/preloadRecovery.ts'
 import { getLang, loadDictionaries } from './i18n/i18n.ts'
 import { startMetrika } from './analytics/metrika.ts'
+import { captureHandoffFromLocation } from './exportPackage/handoffUrl.ts'
 import { preloadRoute } from './navigation/routeChunks.ts'
 import { installPrivateLinkMeta } from './seo/privateLinkMeta.ts'
+import { installAppHeight } from './utils/appHeight.ts'
 
 installPreloadRecovery()
+// Высота каркаса — видимая область окна (планшеты: dvh бывает больше видимого)
+installAppHeight()
 // P5: /p/{token} — noindex и no-referrer до любых запросов
 installPrivateLinkMeta()
+// C6: #handoff=<токен> во фрагменте адреса Фабрики — сверить и убрать из адреса до старта Метрики (init, Вебвизор)
+captureHandoffFromLocation()
 // Яндекс Метрика — только при VITE_YM_ID, не для ботов и пререндера и только после согласия на cookie
 startMetrika()
 

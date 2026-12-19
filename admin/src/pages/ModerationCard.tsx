@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState } from "react";
+import { Suspense, useState } from "react";
+import { lazyChunk } from "../../../src/utils/lazyChunk";
 import { Link, useParams } from "react-router-dom";
 import { Box, Check, Eye, Feather, Hand, History, Lock, RefreshCw, ShieldAlert, Star, Undo2 } from "lucide-react";
 import { ApiError, api, apiPath } from "../api";
@@ -18,7 +19,7 @@ import SimilarCompare from "./moderation/SimilarCompare";
 import { DueTimer, ListingStatusBadge } from "./Moderation";
 import AuthImage from "../components/AuthImage";
 
-const StlPreview = lazy(() => import("../components/StlPreview"));
+const StlPreview = lazyChunk(() => import("../components/StlPreview"));
 
 /** Путь 3D-просмотра: та же ручка, что в «Объектах», с purpose=preview (в журнал — model.view). */
 function previewPath(l: ListingDetail) {

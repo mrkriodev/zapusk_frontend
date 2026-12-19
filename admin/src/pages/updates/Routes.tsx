@@ -1,15 +1,16 @@
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
+import { lazyChunk } from "../../../../src/utils/lazyChunk";
 import { Route, Routes } from "react-router-dom";
 import { Spinner } from "../../components/ui";
 import UpdatesList from "./List";
 
 // Карточка и редактор — свои чанки: лента открывается без Markdown/KaTeX редактора
-const UpdateCard = lazy(() => import("./Card"));
-const UpdateEditor = lazy(() => import("./Editor"));
+const UpdateCard = lazyChunk(() => import("./Card"));
+const UpdateEditor = lazyChunk(() => import("./Editor"));
 // Вкладка «ТЗ»: текст, история ревизий, сравнение — отдельные чанки
-const SpecView = lazy(() => import("./spec/SpecView"));
-const SpecHistory = lazy(() => import("./spec/SpecHistory"));
-const SpecDiff = lazy(() => import("./spec/SpecDiff"));
+const SpecView = lazyChunk(() => import("./spec/SpecView"));
+const SpecHistory = lazyChunk(() => import("./spec/SpecHistory"));
+const SpecDiff = lazyChunk(() => import("./spec/SpecDiff"));
 
 /** /updates, /updates/new, /updates/:id, /updates/:id/edit; /updates/spec, /updates/spec/history, /updates/spec/diff */
 export default function UpdatesRoutes() {

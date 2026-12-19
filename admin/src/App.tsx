@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, type ReactNode } from "react";
+import { Suspense, useEffect, type ReactNode } from "react";
+import { lazyChunk } from "../../src/utils/lazyChunk";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { api } from "./api";
 import Layout from "./components/Layout";
@@ -39,18 +40,18 @@ import AgentsReview from "./pages/agents/Review";
 import AgentCard from "./pages/agents/AgentCard";
 
 // Инфраструктура — отдельный чанк: не утяжеляет остальные экраны
-const InfraSummary = lazy(() => import("./pages/infra/Summary"));
-const InfraServers = lazy(() => import("./pages/infra/Servers"));
-const InfraServices = lazy(() => import("./pages/infra/Services"));
-const InfraLater = lazy(() => import("./pages/infra/Later"));
+const InfraSummary = lazyChunk(() => import("./pages/infra/Summary"));
+const InfraServers = lazyChunk(() => import("./pages/infra/Servers"));
+const InfraServices = lazyChunk(() => import("./pages/infra/Services"));
+const InfraLater = lazyChunk(() => import("./pages/infra/Later"));
 // Обновления платформы — свои маршруты в отдельном чанке (Markdown, KaTeX, галерея)
-const UpdatesRoutes = lazy(() => import("./pages/updates/Routes"));
+const UpdatesRoutes = lazyChunk(() => import("./pages/updates/Routes"));
 // Запуски исполнителей агентов (T147) — отдельный чанк
-const AgentRunners = lazy(() => import("./pages/agents/runners/Routes"));
+const AgentRunners = lazyChunk(() => import("./pages/agents/runners/Routes"));
 // Платежи СБП (T179) — отдельный чанк, за флагом billing_enabled
-const BillingRoutes = lazy(() => import("./pages/billing/Routes"));
+const BillingRoutes = lazyChunk(() => import("./pages/billing/Routes"));
 // Кредиты (ТЗ 9.2.6) — отдельный чанк: журнал, начисление с 2FA, сверка
-const CreditsRoutes = lazy(() => import("./pages/credits/Routes"));
+const CreditsRoutes = lazyChunk(() => import("./pages/credits/Routes"));
 const INFRA_LATER = ["queues", "data", "security", "deploys", "incidents", "alert-rules"];
 
 function Guard({ section, children }: { section: Section; children: ReactNode }) {

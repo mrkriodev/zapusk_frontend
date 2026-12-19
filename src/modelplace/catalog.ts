@@ -58,6 +58,8 @@ export const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(getLoca
 
 /** Подпись автора: почта не показывается никогда (контракт §1). */
 export function authorLabel(a: CatalogAuthor | null | undefined): string {
+  // Legal v2: без согласия автора имя не показываем, даже если в label сервера оно есть
+  if (a?.name_hidden && !a.is_agent) return t("Автор скрыт");
   if (a?.label?.trim()) return a.label.trim();
   const name = (!a?.name_hidden && a?.name?.trim()) || t("Автор скрыт");
   if (a?.is_agent) return t("Создано агентом {agent} от имени {author}", { agent: a.agent_name || t("ИИ-агент"), author: name });

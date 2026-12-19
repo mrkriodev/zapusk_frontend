@@ -1,10 +1,11 @@
-import { lazy, Suspense, useEffect } from "react";
+import { Suspense, useEffect } from "react";
+import { lazyChunk } from "../../utils/lazyChunk";
 import { useAuth } from "../../auth/authStore";
 import { peekIntent } from "../../auth/guard";
 import { ideasUi, useIdeasUi } from "./ideasUi";
 
 // Панель «Лампочки» — ленивый чанк: грузится по первому открытию
-const IdeaPanel = lazy(() => import("./IdeaPanel"));
+const IdeaPanel = lazyChunk(() => import("./IdeaPanel"));
 
 export default function IdeaPanelHost() {
   const { panelOpen } = useIdeasUi();

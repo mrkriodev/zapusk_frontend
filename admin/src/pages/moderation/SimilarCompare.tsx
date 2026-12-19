@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState } from "react";
+import { Suspense, useState } from "react";
+import { lazyChunk } from "../../../../src/utils/lazyChunk";
 import { Link } from "react-router-dom";
 import { Copy, Shapes } from "lucide-react";
 import { apiPath } from "../../api";
@@ -6,7 +7,7 @@ import type { ListingDetail, SimilarListing } from "../../types";
 import { Badge, Card, Spinner } from "../../components/ui";
 import { ListingStatusBadge } from "../Moderation";
 
-const StlPreview = lazy(() => import("../../components/StlPreview"));
+const StlPreview = lazyChunk(() => import("../../components/StlPreview"));
 
 const withPreview = (url: string) => {
   const base = apiPath(url);

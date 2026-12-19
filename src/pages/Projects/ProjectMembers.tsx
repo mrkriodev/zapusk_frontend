@@ -9,6 +9,7 @@ import {
 import { ASSIGNABLE, HANDLE_RE, ROLES, can, errorText, fmtDate, normHandle, roleHint, roleLabel } from "../../projects/roles";
 import { RoleBadge, UserDot } from "../../projects/ProjectBits";
 import { card, danger, field, primary, secondary } from "../../projects/styles";
+import { sameUserId } from "../../utils/userId";
 import { EMAIL_RE } from "../../profile/profileStore";
 import { t } from "../../i18n/i18n";
 
@@ -94,7 +95,7 @@ function MemberRow({ project, member, myId }: { project: Project; member: Projec
   const navigate = useNavigate();
   const archived = project.status === "archived";
   const rights = can(project.my_role, archived);
-  const isMe = !!myId && member.user.id === myId;
+  const isMe = sameUserId(member.user.id, myId);
   const manage = rights.manageMember(member.role, isMe);
   const [changeRole, changing] = useChangeProjectMemberRoleMutation();
   const [remove, removing] = useRemoveProjectMemberMutation();

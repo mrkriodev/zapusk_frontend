@@ -13,6 +13,7 @@ PREVIEW_UF=
 PREVIEW_BILL=
 PREVIEW_YM=
 PREVIEW_PROJ=
+PREVIEW_PP=
 # Вторая сборка с VITE_USER_FILES_ENABLED=1 (T146-F), если есть.
 if [ -d dist-user-files ]; then
   npx vite preview --outDir dist-user-files --port 4174 --strictPort --bypass-lock >/tmp/ci_preview_uf.log 2>&1 &
@@ -33,7 +34,12 @@ if [ -d dist-projects ]; then
   npx vite preview --outDir dist-projects --port 4177 --strictPort --bypass-lock >/tmp/ci_preview_proj.log 2>&1 &
   PREVIEW_PROJ=$!
 fi
-trap 'kill $PREVIEW $ADMIN_PREVIEW $PREVIEW_UF $PREVIEW_YM $PREVIEW_BILL $PREVIEW_PROJ 2>/dev/null' EXIT
+# Шестая сборка с VITE_PART_PASSPORT_ENABLED=1 (D2, технический паспорт детали), если есть.
+if [ -d dist-part-passport ]; then
+  npx vite preview --outDir dist-part-passport --port 4178 --strictPort --bypass-lock >/tmp/ci_preview_pp.log 2>&1 &
+  PREVIEW_PP=$!
+fi
+trap 'kill $PREVIEW $ADMIN_PREVIEW $PREVIEW_UF $PREVIEW_YM $PREVIEW_BILL $PREVIEW_PROJ $PREVIEW_PP 2>/dev/null' EXIT
 for i in $(seq 1 30); do curl -sf http://localhost:4173/ >/dev/null && break; sleep 1; done
 if [ -n "$PREVIEW_UF" ]; then
   for i in $(seq 1 30); do curl -sf http://localhost:4174/ >/dev/null && break; sleep 1; done
@@ -50,6 +56,12 @@ if [ -n "$PREVIEW_PROJ" ]; then
   for i in $(seq 1 30); do curl -sf http://localhost:4177/ >/dev/null && break; sleep 1; done
   curl -sf http://localhost:4177/ >/dev/null || { echo "preview :4177 не поднялся"; tail -20 /tmp/ci_preview_proj.log; }
   PROJ_ENV=(SITE_E2E_URL_PROJECTS=http://localhost:4177)
+fi
+PP_ENV=()
+if [ -n "$PREVIEW_PP" ]; then
+  for i in $(seq 1 30); do curl -sf http://localhost:4178/ >/dev/null && break; sleep 1; done
+  curl -sf http://localhost:4178/ >/dev/null || { echo "preview :4178 не поднялся"; tail -20 /tmp/ci_preview_pp.log; }
+  PP_ENV=(SITE_E2E_URL_PART_PASSPORT=http://localhost:4178)
 fi
 
 if [ -n "$PREVIEW_YM" ]; then
@@ -83,7 +95,7 @@ for s in $SCRIPTS; do
     cmd=(env BASE=http://localhost:4240 timeout 240 python "$s" "$OUT/admin_$name")
     log="$OUT/admin_$name.log"
   else
-    cmd=(env BASE=http://localhost:4173 SITE_E2E_URL=http://localhost:4173 SITE_E2E_URL_USER_FILES=http://localhost:4174 SITE_E2E_URL_YM=http://localhost:4175 "${SBP_ENV[@]}" "${PROJ_ENV[@]}" timeout 240 python "e2e/$s" "$OUT/$name")
+    cmd=(env BASE=http://localhost:4173 SITE_E2E_URL=http://localhost:4173 SITE_E2E_URL_USER_FILES=http://localhost:4174 SITE_E2E_URL_YM=http://localhost:4175 "${SBP_ENV[@]}" "${PROJ_ENV[@]}" "${PP_ENV[@]}" timeout 240 python "e2e/$s" "$OUT/$name")
     log="$OUT/$name.log"
   fi
   if "${cmd[@]}" >"$log" 2>&1; then

@@ -1,4 +1,5 @@
-import { createContext, lazy, Suspense, useContext, useMemo, type ElementType, type ReactNode } from "react";
+import { createContext, Suspense, useContext, useMemo, type ElementType, type ReactNode } from "react";
+import { lazyChunk } from "../utils/lazyChunk";
 
 /**
  * Текст ядра знаний с формулами LaTeX. Если в тексте нет даже возможных разделителей ($, \(, \[, \begin) —
@@ -7,7 +8,7 @@ import { createContext, lazy, Suspense, useContext, useMemo, type ElementType, t
  * (trust: false). Копирование выделения даёт исходный LaTeX.
  */
 
-const MathRich = lazy(() => import("./MathRich"));
+const MathRich = lazyChunk(() => import("./MathRich"));
 
 /** Быстрая проверка без разбора: могут ли в тексте быть формулы */
 const MAYBE_MATH = /\$|\\[([]|\\begin\{/;

@@ -8,7 +8,8 @@ import { formatQuantity } from "../../utils/units";
 import { useHumanSpec } from "../../modelplace/specLabels";
 import { criterionLabel, marginBasis, saveJson, shortChecksum } from "./dnaUi";
 import { launchRows } from "./launchRows";
-import { calcRows, calcStatusLabel, classLabel, conformanceLabel, engineLabel, methodLabel, modeLabel } from "./passportLabels";
+import LimitationsBody from "./LimitationsBody";
+import { calcRows, calcStatusLabel, classLabel, conformanceLabel, engineLabel, methodLabel, modeLabel, replaceKeys, sourceLabel } from "./passportLabels";
 
 /** C2 (zapusk #224, zapusk.passport/1): паспорт модели — разделы контракта 3.2. Сервер собирает его при чтении. */
 
@@ -75,7 +76,7 @@ function CheckRow({ check }: { check: PassportCheck }) {
   const verdict = String(check.verdict ?? "");
   return <li data-check={check.check} data-verdict={verdict} className="rounded-lg bg-panel-2 p-2.5">
     <div className="flex flex-wrap items-baseline justify-between gap-2">
-      <span className="font-medium text-ink">{check.title || criterionLabel(check.check)}</span>
+      <span className="font-medium text-ink">{check.title ? replaceKeys(check.title) : criterionLabel(check.check)}</span>
       <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ${VERDICT_TONE[verdict] ?? "bg-panel-3 text-ink-2 ring-line"}`}>{label(VERDICT, verdict)}</span>
     </div>
     <p className="mt-1">{limit ? t("{value} при пределе {limit}", { value, limit }) : value}
@@ -83,7 +84,7 @@ function CheckRow({ check }: { check: PassportCheck }) {
       {check.uncertainty != null && check.uncertainty !== "" && <> · {t("погрешность {value}", { value: text(check.uncertainty) })}</>}
     </p>
     <p className="mt-0.5 text-muted">{[check.level && t("уровень {level}", { level: check.level }), methodLabel(check.method) && t("метод: {method}", { method: methodLabel(check.method) ?? "" })].filter(Boolean).join(" · ")}
-      {(check.sources?.length ?? 0) > 0 && <> · {t("источники: {list}", { list: (check.sources ?? []).map((s) => typeof s === "string" ? s : s.id || s.registry_id).join(", ") })}</>}
+      {(check.sources?.length ?? 0) > 0 && <> · {t("источники: {list}", { list: (check.sources ?? []).map(sourceLabel).join(", ") })}</>}
     </p>
   </li>;
 }
@@ -95,7 +96,8 @@ function Body({ passport }: { passport: ModelPassport }) {
   const summary = passport.checks_summary ?? {};
   const unconfirmed = limitations.unconfirmed_values ?? [];
   const margin = limitations.engineering_margin ?? [];
-  const warnings = [...(limitations.method_limitations ?? []), ...(limitations.warnings ?? [])].map(text).filter((s) => s !== "—");
+  const methodLines = (limitations.method_limitations ?? []).map(text).filter((s) => s !== "—");
+  const warnings = [...methodLines, ...(limitations.warnings ?? []).map(text).filter((s) => s !== "—")];
   const decided = Number(dimensions.confirmed ?? 0) + Number(dimensions.corrected ?? 0);
   const mismatches = passport.conformance?.mismatches?.length ?? 0;
   const adjustments = passport.conformance?.adjustments?.length ?? 0;
@@ -183,9 +185,8 @@ function Body({ passport }: { passport: ModelPassport }) {
 
     <Section id="limitations" title={t("Ограничения")}>
       {limitations.class_status && <p>{t("Статус класса изделия: {status}", { status: label(CLASS_STATUS, limitations.class_status) })}</p>}
-      {warnings.length > 0 ? <ul className="mt-1 list-disc space-y-1 pl-4">{warnings.map((w, i) => <li key={i} className="break-words">{w}</li>)}</ul>
-        : <p className="mt-1 text-muted">{t("Других ограничений и предупреждений нет.")}</p>}
-      {limitations.research != null && <p className="mt-1 break-words">{t("Исследование: {value}", { value: text(limitations.research) })}</p>}
+      <div className="mt-1"><LimitationsBody lines={warnings} methodLines={methodLines} items={limitations.items} research={limitations.research} /></div>
+      {typeof limitations.research === "string" && limitations.research.trim() && <p className="mt-1 break-words">{t("Исследование: {value}", { value: limitations.research })}</p>}
     </Section>
 
     <Section id="dimensions" title={t("Размеры паспорта")}>

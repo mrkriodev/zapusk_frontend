@@ -1,6 +1,7 @@
 import type { AssignableRole, ProjectObject, ProjectRole } from "../api/repository/ProjectsApi";
 import { getLocale, t } from "../i18n/i18n";
 import { serverNow } from "../api/serverClock";
+import { sameUserId } from "../utils/userId";
 
 /** Роли проекта (9.6.2) — порядок в списках выбора */
 export const ROLES: ProjectRole[] = ["owner", "architect", "engineer", "viewer", "auditor"];
@@ -29,7 +30,7 @@ export function can(role: ProjectRole | undefined, archived = false) {
     /** убрать объект: owner и architect — любой; engineer — свой (автор или сам добавил);
      *  автор — свой всегда: при любой роли и в архиве (отзыв согласия 9.3, контракт v2) */
     removeObject: (o: Pick<ProjectObject, "author" | "added_by">, myId?: string) =>
-      (!!myId && o.author?.id === myId) || (live && (manage || (role === "engineer" && !!myId && o.added_by.id === myId))),
+      sameUserId(o.author?.id, myId) || (live && (manage || (role === "engineer" && sameUserId(o.added_by.id, myId)))),
     /** members_manage: приглашать, удалять, менять роли — owner, architect (архитектор не трогает владельца) */
     manageMembers: live && manage,
     manageMember: (memberRole: ProjectRole, isMe: boolean) => live && manage && memberRole !== "owner" && !isMe,
