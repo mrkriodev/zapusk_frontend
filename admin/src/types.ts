@@ -396,7 +396,13 @@ export type IdeaDetail = Omit<IdeaQueueItem, "has_attachment" | "triage"> & {
   /** Куда этот сотрудник может перевести идею сейчас */
   allowed_statuses?: IdeaStatus[];
   can_act?: boolean;
+  /** Может удалить идею (superadmin, support из сессии админки) */
+  can_delete?: boolean;
+  /** У сотрудника настроен TOTP — без него удалить нельзя */
+  actor_totp_enabled?: boolean;
 };
+
+export type IdeaDeleteResult = { deleted: boolean; id: string; number: number; counts: Record<string, number | boolean> };
 
 export type IdeaTemplate = {
   id: number;
