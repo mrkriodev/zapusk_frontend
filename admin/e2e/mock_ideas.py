@@ -136,6 +136,8 @@ def reset():
     STATE["templates"] = copy.deepcopy(TEMPLATES0)
     STATE["audit"] = []
     STATE["next_event"] = 1
+    STATE["deletes"] = []
+    STATE["no_totp"] = set()
 
 
 reset()
@@ -284,6 +286,8 @@ def _detail(i, me=None):
     roles = set((me or {}).get("roles", ["superadmin"]))
     d["allowed_statuses"] = _allowed(i, "superadmin" in roles)
     d["can_act"] = bool(roles & HANDLE)
+    d["can_delete"] = bool(roles & HANDLE)
+    d["actor_totp_enabled"] = (me or {}).get("user_id") not in STATE.get("no_totp", set())
     d.pop("merged_into_id", None)
     into = next((x for x in STATE["ideas"] if x["id"] == i.get("merged_into_id")), None)
     d["merged_into"] = _ref(into) if into else None
@@ -374,6 +378,20 @@ def handle(path, method, q, body, me, ok, err, raw=None):
     action = m.group(2)
     person = {"id": me["user_id"], "email": me["email"], "name": me.get("name")}
 
+    if action is None and method == "DELETE":
+        # удаление идеи (zapusk api/ideas.py::delete_idea): причина 3–500, код TOTP 123456
+        STATE.setdefault("deletes", []).append((i["id"], body))
+        if not 3 <= len((body.get("reason") or "").strip()) <= 500:
+            return err(422, "reason_required", "Укажите причину")
+        if me["user_id"] in STATE.get("no_totp", set()) or not body.get("totp_code"):
+            return err(403, "totp_required", "Введите код из приложения-аутентификатора")
+        if body["totp_code"] != "123456":
+            return err(403, "totp_invalid", "Неверный код подтверждения")
+        for x in _merged(i):
+            x.pop("merged_into_id", None)
+        STATE["ideas"].remove(i)
+        STATE["audit"].append(("idea.deleted", i["id"], body.get("reason")))
+        return ok({"deleted": True, "id": i["id"], "number": i["number"], "counts": {"events": len(i["events"])}})
     if action is None:
         return ok(_detail(i, me))
     if action == "attachment":
