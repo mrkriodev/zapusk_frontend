@@ -57,13 +57,15 @@ function PromptForm() {
   // Прокрутка внутри поля — только когда копия упёрлась в предел ~7 строк (иначе полоса прокрутки в пустом поле, 09.12)
   const copyRef = useRef<HTMLDivElement>(null);
   const [scroll, setScroll] = useState(false);
-  // Кнопка во всю высоту поля, пока поле пустое или текст в одну-две строки (22.12, Игорь); текст длиннее — кнопка у нижнего края, высотой в две строки.
+  // Подсказка всегда держит высоту: с первым символом поле и кнопка не сжимаются (22.12)
+  const hintRef = useRef<HTMLDivElement>(null);
+  // Кнопка во всю высоту поля, пока текст не выше подсказки (две строки, на телефоне три) (22.12, Игорь); текст длиннее — кнопка у нижнего края, высотой в две строки.
   // Две строки — 2 × 24 px + поля 20 px = 68 px; до замера (пререндер) — во всю высоту
   const [tall, setTall] = useState(false);
   useLayoutEffect(() => {
     const copy = copyRef.current;
     if (!copy) return;
-    const check = () => { setScroll(copy.scrollHeight > copy.clientHeight + 1); setTall(text !== "" && copy.offsetHeight > 70); };
+    const check = () => { setScroll(copy.scrollHeight > copy.clientHeight + 1); setTall(copy.offsetHeight > Math.max(70, hintRef.current?.offsetHeight ?? 0)); };
     check();
     const observer = new ResizeObserver(check);
     observer.observe(copy);
@@ -86,9 +88,8 @@ function PromptForm() {
     <form onSubmit={submit} data-testid="landing-prompt-form" data-tall={tall ? "" : undefined} className="@container group/prompt mt-7 flex items-stretch gap-2 data-tall:items-end rounded-[26px] bg-card p-1.5 pl-4 shadow-[0_8px_28px_rgb(10_116_214/0.09)] ring-1 ring-line-strong focus-within:ring-2 focus-within:ring-accent sm:mt-8">
       <label htmlFor="landing-prompt" className="sr-only">{hint}</label>
       <div className="lp-grow grid min-w-0 flex-1 self-center">
-        <div ref={copyRef} aria-hidden="true" data-testid="landing-prompt-hint" className={`lp-grow-copy ${text ? "invisible" : "text-balance text-subtle"}`}>
-          {text ? `${text} ` : hint}
-        </div>
+        <div ref={hintRef} aria-hidden="true" data-testid="landing-prompt-hint" className={`lp-grow-copy self-start text-balance text-subtle ${text ? "invisible" : ""}`}>{hint}</div>
+        <div ref={copyRef} aria-hidden="true" className="lp-grow-copy invisible self-start">{`${text} `}</div>
         <textarea id="landing-prompt" data-testid="landing-prompt" value={text} onChange={(e) => setText(e.target.value)} rows={1} maxLength={3000}
           placeholder={hint} data-scroll={scroll ? "" : undefined}
           onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit(); }}

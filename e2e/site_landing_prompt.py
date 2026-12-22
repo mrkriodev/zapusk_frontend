@@ -144,7 +144,9 @@ def layout(p, width, theme, lang):
         box = page.get_by_test_id("landing-prompt")
         box.fill("Короткий текст")
         one = rect(page, "[data-testid=landing-prompt-form]")["h"]
-        check(one <= 60, f"{tag}: одна строка текста — поле в одну строку ({one:.0f} px)")
+        check(abs(one - form["h"]) < 1, f"{tag}: короткий текст — поле и кнопка не сжимаются ({one:.0f} из {form['h']:.0f} px)")
+        if width in (390, 1440):
+            page.screenshot(path=str(OUT / f"prompt-short-{width}.png"))
         box.fill("\n".join(f"Строка {i}: кронштейн, нагрузка, материал" for i in range(1, 15)))
         grown = rect(page, "[data-testid=landing-prompt-form]")["h"]
         sh = box.evaluate("(e) => [e.scrollHeight, e.clientHeight]")
