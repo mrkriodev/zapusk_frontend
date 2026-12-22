@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import SiteFooter from "../../components/SiteFooter";
 import Layout from "../../components/Layout";
 import { PAGE_HERO_TOP } from "../../components/pageLayout";
@@ -56,10 +56,13 @@ function PromptForm() {
   // Прокрутка внутри поля — только когда копия упёрлась в предел ~7 строк (иначе полоса прокрутки в пустом поле, 09.12)
   const copyRef = useRef<HTMLDivElement>(null);
   const [scroll, setScroll] = useState(false);
+  // Кнопка по центру высоты поля, пока текст в одну-две строки; поле выше — кнопка у нижнего края (замечание дизайнера 22.12).
+  // Две строки — 2 × 24 px + поля 20 px = 68 px; до замера (пререндер) — по центру
+  const [tall, setTall] = useState(false);
   useLayoutEffect(() => {
     const copy = copyRef.current;
     if (!copy) return;
-    const check = () => setScroll(copy.scrollHeight > copy.clientHeight + 1);
+    const check = () => { setScroll(copy.scrollHeight > copy.clientHeight + 1); setTall(copy.offsetHeight > 70); };
     check();
     const observer = new ResizeObserver(check);
     observer.observe(copy);
@@ -79,7 +82,7 @@ function PromptForm() {
   const label = token ? t("Перейти в Лабораторию") : t("Попробовать бесплатно");
   const hint = t("Опишите деталь: например, кронштейн из Д16Т под нагрузку 2 кН, габарит 120 × 60 мм");
   return (
-    <form onSubmit={submit} data-testid="landing-prompt-form" className="@container mt-7 flex items-end gap-2 rounded-[26px] bg-card p-1.5 pl-4 shadow-[0_8px_28px_rgb(10_116_214/0.09)] ring-1 ring-line-strong focus-within:ring-2 focus-within:ring-accent sm:mt-8">
+    <form onSubmit={submit} data-testid="landing-prompt-form" data-tall={tall ? "" : undefined} className="@container mt-7 flex items-center gap-2 data-tall:items-end rounded-[26px] bg-card p-1.5 pl-4 shadow-[0_8px_28px_rgb(10_116_214/0.09)] ring-1 ring-line-strong focus-within:ring-2 focus-within:ring-accent sm:mt-8">
       <label htmlFor="landing-prompt" className="sr-only">{t("Опишите деталь")}</label>
       <div className="lp-grow grid min-w-0 flex-1">
         <div ref={copyRef} aria-hidden="true" data-testid="landing-prompt-hint" className={`lp-grow-copy ${text ? "invisible" : "text-subtle"}`}>
@@ -240,10 +243,13 @@ export default function LandingPage() {
         <div data-testid="landing-page" className={`mx-auto max-w-6xl ${PAGE_HERO_TOP}`}>
           {/* 1. Первый экран: предложение, «Опишите деталь» и двигатель */}
           {/* Верх текста — на той же высоте, что h1 на других страницах (PAGE_HERO_TOP, без своего pt и min-h); двигатель с lg ниже на 40 px — под кнопками прозрачной шапки (с 1820 px колонка до кнопок не доходит) */}
-          <section data-testid="landing-hero" className="grid items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] lg:gap-10">
+          {/* С lg первый экран — по центру видимой области (отступ сверху 30 px, столько же снизу): на высоком экране не прижат к верху
+              (замечание дизайнера 22.12). Не помещается — растёт и начинается сверху, как раньше. На телефоне без изменений */}
+          <section data-testid="landing-hero" className="grid items-start gap-6 lg:min-h-[calc(var(--app-h,100dvh)-60px)] lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] lg:content-center lg:gap-10">
             <div className="min-w-0">
               <p data-testid="landing-eyebrow" className={eyebrowHero}>{nbHyphen(t("Генеративно-вычислительная платформа для инженеров и ИИ-агентов"))}</p>
-              <h1 className="text-balance text-[38px] font-medium leading-[1.04] tracking-[-0.025em] text-ink sm:text-[56px] xl:text-[68px]">
+              {/* 22.12 (дизайнер): h1 меньше — 36/52/60 px вместо 38/56/68, всё ещё крупнее h2 разделов (32/48) */}
+              <h1 className="text-balance text-[36px] font-medium leading-[1.04] tracking-[-0.025em] text-ink sm:text-[52px] xl:text-[60px]">
                 {t("Опишите свою идею — получите инженерное решение")}
               </h1>
               <p className={lead}>{t("Лаборатория ЗАПУСК превращает задачу, сформулированную словами, в геометрию, параметры и расчёт.")}</p>
@@ -260,7 +266,16 @@ export default function LandingPage() {
             <ol className="mt-10 grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-4">
               {STEPS.map((s, i) => (
                 <li key={s} className="min-w-0">
-                  <span className="font-mono text-xs tabular-nums text-muted">0{i + 1}</span>
+                  {/* С lg — линия со стрелкой к следующему шагу (22.12, дизайнер); на телефоне сетка 2×2, стрелок нет */}
+                  <div className="flex items-center gap-3">
+                    <span className="font-mono text-xs tabular-nums text-muted">0{i + 1}</span>
+                    {i < STEPS.length - 1 && (
+                      <span aria-hidden="true" data-testid="landing-how-arrow" className="hidden min-w-0 flex-1 items-center text-subtle lg:-mr-3 lg:flex">
+                        <span className="h-px flex-1 bg-line-strong" />
+                        <ArrowRight className="-ml-2 h-4 w-4 shrink-0" strokeWidth={1.6} />
+                      </span>
+                    )}
+                  </div>
                   <p className="mt-2 text-balance text-[20px] font-medium leading-[1.15] tracking-[-0.015em] text-ink sm:text-[26px] xl:text-[28px]">{t(s)}</p>
                 </li>
               ))}
@@ -326,14 +341,19 @@ export default function LandingPage() {
 
           {/* 7. Частые вопросы */}
           <Section id="faq" title={t("Частые вопросы")} testId="landing-faq">
-            <dl className="mt-8 grid gap-x-12 md:grid-cols-2">
+            {/* Раскрывающийся список (22.12, дизайнер): <details> — с клавиатуры (Tab, Enter/пробел) без скриптов, ответы остаются
+                в HTML пререндера для поиска */}
+            <div className="mt-8 max-w-4xl divide-y divide-line border-y border-line">
               {FAQ.map((f) => (
-                <div key={f.q} className="min-w-0 py-5">
-                  <dt className="text-[18px] font-medium tracking-tight text-ink">{t(f.q)}</dt>
-                  <dd className="mt-1.5 text-[16px] leading-relaxed text-ink-2"><FaqAnswer {...f} /></dd>
-                </div>
+                <details key={f.q} data-testid="landing-faq-item" className="group min-w-0">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-[18px] font-medium tracking-tight text-ink transition-colors hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
+                    <span className="min-w-0">{t(f.q)}</span>
+                    <ChevronDown aria-hidden="true" className="h-5 w-5 shrink-0 text-subtle transition-transform group-open:rotate-180" strokeWidth={1.6} />
+                  </summary>
+                  <div data-testid="landing-faq-answer" className="pb-5 pr-9 text-[16px] leading-relaxed text-ink-2"><FaqAnswer {...f} /></div>
+                </details>
               ))}
-            </dl>
+            </div>
           </Section>
 
           {/* 8. Футер: ссылки из нижнего угла сайдбара и © АО «ЗАПУСК» */}

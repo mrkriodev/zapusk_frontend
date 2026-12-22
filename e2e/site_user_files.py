@@ -306,7 +306,9 @@ def run_ru(p, theme, width, lab=True):
     page.goto(BASE + "/account/knowledge")
 
     # 1. Список: статусы, фрагменты, ошибка; опрос, пока таблица читается
-    expect(page.locator("[data-header-title]")).to_have_text("Мои файлы")
+    # 22.12 (дизайнер): название — видимый h1 страницы, в шапке его нет (не дважды подряд)
+    expect(page.get_by_role("heading", level=1)).to_have_text("Мои файлы")
+    expect(page.locator("[data-header-title]")).to_have_text("")
     files = page.locator("li[data-file]")
     expect(files).to_have_count(4)
     expect(page.get_by_text("В общее ядро ЗАПУСК файлы не попадают", exact=False)).to_be_visible()
@@ -458,7 +460,7 @@ def run_lang(p, lang, theme, width):
     tag = f"{lang}_{width}_{theme}"
     page.goto(BASE + "/account/knowledge")
     expect(page.locator("li[data-file]")).to_have_count(4)
-    expect(page.locator("[data-header-title]")).to_have_text({"en": "My files", "zh": "我的文件"}[lang])
+    expect(page.get_by_role("heading", level=1)).to_have_text({"en": "My files", "zh": "我的文件"}[lang])
     drop(page, ["Корпус форсунок.sldprt"])
     page.locator("[data-closed-hint] summary").click()
     drop_big(page, "Сборка ТНА.step", BIG)

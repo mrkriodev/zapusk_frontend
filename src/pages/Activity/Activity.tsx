@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
 import { AlertTriangle, Box, ChevronRight, Factory, History, Lightbulb, LogIn, ShoppingBag, Store, UserPlus } from "lucide-react";
+import { ACCOUNT_H1, ACCOUNT_INTRO } from "../../components/pageLayout";
 import Layout from "../../components/Layout";
 import { authStore, useAuth } from "../../auth/authStore";
 import { getLang, getLocale, t } from "../../i18n/i18n";
@@ -146,10 +147,11 @@ export default function Activity() {
   const published = (listings.data ?? []).filter((l) => l.status === "published" || !!l.published).length;
 
   return (
-    <Layout title={t("История активности")} liftContent={false}>
+    <Layout liftContent={false}>
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-10 sm:px-6">
-        <div className="mx-auto max-w-4xl pt-4">
-          <p className="text-[15px] text-muted">{t("Ваши объекты, версии моделей, заявки, запросы и идеи — по дате, от новых к старым.")}</p>
+        <div className="mx-auto max-w-4xl">
+          <h1 className={ACCOUNT_H1}>{t("История активности")}</h1>
+          <p className={ACCOUNT_INTRO}>{t("Ваши объекты, версии моделей, заявки, запросы и идеи — по дате, от новых к старым.")}</p>
 
           {skip && <GuestState />}
 

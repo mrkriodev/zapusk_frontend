@@ -7,6 +7,7 @@ import { fmtTerm, termProgress } from "../../projects/roles";
 import { MorePages, RoleBadge, TermBar, UserDot } from "../../projects/ProjectBits";
 import { card, primary } from "../../projects/styles";
 import { t } from "../../i18n/i18n";
+import { sameUserId } from "../../utils/userId";
 
 // P2 (ТЗ 9.6.3): «Мои проекты» (/projects) и «Где я участник» (/projects?tab=member)
 
@@ -15,7 +16,8 @@ const TABS: { scope: Exclude<ProjectScope, "all">; label: string }[] = [
   { scope: "member", label: "Где я участник" },
 ];
 
-function ProjectCard({ project }: { project: Project }) {
+/** hideOwner: в «Моих проектах» свой @id у своего проекта не показываем — роль «Владелец» и так на карточке (замечание дизайнера 22.12) */
+function ProjectCard({ project, hideOwner = false }: { project: Project; hideOwner?: boolean }) {
   const term = fmtTerm(project.starts_on, project.ends_on);
   const progress = termProgress(project.starts_on, project.ends_on);
   return (
@@ -27,10 +29,12 @@ function ProjectCard({ project }: { project: Project }) {
         </span>
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-[15px] font-medium text-ink group-hover:text-accent-text">{project.title}</h3>
-          <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
-            <UserDot user={project.owner} size="sm" />
-            <span className="truncate">@{project.owner.handle}</span>
-          </p>
+          {!hideOwner && (
+            <p data-testid="project-card-owner" className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
+              <UserDot user={project.owner} size="sm" />
+              <span className="truncate">@{project.owner.handle}</span>
+            </p>
+          )}
         </div>
         <RoleBadge role={project.my_role} />
       </div>
@@ -51,7 +55,7 @@ function ProjectCard({ project }: { project: Project }) {
 }
 
 export default function ProjectsList() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const [params, setParams] = useSearchParams();
   const scope: Exclude<ProjectScope, "all"> = params.get("tab") === "member" ? "member" : "mine";
   // по курсору: сначала все активные, после них — архивные (с пометкой «В архиве»)
@@ -109,7 +113,8 @@ export default function ProjectsList() {
               )}
               {items.length > 0 && (
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {items.map((project) => <ProjectCard key={project.id} project={project} />)}
+                  {items.map((project) => <ProjectCard key={project.id} project={project}
+                    hideOwner={scope === "mine" && (project.my_role === "owner" || sameUserId(project.owner.id, user?.id))} />)}
                 </div>
               )}
               {!isError && <MorePages q={more} />}

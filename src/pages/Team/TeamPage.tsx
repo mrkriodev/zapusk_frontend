@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, Check, Crown, LogIn, UserPlus, Users } from "lucide-react";
+import { ACCOUNT_H1, ACCOUNT_INTRO } from "../../components/pageLayout";
 import Layout from "../../components/Layout";
 import { authStore, useAuth } from "../../auth/authStore";
 import { getLang, getLocale, t } from "../../i18n/i18n";
@@ -164,10 +165,11 @@ export default function TeamPage() {
   const notInTeam = (team.error as { status?: number } | undefined)?.status === 404;
 
   return (
-    <Layout title={t("Команда")}>
+    <Layout liftContent={false}>
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-10 sm:px-6">
-        <div className="mx-auto max-w-3xl pt-4">
-          <p className="text-[15px] text-muted">{t("Места и участники команды на тарифе «Бюро».")}</p>
+        <div className="mx-auto max-w-3xl">
+          <h1 className={ACCOUNT_H1}>{t("Команда")}</h1>
+          <p className={ACCOUNT_INTRO}>{t("Места и участники команды на тарифе «Бюро».")}</p>
 
           {!token && (
             <div data-testid="team-login" className="mt-6 rounded-2xl bg-panel p-5 ring-1 ring-line/70">
