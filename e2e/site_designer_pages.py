@@ -16,7 +16,9 @@
   — Проекты: в «Мои проекты» своего @владельца не видно, в «Участвую» — видно; журнал — аватар, текст и время на одной оси;
   — тариф: бонус — в карточке генераций, разбивка токенов — в карточке токенов;
   — кабинет: видимый h1 28/36 px, заголовка в шапке нет, h1 один, вводный текст и h1 на одной левой линии;
-  — разделы: h1 не заходит под кнопки шапки на 1024/1280/1440.
+  — разделы: h1 не заходит под кнопки шапки на 1024/1280/1440;
+  — ревью #314: главная без горизонтальной прокрутки на 360–1440 (ru/en/zh); подписи меток Ядра знаний (zh, ru) не
+    накладываются и не выходят за график на ширинах 360–1440 с шагом 30 px.
 Снимки: OUT_DIR/<страница>-<ш>x<в>-<тема>.png. CHECKS=0 — только снимки (для «до» на старой сборке); FULL=1 — и тёмная
 тема, и кабинет на 1440/1280/1024/390 (в CI — только светлая тема, чтобы уложиться в 240 с).
 """
@@ -92,11 +94,11 @@ def shot(page, name):
         page.screenshot(path=str(OUT / f"{name}.png"), mask=[page.locator(MASK), page.get_by_text(re.compile(r"@\w+\.\w+$"))])
 
 
-def open_page(browser, path, w, h, dark=False, guest=False, collapsed=False, mock=None):
+def open_page(browser, path, w, h, dark=False, guest=False, collapsed=False, mock=None, lang="ru"):
     mock = mock or Mock()
-    ctx = browser.new_context(viewport={"width": w, "height": h}, locale="ru-RU", timezone_id="Europe/Moscow",
-                              service_workers="block", device_scale_factor=2 if w < 500 else 1)
-    init = f"localStorage.setItem('zapusk.lang','ru');localStorage.setItem('zapusk.theme','{'dark' if dark else 'light'}');"
+    ctx = browser.new_context(viewport={"width": w, "height": h}, locale={"ru": "ru-RU", "en": "en-US", "zh": "zh-CN"}[lang],
+                              timezone_id="Europe/Moscow", service_workers="block", device_scale_factor=2 if w < 500 else 1)
+    init = f"localStorage.setItem('zapusk.lang','{lang}');localStorage.setItem('zapusk.theme','{'dark' if dark else 'light'}');"
     init += "localStorage.setItem('zapusk.cookieConsent','accepted');localStorage.setItem('zapusk.cookies','accepted');"
     if collapsed:
         init += "localStorage.setItem('zapusk.sidebarCollapsed','1');"
@@ -175,6 +177,44 @@ def landing(browser):
                   f"главная {w}: вопросы — details с ответами в HTML")
             check(not errors, f"главная {w}: без ошибок {errors}")
             page.context.close()
+
+
+def landing_hscroll(browser):
+    """Ревью #314: главная не прокручивается по горизонтали (было 2–15 px от свечения за картинкой первого экрана)."""
+    if not CHECKS:
+        return
+    for lang in ("ru", "en", "zh"):
+        page, errors = open_page(browser, "/", 1440, 900, guest=True, lang=lang)
+        for w in (360, 390, 768, 1024, 1280, 1440):
+            page.set_viewport_size({"width": w, "height": 900})
+            page.wait_for_timeout(350)
+            sw = page.evaluate("""() => [...document.querySelectorAll('main, html')].map(e => e.scrollWidth - e.clientWidth)""")
+            check(max(sw) <= 0, f"главная {lang} {w}: без горизонтальной прокрутки (лишние px: {sw})")
+        check(not errors, f"главная {lang}: без ошибок {errors}")
+        page.context.close()
+
+
+def knowledge_labels_sweep(browser):
+    """Ревью #314: ширина подписей меток — по факту (zh шире оценки по числу знаков); на любой ширине не накладываются."""
+    if not CHECKS:
+        return
+    for lang in ("zh", "ru"):
+        page, errors = open_page(browser, "/knowledge", 1440, 900, lang=lang)
+        page.wait_for_selector("span[data-lane]", timeout=15000)
+        bad = []
+        for w in range(360, 1441, 30):
+            page.set_viewport_size({"width": w, "height": 900})
+            page.wait_for_timeout(250)
+            labels = page.evaluate("""() => [...document.querySelectorAll('span[data-lane]')].map(e => { const r = e.getBoundingClientRect();
+              const c = e.parentElement.getBoundingClientRect(); return {l: r.left, r: r.right, t: r.top, b: r.bottom, cl: c.left, cr: c.right}; })""")
+            over = any(a["l"] < b["r"] and b["l"] < a["r"] and a["t"] < b["b"] and b["t"] < a["b"]
+                       for i, a in enumerate(labels) for b in labels[i + 1:])
+            out = any(q["l"] < q["cl"] - 0.5 or q["r"] > q["cr"] + 0.5 for q in labels)
+            if len(labels) != 2 or over or out:
+                bad.append((w, len(labels), over, out))
+        check(not bad, f"Ядро знаний {lang}: подписи меток не накладываются и не выходят за график на 360–1440 {bad}")
+        check(not errors, f"Ядро знаний {lang}: без ошибок {errors}")
+        page.context.close()
 
 
 def rail(browser):
@@ -395,7 +435,7 @@ def main():
     only = os.environ.get("ONLY", "").split(",") if os.environ.get("ONLY") else None
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        for fn in (landing, rail, lab, knowledge, projects, account, sections):
+        for fn in (landing, landing_hscroll, rail, lab, knowledge, knowledge_labels_sweep, projects, account, sections):
             if only is None or fn.__name__ in only:
                 fn(browser)
         browser.close()

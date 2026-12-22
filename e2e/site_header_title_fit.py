@@ -77,11 +77,15 @@ with sync_playwright() as p:
                 for path in PATHS:
                     page.goto(BASE + path)
                     if path in ACCOUNT_PATHS:
-                        # 22.12 (дизайнер): у страниц кабинета названия в шапке нет — большой h1 на странице (не ждём 6 с)
-                        if mode == "user":
-                            page.get_by_role("heading", level=1).first.wait_for(timeout=10000)
-                            if page.locator("header [data-header-title] > span").count():
-                                bad.append(("название в шапке кабинета", lang, mode, width, path))
+                        # 22.12 (дизайнер): у страниц кабинета названия в шапке нет — большой h1 на странице (не ждём 6 с).
+                        # Проверяем и гостя, и пользователя (ревью #314): у гостя эти страницы открываются с тем же h1
+                        try:
+                            page.get_by_role("heading", level=1).first.wait_for(state="visible", timeout=10000)
+                        except Exception:
+                            bad.append(("нет видимого h1 в кабинете", lang, mode, width, path))
+                        if page.locator("header [data-header-title] > span").count():
+                            bad.append(("название в шапке кабинета", lang, mode, width, path))
+                        print("ok  h1 кабинета", lang, mode, width, path, flush=True)
                         continue
                     try:
                         page.wait_for_selector("header [data-header-title] > span", state="attached", timeout=6000)
