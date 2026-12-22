@@ -24,6 +24,7 @@ import DeleteProjectModal from "./DeleteProjectModal";
 import { projectDeleteError, projectDeleteErrorText, useProjectDeleteSupported } from "./projectDelete";
 import { errorText, formatDate, formatSize, STATUS_LABEL } from "./texts";
 import { hasPassport, PART_PASSPORT_ENABLED } from "./passport/passportFlag";
+import SelectBox from "../components/SelectBox";
 
 // D2: экран паспорта — отдельный чанк, грузится по кнопке «Технический паспорт»
 const PartPassportModal = lazyChunk(() => import("./passport/PartPassportModal"));
@@ -424,11 +425,10 @@ export default function UserFilesPage() {
                 {projectItems.length > 1 || !project ? (
                   <label className="flex min-w-0 max-w-xs flex-1 flex-col gap-1 text-xs text-muted sm:flex-none sm:basis-80">
                     {t("Проект")}
-                    <select value={activeId ?? ""} onChange={(event) => { setProjectId(event.target.value); setOpenId(null); setProjectError(null); }}
-                      className="rounded-xl bg-panel-2 px-3 py-2 text-sm text-ink ring-1 ring-line focus-visible:outline-2 focus-visible:outline-accent">
+                    <SelectBox value={activeId ?? ""} onChange={(event) => { setProjectId(event.target.value); setOpenId(null); setProjectError(null); }} variant="compact">
                       {!project && <option value="">{t("Мои файлы")}</option>}
                       {projectItems.map((p) => <option key={p.id} value={p.id}>{p.role === "owner" ? p.title : t("{title} — общий доступ", { title: p.title })}</option>)}
-                    </select>
+                    </SelectBox>
                   </label>
                 ) : (
                   <p className="flex min-w-0 flex-col gap-1 text-xs text-muted">

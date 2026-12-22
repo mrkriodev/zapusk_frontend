@@ -33,6 +33,7 @@ from urllib.parse import parse_qs, urlparse
 from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).parent))
+from selectbox_pick import pick as sb_pick  # noqa: E402
 from site_mock_api import USER, SiteMock, ago  # noqa: E402
 
 STL = os.environ.get("STL", str(Path(__file__).parent / "fixtures" / "test_chamber.stl"))
@@ -552,7 +553,7 @@ def main():
         form.get_by_role("button", name="Пригласить").click()
         expect(page.get_by_role("alert").first).to_have_text("Пользователь с таким @id не найден.")
         who.fill("@Igor_Test")
-        form.get_by_label("Роль").select_option("architect")
+        sb_pick(page, form.get_by_label("Роль"), "architect")  # свой список мышью
         form.get_by_role("button", name="Пригласить").click()
         expect(page.get_by_test_id("invite-added")).to_have_text("@igor_test добавлен в проект как архитектор.")
         expect(page.get_by_test_id("project-member")).to_have_count(6)
@@ -572,7 +573,7 @@ def main():
         shot(page, "p2-invite-link-ru-1440-light")
         # смена роли
         dv = page.locator("[data-testid=project-member][data-handle=dvolkov]")
-        dv.locator("select").select_option("viewer")
+        sb_pick(page, dv.locator("select"), "viewer", focus=False)
         expect(page.locator("[data-testid=project-member][data-handle=dvolkov]")).to_have_attribute("data-role", "viewer")
         assert ("PATCH", "/projects/p-rd1/members/u-dv", {"role": "viewer"}) in mock.reqs, mock.reqs
         # удаление с подтверждением

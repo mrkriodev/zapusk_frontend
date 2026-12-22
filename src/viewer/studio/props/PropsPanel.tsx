@@ -6,6 +6,7 @@ import type { StudioToolProps, ViewerContext } from "../types";
 import { useGetMaterialsQuery, type Material } from "./materialsApi";
 import { meshProps, type MeshProps } from "./meshProps";
 import { matchMaterial, useObjectMaterial } from "./objectMaterial";
+import SelectBox from "../../../components/SelectBox";
 
 const STORAGE_KEY = "zapusk.studio.material";
 const CUSTOM = "custom";
@@ -158,10 +159,10 @@ export default function PropsPanel({ viewer, model }: StudioToolProps) {
         {materials.isLoading ? (
           <p className="flex items-center gap-2 text-[13px] text-muted"><Loader2 className="h-4 w-4 animate-spin" />{t("Загружаем справочник материалов…")}</p>
         ) : (
-          <select id="studio-material" value={selectValue} data-props-material title={fullName}
+          <SelectBox id="studio-material" value={selectValue} data-props-material title={fullName}
             data-props-material-origin={origin}
             onChange={(e) => { setCode(e.target.value); store(model.conversationId, e.target.value); }}
-            className="w-full truncate rounded-lg bg-card py-2 pl-2.5 pr-8 text-[13px] text-ink ring-1 ring-line [text-overflow:ellipsis]">
+            variant="compact" className="!rounded-lg !pl-2.5 !pr-8 sm:!text-[13px] [text-overflow:ellipsis]">
             {alloys.map(([name, list]) => (
               <optgroup key={name} label={name}>
                 {list.map((m) => (
@@ -170,7 +171,7 @@ export default function PropsPanel({ viewer, model }: StudioToolProps) {
               </optgroup>
             ))}
             <option value={CUSTOM}>{t("Своя плотность…")}</option>
-          </select>
+          </SelectBox>
         )}
         {selected && code !== CUSTOM && (
           <p className="text-xs text-ink-2" data-props-material-name>{fullName}</p>

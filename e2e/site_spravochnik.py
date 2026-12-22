@@ -18,6 +18,7 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).parent))
+from selectbox_pick import pick as sb_pick  # noqa: E402
 from site_mock_api import USER, SiteMock  # noqa: E402
 
 BASE = os.environ.get("BASE", "http://localhost:4173")
@@ -156,6 +157,12 @@ def run(p, theme, width):
     expect(calc.get_by_test_id("calc-invalid")).to_be_visible()
     calc.get_by_test_id("calc-L").fill("4")
     expect(calc.get_by_test_id("calc-f")).to_have_text("8,79")
+    if not mobile:
+        # свой выпадающий список мышью (T74, PR B): длинный список двутавров, выбор и возврат
+        sb_pick(page, calc.get_by_test_id("calc-beam"), "24")
+        expect(calc.get_by_test_id("calc-f")).not_to_have_text("8,79")
+        sb_pick(page, calc.get_by_test_id("calc-beam"), "20")
+        expect(calc.get_by_test_id("calc-f")).to_have_text("8,79")
 
     # прочность: σ = 108,7 МПа, τ = 21,7 МПа
     check_article(page, "/spravochnik/raschety/raschet-balki-na-prochnost", mobile)

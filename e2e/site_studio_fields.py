@@ -19,6 +19,7 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).parent))
+from selectbox_pick import pick as sb_pick  # noqa: E402
 from site_studio import ARGS, TITLE, new_page, open_viewer  # noqa: E402
 
 BASE = os.environ.get("BASE", "http://localhost:4173")
@@ -91,7 +92,7 @@ def full_check(page):
     expect(legend.get_by_test_id("legend-limit")).to_have_count(1)
     expect(stats).to_contain_text("Допускаемое")
     expect(stats).to_contain_text("230 MPa")
-    panel.locator("#fields-unit").select_option("Pa")
+    sb_pick(page, panel.locator("#fields-unit"), "Pa")  # свой список мышью
     expect(legend).to_contain_text("Единица: Pa")
     expect(stats).not_to_contain_text("MPa")
     panel.locator("#fields-unit").select_option("MPa")
