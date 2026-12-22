@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getLocale, t } from '../../../i18n/i18n';
 
 /** group — серия значений (например, версия контрольного набора): на смене группы линия рвётся */
@@ -10,6 +10,15 @@ const LANE = 20;
 export type GrowthMarker = { day: string; label: string; hint: string };
 
 const DAY_MS = 86_400_000;
+
+/** Широкие знаки (китайские, японские, корейские, полноширинные скобки и знаки препинания) — примерно в кегль */
+const WIDE = /[\u1100-\u115f\u2e80-\u303f\u3040-\u30ff\u3130-\u318f\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uff60\uffe0-\uffe6]/u;
+/** Оценка ширины подписи метки до отрисовки: 11 px на широкий знак, ≈6,2 px на прочий (кегль 11 px) + поля и рамка */
+function estimateMarkWidth(label: string) {
+  let px = 0;
+  for (const ch of label) px += WIDE.test(ch) ? 11 : 6.2;
+  return Math.ceil(px) + 14;
+}
 
 function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null);
@@ -51,6 +60,30 @@ export default function GrowthChart({
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const [markHover, setMarkHover] = useState<string | null>(null);
+  // Фактическая ширина подписей меток после отрисовки (ревью #314): оценка — только для первого прохода.
+  // ResizeObserver ловит и смену ширины после загрузки шрифта; ключ — номер метки, от ряда ширина не зависит
+  const markEls = useRef(new Map<number, HTMLSpanElement>());
+  const [markW, setMarkW] = useState<Record<number, number>>({});
+  const markKey = markers.map((m) => `${m.day}:${m.label}`).join('\u0000');
+  useLayoutEffect(() => {
+    const els = markEls.current;
+    if (!els.size || typeof ResizeObserver === 'undefined') return;
+    const read = () =>
+      setMarkW((prev) => {
+        const next: Record<number, number> = {};
+        let changed = false;
+        for (const [i, el] of els) {
+          const v = Math.ceil(el.getBoundingClientRect().width) + 2; // + рамка ring-1 с двух сторон
+          next[i] = v;
+          if (prev[i] !== v) changed = true;
+        }
+        return changed || Object.keys(prev).length !== Object.keys(next).length ? next : prev;
+      });
+    read();
+    const ro = new ResizeObserver(read);
+    for (const el of els.values()) ro.observe(el);
+    return () => ro.disconnect();
+  }, [markKey, width]);
 
   // Календарь от первого до последнего дня: пропущенные даты — null
   const byDay = new Map(data.map((d) => [d.day, d]));
@@ -88,18 +121,22 @@ export default function GrowthChart({
   const innerW = w - padL - padR;
   const x = (i: number) => padL + (n <= 1 ? innerW / 2 : (i / (n - 1)) * innerW);
   const dayIndex = (day: string) => Math.round((dayMs(day) - first) / DAY_MS);
-  // Подписи меток не накладываются (замечание дизайнера 22.12, «новый контрольный набор» ×2): ширина — по числу символов
-  // (≈6,2 px при 11 px + поля), метка, которой нет места в ряду, уходит рядом ниже; полоса над графиком растёт на ряд
+  // Подписи меток не накладываются (замечание дизайнера 22.12, «новый контрольный набор» ×2): ширина — фактическая после
+  // отрисовки, до неё — оценка с учётом широких знаков; метка, которой нет места в ряду, уходит рядом ниже; полоса над
+  // графиком растёт на ряд
   const lanes: number[] = [];
   const laneEnds: number[] = [];
-  for (const m of marks) {
+  // Подпись шире места от метки до края — прижата к краю графика, как и в расчёте рядов ниже (иначе выходила за карточку)
+  const pin: ('l' | 'r' | null)[] = [];
+  for (const [mi, m] of marks.entries()) {
     const mx = x(dayIndex(m.day));
-    const lw = Math.min(w, Math.ceil(m.label.length * 6.2) + 14);
+    const lw = Math.min(w, markW[mi] ?? estimateMarkWidth(m.label));
     const left = mx > w / 2 ? Math.max(0, mx - lw) : Math.min(mx, w - lw);
     let lane = laneEnds.findIndex((end) => end + 6 <= left);
     if (lane < 0) lane = laneEnds.length;
     laneEnds[lane] = left + lw;
     lanes.push(lane);
+    pin.push(mx > w / 2 ? (mx - lw < 0 ? 'l' : null) : mx + lw > w ? 'r' : null);
   }
   const laneCount = laneEnds.length;
   const H = height + Math.max(0, laneCount - 1) * LANE;
@@ -205,7 +242,11 @@ export default function GrowthChart({
               onBlur={() => setMarkHover(null)}
               className="absolute cursor-help whitespace-nowrap rounded bg-card px-1.5 py-0.5 text-[11px] leading-4 text-ink ring-1 ring-line outline-none focus-visible:ring-accent"
               data-lane={lanes[mi]}
-              style={{ top: lanes[mi] * LANE, ...(right ? { right: Math.max(0, w - mx - 1) } : { left: Math.max(0, mx - 1) }) }}
+              ref={(el) => {
+                if (el) markEls.current.set(mi, el);
+                else markEls.current.delete(mi);
+              }}
+              style={{ top: lanes[mi] * LANE, ...(pin[mi] === 'l' ? { left: 0 } : pin[mi] === 'r' ? { right: 0 } : right ? { right: Math.max(0, w - mx - 1) } : { left: Math.max(0, mx - 1) }) }}
             >
               {m.label}
             </span>
