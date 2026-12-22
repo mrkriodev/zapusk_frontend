@@ -2,6 +2,7 @@ import { useRef, useState, type DragEvent, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { FileUp, Link2, ScanText, Upload as UploadIcon, X } from "lucide-react";
 import { ApiError } from "../../api";
+import { useApi } from "../../useApi";
 import { useSession } from "../../session";
 import {
   canUpload,
@@ -9,18 +10,20 @@ import {
   DOMAIN,
   DOMAINS,
   fmtBytes,
+  fmtMb,
   FULL_EXT,
   LANGUAGE,
-  MAX_MB,
   OCR_EXT,
   RIGHTS,
   RIGHTS_FORM,
   uploadSource,
+  uploadMaxMb,
   uploadSourceFromUrl,
   URL_SITES,
   urlTitle,
   useJobPoll,
   type KDomain,
+  type KOverview,
   type KRights,
   type KSource,
 } from "../../knowledge";
@@ -32,10 +35,10 @@ import JobPanel from "./JobPanel";
 const ACCEPT = [...FULL_EXT, ...OCR_EXT].map((e) => `.${e}`).join(",");
 const extOf = (name: string) => (name.includes(".") ? name.split(".").pop()!.toLowerCase() : "");
 
-function checkFile(f: File): string | null {
+function checkFile(f: File, maxMb: number): string | null {
   const ext = extOf(f.name);
   if (![...FULL_EXT, ...OCR_EXT].includes(ext)) return `Формат .${ext || "?"} не поддерживается. Подходят: PDF, DJVU, DOCX, XLSX, TXT, MD, CSV, а также PNG, JPG, TIFF (с распознаванием на шаге 2).`;
-  if (f.size > MAX_MB * 1024 * 1024) return `Файл ${fmtBytes(f.size)} — больше ${MAX_MB} МБ. Разделите его на части или сожмите.`;
+  if (f.size > maxMb * 1024 * 1024) return `Файл ${fmtBytes(f.size)} — больше ${fmtMb(maxMb)} МБ. Разделите его на части или сожмите.`;
   if (f.size === 0) return "Файл пустой";
   return null;
 }
@@ -135,6 +138,9 @@ export default function Upload() {
   const abortRef = useRef<(() => void) | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const { job, setJob } = useJobPoll(created?.jobId ?? null);
+  // Лимит файла — из ответа сервера (disk.upload_max_mb), пока не пришёл или при ошибке — MAX_MB
+  const overview = useApi<Pick<KOverview, "disk">>(canUpload(me?.roles) ? "/admin/knowledge/overview" : null);
+  const maxMb = uploadMaxMb(overview.data);
 
   if (!canUpload(me?.roles)) return <Forbidden />;
 
@@ -155,7 +161,7 @@ export default function Upload() {
 
   function pick(f: File | undefined | null) {
     if (!f) return;
-    const e = checkFile(f);
+    const e = checkFile(f, maxMb);
     setFileErr(e);
     setFail(null);
     setFile(e ? null : f);
@@ -226,7 +232,7 @@ export default function Upload() {
     probes.forEach((q) => fd.append("probe_queries", q));
     setFail(null);
     setSending({ loaded: 0, total: file.size });
-    const { promise, abort } = uploadSource(fd, (loaded, total) => setSending({ loaded, total }));
+    const { promise, abort } = uploadSource(fd, (loaded, total) => setSending({ loaded, total }), maxMb);
     abortRef.current = abort;
     try {
       const r = await promise;
@@ -325,6 +331,11 @@ export default function Upload() {
               Открыть существующий источник
             </Link>
           )}
+          {fail.status === 413 && (
+            <div className="mt-1 text-ink-2">
+              {fail.message.includes(" МБ") ? "" : `Предел — ${fmtMb(maxMb)} МБ на файл. `}Разделите файл на части или сожмите.
+            </div>
+          )}
           {fail.status === 507 && <div className="mt-1 text-ink-2">Загрузка новых файлов временно невозможна. Сообщите инженеру ядра.</div>}
         </div>
       )}
@@ -353,7 +364,7 @@ export default function Upload() {
             </div>
             {mode === "url" ? (
               <div>
-                <Field label="Ссылка *" hint="Сервер сам скачает файл — подходит для больших файлов">
+                <Field label="Ссылка *" hint={`Сервер сам скачает файл до ${fmtMb(maxMb)} МБ — подходит для больших файлов`}>
                   <input
                     className={`${inputCls} ${touched && errors.url ? "border-danger" : ""}`}
                     type="url"
@@ -407,7 +418,7 @@ export default function Upload() {
             )}
             </>)}
             <p className="mt-3 text-xs text-muted">
-              Полная обработка: PDF, DJVU, DOCX, XLSX, TXT, MD, CSV. Сканы DJVU без текстового слоя и изображения (PNG, JPG, TIFF) принимаются, но ждут распознавания. Не больше {MAX_MB} МБ.
+              Полная обработка: PDF, DJVU, DOCX, XLSX, TXT, MD, CSV. Сканы DJVU без текстового слоя и изображения (PNG, JPG, TIFF) принимаются, но ждут распознавания. Не больше {fmtMb(maxMb)} МБ.
             </p>
           </Card>
 

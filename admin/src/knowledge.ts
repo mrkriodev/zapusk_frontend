@@ -257,7 +257,16 @@ export const hasPipeline = (j: Pick<KJob, "kind"> | null | undefined) => !j || j
  */
 export const FULL_EXT = ["pdf", "djvu", "docx", "xlsx", "txt", "md", "csv"];
 export const OCR_EXT = ["png", "jpg", "jpeg", "tif", "tiff"];
-export const MAX_MB = 200;
+/** Лимит файла источника, МБ (KNOWLEDGE_UPLOAD_MAX_MB): запасной, если /admin/knowledge/overview не прислал
+ *  disk.upload_max_mb. Тот же лимит у источника «по ссылке». */
+export const MAX_MB = 500;
+/** Лимит из ответа сервера, иначе MAX_MB */
+export const uploadMaxMb = (o: Pick<KOverview, "disk"> | null | undefined) => {
+  const v = o?.disk?.upload_max_mb;
+  return typeof v === "number" && v > 0 ? v : MAX_MB;
+};
+/** 500 → «500», 0,5 → «0,5» */
+export const fmtMb = (v: number) => v.toLocaleString("ru-RU", { maximumFractionDigits: 1 });
 
 export const pct = (v: number | null | undefined, digits = 0) =>
   v === null || v === undefined ? "—" : `${(v * 100).toLocaleString("ru-RU", { maximumFractionDigits: digits, minimumFractionDigits: digits })} %`;
@@ -336,8 +345,10 @@ export function useJobPoll(jobId: string | null, initial?: KJob | null) {
 
 export type UploadResult = { source: KSource; job: KJob };
 
-export function uploadSource(form: FormData, onProgress: (loaded: number, total: number) => void): { promise: Promise<UploadResult>; abort: () => void } {
+export function uploadSource(form: FormData, onProgress: (loaded: number, total: number) => void, maxMb = MAX_MB): { promise: Promise<UploadResult>; abort: () => void } {
   const xhr = new XMLHttpRequest();
+  // Без клиентского таймаута: файл до 500 МБ на медленном канале отправляется долго, прогресс — по onprogress
+  xhr.timeout = 0;
   const promise = new Promise<UploadResult>((resolve, reject) => {
     xhr.open("POST", `${API_BASE}/admin/knowledge/sources`);
     const token = session.getToken();
@@ -355,7 +366,7 @@ export function uploadSource(form: FormData, onProgress: (loaded: number, total:
       if (xhr.status >= 200 && xhr.status < 300) return resolve(body as UploadResult);
       const detail = (body as { detail?: unknown } | null)?.detail;
       let code = `http_${xhr.status}`;
-      let message = UPLOAD_ERRORS[xhr.status] ?? `Ошибка сервера (${xhr.status})`;
+      let message = xhr.status === 413 ? `Файл больше ${fmtMb(maxMb)} МБ` : UPLOAD_ERRORS[xhr.status] ?? `Ошибка сервера (${xhr.status})`;
       let extra: Record<string, unknown> = {};
       if (detail && typeof detail === "object") {
         const d = detail as Record<string, unknown>;
@@ -375,7 +386,6 @@ export function uploadSource(form: FormData, onProgress: (loaded: number, total:
 
 const UPLOAD_ERRORS: Record<number, string> = {
   409: "Такой файл уже загружен",
-  413: `Файл больше ${MAX_MB} МБ`,
   415: "Формат файла не поддерживается",
   422: "Проверьте поля формы",
   507: "На сервере мало места",
