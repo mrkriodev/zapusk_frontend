@@ -18,7 +18,7 @@ import { useGetUserFileQuery } from '../../api/repository/UserFilesApi';
 import { useChatAttachSupported } from '../../chatFiles/support';
 import { ATTACH_POLL_MS } from '../../chatFiles/useLabAttachments';
 import { noEvidenceSourcesNote } from '../../utils/noEvidenceNote';
-import { citationAnchor, sourceAuthors, sourceName } from '../../knowledge/sourceInfo';
+import { CITE_TARGET, citationAnchor, sourceAuthors, sourceName } from '../../knowledge/sourceInfo';
 import { SourceExcerpt, SourceLinks } from '../../knowledge/SourceParts';
 
 // T184: сообщение-вложение и карточка «Как я понял» — отдельный чанк
@@ -103,7 +103,7 @@ function Sources({ sources, selectedOnly = false }: { sources: RagSource[]; sele
         {sources.map((source, index) => {
           const where = [sourceAuthors(source), source.chapter, source.page != null && source.origin !== 'user_file' ? t('стр. {page}', { page: source.page }) : null].filter(Boolean);
           return (
-          <li key={source.chunk_id ?? index} id={citationAnchor(scope, source.citation_id ?? index + 1)} tabIndex={-1} className="border-t border-line pt-3 outline-none first:border-t-0 first:pt-0">
+          <li key={source.chunk_id ?? index} id={citationAnchor(scope, source.citation_id ?? index + 1)} tabIndex={-1} className={`border-t border-line pt-3 first:border-t-0 first:pt-0 ${CITE_TARGET}`}>
             <p className="font-medium text-ink [overflow-wrap:anywhere]">
               <span className="mr-1.5 text-accent-text">[{source.citation_id ?? index + 1}]</span>
               {sourceName(source)} <SourceBadge source={source} />

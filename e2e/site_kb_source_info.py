@@ -5,7 +5,10 @@
 Необязательные поля источника: title, authors, source_url, license, license_url, display_mode (full|quote), truncated.
 - full: название, автор, раздел и страница, «Открыть источник», лицензия со ссылкой; truncated — пометка «сокращено»;
 - quote: подпись «Цитата», текст в кавычках языка интерфейса, «[…]» из текста, формула через MathText (KaTeX);
-- quote с пустым excerpt: «Цитата приведена в [k]», k — первый номер того же источника, ссылка ведёт к нему;
+- quote с пустым excerpt: «Цитата приведена в [k]», k — более ранний номер того же источника (имя файла без учёта регистра,
+  то же название и ссылка), ссылка ведёт к нему, у ссылки aria-label, у цели после перехода заметная обводка;
+  разные файлы с одной ссылкой или одно имя файла с разными названиями — отсылки нет;
+- известные значения переводятся: «Справочник ЗАПУСК» (en, zh), «public domain» (ru, zh); ссылка без хоста (http:evil.example) — не ссылка;
 - опасные ссылки (javascript:, data:) — не ссылки, текст лицензии остаётся;
 - без новых полей — прежний вид: имя файла, ни одной новой строки (SHOT_LEGACY=1 — скриншоты для сравнения со старой сборкой);
 - ru/en/zh, светлая и тёмная, 1440×900 и 390×844, длинное имя файла переносится без горизонтальной прокрутки.
@@ -43,6 +46,22 @@ SOURCES = [
      "excerpt": "Расход охладителя выбирают по допустимой температуре стенки.", "source_url": "javascript:alert(1)",
      "license": "MIT", "license_url": "data:text/html,<script>alert(1)</script>", "display_mode": "full", "truncated": True},
 ]
+AMBIG = [
+    {"citation_id": 1, "chunk_id": "a:1", "source": "a.pdf", "page": 1, "excerpt": "Текст из файла a.", "title": "Общий сборник",
+     "source_url": "https://example.org/same", "display_mode": "quote"},
+    {"citation_id": 2, "chunk_id": "b:1", "source": "b.pdf", "page": 2, "excerpt": "", "title": "Общий сборник",
+     "source_url": "https://example.org/same", "display_mode": "quote"},
+    {"citation_id": 3, "chunk_id": "s:1", "source": "same.pdf", "page": 3, "excerpt": "Текст из тома 1.", "title": "Том 1", "display_mode": "quote"},
+    {"citation_id": 4, "chunk_id": "s:2", "source": "SAME.pdf", "page": 4, "excerpt": "", "title": "Том 2", "display_mode": "quote"},
+    {"citation_id": 5, "chunk_id": "f:1", "source": "facts", "excerpt": "Справочная запись.", "title": "Справочник ЗАПУСК",
+     "license": "public domain", "source_url": "http:evil.example", "display_mode": "full"},
+    {"citation_id": 6, "chunk_id": "s:3", "source": " Same.PDF ", "page": 5, "excerpt": "", "title": "Том 1", "display_mode": "quote"},
+]
+AMBIG_TEXT = {
+    "ru": ("Справочник ЗАПУСК", "Лицензия: общественное достояние", "Цитата приведена в [3]", "Цитата приведена во фрагменте 3"),
+    "en": ("ZAPUSK Reference", "License: public domain", "Quoted in [3]", "Quoted in fragment 3"),
+    "zh": ("ZAPUSK 手册", "许可：公有领域", "引文见 [3]", "引文见片段 3"),
+}
 LEGACY = [
     {"citation_id": 1, "chunk_id": "c-1", "source": "Сопла ЖРД.pdf", "page": 12, "chapter": "2.1",
      "excerpt": "Степень расширения — отношение площади среза сопла к площади горла."},
@@ -51,11 +70,11 @@ LEGACY = [
 ]
 TEXT = {
     "ru": {"head": "Источники из ядра знаний ({n})", "box": "Поиск по ядру знаний", "open": "Открыть источник", "quote": "Цитата",
-           "lic": "Лицензия: CC BY 4.0", "mit": "Лицензия: MIT", "cut": "сокращено", "in": "Цитата приведена в [1]", "q": ("«", "»"), "page": "стр. 1"},
+           "lic": "Лицензия: CC BY 4.0", "mit": "Лицензия: MIT", "cut": "сокращено", "in": "Цитата приведена в [1]", "in_label": "Цитата приведена во фрагменте 1", "q": ("«", "»"), "page": "стр. 1"},
     "en": {"head": "Knowledge core sources ({n})", "box": "Search the knowledge core", "open": "Go to source", "quote": "Quote",
-           "lic": "License: CC BY 4.0", "mit": "License: MIT", "cut": "abridged", "in": "Quoted in [1]", "q": ("“", "”"), "page": "p. 1"},
+           "lic": "License: CC BY 4.0", "mit": "License: MIT", "cut": "abridged", "in": "Quoted in [1]", "in_label": "Quoted in fragment 1", "q": ("“", "”"), "page": "p. 1"},
     "zh": {"head": "知识核心来源（{n}）", "box": "搜索知识核心", "open": "查看来源", "quote": "引文",
-           "lic": "许可：CC BY 4.0", "mit": "许可：MIT", "cut": "已节选", "in": "引文见 [1]", "q": ("“", "”"), "page": "第 1 页"},
+           "lic": "许可：CC BY 4.0", "mit": "许可：MIT", "cut": "已节选", "in": "引文见 [1]", "in_label": "引文见片段 1", "q": ("“", "”"), "page": "第 1 页"},
 }
 
 
@@ -113,10 +132,9 @@ def check_full(page, details, lang):
     ref = three.get_by_test_id("source-quoted-in")
     expect(ref).to_have_text(tx["in"])
     expect(three.get_by_test_id("source-open")).to_be_visible()
+    expect(ref.locator("a")).to_have_attribute("aria-label", tx["in_label"])
     target = ref.locator("a").get_attribute("href")
     assert target == "#" + one.get_attribute("id"), (target, one.get_attribute("id"))
-    ref.locator("a").click()
-    expect(one).to_be_focused()
     # [4] опасные ссылки: ни одной ссылки; лицензия текстом; «сокращено»; имя файла вместо названия, переносится
     expect(four.locator("a")).to_have_count(0)
     expect(four.get_by_test_id("source-open")).to_have_count(0)
@@ -127,6 +145,52 @@ def check_full(page, details, lang):
     over = details.evaluate("d => [...d.querySelectorAll('li, li *')].filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === 'visible').length")
     assert over == 0, f"переполнение по ширине: {over}"
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "горизонтальная прокрутка страницы"
+
+
+def check_focus(page, details, name):
+    """Переход по [k], когда цель уже на экране: фокус и заметная обводка; после ухода фокуса отметка снимается."""
+    items = details.locator("ol > li")
+    one, three = items.nth(0), items.nth(2)
+    link = three.get_by_test_id("source-quoted-in").locator("a")
+    three.scroll_into_view_if_needed()
+    one.scroll_into_view_if_needed()
+    page.wait_for_timeout(300)
+    vh = page.viewport_size["height"]
+    box = one.bounding_box()
+    assert box and box["y"] >= 0 and box["y"] + 20 <= vh, ("цель не на экране", box)
+    before = one.evaluate("e => getComputedStyle(e).outlineStyle")
+    link.click()
+    expect(one).to_be_focused()
+    expect(one).to_have_attribute("data-cite-target", "")
+    page.wait_for_timeout(500)
+    st = one.evaluate("e => { const c = getComputedStyle(e); return [c.outlineStyle, parseFloat(c.outlineWidth), c.backgroundColor] }")
+    assert before == "none" and st[0] != "none" and st[1] >= 2, (before, st)
+    assert st[2] not in ("rgba(0, 0, 0, 0)", "transparent"), st
+    page.screenshot(path=str(OUT / f"focus_{name}.png"))
+    page.mouse.click(2, 2)
+    expect(one).not_to_have_attribute("data-cite-target", "")
+    # Клик мышью по самому пункту не включает обводку
+    one.click(position={"x": 5, "y": 5})
+    assert one.evaluate("e => getComputedStyle(e).outlineStyle") == "none"
+
+
+def check_ambig(page, details, lang):
+    title, lic, ref_text, ref_label = AMBIG_TEXT[lang]
+    items = details.locator("ol > li")
+    expect(items).to_have_count(6)
+    # разные файлы с одной ссылкой, одно имя файла с разными названиями — отсылки нет
+    for i in (1, 3):
+        expect(items.nth(i).get_by_test_id("source-quoted-in")).to_have_count(0)
+    # то же имя файла в другом регистре, то же название — отсылка к [3]
+    ref = items.nth(5).get_by_test_id("source-quoted-in")
+    expect(ref).to_have_text(ref_text)
+    expect(ref.locator("a")).to_have_attribute("aria-label", ref_label)
+    assert ref.locator("a").get_attribute("href") == "#" + items.nth(2).get_attribute("id")
+    facts = items.nth(4)
+    expect(facts).to_contain_text(title)
+    expect(facts.get_by_test_id("source-license")).to_have_text(lic)
+    expect(facts.locator("a")).to_have_count(0)
+    assert "evil.example" not in details.inner_html()
 
 
 def check_legacy(details):
@@ -213,9 +277,17 @@ with sync_playwright() as p:
             ctx, page, errors, details = fn(browser, lang, theme, width, SOURCES)
             check_full(page, details, lang)
             shot(page, details, f"{where}_{lang}_{width}_{theme}")
+            check_focus(page, details, f"{where}_{lang}_{width}_{theme}")
             assert not errors, errors
             ctx.close()
             print("ok", where, lang, width, theme, flush=True)
+        for lang, theme, width in (("ru", "dark", 390), ("en", "light", 1440), ("zh", "dark", 1440)):
+            ctx, page, errors, details = fn(browser, lang, theme, width, AMBIG)
+            check_ambig(page, details, lang)
+            shot(page, details, f"{where}_ambig_{lang}_{width}_{theme}")
+            assert not errors, errors
+            ctx.close()
+            print("ok ambig", where, lang, width, theme, flush=True)
         for theme, width in (("light", 1440), ("dark", 390)):
             ctx, page, errors, details = fn(browser, "ru", theme, width, LEGACY)
             check_legacy(details)

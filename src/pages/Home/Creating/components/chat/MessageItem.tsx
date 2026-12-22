@@ -10,7 +10,7 @@ import MathText, { MathScope } from "../../../../../math/MathText";
 import { localizeReply } from "../../../../../glossary/capabilityLabels";
 import ErrorMessage from "./ErrorMessage";
 import { noEvidenceSourcesNote } from "../../../../../utils/noEvidenceNote";
-import { citationAnchor, sourceAuthors, sourceName } from "../../../../../knowledge/sourceInfo";
+import { CITE_TARGET, citationAnchor, sourceAuthors, sourceName } from "../../../../../knowledge/sourceInfo";
 import { SourceExcerpt, SourceLinks } from "../../../../../knowledge/SourceParts";
 
 /** Параметр из «Нужно уточнить»: `options` — допустимые значения из каталога полей (/capabilities) */
@@ -134,7 +134,7 @@ export default function MessageItem({
                     {knowledge.sources.map((source, index) => {
                         const where = [sourceAuthors(source), source.chapter, source.page != null && source.origin !== "user_file" ? t("стр. {page}", { page: source.page }) : null].filter(Boolean);
                         return (
-                        <li key={`${source.citation_id}-${source.chunk_id}`} id={citationAnchor(scope, source.citation_id)} tabIndex={-1} className="border-t border-line pt-3 outline-none first:border-t-0 first:pt-0">
+                        <li key={`${source.citation_id}-${source.chunk_id}`} id={citationAnchor(scope, source.citation_id)} tabIndex={-1} className={`border-t border-line pt-3 first:border-t-0 first:pt-0 ${CITE_TARGET}`}>
                             <p className="font-medium text-ink [overflow-wrap:anywhere]">[{source.citation_id}] {sourceName(source)} <SourceBadge source={source} /></p>
                             {/* Автор, раздел и страница; у файла пользователя место в файле — в метке источника */}
                             {where.length > 0 && (

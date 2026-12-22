@@ -1,14 +1,17 @@
 import type { MouseEvent, ReactNode } from "react";
 import { t } from "../i18n/i18n";
 import MathText from "../math/MathText";
-import { citationAnchor, quoted, quotedIn, safeUrl, type SourceInfo } from "./sourceInfo";
+import { citationAnchor, licenseName, quoted, quotedIn, safeUrl, type SourceInfo } from "./sourceInfo";
 
 const clean = (v: string | null | undefined) => (typeof v === "string" && v.trim() ? v.trim() : null);
 
+/** Переход к фрагменту [k]: фокус и заметная отметка, пока фокус на пункте (видно и без прокрутки) */
 function jump(e: MouseEvent<HTMLAnchorElement>, id: string) {
   const el = document.getElementById(id);
   if (!el) return;
   e.preventDefault();
+  el.setAttribute("data-cite-target", "");
+  el.addEventListener("blur", () => el.removeAttribute("data-cite-target"), { once: true });
   el.scrollIntoView({ block: "nearest", behavior: "smooth" });
   el.focus({ preventScroll: true });
 }
@@ -24,7 +27,7 @@ export function SourceLinks({ source, className }: { source: SourceInfo; classNa
   const parts: ReactNode[] = [];
   if (url) parts.push(<a key="src" data-testid="source-open" href={url} target="_blank" rel="noopener noreferrer" className={linkClass}>{t("Открыть источник")}</a>);
   if (license) {
-    const label = t("Лицензия: {name}", { name: license });
+    const label = t("Лицензия: {name}", { name: licenseName(license) });
     parts.push(licenseUrl
       ? <a key="lic" data-testid="source-license" href={licenseUrl} target="_blank" rel="noopener noreferrer" className={linkClass}>{label}</a>
       : <span key="lic" data-testid="source-license" className="[overflow-wrap:anywhere]">{label}</span>);
@@ -46,7 +49,7 @@ export function SourceExcerpt({ sources, index, scope, className, keepEmpty = fa
     const id = citationAnchor(scope, ref);
     return (
       <p data-testid="source-quoted-in" className="mt-1 text-xs text-muted">
-        {t("Цитата приведена в")} <a href={`#${id}`} onClick={(e) => jump(e, id)} className={linkClass}>[{ref}]</a>
+        {t("Цитата приведена в")} <a href={`#${id}`} onClick={(e) => jump(e, id)} aria-label={t("Цитата приведена во фрагменте {n}", { n: ref })} className={linkClass}>[{ref}]</a>
       </p>
     );
   }
