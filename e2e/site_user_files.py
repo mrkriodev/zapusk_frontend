@@ -294,6 +294,40 @@ def row(page, label):
     return card(page).locator("li[data-level]").filter(has_text=label)
 
 
+def leave_in_app(page, path):
+    """Переход внутри приложения (без перезагрузки): страница размонтируется, а JS продолжает работать"""
+    page.evaluate("(p) => { history.pushState({}, '', p); dispatchEvent(new PopStateEvent('popstate')); }", path)
+
+
+def run_leave(p):
+    """Ушли со страницы во время очереди: текущая загрузка отменяется, следующие файлы не отправляются"""
+    mock = FilesMock()
+    browser, ctx = context(p, "ru", "light", 1440)
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    mock.install(page)
+    page.goto(BASE + "/account/knowledge")
+    expect(page.locator("li[data-file]").first).to_be_visible(timeout=15000)
+    drop(page, ["Первый.step", "Второй.step", "Третий.step"])
+    for _ in range(100):
+        if mock.uploads:
+            break
+        page.wait_for_timeout(50)
+    assert [u["name"] for u in mock.uploads] == ["Первый.step"], mock.uploads
+    leave_in_app(page, "/")
+    expect(page.locator("[data-dropzone]")).to_have_count(0, timeout=10000)
+    try:
+        mock.release()  # ответ на уже отменённый запрос — браузер его не примет
+    except Exception:  # noqa: BLE001
+        pass
+    page.wait_for_timeout(1500)
+    assert len(mock.uploads) == 1, mock.uploads
+    assert not errors, errors
+    browser.close()
+    print("ok leave", flush=True)
+
+
 def run_ru(p, theme, width, lab=True):
     mock = FilesMock()
     mobile = width < 600
@@ -607,6 +641,8 @@ if __name__ == "__main__":
         if only in ("", "xss"):
             run_xss(p, BASE, True)
             run_xss(p, BASE_OFF, False)
+        if only in ("", "leave"):
+            run_leave(p)
         if only in ("", "ru"):
             run_ru(p, "light", 1440)
             run_ru(p, "dark", 390)

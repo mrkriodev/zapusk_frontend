@@ -63,9 +63,15 @@ export function useFileUploads({ limits, resolveProject, onUploaded, byServerLis
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [hints, setHints] = useState<Hint[]>([]);
   const aborts = useRef(new Set<() => void>());
+  // Ушли со страницы или вкладки — текущая загрузка отменяется, а оставшиеся в очереди файлы не отправляются
+  const alive = useRef(true);
   useEffect(() => {
+    alive.current = true;
     const set = aborts.current;
-    return () => set.forEach((abort) => abort());
+    return () => {
+      alive.current = false;
+      set.forEach((abort) => abort());
+    };
   }, []);
   const patch = (uid: string, next: Partial<Upload>) => setUploads((prev) => prev.map((u) => (u.uid === uid ? { ...u, ...next } : u)));
   const addFiles = async (list: FileList | File[]) => {
@@ -86,11 +92,12 @@ export function useFileUploads({ limits, resolveProject, onUploaded, byServerLis
     try {
       pid = await resolveProject();
     } catch {
-      accepted.forEach(({ uid }) => patch(uid, { state: "error", error: t("Не удалось создать проект для файлов") }));
+      if (alive.current) accepted.forEach(({ uid }) => patch(uid, { state: "error", error: t("Не удалось создать проект для файлов") }));
       return;
     }
     // По одному: большие файлы не делят канал, прогресс понятнее
     for (const { file, uid } of accepted) {
+      if (!alive.current) return;
       const handle = uploadUserFile(file, pid, (loaded, total) => patch(uid, { loaded: Math.min(loaded, total) }));
       aborts.current.add(handle.abort);
       patch(uid, { abort: handle.abort });
@@ -106,6 +113,7 @@ export function useFileUploads({ limits, resolveProject, onUploaded, byServerLis
       } finally {
         aborts.current.delete(handle.abort);
       }
+      if (!alive.current) return;
     }
   };
   const hideUpload = (uid: string) => setUploads((prev) => prev.filter((x) => x.uid !== uid));

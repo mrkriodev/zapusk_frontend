@@ -14,6 +14,7 @@
 4. Инженер: удаление только своих файлов. Наблюдатель и аудитор, архивный проект — только чтение.
    Новый сервер (can_upload, can_delete в ответе) — права из флагов, не по роли.
 5. Пустой список: одно действие «Загрузить файл»; у наблюдателя — без кнопки. Ошибка списка — «Повторить».
+5a. Уход на другую вкладку или страницу во время очереди: текущая загрузка отменена, следующие файлы не отправляются.
 6. Клавиатура: вкладка и кнопки доступны с Tab, у кнопок удаления — подпись с именем файла.
 7. Снимки 1440 и 390, светлая и тёмная; en и zh — без обрезанного текста и горизонтальной прокрутки.
 Без SITE_E2E_URL_PROJECTS сценарий пропускается.
@@ -69,6 +70,8 @@ class FilesMock(sp.ProjectsMock):
         self.list_fail = list_fail  # столько первых GET списка отвечают 500
         self.delete_status = delete_status
         self.uploads = []
+        self.hold = False  # True — ответ на загрузку не отправляется (очередь «висит» на первом файле)
+        self.held = []
         self.deleted = []
         self.reads = 0
 
@@ -109,6 +112,9 @@ class FilesMock(sp.ProjectsMock):
             pid = (re.search(r'name="project_id"\r\n\r\n([^\r]*)', raw) or [None, ""])[1]
             name = (re.search(r'filename="([^"]*)"', raw) or [None, "file"])[1]
             self.uploads.append((pid, name))
+            if self.hold:
+                self.held.append(route)
+                return None
             role = self.my(pid)
             if role not in WRITE or "forbidden" in name:
                 return self.err(route, 403, "forbidden", "Недостаточно прав в проекте")
@@ -343,10 +349,42 @@ def main():
         page.context.close()
         print("OK 5: пустой список, ошибка списка")
 
+        # 5a. Уход на другую вкладку или страницу во время очереди: следующие файлы не отправляются
+        for leave in ("tab", "page"):
+            mock = FilesMock("owner")
+            mock.hold = True
+            page, errors = sp.new_page(browser, mock)
+            open_files(page)
+            page.locator("[data-file-input]").set_input_files([
+                {"name": f"Очередь {i}.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 test"} for i in (1, 2, 3)])
+            expect(page.locator("[data-upload=uploading]").first).to_be_visible(timeout=10000)
+            for _ in range(100):
+                if mock.uploads:
+                    break
+                page.wait_for_timeout(50)
+            assert [n for _, n in mock.uploads] == ["Очередь 1.pdf"], mock.uploads
+            if leave == "tab":
+                page.locator("[data-tab=members]").click()
+            else:
+                page.evaluate("() => { history.pushState({}, '', '/projects'); dispatchEvent(new PopStateEvent('popstate')); }")
+            expect(page.get_by_test_id("project-files")).to_have_count(0, timeout=10000)
+            for route in mock.held:
+                try:
+                    route.fulfill(status=202, content_type="application/json", body="{}")  # запрос уже отменён
+                except Exception:  # noqa: BLE001
+                    pass
+            page.wait_for_timeout(1500)
+            assert len(mock.uploads) == 1, (leave, mock.uploads)
+            assert not errors, errors
+            page.context.close()
+        print("OK 5a: уход со вкладки и со страницы останавливает очередь")
+
         # 6. Клавиатура
         mock = FilesMock("owner")
         page, errors = sp.new_page(browser, mock)
         open_files(page)
+        # опрос чтения перерисовывает список — ждём, пока он закончится, чтобы фокус не терялся
+        expect(row(page, "f-head").locator("[data-status-badge]")).to_have_text("Прочитан", timeout=15000)
         page.locator("[data-tab=tasks]").focus()
         page.keyboard.press("Tab")
         expect(page.locator("[data-tab=files]")).to_be_focused()
@@ -354,8 +392,8 @@ def main():
         btn = page.locator("[data-files-toolbar] [data-action=upload-file]")
         btn.focus()
         expect(btn).to_be_focused()
-        with page.expect_file_chooser():
-            page.keyboard.press("Enter")
+        with page.expect_file_chooser(timeout=10000):
+            btn.press("Enter")
         row(page, "f-note").locator("[data-delete]").focus()
         page.keyboard.press("Enter")
         expect(page.get_by_role("alertdialog")).to_be_visible()
