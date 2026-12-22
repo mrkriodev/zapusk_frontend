@@ -20,9 +20,28 @@ const markBroken = () => {
 };
 // Чей чанк не загрузился: по адресу в сообщении (Chrome, Firefox); без адреса (Safari) — свой, если сейчас грузится он
 let pending = 0;
+// Свой чанк списка: тот же адрес сайта, путь ровно BASE_URL/assets/SelectPopup-<хеш>.js|css (в разработке — исходник).
+// Чужой хост, другой путь или «SelectPopup» только в параметрах адреса — не наш: такие ошибки идут общему обработчику.
+const BASE_RE = import.meta.env.BASE_URL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const POPUP_ASSET = new RegExp(`^${BASE_RE}assets/SelectPopup-[\\w-]+\\.(?:js|css)$`);
+const POPUP_DEV = new RegExp(`^${BASE_RE}src/components/SelectPopup\\.tsx$`);
+const isOwnPopupUrl = (raw: string) => {
+  let url: URL;
+  try {
+    url = new URL(raw, window.location.href);
+  } catch {
+    return false;
+  }
+  if (url.origin !== window.location.origin) return false;
+  if (POPUP_ASSET.test(url.pathname)) return !url.search && !url.hash;
+  return import.meta.env.DEV && POPUP_DEV.test(url.pathname); // в разработке Vite дописывает ?t=…
+};
 const isPopupChunkError = (error: unknown) => {
   const message = error instanceof Error ? error.message : String(error ?? "");
-  if (/\/SelectPopup[-.]/.test(message)) return true;
+  // Адрес — целиком (https://…) или путь от корня (/assets/…), но не «text/html» внутри слова
+  const urls = [...message.matchAll(/(?:^|[\s"'(<])((?:https?:\/\/|\/)[^\s"'<>()]+)/g)].map((m) => m[1]);
+  if (urls.length) return urls.some(isOwnPopupUrl);
+  // Адреса в сообщении нет (браузер не назвал файл) — наш, только если сейчас грузится список
   return pending > 0 && !/\.(m?js|css)\b/.test(message);
 };
 if (typeof window !== "undefined") {

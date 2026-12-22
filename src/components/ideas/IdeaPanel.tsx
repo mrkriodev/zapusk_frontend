@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useLocation } from "react-router-dom";
 import { Paperclip, X } from "lucide-react";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
@@ -6,8 +6,9 @@ import { t } from "../../i18n/i18n";
 import SelectBox from "../SelectBox";
 import { useSubmitIdeaMutation } from "../../api/repository/IdeasApi";
 import type { IdeaSection, IdeaType } from "../../types/apiTypes/IdeaTypes";
-import { IDEA_SECTIONS, IDEA_TYPES, ideasUi, useIdeasUi } from "./ideasUi";
+import { IDEA_SECTIONS, IDEA_TYPES, ideaDraft, ideasUi, useIdeasUi } from "./ideasUi";
 import { clearIntent, requireAuth, takeIntent } from "../../auth/guard";
+import { getAuthUser, useAuth } from "../../auth/authStore";
 import { ideaTitleFrom } from "./ideaTitle";
 import { stripHandoff } from "../../exportPackage/handoffUrl";
 
@@ -27,6 +28,7 @@ function fitDescription(el: HTMLTextAreaElement) {
   el.style.overflowY = full > DESCRIPTION_MAX_H ? "auto" : "hidden";
 }
 const FILE_MAX = 10 * 1024 * 1024;
+
 
 /** Раздел подставляется по текущей странице, пользователь может сменить */
 const sectionByPath = (path: string): IdeaSection => {
@@ -54,17 +56,25 @@ function IdeaForm() {
   const location = useLocation();
   const [submitIdea, { isLoading }] = useSubmitIdeaMutation();
   // T180: идея, начатая до входа, — поля из sessionStorage (вложение не сохраняется)
-  const [saved] = useState(() => takeIntent<IdeaDraft>("idea")?.data);
+  const [intent] = useState(() => takeIntent<IdeaDraft>("idea")?.data);
+  // Черновик закрытого окна (ideaDraft в ideasUi): только свой — другой аккаунт или гость его не получат
+  const [own] = useState(() => ideaDraft.take(getAuthUser()?.id ?? null));
+  const saved: IdeaDraft | undefined = intent ?? own ?? undefined;
   const [description, setDescription] = useState(() =>
     saved?.title && !saved.description.startsWith(saved.title) ? `${saved.title}\n\n${saved.description}`.trim() : (saved?.description ?? ""));
   const [section, setSection] = useState<IdeaSection>(() => saved?.section ?? sectionByPath(location.pathname));
   const [type, setType] = useState<IdeaType>(saved?.type ?? "feature");
-  const [file, setFile] = useState<File | null>(null);
+  const [file, setFile] = useState<File | null>(() => (intent ? null : (own?.file ?? null)));
   const [shareContext, setShareContext] = useState(saved?.shareContext ?? false);
   const [contactAllowed, setContactAllowed] = useState(saved?.contactAllowed ?? false);
   const [error, setError] = useState<string | null>(null);
 
   const canSubmit = description.trim().length >= DESCRIPTION_MIN && !isLoading;
+
+  // Черновик — пока есть что терять (текст или файл); пустое окно раздел по странице не запоминает
+  useEffect(() => {
+    ideaDraft.set(description.trim() || file ? { description, section, type, shareContext, contactAllowed, file, owner: getAuthUser()?.id ?? null } : null);
+  }, [description, section, type, shareContext, contactAllowed, file]);
 
   const handleFile = (next: File | null) => {
     setError(null);
@@ -95,6 +105,7 @@ function IdeaForm() {
         attachment: file,
       }).unwrap();
       clearIntent();
+      ideaDraft.clear();
       // Лампочка загорается только после подтверждения сервера
       ideasUi.ignite(String(idea.number ?? idea.id));
     } catch (err) {
@@ -189,11 +200,24 @@ function IdeaForm() {
 
 export default function IdeaPanel() {
   const { panelOpen } = useIdeasUi();
+  // Поверх открыто окно входа или регистрации — Esc закрывает его (свой обработчик), а не окно идеи под ним
+  const { dialog, gate } = useAuth();
+  // Окно закрыто любым способом — фокус на кнопку, которой его открыли
+  useEffect(() => {
+    if (!panelOpen) return;
+    return () => ideasUi.restoreFocus();
+  }, [panelOpen]);
+  // Esc — как кнопка «Закрыть». Открытый свой список (SelectBox) гасит свой Esc сам: первый Esc закрывает только его
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing || dialog || gate) return;
+    event.preventDefault();
+    ideasUi.close();
+  };
   if (!panelOpen) return null;
   return (
     <div className="fixed inset-0 z-[60] flex justify-end">
       <div className="absolute inset-0 bg-black/35" onClick={ideasUi.close} />
-      <div role="dialog" aria-modal="true" aria-labelledby="idea-panel-title" className="relative flex h-full w-full max-w-md flex-col bg-card shadow-[0_24px_64px_rgb(0_0_0/0.18)]">
+      <div role="dialog" aria-modal="true" aria-labelledby="idea-panel-title" onKeyDown={onKeyDown} className="relative flex h-full w-full max-w-md flex-col bg-card shadow-[0_24px_64px_rgb(0_0_0/0.18)]">
         <div className="flex items-start justify-between gap-3 px-5 pb-3 pt-5">
           <div>
             <h2 id="idea-panel-title" className="text-xl font-medium tracking-tight text-ink">{t("Предложить идею")}</h2>

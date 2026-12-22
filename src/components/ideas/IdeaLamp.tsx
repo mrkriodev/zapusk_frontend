@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { t } from "../../i18n/i18n";
 import { useGetMyIdeasQuery } from "../../api/repository/IdeasApi";
@@ -54,9 +54,9 @@ function LampButton({ ignitedAt, lastNumber }: { ignitedAt: number | null; lastN
   const fresh = hasUnseenStatus(ideas);
   const updatesLabel = t("Посмотреть обновления идей");
 
-  const handleClick = () => {
+  const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
     if (!fresh) {
-      ideasUi.open();
+      ideasUi.open(event.currentTarget);
     } else if (pathname === "/account/ideas") {
       // Точка может остаться на этой странице, если обновление списка завершилось ошибкой.
       void refetch();
