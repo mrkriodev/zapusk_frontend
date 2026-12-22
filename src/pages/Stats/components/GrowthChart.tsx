@@ -64,7 +64,24 @@ export default function GrowthChart({
   // ResizeObserver ловит и смену ширины после загрузки шрифта; ключ — номер метки, от ряда ширина не зависит
   const markEls = useRef(new Map<number, HTMLSpanElement>());
   const [markW, setMarkW] = useState<Record<number, number>>({});
-  const markKey = markers.map((m) => `${m.day}:${m.label}`).join('\u0000');
+
+  // Календарь от первого до последнего дня: пропущенные даты — null
+  const byDay = new Map(data.map((d) => [d.day, d]));
+  const first = data.length ? Math.min(...data.map((d) => dayMs(d.day))) : 0;
+  const last = data.length ? Math.max(...data.map((d) => dayMs(d.day))) : 0;
+  const days: GrowthPoint[] = [];
+  for (let ms = first; data.length && ms <= last; ms += DAY_MS) {
+    const day = isoDay(ms);
+    const p = byDay.get(day);
+    days.push({ day, value: p?.value ?? null, group: p?.group ?? null });
+  }
+
+  const vals = days.map((d) => d.value).filter((v): v is number => v != null);
+  const padR = 12;
+  const marks = markers.filter((m) => data.length && dayMs(m.day) >= first && dayMs(m.day) <= last);
+  // Ключ замера — по тем меткам, что реально на графике (номер = mi в markEls), и по тому, отрисованы ли подписи вообще
+  // (width > 0). Раньше ключ собирался из всех markers: метка уходила за край ряда — ключ тот же, ширины со сдвигом номеров
+  const markKey = `${width > 0}\u0001${marks.map((m, mi) => `${mi}:${m.day}:${m.label}`).join('\u0000')}`;
   useLayoutEffect(() => {
     const els = markEls.current;
     if (!els.size || typeof ResizeObserver === 'undefined') return;
@@ -83,22 +100,7 @@ export default function GrowthChart({
     const ro = new ResizeObserver(read);
     for (const el of els.values()) ro.observe(el);
     return () => ro.disconnect();
-  }, [markKey, width]);
-
-  // Календарь от первого до последнего дня: пропущенные даты — null
-  const byDay = new Map(data.map((d) => [d.day, d]));
-  const first = data.length ? Math.min(...data.map((d) => dayMs(d.day))) : 0;
-  const last = data.length ? Math.max(...data.map((d) => dayMs(d.day))) : 0;
-  const days: GrowthPoint[] = [];
-  for (let ms = first; data.length && ms <= last; ms += DAY_MS) {
-    const day = isoDay(ms);
-    const p = byDay.get(day);
-    days.push({ day, value: p?.value ?? null, group: p?.group ?? null });
-  }
-
-  const vals = days.map((d) => d.value).filter((v): v is number => v != null);
-  const padR = 12;
-  const marks = markers.filter((m) => data.length && dayMs(m.day) >= first && dayMs(m.day) <= last);
+  }, [markKey]);
   const padB = 26;
   const w = Math.max(width, 200);
   let min = vals.length ? Math.min(...vals) : 0;
