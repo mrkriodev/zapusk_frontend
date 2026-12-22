@@ -4,7 +4,7 @@ import { AlertTriangle, Check, Copy, KeyRound, Plus, Settings2, ShieldOff } from
 import { api } from "../../api";
 import { useApi } from "../../useApi";
 import { useSession } from "../../session";
-import { KIND, apiErrorText, canControlAgents, canIssueAgentTokens, pct, type AgentDetail, type AgentToken } from "../../agents";
+import { KIND, apiErrorText, canControlAgents, canIssueAgentTokens, decidesLabel, pct, type AgentDetail, type AgentToken } from "../../agents";
 import { fmtDate, fmtDateTime, fmtNum } from "../../format";
 import BackLink from "../../components/BackLink";
 import ReasonModal from "../../components/ReasonModal";
@@ -160,7 +160,7 @@ export default function AgentCard() {
       <PageHeader
         back={back}
         title={a.name}
-        subtitle={`Риск ${a.risk} · ${a.decides}`}
+        subtitle={`Риск ${a.risk} · ${decidesLabel(a)}`}
         actions={control ? <ControlButtons agent={a} size="md" onOp={setOp} /> : undefined}
       />
       {notice && <div role="status" className="mb-4 rounded-xl bg-success-soft px-4 py-2.5 text-sm text-success">{notice}</div>}
@@ -247,7 +247,7 @@ export default function AgentCard() {
           )}
         </Card>
       </div>
-      {op && <ControlDialog agent={a} op={op} onClose={() => setOp(null)} onDone={() => { setNotice(op === "stop" ? "Агент остановлен, токены отозваны" : op === "pause" ? "Агент на паузе" : "Агент возобновлён"); reload(); }} />}
+      {op && <ControlDialog agent={a} op={op} onClose={() => setOp(null)} onDone={() => { setNotice(op === "stop" ? "Агент остановлен, токены отозваны" : op === "pause" ? "Агент на паузе" : op === "mode" ? "Режим агента изменён" : "Агент возобновлён"); reload(); }} />}
       {issue && <IssueDialog agent={a} onClose={() => setIssue(false)} onCreated={(c) => { setIssue(false); setCreated(c); reload(); }} />}
       {created && <TokenShown created={created} onClose={() => { setCreated(null); setNotice(`Токен «${created.item.name}» выпущен`); }} />}
       {settings && <SettingsDialog agent={a} onClose={() => setSettings(false)} onDone={() => { setNotice("Настройки сохранены"); reload(); }} />}
