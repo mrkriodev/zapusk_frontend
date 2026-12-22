@@ -1,0 +1,81 @@
+import { useEffect, useState } from "react";
+import { API_BASE_URL } from "../api/baseApi";
+import { authHeaders } from "../api/authHeaders";
+import { UploadError } from "../api/repository/UserFilesApi";
+import type { UserFile } from "../types/apiTypes/UserFilesTypes";
+
+// Скачивание и просмотр файлов проекта (zapusk docs/contracts/project_files.md, §4). Авторизация — Bearer,
+// поэтому fetch → Blob → objectURL: токен не попадает в <a href> и <img src>, ссылок с токеном в адресе нет.
+// Адрес собираем из id: download_url и view_url в ответе говорят только, что ручка есть.
+
+type Mode = "download" | "view";
+
+async function fetchBlob(id: string, mode: Mode): Promise<Blob> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE_URL}/user-files/${encodeURIComponent(id)}/${mode}`, { headers: await authHeaders() });
+  } catch {
+    throw new UploadError(0, "network", "");
+  }
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { detail?: { code?: string; message?: string } | string } | null;
+    const detail = body?.detail;
+    throw new UploadError(res.status, typeof detail === "object" && detail?.code ? detail.code : `http_${res.status}`, typeof detail === "object" && typeof detail?.message === "string" ? detail.message : "");
+  }
+  return res.blob();
+}
+
+export const canDownload = (file: UserFile) => Boolean(file.download_url);
+export const canView = (file: UserFile) => Boolean(file.view_url);
+
+/** Скачать оригинал под его именем: временная ссылка на Blob, сразу освобождается */
+export async function downloadUserFile(file: UserFile): Promise<void> {
+  const blob = await fetchBlob(file.id, "download");
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = file.name;
+  a.rel = "noopener";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// Миниатюры и просмотр одной картинки делят один Blob; держим не больше MAX картинок, старые освобождаем
+const MAX = 40;
+const cache = new Map<string, Promise<string>>();
+
+function viewUrl(id: string): Promise<string> {
+  const hit = cache.get(id);
+  if (hit) {
+    cache.delete(id);
+    cache.set(id, hit);
+    return hit;
+  }
+  const next = fetchBlob(id, "view").then((blob) => URL.createObjectURL(blob));
+  next.catch(() => cache.delete(id));
+  cache.set(id, next);
+  while (cache.size > MAX) {
+    const [oldId, old] = cache.entries().next().value as [string, Promise<string>];
+    cache.delete(oldId);
+    void old.then((url) => URL.revokeObjectURL(url), () => undefined);
+  }
+  return next;
+}
+
+/** Картинка файла как objectURL (или ошибка); null — пока грузится или просмотра нет */
+export function useImageUrl(file: UserFile | null): { url: string | null; failed: boolean } {
+  const id = file && canView(file) ? file.id : null;
+  const [state, setState] = useState<{ id: string | null; url: string | null; failed: boolean }>({ id: null, url: null, failed: false });
+  useEffect(() => {
+    if (!id) return;
+    let alive = true;
+    viewUrl(id).then(
+      (url) => alive && setState({ id, url, failed: false }),
+      () => alive && setState({ id, url: null, failed: true }),
+    );
+    return () => { alive = false; };
+  }, [id]);
+  return state.id === id ? { url: state.url, failed: state.failed } : { url: null, failed: false };
+}

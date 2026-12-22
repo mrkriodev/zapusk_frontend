@@ -43,6 +43,8 @@ export type Task = {
   done_at: string | null;
   can_edit: boolean;
   can_delete: boolean;
+  /** Файлов в задаче (project_files.md): есть только у сервера с features.project_task_files */
+  files_count?: number;
 };
 
 /** Фильтры списка: status — через запятую; assignee = me | none | assistant | handle */

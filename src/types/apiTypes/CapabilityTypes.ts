@@ -33,8 +33,12 @@ export interface PropellantPair { fuel: string; oxidizer: string }
  *  раздел «Кредиты» в профиле — только при credits_visible (= CREDITS_LEDGER && CREDITS_ESTIMATE_VISIBLE) */
 /** design_variants — B2 «Показать варианты» (zapusk #249, LAB_DESIGN_VARIANTS); нет поля или false — кнопки нет */
 /** export_package — C6 / T93 (zapusk #253, LAB_EXPORT_PACKAGE_ENABLED): пакет с паспортом и «Отправить на Фабрику» в «Моих объектах» */
+/** project_task_files, file_download, stored_formats — файлы проекта и задач (zapusk docs/contracts/project_files.md, §0) */
 export interface CapabilityFeatures {
   export_package?: boolean;
+  project_task_files?: boolean;
+  file_download?: boolean;
+  stored_formats?: boolean;
   chat_attach?: boolean;
   project_delete?: boolean;
   credits_estimate_visible?: boolean;

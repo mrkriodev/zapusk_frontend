@@ -3,7 +3,8 @@ import { useDispatch } from "react-redux";
 import { t } from "../i18n/i18n";
 import { invalidateUserFiles, uploadUserFile, UploadError, useGetUserFileFormatsQuery } from "../api/repository/UserFilesApi";
 import { acceptedNow, checkFile, extOf, MAX_FILE_BYTES, OPTIONAL_ACCEPTED, type CadSystem } from "./formats";
-import { errorText, formatSize } from "./texts";
+import { formatSize } from "./texts";
+import { fileErrorText } from "./fileErrors";
 
 // Очередь загрузки «Моих файлов» и вкладки «Файлы» проекта: лимиты с сервера, проверка до отправки, ход по каждому файлу.
 
@@ -37,20 +38,24 @@ export function useUploadLimits(skip: boolean) {
     const list = (data?.enabled ?? data?.items.filter((f) => f.enabled).map((f) => f.ext) ?? []).map((ext) => ext.toLowerCase());
     return list.length ? list : null;
   }, [formats.data]);
-  return { enabledOptional, maxBytes, limitFor, serverAccepted };
+  // Вложения без чтения (JPG, PNG, TXT; project_files.md, §5): хранятся и скачиваются, значения из них не извлекаются
+  const storedOnly = useMemo(() => (formats.data?.items ?? []).filter((f) => f.enabled && f.stored_only).map((f) => f.ext.toLowerCase()), [formats.data]);
+  return { enabledOptional, maxBytes, limitFor, serverAccepted, storedOnly };
 }
 
 /** «PDF, DOCX, JPG» — расширения без точки, по одному разу (STEP и STP — оба, как их пишет сервер) */
 export const extList = (exts: readonly string[]) => [...new Set(exts.map((ext) => ext.replace(/^\./, "").toUpperCase()))].join(", ");
 
 /** Текст отказа сервера при загрузке: формат, размер, квота, нет прав, проект удалён — по коду */
-export const uploadErrorText = (err: UploadError) => errorText(err.code, err.message);
+export const uploadErrorText = (err: UploadError) => fileErrorText(err.code, err.message);
 
 let uidSeq = 0;
 
 /** Очередь загрузки: проверка до отправки, по одному файлу с процентом, отмена при уходе со страницы.
  *  resolveProject — куда грузить (может создать проект); onUploaded — после каждого принятого сервером файла. */
-export function useFileUploads({ limits, resolveProject, onUploaded, byServerList = false }: {
+export function useFileUploads({ limits, resolveProject, onUploaded, byServerList = false, taskId }: {
+  /** Загрузка сразу в задачу (project_files.md, §3): файл попадает в проект и прикрепляется к задаче */
+  taskId?: string;
   limits: ReturnType<typeof useUploadLimits>;
   /** Принимать ровно то, что сервер перечислил в GET /user-files/formats (вкладка «Файлы» проекта) */
   byServerList?: boolean;
@@ -98,7 +103,7 @@ export function useFileUploads({ limits, resolveProject, onUploaded, byServerLis
     // По одному: большие файлы не делят канал, прогресс понятнее
     for (const { file, uid } of accepted) {
       if (!alive.current) return;
-      const handle = uploadUserFile(file, pid, (loaded, total) => patch(uid, { loaded: Math.min(loaded, total) }));
+      const handle = uploadUserFile(file, { projectId: pid, taskId }, (loaded, total) => patch(uid, { loaded: Math.min(loaded, total) }));
       aborts.current.add(handle.abort);
       patch(uid, { abort: handle.abort });
       try {

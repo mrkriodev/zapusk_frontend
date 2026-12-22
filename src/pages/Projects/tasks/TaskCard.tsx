@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Hand, Trash2, X } from "lucide-react";
 import { flatPages, isLabObject, useGetProjectMembersQuery, useGetProjectObjectsInfiniteQuery, type Project } from "../../../api/repository/ProjectsApi";
 import { TASK_STATUSES, useDeleteTaskMutation, useGetMilestonesQuery, useGetTaskQuery, useUpdateTaskMutation, type Task, type TaskPatch } from "../../../api/repository/ProjectTasksApi";
@@ -8,6 +8,11 @@ import { danger, field, label, primary, secondary } from "../../../projects/styl
 import SelectBox from "../../../components/SelectBox";
 import { t } from "../../../i18n/i18n";
 import { AssigneeLabel, DueLabel, ObjectsPicker, StatusBadge } from "./TaskBits";
+import { lazyChunk } from "../../../utils/lazyChunk";
+import { USER_FILES_ENABLED } from "../../../userFiles/formats";
+
+// Файлы задачи — отдельный чанк; только у сервера с файлами задач (files_count в задаче, project_files.md): без него карточка прежняя
+const TaskFiles = lazyChunk(() => import("./TaskFiles"));
 
 function Body({ project, task, myHandle, onClose }: { project: Project; task: Task; myHandle?: string | null; onClose: () => void }) {
   const rights = taskRights(project.my_role, project.status === "archived");
@@ -146,6 +151,9 @@ function Body({ project, task, myHandle, onClose }: { project: Project; task: Ta
               ? <ul data-testid="task-objects" className="flex flex-wrap gap-1.5">{task.objects.map((o) => <li key={o.object_id} className="rounded-full bg-panel-2 px-2.5 py-1 text-xs text-ink-2">{o.title ?? t("Объект недоступен")}</li>)}</ul>
               : <p className="text-sm text-muted">{t("Объекты не привязаны.")}</p>}
         </fieldset>
+        {USER_FILES_ENABLED && task.files_count != null && (
+          <Suspense fallback={<p className="text-xs text-muted">{t("Загрузка…")}</p>}><TaskFiles project={project} task={task} /></Suspense>
+        )}
         <dl className="grid gap-x-4 gap-y-1 text-xs text-muted sm:grid-cols-2">
           <div><dt className="inline">{t("Создал")}: </dt><dd className="inline text-ink-2">{task.created_by ? `@${task.created_by.handle}` : t("участник удалён")}, {fmtDateTime(task.created_at)}</dd></div>
           {task.done_at && <div><dt className="inline">{t("Готова")}: </dt><dd className="inline text-ink-2">{fmtDateTime(task.done_at)}</dd></div>}

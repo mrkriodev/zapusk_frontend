@@ -1,0 +1,93 @@
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Download, ImageIcon, Loader2, X } from "lucide-react";
+import { t } from "../i18n/i18n";
+import type { UserFile } from "../types/apiTypes/UserFilesTypes";
+import { canDownload, downloadUserFile, useImageUrl } from "./fileBlob";
+import { formatSize } from "./texts";
+import { fileErrorText } from "./fileErrors";
+import type { UploadError } from "../api/repository/UserFilesApi";
+
+/** Миниатюра картинки 40×40 вместо значка формата; пока грузится или не вышло — значок */
+export function FileThumb({ file, onOpen }: { file: UserFile; onOpen?: () => void }) {
+  const { url } = useImageUrl(file);
+  const box = "flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-panel-2 text-ink-2";
+  const inner = url ? <img src={url} alt="" className="h-full w-full object-cover" /> : <ImageIcon aria-hidden="true" className="h-5 w-5" strokeWidth={1.6} />;
+  if (!onOpen) return <span data-thumb className={box}>{inner}</span>;
+  return (
+    <button type="button" data-thumb data-open-preview onClick={onOpen} aria-label={t("Посмотреть «{name}»", { name: file.name })}
+      className={`${box} transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-accent`}>{inner}</button>
+  );
+}
+
+/** Кнопка «Скачать»: fetch с токеном → Blob → сохранение под именем файла; ошибка — под кнопкой через onError */
+export function DownloadButton({ file, onError, compact = false }: { file: UserFile; onError: (text: string | null) => void; compact?: boolean }) {
+  const [busy, setBusy] = useState(false);
+  if (!canDownload(file)) return null;
+  const run = async () => {
+    setBusy(true);
+    onError(null);
+    try {
+      await downloadUserFile(file);
+    } catch (e) {
+      const err = e as UploadError;
+      onError(fileErrorText(err.code, err.message));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button type="button" data-download onClick={() => void run()} disabled={busy} title={t("Скачать")} aria-label={t("Скачать «{name}»", { name: file.name })}
+      className={`inline-flex items-center gap-1 rounded-full text-[13px] font-medium text-accent-text transition-colors hover:bg-panel-3 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50 ${compact ? "p-2" : "px-3 py-1.5"}`}>
+      {busy ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" /> : <Download aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />}
+      {!compact && <span className="max-sm:sr-only">{t("Скачать")}</span>}
+    </button>
+  );
+}
+
+/** Просмотр картинки поверх страницы: Esc и крестик закрывают, фокус возвращается на кнопку, с которой открыли */
+export function ImagePreview({ file, onClose }: { file: UserFile; onClose: () => void }) {
+  const { url, failed } = useImageUrl(file);
+  const [error, setError] = useState<string | null>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const back = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      onClose();
+    };
+    // в фазе перехвата: Esc закрывает просмотр, а не карточку задачи под ним
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      back?.focus?.();
+    };
+  }, [onClose]);
+  return createPortal(
+    <div className="fixed inset-0 z-[70] flex items-center justify-center p-2 sm:p-6">
+      <div className="absolute inset-0 bg-black/70" onClick={onClose} />
+      <div role="dialog" aria-modal="true" aria-labelledby="image-preview-title" data-image-preview={file.id}
+        className="relative flex max-h-full w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-card shadow-[0_24px_64px_rgb(0_0_0/0.3)] sm:rounded-3xl">
+        <div className="flex items-center gap-2 border-b border-line px-4 py-3">
+          <div className="min-w-0 flex-1">
+            <h2 id="image-preview-title" className="truncate text-sm font-medium text-ink" title={file.name}>{file.name}</h2>
+            <p className="text-xs text-muted">{formatSize(file.size)}</p>
+          </div>
+          <DownloadButton file={file} onError={setError} />
+          <button ref={closeRef} type="button" onClick={onClose} aria-label={t("Закрыть")} className="rounded-full p-2 text-muted hover:bg-panel-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent">
+            <X aria-hidden="true" className="h-5 w-5" />
+          </button>
+        </div>
+        {error && <p role="alert" className="px-4 pt-2 text-xs text-danger">{error}</p>}
+        <div className="flex min-h-[240px] flex-1 items-center justify-center overflow-auto bg-panel-2 p-2 sm:p-4">
+          {url && <img src={url} alt={file.name} data-preview-img className="max-h-[calc(var(--app-h,100dvh)-9rem)] max-w-full object-contain" />}
+          {!url && !failed && <Loader2 aria-label={t("Загрузка…")} className="h-6 w-6 animate-spin text-muted" />}
+          {failed && <p role="alert" className="text-sm text-ink-2">{t("Не удалось показать картинку. Попробуйте скачать файл.")}</p>}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
