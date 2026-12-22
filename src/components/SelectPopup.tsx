@@ -8,8 +8,8 @@ import { Check } from "lucide-react";
  * имя — как у поля, активный вариант — aria-activedescendant), нативный select на это время скрыт из дерева
  * доступности (aria-hidden), чтобы варианты не были в дереве дважды. При закрытии сначала снимается aria-hidden,
  * потом фокус возвращается на select: элемент с фокусом не бывает скрыт.
- * Портал — в ближайшее окно aria-modal (иначе Chromium прячет список от диктора, а ловушки фокуса и blur окон
- * считали бы фокус ушедшим), вне окон — в body. Позиция — position: fixed от поля, с поправкой на
+ * Портал — в ближайшее окно (aria-modal, role=dialog/alertdialog, <dialog>): иначе Chromium прячет список от
+ * диктора, а ловушки фокуса и blur окон считали бы фокус ушедшим; вне окон — в body. Позиция — position: fixed от поля, с поправкой на
  * трансформированного предка; вверх — если снизу мало места.
  */
 export type PopupStart = { pick?: "first" | "last"; key?: string; mouse?: boolean };
@@ -109,7 +109,7 @@ export default function SelectPopup({ select, start, textClass, onClose }: {
   // Активный вариант пропал или стал недоступен — переходим к выбранному
   const shown = enabled.some((o) => o.index === active) ? active : (enabled.find((o) => o.index === current) ?? enabled[0])?.index ?? -1;
   const list = useRef<HTMLDivElement | null>(null);
-  const [host] = useState(() => (select.closest("[aria-modal='true']") as HTMLElement | null) ?? document.body);
+  const [host] = useState(() => (select.closest("[aria-modal='true'], [role=dialog], [role=alertdialog], dialog") as HTMLElement | null) ?? document.body);
   const [name] = useState(() => nameOf(select));
   /** Вернуть ли фокус на select при закрытии: нет, если фокус уже ушёл (Tab, нажатие на другое поле) */
   const restore = useRef(true);
