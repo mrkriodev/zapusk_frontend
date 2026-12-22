@@ -4,7 +4,7 @@ import { AlertTriangle, CheckCircle2, RotateCcw, Square } from "lucide-react";
 import { api, ApiError } from "../../api";
 import { useSession } from "../../session";
 import { fmtDateTime, fmtNum } from "../../format";
-import { canRetryJob, flag, fmtPp, hasPipeline, isLive, JOB_KIND, logText, metric, pct, pctInt, ppTone, STAGES, type KJob } from "../../knowledge";
+import { canRetryJob, flag, fmtPp, hasPipeline, isLive, JOB_KIND, logText, metric, ocrReason, pct, pctInt, ppTone, STAGES, type KJob } from "../../knowledge";
 import { Button } from "../../components/ui";
 import { JobStatusBadge, ProgressBar, StageTimeline } from "./common";
 
@@ -55,7 +55,7 @@ export function JobResult({ job }: { job: KJob }) {
     return (
       <div className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-ink-2">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
-        <span>{job.message || "Нужно распознавание текста — будет на шаге 2"}. Файл сохранён, в поиске источник пока не участвует.</span>
+        <span>{ocrReason(job.message)}. Файл сохранён, в поиске источник пока не участвует.</span>
       </div>
     );
   const dh = r.delta_hit_at_k != null ? r.delta_hit_at_k * 100 : null;

@@ -14,6 +14,10 @@ import {
   FULL_EXT,
   LANGUAGE,
   OCR_EXT,
+  ocrReason,
+  IMAGE_OCR_TEXT,
+  FORMATS_HINT,
+  MIXED_SCAN_HINT,
   RIGHTS,
   RIGHTS_FORM,
   uploadSource,
@@ -37,7 +41,7 @@ const extOf = (name: string) => (name.includes(".") ? name.split(".").pop()!.toL
 
 function checkFile(f: File, maxMb: number): string | null {
   const ext = extOf(f.name);
-  if (![...FULL_EXT, ...OCR_EXT].includes(ext)) return `Формат .${ext || "?"} не поддерживается. Подходят: PDF, DJVU, DOCX, XLSX, TXT, MD, CSV, а также PNG, JPG, TIFF (с распознаванием на шаге 2).`;
+  if (![...FULL_EXT, ...OCR_EXT].includes(ext)) return `Формат .${ext || "?"} не поддерживается. Подходят: PDF, DJVU, DOCX, XLSX, TXT, MD, CSV, а также PNG, JPG, TIFF (пока без распознавания).`;
   if (f.size > maxMb * 1024 * 1024) return `Файл ${fmtBytes(f.size)} — больше ${fmtMb(maxMb)} МБ. Разделите его на части или сожмите.`;
   if (f.size === 0) return "Файл пустой";
   return null;
@@ -289,7 +293,7 @@ export default function Upload() {
             <div className="flex items-start gap-3 rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm">
               <ScanText className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
               <div>
-                <div className="font-medium text-ink">Файл сохранён. {created.source.status_message || "Нужно распознавание текста — будет на шаге 2"}</div>
+                <div className="font-medium text-ink">Файл сохранён. {ocrReason(created.source.status_message, created.source.file_ext ?? ext)}.</div>
                 <div className="mt-0.5 text-ink-2">Источник получил статус «Нужно распознавание» и пока не участвует в поиске.</div>
               </div>
             </div>
@@ -413,12 +417,12 @@ export default function Upload() {
             {!fileErr && show("file")}
             {ocr && (
               <p className="mt-2 flex items-start gap-1.5 text-sm text-warning">
-                <ScanText className="mt-0.5 h-4 w-4 shrink-0" /> Нужно распознавание текста — будет на шаге 2. Файл сохранится со статусом «Нужно распознавание».
+                <ScanText className="mt-0.5 h-4 w-4 shrink-0" /> {IMAGE_OCR_TEXT}. Файл сохранится со статусом «Нужно распознавание» и пока не будет участвовать в поиске.
               </p>
             )}
             </>)}
             <p className="mt-3 text-xs text-muted">
-              Полная обработка: PDF, DJVU, DOCX, XLSX, TXT, MD, CSV. Сканы DJVU без текстового слоя и изображения (PNG, JPG, TIFF) принимаются, но ждут распознавания. Не больше {fmtMb(maxMb)} МБ.
+              {FORMATS_HINT} {MIXED_SCAN_HINT} Не больше {fmtMb(maxMb)} МБ.
             </p>
           </Card>
 

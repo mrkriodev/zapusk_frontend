@@ -4,7 +4,9 @@
 Задания двигаются по кадрам: каждый GET /jobs/{id} — следующий кадр.
 STATE["pause_at"] = "embed" — задание останавливается на этой стадии (для скриншотов).
 Имя файла управляет сценарием: «dup» → 409, «fail» → ошибка разбора, .png/.jpg/.tiff → needs_ocr;
-.djvu — полная обработка, а «scan» в имени .djvu → задание done с result.needs_ocr после разбора (T164).
+.djvu — полная обработка, а «scan» в имени .djvu → задание done с result.needs_ocr после разбора (T164) со старым
+сообщением сервера «…будет на шаге 2» (до T211); «bigscan» в имени .pdf/.djvu → needs_ocr с причиной T211 «Скан 1240
+страниц — больше лимита распознавания 1000; разделите файл». Изображениям сервер и после T211 шлёт NEEDS_OCR_MESSAGE.
 """
 import copy
 import random
@@ -65,7 +67,8 @@ SOURCES0 = [
     _src(3, "NASA SP-125: Design of Liquid Propellant Rocket Engines", "Huzel D. K., Huang D. H.", 1967, "general", "active", 3160, 0.22, rights="public_domain", language="en", days=9),
     _src(4, "Гидравлика трубопроводных систем двигательных установок", "Идельчик И. Е.", 1992, "hydraulics", "processing", 0, None, by=TRAINER, days=0, rights="licensed", rights_note="Лицензия ООО «Техкнига», дог. 45-Л"),
     _src(5, "ГОСТ Р 57558-2017 Аддитивные технологические процессы", None, 2017, "general", "active", 186, 0.08, rights="standard_public", days=12, vis="public"),
-    _src(6, "Каталог шероховатостей SLM-образцов, сканы 1978", "ЦИАМ", 1978, "geometry", "needs_ocr", 0, None, ext="djvu", by=TRAINER, days=3, rights="own"),
+    _src(6, "Каталог шероховатостей SLM-образцов, сканы 1978", "ЦИАМ", 1978, "geometry", "needs_ocr", 0, None, ext="djvu", by=TRAINER, days=3, rights="own",
+         status_message="В DJVU нет текстового слоя (скан) — нужно распознавание текста, будет на шаге 2"),
     _src(7, "Конспект лекций по термодинамике рабочего тела", "Лебедев К. П.", 2011, "thermodynamics", "failed", 0, None, by=TRAINER, days=1, rights="own"),
     _src(8, "Геометрическое моделирование сопел Лаваля", "Шишков А. А.", 2008, "geometry", "disabled", 412, 0.35, days=20, disabled_at=ago(days=4), disabled_by=ROOT, rights="permission", rights_note="Разрешение автора от 02.09.2026"),
     _src(9, "Аэродинамика ракетных сопел (из прежней базы)", None, None, "general", "legacy", 5320, None, rights="legacy_unverified", days=80, registry_id=None, license_url=None),
@@ -312,7 +315,7 @@ def _advance(j):
         return j  # стоим на последнем кадре стадии
     if j.get("_scan_at") is not None and f >= j["_scan_at"]:
         # Как обработчик: скан DJVU без текстового слоя — задание done с result.needs_ocr (T164).
-        msg = "В DJVU нет текстового слоя (скан) — нужно распознавание текста, будет на шаге 2"
+        msg = j.get("_scan_msg") or "В DJVU нет текстового слоя (скан) — нужно распознавание текста, будет на шаге 2"
         j.update({"status": "done", "stage": "done", "progress": 100, "stage_progress": {}, "message": msg,
                   "finished_at": iso(NOW), "result": {"needs_ocr": True, "chunks_total": 0},
                   "log": LOG[:2] + [{"at": iso(NOW), "level": "warning", "text": msg}]})
@@ -454,6 +457,9 @@ def handle(path, method, q, body, me, ok, err, raw_body=None):
             j["_fail_at"] = 2
         if ext == "djvu" and "scan" in fname.lower():
             j["_scan_at"] = 2  # DJVU идёт в обработку; скан становится needs_ocr после разбора
+        if ext in ("pdf", "djvu") and "bigscan" in fname.lower():
+            j["_scan_at"] = 2  # T211: скан больше лимита распознавания — причина от сервера
+            j["_scan_msg"] = "Скан 1240 страниц — больше лимита распознавания 1000; разделите файл"
         if "copy" in fname.lower():
             j["_novelty"] = 0.07
         return ok({"source": _sout(s), "job": _jout(j)}, 202)
