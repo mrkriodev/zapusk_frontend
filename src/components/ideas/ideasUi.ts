@@ -28,6 +28,29 @@ const openerOf = (from: unknown): HTMLElement | null => {
   return active instanceof HTMLElement && active !== document.body ? active : null;
 };
 
+/** Черновик идеи до отправки: окно закрыли (Esc, «Закрыть», подложка) — при следующем открытии всё на месте, ничего не
+ *  пропадает молча. Только в памяти вкладки, вместе с вложением. Привязан к аккаунту: выход (и по 401) или вход
+ *  другим пользователем стирает его вместе с файлом (IdeaPanelHost). Начатая гостем идея идёт через вход по intent (T180). */
+export type IdeaDraftState = {
+  description: string;
+  section: IdeaSection;
+  type: IdeaType;
+  shareContext: boolean;
+  contactAllowed: boolean;
+  file: File | null;
+  owner: string | null;
+};
+let draftState: IdeaDraftState | null = null;
+export const ideaDraft = {
+  /** Черновик этого пользователя; чужой стирается */
+  take: (owner: string | null): IdeaDraftState | null => {
+    if (draftState && draftState.owner !== owner) draftState = null;
+    return draftState;
+  },
+  set: (next: IdeaDraftState | null) => { draftState = next; },
+  clear: () => { draftState = null; },
+};
+
 export const ideasUi = {
   open: (from?: unknown) => {
     opener = openerOf(from);

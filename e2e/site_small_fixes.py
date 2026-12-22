@@ -70,6 +70,9 @@ def idea(browser):
             theme = "dark" if dark else "light"
             ctx, page, errors = context(browser, w, h, dark)
             SiteMock(STL, listings=[], notifications=[], ideas=[]).install(page)
+            posts = []
+            page.on("request", lambda r: posts.append({"auth": r.headers.get("authorization", ""), "body": (r.post_data_buffer or b"").decode("utf-8", "replace")})
+                    if r.method == "POST" and re.search(r"/ideas$", r.url.split("?")[0]) else None)
             page.goto(BASE + "/lab")
             lamp = page.locator("header button:has(.lamp-bulb)")
             lamp.wait_for(timeout=15000)
@@ -122,6 +125,21 @@ def idea(browser):
             lamp.click()
             dlg.wait_for(timeout=10000)
             check(text.input_value() == "", f"идея {w}: после отправки поле пустое")
+            if w < 1024:
+                # Автоматический выход по 401 во время отправки: окно закрыто, черновик и файл стёрты
+                text.fill("Черновик до 401")
+                dlg.locator("input[type=file]").set_input_files({"name": "a401.png", "mimeType": "image/png", "buffer": b"\x89PNG\r\n\x1a\n"})
+                page.route(re.compile(r".*/ideas$"), lambda route: route.fulfill(status=401, content_type="application/json",
+                           body='{"error":{"code":"token_expired","message":"Сессия истекла"}}') if route.request.method == "POST" else route.fallback())
+                dlg.get_by_role("button", name=re.compile("Отправить")).click()
+                auth = page.locator("[aria-labelledby=auth-title]")
+                auth.wait_for(timeout=10000)
+                check(not dlg.is_visible(), f"идея {w}: выход по 401 — окно идеи закрыто")
+                page.keyboard.press("Escape")
+                page.wait_for_timeout(300)
+                lamp.click()
+                dlg.wait_for(timeout=10000)
+                check(text.input_value() == "" and dlg.locator("text=a401.png").count() == 0, f"идея {w}: после выхода по 401 черновик и файл стёрты")
             if w >= 1024:
                 # Выход из аккаунта стирает черновик вместе с файлом (смена пользователя идёт через выход)
                 text.fill("Черновик до выхода")
@@ -138,7 +156,41 @@ def idea(browser):
                     lamp.click()
                     dlg.wait_for(timeout=10000)
                     check(text.input_value() == "" and dlg.locator("text=idea.png").count() == 0, f"идея {w}: после выхода черновик и файл стёрты")
-                    dlg.get_by_role("button", name="Закрыть").click()
+                    # Гость отправляет — поверх окно регистрации; фокус в окне идеи (Tab) — Esc закрывает только верхнее окно
+                    text.fill("Идея гостя")
+                    dlg.get_by_role("button", name=re.compile("Отправить")).click()
+                    auth = page.locator("[aria-labelledby=auth-title]")
+                    auth.wait_for(timeout=10000)
+                    text.focus()
+                    page.keyboard.press("Escape")
+                    page.wait_for_timeout(300)
+                    check(auth.count() == 0 and dlg.is_visible(), f"идея {w}: Esc под окном регистрации закрывает только его")
+                    # Сценарий A → выход → гость → вход B: идея гостя продолжается по T180, текста и файла A нет
+                    user_b = dict(USER, id="u-other", email="b.petrov@example.org", name="Борис Петров")
+                    page.route(re.compile(r".*/auth/login$"), lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(
+                        {"token": "site-token-b", "expires_at": "2030-01-01T00:00:00Z", "user": user_b, "claimed_conversations": 0}, ensure_ascii=False)))
+                    page.route(re.compile(r".*/users/me$"), lambda route: route.fulfill(status=200, content_type="application/json",
+                                                                         body=json.dumps(user_b, ensure_ascii=False)) if route.request.method == "GET" else route.fallback())
+                    n0 = len(posts)
+                    dlg.get_by_role("button", name=re.compile("Отправить")).click()
+                    auth.wait_for(timeout=10000)
+                    if auth.locator("#auth-name").count():
+                        auth.get_by_role("button", name="Войти", exact=True).last.click()
+                    auth.locator("#auth-email").fill("b.petrov@example.org")
+                    auth.locator("#auth-password").fill("secret123")
+                    auth.locator("button[type=submit]").click()
+                    page.wait_for_function("!document.querySelector('[aria-labelledby=auth-title]')", timeout=10000)
+                    # T180: окно с начатой идеей гостя на месте; файла A нет; «Отправить» — уже от B
+                    dlg.wait_for(timeout=10000)
+                    check(text.input_value() == "Идея гостя" and dlg.locator("text=idea.png").count() == 0, f"идея {w}: после входа B — идея гостя, без файла A")
+                    dlg.get_by_role("button", name=re.compile("Отправить")).click()
+                    for _ in range(50):
+                        if len(posts) > n0:
+                            break
+                        page.wait_for_timeout(200)
+                    last = posts[-1] if posts else {}
+                    check(len(posts) == n0 + 1 and last["auth"] == "Bearer site-token-b" and "Идея гостя" in last["body"] and "idea.png" not in last["body"]
+                          and "Черновик до выхода" not in last["body"], f"идея {w}: после входа B уходит идея гостя от B, без текста и файла A ({len(posts) - n0} отправок, {last.get('auth')!r})")
                 else:
                     check(False, f"идея {w}: у гостя нет лампочки — проверить черновик после выхода нечем")
             check(not errors, f"идея {w}: без ошибок {errors}")

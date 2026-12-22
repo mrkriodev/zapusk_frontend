@@ -6,7 +6,7 @@ import { t } from "../../i18n/i18n";
 import SelectBox from "../SelectBox";
 import { useSubmitIdeaMutation } from "../../api/repository/IdeasApi";
 import type { IdeaSection, IdeaType } from "../../types/apiTypes/IdeaTypes";
-import { IDEA_SECTIONS, IDEA_TYPES, ideasUi, useIdeasUi } from "./ideasUi";
+import { IDEA_SECTIONS, IDEA_TYPES, ideaDraft, ideasUi, useIdeasUi } from "./ideasUi";
 import { clearIntent, requireAuth, takeIntent } from "../../auth/guard";
 import { getAuthUser, useAuth } from "../../auth/authStore";
 import { ideaTitleFrom } from "./ideaTitle";
@@ -29,15 +29,6 @@ function fitDescription(el: HTMLTextAreaElement) {
 }
 const FILE_MAX = 10 * 1024 * 1024;
 
-/** Черновик идеи до отправки: окно закрыли (Esc, «Закрыть», подложка) — при следующем открытии всё на месте, ничего не
- *  пропадает молча. Только в памяти вкладки, вместе с вложением; после отправки — сбрасывается. Привязан к аккаунту:
- *  выход или вход другим пользователем стирает его вместе с файлом (черновик гостя переходит к тому, кто вошёл). */
-type Draft = Omit<IdeaDraft, "title"> & { file: File | null; owner: string | null };
-let draft: Draft | null = null;
-const ownDraft = (): Draft | null => {
-  if (draft && draft.owner !== null && draft.owner !== (getAuthUser()?.id ?? null)) draft = null;
-  return draft;
-};
 
 /** Раздел подставляется по текущей странице, пользователь может сменить */
 const sectionByPath = (path: string): IdeaSection => {
@@ -66,7 +57,8 @@ function IdeaForm() {
   const [submitIdea, { isLoading }] = useSubmitIdeaMutation();
   // T180: идея, начатая до входа, — поля из sessionStorage (вложение не сохраняется)
   const [intent] = useState(() => takeIntent<IdeaDraft>("idea")?.data);
-  const [own] = useState(ownDraft);
+  // Черновик закрытого окна (ideaDraft в ideasUi): только свой — другой аккаунт или гость его не получат
+  const [own] = useState(() => ideaDraft.take(getAuthUser()?.id ?? null));
   const saved: IdeaDraft | undefined = intent ?? own ?? undefined;
   const [description, setDescription] = useState(() =>
     saved?.title && !saved.description.startsWith(saved.title) ? `${saved.title}\n\n${saved.description}`.trim() : (saved?.description ?? ""));
@@ -81,7 +73,7 @@ function IdeaForm() {
 
   // Черновик — пока есть что терять (текст или файл); пустое окно раздел по странице не запоминает
   useEffect(() => {
-    draft = description.trim() || file ? { description, section, type, shareContext, contactAllowed, file, owner: getAuthUser()?.id ?? null } : null;
+    ideaDraft.set(description.trim() || file ? { description, section, type, shareContext, contactAllowed, file, owner: getAuthUser()?.id ?? null } : null);
   }, [description, section, type, shareContext, contactAllowed, file]);
 
   const handleFile = (next: File | null) => {
@@ -113,7 +105,7 @@ function IdeaForm() {
         attachment: file,
       }).unwrap();
       clearIntent();
-      draft = null;
+      ideaDraft.clear();
       // Лампочка загорается только после подтверждения сервера
       ideasUi.ignite(String(idea.number ?? idea.id));
     } catch (err) {
@@ -208,16 +200,8 @@ function IdeaForm() {
 
 export default function IdeaPanel() {
   const { panelOpen } = useIdeasUi();
-  // Выход из аккаунта или другой пользователь: черновик прежнего (с файлом) стирается, открытое окно закрывается
-  const userId = useAuth().user?.id ?? null;
-  const prevUser = useRef(userId);
-  useEffect(() => {
-    const prev = prevUser.current;
-    prevUser.current = userId;
-    if (prev === null || prev === userId) return;
-    draft = null;
-    ideasUi.close();
-  }, [userId]);
+  // Поверх открыто окно входа или регистрации — Esc закрывает его (свой обработчик), а не окно идеи под ним
+  const { dialog, gate } = useAuth();
   // Окно закрыто любым способом — фокус на кнопку, которой его открыли
   useEffect(() => {
     if (!panelOpen) return;
@@ -225,7 +209,7 @@ export default function IdeaPanel() {
   }, [panelOpen]);
   // Esc — как кнопка «Закрыть». Открытый свой список (SelectBox) гасит свой Esc сам: первый Esc закрывает только его
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
+    if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing || dialog || gate) return;
     event.preventDefault();
     ideasUi.close();
   };
