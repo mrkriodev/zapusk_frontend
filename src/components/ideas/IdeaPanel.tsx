@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useLocation } from "react-router-dom";
 import { Paperclip, X } from "lucide-react";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
@@ -28,6 +28,11 @@ function fitDescription(el: HTMLTextAreaElement) {
 }
 const FILE_MAX = 10 * 1024 * 1024;
 
+/** Черновик идеи до отправки: окно закрыли (Esc, «Закрыть», подложка) — при следующем открытии всё на месте, ничего не
+ *  пропадает молча. Только в памяти вкладки, вместе с вложением; после отправки — сбрасывается. */
+type Draft = Omit<IdeaDraft, "title"> & { file: File | null };
+let draft: Draft | null = null;
+
 /** Раздел подставляется по текущей странице, пользователь может сменить */
 const sectionByPath = (path: string): IdeaSection => {
   if (path === "/lab") return "lab";
@@ -54,17 +59,23 @@ function IdeaForm() {
   const location = useLocation();
   const [submitIdea, { isLoading }] = useSubmitIdeaMutation();
   // T180: идея, начатая до входа, — поля из sessionStorage (вложение не сохраняется)
-  const [saved] = useState(() => takeIntent<IdeaDraft>("idea")?.data);
+  const [intent] = useState(() => takeIntent<IdeaDraft>("idea")?.data);
+  const saved: IdeaDraft | undefined = intent ?? draft ?? undefined;
   const [description, setDescription] = useState(() =>
     saved?.title && !saved.description.startsWith(saved.title) ? `${saved.title}\n\n${saved.description}`.trim() : (saved?.description ?? ""));
   const [section, setSection] = useState<IdeaSection>(() => saved?.section ?? sectionByPath(location.pathname));
   const [type, setType] = useState<IdeaType>(saved?.type ?? "feature");
-  const [file, setFile] = useState<File | null>(null);
+  const [file, setFile] = useState<File | null>(() => (intent ? null : (draft?.file ?? null)));
   const [shareContext, setShareContext] = useState(saved?.shareContext ?? false);
   const [contactAllowed, setContactAllowed] = useState(saved?.contactAllowed ?? false);
   const [error, setError] = useState<string | null>(null);
 
   const canSubmit = description.trim().length >= DESCRIPTION_MIN && !isLoading;
+
+  // Черновик — пока есть что терять (текст или файл); пустое окно раздел по странице не запоминает
+  useEffect(() => {
+    draft = description.trim() || file ? { description, section, type, shareContext, contactAllowed, file } : null;
+  }, [description, section, type, shareContext, contactAllowed, file]);
 
   const handleFile = (next: File | null) => {
     setError(null);
@@ -95,6 +106,7 @@ function IdeaForm() {
         attachment: file,
       }).unwrap();
       clearIntent();
+      draft = null;
       // Лампочка загорается только после подтверждения сервера
       ideasUi.ignite(String(idea.number ?? idea.id));
     } catch (err) {
@@ -189,11 +201,22 @@ function IdeaForm() {
 
 export default function IdeaPanel() {
   const { panelOpen } = useIdeasUi();
+  // Окно закрыто любым способом — фокус на кнопку, которой его открыли
+  useEffect(() => {
+    if (!panelOpen) return;
+    return () => ideasUi.restoreFocus();
+  }, [panelOpen]);
+  // Esc — как кнопка «Закрыть». Открытый свой список (SelectBox) гасит свой Esc сам: первый Esc закрывает только его
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    ideasUi.close();
+  };
   if (!panelOpen) return null;
   return (
     <div className="fixed inset-0 z-[60] flex justify-end">
       <div className="absolute inset-0 bg-black/35" onClick={ideasUi.close} />
-      <div role="dialog" aria-modal="true" aria-labelledby="idea-panel-title" className="relative flex h-full w-full max-w-md flex-col bg-card shadow-[0_24px_64px_rgb(0_0_0/0.18)]">
+      <div role="dialog" aria-modal="true" aria-labelledby="idea-panel-title" onKeyDown={onKeyDown} className="relative flex h-full w-full max-w-md flex-col bg-card shadow-[0_24px_64px_rgb(0_0_0/0.18)]">
         <div className="flex items-start justify-between gap-3 px-5 pb-3 pt-5">
           <div>
             <h2 id="idea-panel-title" className="text-xl font-medium tracking-tight text-ink">{t("Предложить идею")}</h2>

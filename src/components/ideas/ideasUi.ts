@@ -17,9 +17,29 @@ const emit = (next: Partial<IdeasUiState>) => {
   listeners.forEach((l) => l());
 };
 
+/** Кнопка, которой открыли окно идеи: после закрытия фокус возвращается на неё (Esc, «Закрыть», подложка, отправка) */
+let opener: HTMLElement | null = null;
+const openerOf = (from: unknown): HTMLElement | null => {
+  if (from instanceof HTMLElement) return from;
+  // onClick={ideasUi.open}: событие React — кнопка в currentTarget (Safari не ставит фокус на кнопку по щелчку)
+  const target = from && typeof from === "object" && "currentTarget" in from ? (from as { currentTarget: unknown }).currentTarget : null;
+  if (target instanceof HTMLElement) return target;
+  const active = typeof document !== "undefined" ? document.activeElement : null;
+  return active instanceof HTMLElement && active !== document.body ? active : null;
+};
+
 export const ideasUi = {
-  open: () => emit({ panelOpen: true }),
+  open: (from?: unknown) => {
+    opener = openerOf(from);
+    emit({ panelOpen: true });
+  },
   close: () => emit({ panelOpen: false }),
+  /** Вызывает окно при закрытии: фокус — на кнопку, которой его открыли, если она ещё на странице */
+  restoreFocus: () => {
+    const el = opener;
+    opener = null;
+    if (el?.isConnected) el.focus({ preventScroll: true });
+  },
   /** Вызывать только после ответа сервера, что идея сохранена */
   ignite: (number: string) => emit({ panelOpen: false, ignitedAt: Date.now(), lastNumber: number }),
   dismissToast: () => emit({ lastNumber: null }),
