@@ -41,7 +41,9 @@ export function quoted(text: string) {
   return lang === "ru" ? `«${text}»` : `“${text}”`;
 }
 
-const sourceKey = (s: SourceInfo) => s.file_id || clean(s.source_url) || s.source;
+// Как на сервере (одна цитата на источник): source_id наружу не приходит, поэтому — ссылка из реестра,
+// иначе имя файла без учёта регистра
+const sourceKey = (s: SourceInfo) => s.file_id || safeUrl(s.source_url) || (s.source ?? "").trim().toLowerCase();
 
 /** Пустой excerpt у цитаты: номер первого фрагмента того же источника, где цитата приведена */
 export function quotedIn(sources: SourceInfo[], index: number): number | null {
