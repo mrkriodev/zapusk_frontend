@@ -19,6 +19,13 @@ const DESCRIPTION_MIN = 1;
 const DESCRIPTION_MAX = 3000;
 /** Предел высоты поля «Описание идеи»: около 12 строк, дальше прокрутка */
 const DESCRIPTION_MAX_H = 320;
+
+function fitDescription(el: HTMLTextAreaElement) {
+  el.style.height = "auto";
+  const full = el.scrollHeight;
+  el.style.height = `${Math.min(full, DESCRIPTION_MAX_H)}px`;
+  el.style.overflowY = full > DESCRIPTION_MAX_H ? "auto" : "hidden";
+}
 const FILE_MAX = 10 * 1024 * 1024;
 
 /** Раздел подставляется по текущей странице, пользователь может сменить */
@@ -99,16 +106,25 @@ function IdeaForm() {
   const field = "w-full rounded-xl bg-panel px-3 py-2.5 text-[15px] text-ink outline-none ring-1 ring-line placeholder:text-subtle focus:ring-accent";
   const label = "mb-1 block text-sm font-medium text-ink";
 
-  // Поле идеи растёт по тексту до DESCRIPTION_MAX_H, дальше — прокрутка (без ручки растягивания)
+  // Поле идеи растёт по тексту до DESCRIPTION_MAX_H, дальше — прокрутка (без ручки растягивания).
+  // Высота пересчитывается и при смене ширины поля (поворот экрана, окно уже).
   const descriptionRef = useRef<HTMLTextAreaElement | null>(null);
   useLayoutEffect(() => {
     const el = descriptionRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    const full = el.scrollHeight;
-    el.style.height = `${Math.min(full, DESCRIPTION_MAX_H)}px`;
-    el.style.overflowY = full > DESCRIPTION_MAX_H ? "auto" : "hidden";
+    if (el) fitDescription(el);
   }, [description]);
+  useLayoutEffect(() => {
+    const el = descriptionRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    let width = el.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (el.clientWidth === width) return; // своя смена высоты — не повод пересчитывать
+      width = el.clientWidth;
+      fitDescription(el);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">

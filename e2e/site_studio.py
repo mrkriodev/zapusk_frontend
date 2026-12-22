@@ -191,7 +191,14 @@ def props_scenario(page, dialog, viewport, theme):
     panel.locator("[data-props-material]").click()
     lb = page.locator("[data-select-list]")
     expect(lb).to_be_visible()
-    assert lb.locator("[role=presentation]").count() >= 2, "нет заголовков групп сплавов"
+    # optgroup — role=group с именем (заголовок группы), варианты внутри групп
+    groups = lb.get_by_role("group")
+    assert groups.count() >= 2, "нет групп сплавов"
+    names = groups.evaluate_all("gs => gs.map(g => document.getElementById(g.getAttribute('aria-labelledby'))?.textContent.trim() || '')")
+    assert all(names), names
+    expect(lb.get_by_role("group", name=names[0], exact=True)).to_have_count(1)
+    assert groups.first.get_by_role("option").count() >= 1
+    assert lb.locator("[role=presentation]").count() == 0
     page.keyboard.press("Escape")
     expect(lb).to_have_count(0)
     expect(panel.locator("[data-props-material]")).to_be_visible()

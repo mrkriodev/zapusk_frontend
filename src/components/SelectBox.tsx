@@ -1,17 +1,39 @@
-import { forwardRef, Suspense, useCallback, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type PointerEvent, type SelectHTMLAttributes } from "react";
+import { forwardRef, Suspense, useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type SelectHTMLAttributes } from "react";
 import { ChevronDown } from "lucide-react";
 import { lazyChunk } from "../utils/lazyChunk";
 import type { PopupStart } from "./SelectPopup";
 
 const loadPopup = () => import("./SelectPopup");
-const SelectPopup = lazyChunk(loadPopup, () => null);
+
+/**
+ * Чанк списка не загрузился (после деплоя, сеть): дальше все поля — обычные системные select, без подавления
+ * мыши и клавиш. Первое нажатие уже погашено — открываем системный список через showPicker, если браузер даёт.
+ */
+let popupBroken = false;
+const brokenListeners = new Set<() => void>();
+const subscribeBroken = (cb: () => void) => { brokenListeners.add(cb); return () => { brokenListeners.delete(cb); }; };
+const brokenNow = () => popupBroken;
+type PopupProps = { select: HTMLSelectElement; start: PopupStart; textClass: string; onClose: () => void };
+function BrokenPopup({ select, start, onClose }: PopupProps) {
+  useLayoutEffect(() => {
+    popupBroken = true;
+    brokenListeners.forEach((cb) => cb());
+    onClose();
+    if (start.mouse && document.activeElement === select) {
+      try { select.showPicker?.(); } catch { /* без активации пользователя — откроется следующим нажатием */ }
+    }
+  }, [select, start, onClose]);
+  return null;
+}
+const SelectPopup = lazyChunk(loadPopup, BrokenPopup);
 
 /**
  * Единый выпадающий список сайта (T74). Внутри — нативный <select>: он остаётся полем формы и combobox
  * (id и <label>, aria-*, data-*, ref, autoFocus, required, disabled, optgroup работают как раньше).
  *
  * На компьютере (pointer: fine, нажатие мышью) системный список не открывается — вместо него свой список
- * в стиле сайта (ARIA listbox, фокус остаётся на select, активный вариант — aria-activedescendant).
+ * в стиле сайта (APG Collapsible Dropdown Listbox: фокус переходит в listbox с именем поля, активный вариант —
+ * aria-activedescendant, select на это время скрыт из дерева доступности; при закрытии фокус возвращается).
  * На телефоне и при касании пальцем — системный список (мобильные пикеры).
  * Сам список — ленивый чанк SelectPopup (портал, position: fixed: модальные окна, панели и прокрутка его не обрезают;
  * вверх, если внизу мало места). Координаты — style-атрибутом (CSP: style-src-attr 'unsafe-inline').
@@ -28,7 +50,7 @@ export type SelectVariant = "field" | "compact" | "pill" | "chip";
 
 const BASE =
   "peer min-w-0 cursor-pointer appearance-none truncate text-ink outline-none transition-[background-color,box-shadow] duration-150 " +
-  "focus:ring-2 focus:ring-accent disabled:cursor-not-allowed disabled:text-subtle aria-[invalid=true]:ring-danger/70";
+  "focus:ring-2 focus:ring-accent data-[select-open]:ring-2 data-[select-open]:ring-accent disabled:cursor-not-allowed disabled:text-subtle aria-[invalid=true]:ring-danger/70";
 
 const VARIANT: Record<SelectVariant, string> = {
   field: "block h-11 w-full rounded-xl bg-card pl-3.5 pr-10 text-base sm:text-[15px] ring-1 ring-line-strong hover:ring-subtle disabled:bg-panel disabled:hover:ring-line-strong",
@@ -73,9 +95,11 @@ const fineNow = () => typeof window !== "undefined" && !!window.matchMedia && wi
 const OPEN_KEYS = new Set(["ArrowDown", "ArrowUp", "Enter", " ", "F4"]);
 
 const SelectBox = forwardRef<HTMLSelectElement, Props>(function SelectBox(
-  { variant = "field", className = "", wrapperClassName = "", children, onMouseDown, onPointerDown, onPointerEnter, onKeyDown, ...props }, ref,
+  { variant = "field", className = "", wrapperClassName = "", children, onMouseDown, onPointerDown, onPointerEnter, onKeyDown, onBlur, ...props }, ref,
 ) {
-  const fine = useSyncExternalStore(subscribeFine, fineNow, () => false);
+  const fineMedia = useSyncExternalStore(subscribeFine, fineNow, () => false);
+  const broken = useSyncExternalStore(subscribeBroken, brokenNow, () => false);
+  const fine = fineMedia && !broken;
   const [el, setEl] = useState<HTMLSelectElement | null>(null);
   const pointer = useRef("mouse");
   const [start, setStart] = useState<PopupStart | null>(null);
@@ -99,8 +123,15 @@ const SelectBox = forwardRef<HTMLSelectElement, Props>(function SelectBox(
     onMouseDown?.(event);
     if (event.defaultPrevented || !fine || pointer.current === "touch" || event.button !== 0 || event.currentTarget.disabled) return;
     event.preventDefault(); // системный список не открываем
+    if (open) { setStart(null); return; } // закрытие вернёт фокус на поле само (после снятия aria-hidden)
     event.currentTarget.focus();
-    setStart(open ? null : {});
+    setStart({ mouse: true });
+  };
+  // Фокус ушёл с поля, пока грузится чанк списка, — не открываем (переход фокуса в сам список — не уход)
+  const handleBlur = (event: FocusEvent<HTMLSelectElement>) => {
+    onBlur?.(event);
+    const to = event.relatedTarget as Element | null;
+    if (start && !to?.closest?.("[data-select-list]")) close();
   };
   const handleKeyDown = (event: KeyboardEvent<HTMLSelectElement>) => {
     onKeyDown?.(event);
@@ -108,8 +139,9 @@ const SelectBox = forwardRef<HTMLSelectElement, Props>(function SelectBox(
     const { key, altKey } = event;
     let next: PopupStart | null = null;
     if (open) {
-      // Список ещё грузится: Escape закрывает только его
+      // Список ещё грузится: Escape закрывает только его, клавиши открытия и Home/End значение не меняют
       if (key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); }
+      else if (OPEN_KEYS.has(key) || key === "Home" || key === "End") event.preventDefault();
       return;
     }
     if (OPEN_KEYS.has(key)) next = {};
@@ -125,8 +157,8 @@ const SelectBox = forwardRef<HTMLSelectElement, Props>(function SelectBox(
   return (
     <span className={`${WRAP[variant]} ${wrapperClassName}`}>
       <select ref={setRef} {...props}
-        onMouseDown={handleMouseDown} onPointerDown={handlePointerDown} onPointerEnter={handlePointerEnter} onKeyDown={handleKeyDown}
-        aria-haspopup={fine ? "listbox" : undefined} aria-expanded={fine ? open : undefined} data-select-open={open || undefined}
+        onMouseDown={handleMouseDown} onPointerDown={handlePointerDown} onPointerEnter={handlePointerEnter} onKeyDown={handleKeyDown} onBlur={handleBlur}
+        data-select-open={open || undefined}
         className={`${BASE} ${VARIANT[variant]} ${className}`}>
         {children}
       </select>

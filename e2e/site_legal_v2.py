@@ -276,6 +276,10 @@ def run_publish(browser):
     category.click()
     lb = page.locator("[data-select-list]")
     expect(lb).to_be_visible()
+    expect(dlg.locator("[data-select-list]")).to_have_count(1)  # внутри окна aria-modal: фокус в списке окно не закрывает
+    expect(lb).to_be_focused()
+    page.wait_for_timeout(300)
+    expect(dlg).to_be_visible()
     assert page.evaluate("""() => { const l = document.querySelector('[data-select-list]'); const r = l.getBoundingClientRect();
         const o = [...l.querySelectorAll('[role=option]')].filter(e => { const b = e.getBoundingClientRect(); return b.bottom <= r.bottom && b.top >= r.top; });
         return r.bottom <= innerHeight && r.top >= 0 && o.length > 0 && o.every(e => { const b = e.getBoundingClientRect();
