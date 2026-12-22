@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import { AlertTriangle, Box, CheckCircle2, ChevronDown, ClipboardList, Clock, FileText, Loader2, RotateCw, Table2, Trash2, X } from "lucide-react";
 import { t } from "../i18n/i18n";
@@ -88,7 +89,8 @@ export function DeleteFileModal({ file, text, onCancel, onDone }: { file: UserFi
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [busy, onCancel]);
-  return (
+  // В <body>: у <main> задан container-type, внутри него fixed-окно оказывается под шапкой на телефоне
+  return createPortal(
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/35" onClick={busy ? undefined : onCancel} />
       <div role="alertdialog" aria-modal="true" aria-labelledby="delete-file-title" aria-describedby="delete-file-text" className="relative w-full max-w-sm rounded-3xl bg-card p-6 shadow-[0_24px_64px_rgb(0_0_0/0.18)]">
@@ -105,7 +107,8 @@ export function DeleteFileModal({ file, text, onCancel, onDone }: { file: UserFi
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
