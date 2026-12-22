@@ -1,31 +1,61 @@
-import { forwardRef, Suspense, useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type SelectHTMLAttributes } from "react";
+import { forwardRef, lazy, Suspense, useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type SelectHTMLAttributes } from "react";
 import { ChevronDown } from "lucide-react";
-import { lazyChunk } from "../utils/lazyChunk";
 import type { PopupStart } from "./SelectPopup";
 
-const loadPopup = () => import("./SelectPopup");
-
 /**
- * Чанк списка не загрузился (после деплоя, сеть): дальше все поля — обычные системные select, без подавления
- * мыши и клавиш. Первое нажатие уже погашено — открываем системный список через showPicker, если браузер даёт.
+ * Чанк списка не загрузился (обычно старая вкладка после деплоя): дальше все поля — обычные системные select,
+ * без подавления мыши и клавиш. Чанк не критичен, поэтому общее восстановление (preloadRecovery: перезагрузка,
+ * плашка «Вышло обновление», preloadReloadAt) для него не запускается — введённое в формы не пропадает.
+ * Ошибка ловится здесь и при предзагрузке (наведение), и при открытии; vite:preloadError этого чанка
+ * останавливается до общего обработчика, остальных чанков — проходит дальше как раньше.
  */
 let popupBroken = false;
 const brokenListeners = new Set<() => void>();
 const subscribeBroken = (cb: () => void) => { brokenListeners.add(cb); return () => { brokenListeners.delete(cb); }; };
 const brokenNow = () => popupBroken;
+const markBroken = () => {
+  if (popupBroken) return;
+  popupBroken = true;
+  brokenListeners.forEach((cb) => cb());
+};
+// Чей чанк не загрузился: по адресу в сообщении (Chrome, Firefox); без адреса (Safari) — свой, если сейчас грузится он
+let pending = 0;
+const isPopupChunkError = (error: unknown) => {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  if (/\/SelectPopup[-.]/.test(message)) return true;
+  return pending > 0 && !/\.(m?js|css)\b/.test(message);
+};
+if (typeof window !== "undefined") {
+  // Перехват раньше общего обработчика preloadRecovery (тот же window, фаза перехвата)
+  window.addEventListener("vite:preloadError", (event) => {
+    if (!isPopupChunkError((event as Event & { payload?: unknown }).payload)) return;
+    event.stopImmediatePropagation();
+    markBroken();
+  }, true);
+}
+
+const loadPopup = () => {
+  pending += 1;
+  const done = () => { pending -= 1; };
+  const p = import("./SelectPopup");
+  p.then(done, done);
+  return p;
+};
+const prefetchPopup = () => { void loadPopup().catch(markBroken); };
+
 type PopupProps = { select: HTMLSelectElement; start: PopupStart; textClass: string; onClose: () => void };
 function BrokenPopup({ select, start, onClose }: PopupProps) {
   useLayoutEffect(() => {
-    popupBroken = true;
-    brokenListeners.forEach((cb) => cb());
+    markBroken();
     onClose();
+    // Первое нажатие уже погашено — открываем системный список сразу, если браузер даёт
     if (start.mouse && document.activeElement === select) {
       try { select.showPicker?.(); } catch { /* без активации пользователя — откроется следующим нажатием */ }
     }
   }, [select, start, onClose]);
   return null;
 }
-const SelectPopup = lazyChunk(loadPopup, BrokenPopup);
+const SelectPopup = lazy(() => loadPopup().catch(() => ({ default: BrokenPopup })));
 
 /**
  * Единый выпадающий список сайта (T74). Внутри — нативный <select>: он остаётся полем формы и combobox
@@ -117,7 +147,7 @@ const SelectBox = forwardRef<HTMLSelectElement, Props>(function SelectBox(
   };
   const handlePointerEnter = (event: PointerEvent<HTMLSelectElement>) => {
     onPointerEnter?.(event);
-    if (fine && event.pointerType !== "touch") void loadPopup().catch(() => {});
+    if (fine && event.pointerType !== "touch") prefetchPopup();
   };
   const handleMouseDown = (event: MouseEvent<HTMLSelectElement>) => {
     onMouseDown?.(event);

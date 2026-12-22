@@ -235,6 +235,9 @@ export default function SelectPopup({ select, start, textClass, onClose }: {
       if (to === select) return;
       close(!to && !document.hasFocus());
     };
+    // Ушли из вкладки или окна браузера — закрываем, как системный список; фокус вернётся на поле.
+    // Только blur самого window: blur элементов (переход фокуса в список, в iframe страницы) сюда не всплывает.
+    const onWindowBlur = (event: Event) => { if (event.target === window) close(true); };
     // Значение, варианты и reset формы меняются снаружи — перечитываем
     let frame = 0;
     const tick = () => {
@@ -249,7 +252,9 @@ export default function SelectPopup({ select, start, textClass, onClose }: {
     window.addEventListener("scroll", onMove, true);
     window.addEventListener("resize", onMove);
     window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("blur", onWindowBlur);
     return () => {
+      window.removeEventListener("blur", onWindowBlur);
       window.cancelAnimationFrame(frame);
       observer.disconnect();
       box.removeEventListener("keydown", onKey);

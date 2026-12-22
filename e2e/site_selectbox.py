@@ -9,8 +9,10 @@
    активный вариант — aria-activedescendant); ↓ Home End, набор по буквам, Enter, Escape; Tab и Shift+Tab выбирают
    и уводят фокус на соседнее поле; нажатие мимо полей закрывает и до страницы не доходит; нажатие на другой
    SelectBox сразу открывает его; на другое поле — фокус остаётся на нём; размонтирование не оставляет aria-hidden.
-2. Внешнее значение и варианты при открытом списке; сбой чанка списка — поле как системный select; фокус ушёл,
-   пока чанк грузился; мышь, затем касание того же поля — один список.
+2. Внешнее значение и варианты при открытом списке; сбой чанка списка (без preloadReloadAt): без перезагрузки и
+   плашки, введённое в форму на месте, поле — системный select; vite:preloadError других чанков — как раньше;
+   фокус ушёл, пока чанк грузился; мышь, затем касание того же поля — один список; blur окна закрывает список;
+   внутри iframe список не мигает.
 3. «Предложить идею»: список внутри окна aria-modal, не обрезан; Escape закрывает только список; Tab / Shift+Tab
    из списка — соседние поля окна; «Описание идеи» растёт по тексту до 320 px, пересчёт при смене ширины.
 4. Форма «Производителям»: стрелка по центру поля; у нижнего края экрана список открывается вверх.
@@ -291,18 +293,24 @@ def external(browser, theme):
     page.close()
 
 
+POPUP_JS = re.compile(r".*/SelectPopup[^/]*\.js$")
+NO_RELOAD = """() => ({ mark: window.__sbMark || 0, banner: !!document.getElementById('zapusk-update-banner'),
+  key: sessionStorage.getItem('zapusk.preloadReloadAt') })"""
+
+
 def broken_chunk(browser, theme):
-    """Чанк списка не загрузился: поле работает как системный select — клавиши и мышь не подавлены, без зависшего
-    aria-expanded/aria-hidden. Перезагрузку после деплоя уже «сделали» (иначе страница перезагрузится)."""
+    """Чанк списка не загрузился (preloadReloadAt не задан): без перезагрузки и плашки, поле — системный select,
+    клавиши и мышь не подавлены, aria-expanded/aria-hidden не зависают."""
     page, errors = new_page(browser, 1440, theme, "mp")
-    page.add_init_script("sessionStorage.setItem('zapusk.preloadReloadAt', String(Date.now()))")
-    page.route(re.compile(r".*/SelectPopup[^/]*\.js$"), lambda route: route.abort())
+    page.route(POPUP_JS, lambda route: route.abort())
     page.goto(BASE + "/modelplace")
     sort = field(page, "Сортировка")
     expect(sort).to_be_visible(timeout=15000)
+    page.evaluate("() => { window.__sbMark = 1; }")
     sort.focus()
     page.keyboard.press("ArrowDown")  # первое нажатие ушло на попытку загрузки
-    page.wait_for_timeout(500)
+    page.wait_for_timeout(800)
+    assert page.evaluate(NO_RELOAD) == {"mark": 1, "banner": False, "key": None}, page.evaluate(NO_RELOAD)
     expect_closed(page, sort)
     expect(sort).to_be_focused()
     for attr in ("aria-expanded", "aria-haspopup", "aria-hidden"):
@@ -316,7 +324,90 @@ def broken_chunk(browser, theme):
     page.keyboard.press("Escape")
     sort.select_option("price_desc")
     expect(sort).to_have_value("price_desc")
+    assert page.evaluate(NO_RELOAD) == {"mark": 1, "banner": False, "key": None}, page.evaluate(NO_RELOAD)
     errors = [e for e in errors if "dynamically imported module" not in e]
+    assert not errors, errors
+    page.close()
+
+
+def broken_chunk_form(browser, theme):
+    """Форма «Производителям» заполнена, чанк списка не грузится: наведение (предзагрузка) и открытие не
+    перезагружают страницу, введённое на месте, выбор работает. vite:preloadError этого чанка до общего
+    обработчика не доходит, других чанков — доходит (плашка «Вышло обновление»)."""
+    page, errors = new_page(browser, 1440, theme)
+    page.route(POPUP_JS, lambda route: route.abort())
+    page.goto(BASE + "/")
+    company = page.get_by_test_id("vendor-company")
+    tech = page.get_by_test_id("vendor-technology")
+    tech.evaluate("e => e.scrollIntoView({ block: 'center' })")
+    page.evaluate("() => { window.__sbMark = 1; }")
+    company.fill("ООО «Аддитив»")
+    tech.hover()
+    page.wait_for_timeout(1000)
+    assert page.evaluate(NO_RELOAD) == {"mark": 1, "banner": False, "key": None}, page.evaluate(NO_RELOAD)
+    expect(company).to_have_value("ООО «Аддитив»")
+    tech.click()
+    page.wait_for_timeout(500)
+    expect(page.locator(LIST)).to_have_count(0)
+    assert tech.get_attribute("aria-hidden") is None
+    page.keyboard.press("Escape")
+    tech.select_option("EBM")
+    expect(tech).to_have_value("EBM")
+    expect(company).to_have_value("ООО «Аддитив»")
+    assert page.evaluate(NO_RELOAD) == {"mark": 1, "banner": False, "key": None}, page.evaluate(NO_RELOAD)
+    # vite:preloadError: своего чанка — останавливается, чужого — доходит до общего обработчика
+    fire = "url => dispatchEvent(Object.assign(new Event('vite:preloadError', { cancelable: true }), { payload: new Error('Failed to fetch dynamically imported module: ' + url) }))"
+    page.evaluate(fire, BASE + "/assets/SelectPopup-x1.js")
+    page.wait_for_timeout(300)
+    assert page.evaluate(NO_RELOAD) == {"mark": 1, "banner": False, "key": None}, page.evaluate(NO_RELOAD)
+    page.evaluate("() => sessionStorage.setItem('zapusk.preloadReloadAt', String(Date.now()))")  # вместо перезагрузки — плашка
+    page.evaluate(fire, BASE + "/assets/DualCompare-x1.js")
+    expect(page.locator("#zapusk-update-banner")).to_be_visible()
+    assert page.evaluate("() => window.__sbMark") == 1
+    errors = [e for e in errors if "dynamically imported module" not in e]
+    assert not errors, errors
+    page.close()
+
+
+def window_blur(browser, theme):
+    """Уход из вкладки или окна (blur window) закрывает список и снимает aria-hidden; фокус — на поле.
+    Внутри iframe открытие не мигает: список открыт и остаётся открытым."""
+    page, errors = new_page(browser, 1440, theme, "mp")
+    page.goto(BASE + "/modelplace")
+    sort = field(page, "Сортировка")
+    expect(sort).to_be_visible(timeout=15000)
+    sort.click()
+    lb = page.locator(LIST)
+    expect(lb).to_be_focused()
+    page.evaluate("() => dispatchEvent(new Event('blur'))")
+    expect_closed(page, sort)
+    expect(sort).to_be_focused()
+    sort.click()
+    expect(lb).to_be_focused()
+    page.keyboard.press("Escape")
+    expect_closed(page, sort)
+    # Сайт внутри iframe: страница-обёртка с тем же адресом сайта
+    page.route(BASE + "/__sb_frame", lambda route: route.fulfill(content_type="text/html",
+               body='<!doctype html><input id="outer" aria-label="Снаружи"><iframe src="/modelplace" style="width:1400px;height:860px;border:0"></iframe>'))
+    page.goto(BASE + "/__sb_frame")
+    page.locator("#outer").focus()
+    frame = page.frame_locator("iframe")
+    inner = frame.get_by_label("Сортировка").and_(frame.locator("select"))
+    expect(inner).to_be_visible(timeout=15000)
+    fr = next(f for f in page.frames if f != page.main_frame)
+    fr.evaluate("""() => { window.__sbRemoved = 0; new MutationObserver(ms => ms.forEach(m => [...m.removedNodes]
+        .forEach(n => { if (n.matches && n.matches('[data-select-list]')) window.__sbRemoved++; }))).observe(document, { childList: true, subtree: true }); }""")
+    inner.click()
+    flb = frame.locator(LIST)
+    for _ in range(4):
+        expect(flb).to_be_visible()
+        page.wait_for_timeout(200)
+    expect(flb).to_be_focused()
+    assert fr.evaluate("() => window.__sbRemoved") == 0, "список в iframe закрылся сам"
+    flb.locator('[role=option][data-value="popular"]').click()
+    expect(flb).to_have_count(0)
+    expect(inner).to_have_value("popular")
+    assert inner.get_attribute("aria-hidden") is None
     assert not errors, errors
     page.close()
 
@@ -528,6 +619,8 @@ with sync_playwright() as pw:
         if not BEFORE and theme == "light":
             external(browser, theme)
             broken_chunk(browser, theme)
+            broken_chunk_form(browser, theme)
+            window_blur(browser, theme)
             slow_chunk(browser, theme)
             hybrid(browser, theme)
         for width in (1440, 390):
