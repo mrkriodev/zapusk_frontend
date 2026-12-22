@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { Download, FileText, Hand, Layers, Lock, MailCheck, MailX, Paperclip, Undo2 } from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { Download, FileText, Hand, Layers, Lock, MailCheck, MailX, Paperclip, Trash2, Undo2 } from "lucide-react";
 import { ApiError, api, apiBlob, apiPath, downloadFile } from "../api";
 import { useApi } from "../useApi";
 import { useSession } from "../session";
@@ -10,6 +10,8 @@ import { fmtDateTime } from "../format";
 import { IDEA_SECTION, IDEA_STATUS, IDEA_TYPE, LANG_NAME, actorName, viaAgent, canBeMergeTarget, canHandleIdeas, canMerge, fmtSize, personId, personName, refreshIdeaCounts, titleRepeatsDescription } from "../ideas";
 import BackLink from "../components/BackLink";
 import ReasonModal from "../components/ReasonModal";
+import DeleteIdeaModal from "../components/DeleteIdeaModal";
+import { t, tf } from "../i18n";
 import { Badge, Button, Card, ErrorBox, PageHeader, Spinner, inputCls } from "../components/ui";
 import { IdeaStatusBadge, ReplyTimer } from "./Ideas";
 import DecisionPanel from "./ideas/DecisionPanel";
@@ -307,6 +309,8 @@ export default function IdeaCard() {
   const [busy, setBusy] = useState(false);
   const [mergeInto, setMergeInto] = useState<IdeaRef | null>(null);
   const [draft, setDraft] = useState<(ReplyDraft & { ideaId: string }) | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const navigate = useNavigate();
   const waiting = !idea?.triage || idea.triage.status === "pending";
   useEffect(() => {
     if (!waiting) return;
@@ -320,6 +324,7 @@ export default function IdeaCard() {
   const handle = canHandleIdeas(roles);
   const mine = !!idea.assignee && personId(idea.assignee) === me?.user_id;
   const open = idea.status === "submitted" || idea.status === "in_review" || idea.status === "planned";
+  const mayDelete = idea.can_delete ?? handle;
   const done = (msg: string, warning = false) => {
     setNotice(msg);
     setNoticeWarning(warning);
@@ -380,27 +385,31 @@ export default function IdeaCard() {
           </span>
         }
         actions={
-          handle &&
-          open && (
+          (handle && open) || mayDelete ? (
             <>
-              {idea.assignee && (
+              {handle && open && idea.assignee && (
                 <span className="text-sm text-ink-2">
                   <Lock className="mr-1 inline h-3.5 w-3.5" />
                   {mine ? "В работе у вас" : `В работе у ${personName(idea.assignee)}`}
                 </span>
               )}
-              {!idea.assignee && (
+              {handle && open && !idea.assignee && (
                 <Button variant="primary" disabled={busy} onClick={() => act("claim")}>
                   <Hand className="h-4 w-4" /> Взять в работу
                 </Button>
               )}
-              {mine && (
+              {handle && open && mine && (
                 <Button disabled={busy} onClick={() => act("release")}>
                   <Undo2 className="h-4 w-4" /> Снять с себя
                 </Button>
               )}
+              {mayDelete && (
+                <Button variant="danger" disabled={busy} onClick={() => setDeleting(true)} data-testid="idea-delete">
+                  <Trash2 className="h-4 w-4" /> {t("idel.button")}
+                </Button>
+              )}
             </>
-          )
+          ) : null
         }
       />
 
@@ -544,6 +553,17 @@ export default function IdeaCard() {
           </Card>
         </div>
       </div>
+
+      {deleting && (
+        <DeleteIdeaModal
+          idea={idea}
+          onClose={() => setDeleting(false)}
+          onDeleted={(r) => {
+            void refreshIdeaCounts();
+            navigate("/ideas", { replace: true, state: { notice: tf("idel.done", { n: r.number }) } });
+          }}
+        />
+      )}
 
       {mergeInto && (
         <ReasonModal

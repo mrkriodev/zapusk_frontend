@@ -23,6 +23,8 @@ OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e/out/header-title-fit")
 OUT.mkdir(parents=True, exist_ok=True)
 STL = str(Path(__file__).parent / "fixtures/test_chamber.stl")
 PATHS = ["/lab", "/modelplace", "/knowledge", "/factory", "/account/activity", "/account/plan", "/account/notifications", "/legal/privacy", "/legal/offer"]
+# Кабинет: в шапке названия нет (22.12), проверяется только это
+ACCOUNT_PATHS = {"/account/activity", "/account/plan", "/account/notifications"}
 CONV = re.compile(r"/api/conversations(\?.*)?$")
 
 READ = """() => {
@@ -74,6 +76,17 @@ with sync_playwright() as p:
                 page.route(CONV, no_chats)
                 for path in PATHS:
                     page.goto(BASE + path)
+                    if path in ACCOUNT_PATHS:
+                        # 22.12 (дизайнер): у страниц кабинета названия в шапке нет — большой h1 на странице (не ждём 6 с).
+                        # Проверяем и гостя, и пользователя (ревью #314): у гостя эти страницы открываются с тем же h1
+                        try:
+                            page.get_by_role("heading", level=1).first.wait_for(state="visible", timeout=10000)
+                        except Exception:
+                            bad.append(("нет видимого h1 в кабинете", lang, mode, width, path))
+                        if page.locator("header [data-header-title] > span").count():
+                            bad.append(("название в шапке кабинета", lang, mode, width, path))
+                        print("ok  h1 кабинета", lang, mode, width, path, flush=True)
+                        continue
                     try:
                         page.wait_for_selector("header [data-header-title] > span", state="attached", timeout=6000)
                     except Exception:

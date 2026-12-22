@@ -100,6 +100,22 @@ const DICT = {
   "udel.done": { ru: "Пользователь {email} удалён.", en: "User {email} has been deleted.", zh: "用户 {email} 已删除。" },
   "udel.done.mail": { ru: "Письмо об удалении поставлено в очередь.", en: "The deletion email has been queued.", zh: "删除通知邮件已加入发送队列。" },
   "udel.hidden": { ru: "Удаление пользователя доступно только суперадмину", en: "Only a superadmin can delete users", zh: "只有超级管理员可以删除用户" },
+  // удаление идеи (superadmin, support)
+  "idel.button": { ru: "Удалить", en: "Delete", zh: "删除" },
+  "idel.title": { ru: "Удалить идею №{n}?", en: "Delete idea #{n}?", zh: "删除第{n}号创意？" },
+  "idel.intro": { ru: "Идея удаляется без возможности восстановления и пропадает из «Моих идей» автора. В журнал попадут номер, заголовок, автор и причина — без текста идеи.", en: "The idea is deleted permanently and disappears from the author's \u201cMy ideas\u201d. The audit log keeps the number, title, author and reason, without the idea text.", zh: "创意将被永久删除，并从作者的“我的创意”中消失。日志仅记录编号、标题、作者和原因，不含创意正文。" },
+  "idel.removed": { ru: "Будет удалено", en: "Will be deleted", zh: "将被删除" },
+  "idel.c.idea": { ru: "Идея и её описание", en: "The idea and its description", zh: "创意及其描述" },
+  "idel.c.replies": { ru: "Ответы автору", en: "Replies to the author", zh: "给作者的回复" },
+  "idel.c.notes": { ru: "Заметки", en: "Notes", zh: "备注" },
+  "idel.c.history": { ru: "События истории", en: "History events", zh: "历史事件" },
+  "idel.c.triage": { ru: "Разборы агентом", en: "Agent triage runs", zh: "智能体分析" },
+  "idel.c.attachment": { ru: "Вложение", en: "Attachment", zh: "附件" },
+  "idel.c.notifications": { ru: "Уведомления автора по этой идее", en: "Author's notifications about this idea", zh: "作者关于此创意的通知" },
+  "idel.merged": { ru: "Объединённые с ней идеи ({n}) останутся, но потеряют ссылку на эту идею.", en: "Ideas merged into it ({n}) stay but lose the link to this idea.", zh: "与其合并的创意（{n}）将保留，但不再链接到此创意。" },
+  "idel.no2fa": { ru: "Включите 2FA: выйдите из админки и войдите снова — при входе появится настройка приложения-аутентификатора. Без 2FA удалить идею нельзя.", en: "Turn on 2FA: sign out of the admin panel and sign in again to set up an authenticator app. You cannot delete an idea without 2FA.", zh: "请启用 2FA：退出管理后台并重新登录，即可设置身份验证器应用。未启用 2FA 无法删除创意。" },
+  "idel.done": { ru: "Идея №{n} удалена.", en: "Idea #{n} has been deleted.", zh: "第{n}号创意已删除。" },
+  "idel.err.triage": { ru: "Идёт разбор агентом. Подождите пару минут и повторите.", en: "The agent is analysing the idea. Wait a couple of minutes and try again.", zh: "智能体正在分析此创意，请稍候几分钟再试。" },
 } as const satisfies Record<string, Record<AdminLang, string>>;
 
 export type AdminKey = keyof typeof DICT;

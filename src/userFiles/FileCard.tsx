@@ -16,6 +16,7 @@ import { collect, httpStatus, type DocItem } from "./docItems";
 import { DocRemarks } from "./DocRemarks";
 import { FoldedValues } from "./FoldedValues";
 import { formatNumber, percent, toLabErrorText } from "./texts";
+import SelectBox from "../components/SelectBox";
 
 export function GeometrySummary({ doc }: { doc: EngineeringDocument }) {
   const g = doc.geometry;
@@ -183,11 +184,10 @@ export default function FileCard({ file, canEdit }: Props) {
         <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <label className="flex min-w-0 flex-col gap-1 text-xs text-muted sm:max-w-xs">
             {t("Диалог Лаборатории")}
-            <select value={target} onChange={(event) => setTarget(event.target.value)} disabled={busy}
-              className="rounded-xl bg-panel-2 px-3 py-2 text-sm text-ink ring-1 ring-line focus-visible:outline-2 focus-visible:outline-accent">
+            <SelectBox value={target} onChange={(event) => setTarget(event.target.value)} disabled={busy} variant="compact">
               <option value="new">{t("Новый диалог")}</option>
               {(conversations.data?.items ?? []).map((c) => <option key={c.id} value={c.id}>{c.title || t("Без названия")}</option>)}
-            </select>
+            </SelectBox>
           </label>
           <button type="button" data-to-lab onClick={onTransfer} disabled={busy || transferable.length === 0}
             aria-describedby={transferable.length === 0 ? hintId : undefined}

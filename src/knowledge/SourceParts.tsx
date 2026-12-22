@@ -1,0 +1,71 @@
+import type { MouseEvent, ReactNode } from "react";
+import { t } from "../i18n/i18n";
+import MathText from "../math/MathText";
+import { citationAnchor, licenseName, quoted, quotedIn, safeUrl, type SourceInfo } from "./sourceInfo";
+
+const clean = (v: string | null | undefined) => (typeof v === "string" && v.trim() ? v.trim() : null);
+
+/** Переход к фрагменту [k]: фокус и заметная отметка, пока фокус на пункте (видно и без прокрутки) */
+function jump(e: MouseEvent<HTMLAnchorElement>, id: string) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  e.preventDefault();
+  el.setAttribute("data-cite-target", "");
+  el.addEventListener("blur", () => el.removeAttribute("data-cite-target"), { once: true });
+  el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  el.focus({ preventScroll: true });
+}
+
+const linkClass = "text-accent-text underline underline-offset-2 hover:no-underline [overflow-wrap:anywhere]";
+
+/** «Открыть источник» и лицензия со ссылкой на текст; ничего не выводит, если полей нет */
+export function SourceLinks({ source, className }: { source: SourceInfo; className: string }) {
+  const url = safeUrl(source.source_url);
+  const license = clean(source.license);
+  const licenseUrl = safeUrl(source.license_url);
+  if (!url && !license) return null;
+  const parts: ReactNode[] = [];
+  if (url) parts.push(<a key="src" data-testid="source-open" href={url} target="_blank" rel="noopener noreferrer" className={linkClass}>{t("Открыть источник")}</a>);
+  if (license) {
+    const label = t("Лицензия: {name}", { name: licenseName(license) });
+    parts.push(licenseUrl
+      ? <a key="lic" data-testid="source-license" href={licenseUrl} target="_blank" rel="noopener noreferrer" className={linkClass}>{label}</a>
+      : <span key="lic" data-testid="source-license" className="[overflow-wrap:anywhere]">{label}</span>);
+  }
+  return (
+    <p data-testid="source-links" className={className}>
+      {parts.map((p, i) => <span key={i}>{i > 0 && " · "}{p}</span>)}
+    </p>
+  );
+}
+
+/** Фрагмент: цитата в кавычках с подписью «Цитата», «сокращено» у полного текста, отсылка «Цитата приведена в [k]» */
+/** keepEmpty — как раньше в чате Лаборатории: пустой фрагмент остаётся пустым абзацем */
+export function SourceExcerpt({ sources, index, scope, className, keepEmpty = false }: { sources: SourceInfo[]; index: number; scope: string; className: string; keepEmpty?: boolean }) {
+  const source = sources[index];
+  const excerpt = source.excerpt;
+  const ref = quotedIn(sources, index);
+  if (ref != null) {
+    const id = citationAnchor(scope, ref);
+    return (
+      <p data-testid="source-quoted-in" className="mt-1 text-xs text-muted">
+        {t("Цитата приведена в")} <a href={`#${id}`} onClick={(e) => jump(e, id)} aria-label={t("Цитата приведена во фрагменте {n}", { n: ref })} className={linkClass}>[{ref}]</a>
+      </p>
+    );
+  }
+  if (!excerpt) return keepEmpty ? <MathText text={excerpt} className={className} /> : null;
+  if (source.display_mode === "quote") {
+    return (
+      <figure data-testid="source-quote" className="mt-1.5">
+        <figcaption className="text-[11px] font-medium uppercase tracking-wide text-muted">{t("Цитата")}</figcaption>
+        <MathText as="blockquote" text={quoted(excerpt)} className={`${className} mt-0.5 border-l-2 border-line-strong pl-3`} />
+      </figure>
+    );
+  }
+  return (
+    <>
+      <MathText text={excerpt} className={className} />
+      {source.truncated && <p data-testid="source-truncated" className="mt-0.5 text-[11px] text-muted">{t("сокращено")}</p>}
+    </>
+  );
+}

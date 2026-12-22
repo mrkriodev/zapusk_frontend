@@ -1,5 +1,5 @@
-import { useEffect, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AlertTriangle, Clock, Layers, MessageSquareText, Paperclip, RefreshCw } from "lucide-react";
 import { buildPath } from "../api";
 import { useApi } from "../useApi";
@@ -145,6 +145,15 @@ export default function Ideas() {
   });
   const { data, error, loading, reload } = useApi<IdeaList>(path);
   const counts = data?.counters;
+  // Уведомление после удаления идеи (state от карточки); state сразу очищаем, чтобы не всплывало при «назад»
+  const location = useLocation();
+  const [notice, setNotice] = useState<string | null>(() => (location.state as { notice?: string } | null)?.notice ?? null);
+  useEffect(() => {
+    if (!notice) return;
+    window.history.replaceState({ ...window.history.state, usr: null }, "");
+    const timer = window.setTimeout(() => setNotice(null), 8000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -185,6 +194,11 @@ export default function Ideas() {
           </>
         }
       />
+      {notice && (
+        <div role="status" className="mb-4 rounded-xl bg-success-soft px-4 py-2.5 text-sm text-success" data-testid="ideas-notice">
+          {notice}
+        </div>
+      )}
 
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
         {tiles.map(([label, n, patch, danger]) => {

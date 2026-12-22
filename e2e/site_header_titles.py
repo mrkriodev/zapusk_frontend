@@ -30,7 +30,8 @@ OUT.mkdir(parents=True, exist_ok=True)
 
 CHAT = "Камера сгорания ЖРД 2 кН"
 # (имя, адрес, ожидаемое название в шапке; True — совпадает с активным пунктом меню).
-# "" — шапка без названия: h1 с тем же текстом стоит сразу под ней (Настройки, Заказы, Тарифный план, Документы, 404).
+# "" — шапка без названия: h1 с тем же текстом стоит сразу под ней (Настройки, Заказы, Тарифный план, Документы, 404;
+# 22.12 (дизайнер) — все страницы кабинета: большой h1 28/36 px, в шапке названия нет).
 ROUTES = [
     ("lab", "/lab", "Лаборатория", True),
     ("lab-chat", "/lab", CHAT, False),
@@ -41,14 +42,14 @@ ROUTES = [
     ("factory-join", "/factory/join", "Стать фабрикантом", False),
     ("factory-vendor", "/factory/vendor", "Кабинет фабриканта", False),
     ("factory-invite", "/factory/vendor/invite", "Приглашение", False),
-    ("studio", "/studio", "Мои объекты", True),  # T151-10: отдельной Студии нет — редирект в «Мои объекты»
-    ("profile", "/profile", "Мои объекты", True),
-    ("activity", "/account/activity", "История активности", True),
+    ("studio", "/studio", "", False),  # T151-10: отдельной Студии нет — редирект в «Мои объекты»
+    ("profile", "/profile", "", False),
+    ("activity", "/account/activity", "", False),
     ("orders", "/account/orders", "Фабрика", True),  # T151-10: API заказов нет — редирект в Фабрику
-    ("purchases", "/account/purchases", "Запросы на покупку", True),
-    ("ideas", "/account/ideas", "Мои идеи", True),
+    ("purchases", "/account/purchases", "", False),
+    ("ideas", "/account/ideas", "", False),
     ("personal-core", "/account/knowledge", "Личное ядро знаний", True),
-    ("plan", "/account/plan", "Тарифный план", True),  # тарифы v2: своё название в шапке, без h1 под ней
+    ("plan", "/account/plan", "", False),
     ("settings", "/account/settings", "", False),
     ("legal", "/legal", "", False),
     ("legal-doc", "/legal/terms", "Пользовательское соглашение", False),

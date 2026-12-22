@@ -113,9 +113,13 @@ site_lab_launch_estimate.py
 site_credits.py
 site_part_passport.py
 site_sidebar_fit.py
+site_designer_pages.py
 site_c6_export.py
 site_c6_handoff_metrika.py
 site_lab_design_variants.py
 site_chunk_reload.py
 admin/e2e/chunk_reload.py
+admin/e2e/knowledge_upload_limit.py
 site_kb_no_evidence.py
+site_kb_source_info.py
+site_selectbox.py

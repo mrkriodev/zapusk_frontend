@@ -8,7 +8,7 @@ import {
   ClipboardList, AlertTriangle, CheckCircle2, ChevronDown, Clock, FileText, FolderOpen, Loader2, LogIn, RotateCw, Table2, Trash2, Upload, UserPlus, X, Box,
 } from "lucide-react";
 import Layout from "../components/Layout";
-import { HEADER_WIDE_CLEAR } from "../components/pageLayout";
+import { ACCOUNT_H1, ACCOUNT_INTRO } from "../components/pageLayout";
 import { authStore, useAuth } from "../auth/authStore";
 import { t } from "../i18n/i18n";
 import {
@@ -24,6 +24,7 @@ import DeleteProjectModal from "./DeleteProjectModal";
 import { projectDeleteError, projectDeleteErrorText, useProjectDeleteSupported } from "./projectDelete";
 import { errorText, formatDate, formatSize, STATUS_LABEL } from "./texts";
 import { hasPassport, PART_PASSPORT_ENABLED } from "./passport/passportFlag";
+import SelectBox from "../components/SelectBox";
 
 // D2: экран паспорта — отдельный чанк, грузится по кнопке «Технический паспорт»
 const PartPassportModal = lazyChunk(() => import("./passport/PartPassportModal"));
@@ -408,13 +409,13 @@ export default function UserFilesPage() {
   const notConnected = status === 404 || status === 405 || status === 501;
 
   return (
-    <Layout title={t("Мои файлы")}>
+    <Layout liftContent={false}>
       {/* T171: Layout — h-dvh overflow-hidden, прокрутка у страницы (как у Тарифа, Настроек, Уведомлений) */}
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-10 sm:px-6" data-user-files-scroll>
-      <div className="mx-auto max-w-4xl pt-4" data-user-files>
-        {/* Видимый заголовок — в шапке Layout (div); h1 для структуры страницы и экранных чтецов */}
-        <h1 className="sr-only">{t("Мои файлы")}</h1>
-        <p data-header-clear className={`max-w-2xl text-sm text-muted ${HEADER_WIDE_CLEAR}`}>
+      <div className="mx-auto max-w-4xl" data-user-files>
+        {/* 22.12: большой h1 как у «Настроек», в шапке названия нет; контент под кнопками шапки (liftContent={false}) */}
+        <h1 className={ACCOUNT_H1}>{t("Мои файлы")}</h1>
+        <p data-header-clear className={`${ACCOUNT_INTRO} max-w-2xl`}>
           {t("Записки, чертежи, таблицы и модели проекта — ваше личное ядро знаний. Лаборатория и поиск берут из них значения со ссылкой на место в файле. В общее ядро ЗАПУСК файлы не попадают.")}
         </p>
         {guest ? <GuestState /> : (
@@ -424,11 +425,10 @@ export default function UserFilesPage() {
                 {projectItems.length > 1 || !project ? (
                   <label className="flex min-w-0 max-w-xs flex-1 flex-col gap-1 text-xs text-muted sm:flex-none sm:basis-80">
                     {t("Проект")}
-                    <select value={activeId ?? ""} onChange={(event) => { setProjectId(event.target.value); setOpenId(null); setProjectError(null); }}
-                      className="rounded-xl bg-panel-2 px-3 py-2 text-sm text-ink ring-1 ring-line focus-visible:outline-2 focus-visible:outline-accent">
+                    <SelectBox value={activeId ?? ""} onChange={(event) => { setProjectId(event.target.value); setOpenId(null); setProjectError(null); }} variant="compact">
                       {!project && <option value="">{t("Мои файлы")}</option>}
                       {projectItems.map((p) => <option key={p.id} value={p.id}>{p.role === "owner" ? p.title : t("{title} — общий доступ", { title: p.title })}</option>)}
-                    </select>
+                    </SelectBox>
                   </label>
                 ) : (
                   <p className="flex min-w-0 flex-col gap-1 text-xs text-muted">
