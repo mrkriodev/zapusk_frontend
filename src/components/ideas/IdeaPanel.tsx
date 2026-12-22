@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useLocation } from "react-router-dom";
 import { Paperclip, X } from "lucide-react";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
@@ -17,6 +17,8 @@ type IdeaDraft = { title?: string; description: string; section: IdeaSection; ty
 // Одно поле «Описание идеи»: минимум — как у прежней «Сути» (1 символ), максимум — как у описания (сервер: DESCRIPTION_MAX)
 const DESCRIPTION_MIN = 1;
 const DESCRIPTION_MAX = 3000;
+/** Предел высоты поля «Описание идеи»: около 12 строк, дальше прокрутка */
+const DESCRIPTION_MAX_H = 320;
 const FILE_MAX = 10 * 1024 * 1024;
 
 /** Раздел подставляется по текущей странице, пользователь может сменить */
@@ -97,12 +99,23 @@ function IdeaForm() {
   const field = "w-full rounded-xl bg-panel px-3 py-2.5 text-[15px] text-ink outline-none ring-1 ring-line placeholder:text-subtle focus:ring-accent";
   const label = "mb-1 block text-sm font-medium text-ink";
 
+  // Поле идеи растёт по тексту до DESCRIPTION_MAX_H, дальше — прокрутка (без ручки растягивания)
+  const descriptionRef = useRef<HTMLTextAreaElement | null>(null);
+  useLayoutEffect(() => {
+    const el = descriptionRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    const full = el.scrollHeight;
+    el.style.height = `${Math.min(full, DESCRIPTION_MAX_H)}px`;
+    el.style.overflowY = full > DESCRIPTION_MAX_H ? "auto" : "hidden";
+  }, [description]);
+
   return (
     <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
       <div className="thin-scroll min-h-0 flex-1 space-y-4 overflow-y-auto px-5 pb-4">
         <div>
           <label htmlFor="idea-description" className={label}>{t("Описание идеи")}</label>
-          <textarea id="idea-description" value={description} maxLength={DESCRIPTION_MAX} onChange={(e) => setDescription(e.target.value)} rows={8} placeholder={t("Что улучшить: какая задача, как сейчас, как было бы лучше")} className={`${field} resize-y`} required />
+          <textarea ref={descriptionRef} id="idea-description" value={description} maxLength={DESCRIPTION_MAX} onChange={(e) => setDescription(e.target.value)} rows={4} placeholder={t("Что улучшить: какая задача, как сейчас, как было бы лучше")} className={`${field} thin-scroll block resize-none overflow-y-hidden leading-relaxed`} required />
           <p className="mt-1 flex justify-between gap-3 text-xs text-muted">
             <span>{t("Первая строка станет заголовком идеи.")}</span>
             <span className="shrink-0">{description.length} / {DESCRIPTION_MAX}</span>

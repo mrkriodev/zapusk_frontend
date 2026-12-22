@@ -39,6 +39,7 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).parent))
+from selectbox_pick import pick as sb_pick  # noqa: E402
 from site_mock_api import USER  # noqa: E402
 from site_modelplace_mock import ModelplaceMock  # noqa: E402
 
@@ -270,6 +271,20 @@ def run_publish(browser):
     mock = LegalMock()
     mock.install(page)
     dlg = open_publish(page)
+    # Свой выпадающий список в модальном окне (T74, PR B): не обрезается окном, Escape закрывает только список
+    category = dlg.locator("#publish-category")
+    category.click()
+    lb = page.locator("[data-select-list]")
+    expect(lb).to_be_visible()
+    assert page.evaluate("""() => { const l = document.querySelector('[data-select-list]'); const r = l.getBoundingClientRect();
+        const o = [...l.querySelectorAll('[role=option]')].filter(e => { const b = e.getBoundingClientRect(); return b.bottom <= r.bottom && b.top >= r.top; });
+        return r.bottom <= innerHeight && r.top >= 0 && o.length > 0 && o.every(e => { const b = e.getBoundingClientRect();
+          return l.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); }); }"""), "список в окне обрезан или перекрыт"
+    page.keyboard.press("Escape")
+    expect(lb).to_have_count(0)
+    expect(dlg.get_by_test_id("publish-show-name")).to_be_visible()
+    expect(category).to_be_focused()
+    sb_pick(page, category, "bracket")
     box = dlg.get_by_test_id("publish-show-name").locator("input")
     expect(box).not_to_be_checked()
     expect(dlg.get_by_test_id("publish-show-name")).to_contain_text("Показывать моё имя как автора этой модели всем посетителям сайта — даю согласие на распространение")

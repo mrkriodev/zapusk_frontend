@@ -3,6 +3,7 @@ import { CircleAlert, CircleCheck, TriangleAlert } from "lucide-react";
 import { t } from "../../../i18n/i18n";
 import { Tex } from "../../../spravochnik/markdown";
 import { fmt, numIn } from "./num";
+import SelectBox from "../../../components/SelectBox";
 
 /** Общие поля и вывод калькуляторов справочника. */
 
@@ -44,9 +45,9 @@ export function SelectField({ label, value, onChange, options, testId }: { label
   return (
     <div className="min-w-0">
       <label htmlFor={id} className="mb-1 block text-sm text-ink-2">{label}</label>
-      <select id={id} value={value} data-testid={testId} onChange={(e) => onChange(e.target.value)} className={`${fieldBase} pr-8`}>
+      <SelectBox id={id} value={value} data-testid={testId} onChange={(e) => onChange(e.target.value)} variant="compact" className="!h-10 sm:!text-[15px]">
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-      </select>
+      </SelectBox>
     </div>
   );
 }

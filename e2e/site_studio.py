@@ -17,6 +17,7 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).parent))
+from selectbox_pick import pick as sb_pick  # noqa: E402
 from site_mock_api import SiteMock  # noqa: E402
 
 BASE = os.environ.get("BASE", "http://localhost:4173")
@@ -185,7 +186,16 @@ def props_scenario(page, dialog, viewport, theme):
     # По умолчанию — первый «по умолчанию для сплава» (IN-01, 8220 кг/м³): 86 653,4e-9 · 8220 = 712,3 г
     expect(panel.locator("[data-props-material]")).to_have_value("IN-01")
     expect(val("mass")).to_have_text("712,3 г")
-    panel.locator("[data-props-material]").select_option("CU-05")
+    sb_pick(page, panel.locator("[data-props-material]"), "CU-05")  # свой список мышью: optgroup, длинный список
+    # Escape закрывает только список: панель «Свойства» и окно Студии остаются (без списка Escape закрыл бы панель)
+    panel.locator("[data-props-material]").click()
+    lb = page.locator("[data-select-list]")
+    expect(lb).to_be_visible()
+    assert lb.locator("[role=presentation]").count() >= 2, "нет заголовков групп сплавов"
+    page.keyboard.press("Escape")
+    expect(lb).to_have_count(0)
+    expect(panel.locator("[data-props-material]")).to_be_visible()
+    expect(panel.locator("[data-props-material]")).to_have_value("CU-05")
     expect(val("mass")).to_have_text("766,0 г")
     source = panel.locator("[data-props-source] a").first
     expect(source).to_have_attribute("href", re.compile(r"^https://"))

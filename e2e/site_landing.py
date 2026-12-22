@@ -32,6 +32,7 @@ from urllib.parse import urlparse
 from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).parent))
+from selectbox_pick import pick as sb_pick  # noqa: E402
 from site_mock_api import USER, SiteMock  # noqa: E402
 
 BASE = os.environ.get("BASE", "http://localhost:4173")
@@ -367,7 +368,7 @@ def run(p):
     page.get_by_test_id("vendor-email").fill("sales@test-print.ru")
     page.get_by_test_id("landing-join").click()
     expect(page.get_by_test_id("vendor-error")).to_contain_text("согласие")
-    page.get_by_test_id("vendor-technology").select_option("EBM")
+    sb_pick(page, page.get_by_test_id("vendor-technology"), "EBM")  # свой список мышью
     page.get_by_test_id("vendor-consent").check()
     posts = [x for x in page.mock.log if x[0] != "GET"]
     page.get_by_test_id("landing-join").click()

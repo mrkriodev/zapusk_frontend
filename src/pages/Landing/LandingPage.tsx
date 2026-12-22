@@ -13,6 +13,7 @@ import seo from "../../seo/pages.json";
 import { COMPANY, organizationLd } from "../../company/company";
 import { saveLead } from "../Factory/lead";
 import "./landing.css";
+import SelectBox from "../../components/SelectBox";
 
 // «/» — лендинг платформы (решение Игоря 07.12). Лаборатория переехала на /lab.
 // Тексты — marketing-bd/drafts/growth/zapusk_home_landing_ru.md, сокращены до сути: блок = заголовок, одна фраза, действие.
@@ -144,9 +145,9 @@ function VendorForm() {
       </label>
       <label className="block text-sm text-ink-2 sm:col-span-2">
         {t("Технология")}
-        <select data-testid="vendor-technology" value={technology} onChange={(e) => setTechnology(e.target.value)} className={field}>
+        <SelectBox data-testid="vendor-technology" value={technology} onChange={(e) => setTechnology(e.target.value)} wrapperClassName="mt-1">
           {TECHNOLOGIES.map((x) => <option key={x} value={x}>{t(x)}</option>)}
-        </select>
+        </SelectBox>
       </label>
       <div className="flex items-start gap-2.5 text-sm text-ink-2 sm:col-span-2">
         <input id={`${id}-consent`} data-testid="vendor-consent" type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)}

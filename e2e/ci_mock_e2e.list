@@ -122,3 +122,4 @@ admin/e2e/chunk_reload.py
 admin/e2e/knowledge_upload_limit.py
 site_kb_no_evidence.py
 site_kb_source_info.py
+site_selectbox.py
