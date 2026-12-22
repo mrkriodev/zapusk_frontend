@@ -61,6 +61,7 @@ site_legal_justify.py
 site_browser_lang_theme.py
 site_lab_en_labels.py
 site_pricing_plans.py
+site_plan_over_limit.py
 site_download_purchase.py
 site_bureau_team.py
 site_lab_mobile_header.py
@@ -120,6 +121,8 @@ site_lab_design_variants.py
 site_chunk_reload.py
 admin/e2e/chunk_reload.py
 admin/e2e/knowledge_upload_limit.py
+admin/e2e/objects_preview.py
 site_kb_no_evidence.py
 site_kb_source_info.py
 site_selectbox.py
+site_small_fixes.py

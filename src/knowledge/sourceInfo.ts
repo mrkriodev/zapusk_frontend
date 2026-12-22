@@ -74,8 +74,9 @@ export function quotedIn(sources: SourceInfo[], index: number): number | null {
   return o.citation_id ?? i + 1;
 }
 
-/** Пункт списка источников: после перехода по [k] — обводка и подсветка, пока на нём фокус */
-export const CITE_TARGET = "outline-none data-[cite-target]:bg-accent-soft data-[cite-target]:outline-solid data-[cite-target]:outline-2 data-[cite-target]:outline-offset-4 data-[cite-target]:outline-accent";
+/** Пункт списка источников: после перехода по [k] — обводка и подсветка, пока на нём фокус.
+ *  scroll-my-3 (12px) больше обводки с отступом (4+2px): после прокрутки к пункту она не срезается краем ленты или шапкой */
+export const CITE_TARGET = "scroll-my-3 outline-none data-[cite-target]:bg-accent-soft data-[cite-target]:outline-solid data-[cite-target]:outline-2 data-[cite-target]:outline-offset-4 data-[cite-target]:outline-accent";
 
 export const citationAnchor = (scope: string, n: number) => `${scope}-src-${n}`;
 

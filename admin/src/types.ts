@@ -70,7 +70,9 @@ export type AdminUserDetail = AdminUser & {
   blocked_by_email?: string | null;
 };
 
-export type ConversationItem = ConversationShort & { owner: string; owner_email: string | null; last_job_status: string | null };
+/** Миниатюра объекта в списке «Объекты». Поля нет у старого сервера — тогда превью не показываем. */
+export type ConversationPreview = { status?: string | null; url?: string | null; version?: number | null };
+export type ConversationItem = ConversationShort & { owner: string; owner_email: string | null; last_job_status: string | null; preview?: ConversationPreview | null };
 export type ConversationList = { total: number; items: ConversationItem[] };
 
 export type Job = {

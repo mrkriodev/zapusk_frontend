@@ -66,7 +66,7 @@ function VerdictNote({ verdict }: { verdict: CadVerdict }) {
   const reason = main?.title ? value && limit ? t('{title}: {value} при пределе {limit}', { title: main.title, value, limit }) : main.title : null;
   return <div role="alert" data-cad-verdict className="mt-3 rounded-lg border border-danger/30 bg-danger-soft p-2.5 text-danger">
     {reason && <p className="font-medium">{reason}</p>}
-    <p className="mt-0.5 text-xs">{warned > 0 ? t('Не пройдено проверок: {failed} · предупреждений: {warned}', { failed, warned }) : t('Не пройдено проверок: {failed}', { failed })}</p>
+    <p className="mt-0.5 text-xs">{warned > 0 ? t('Не пройдено проверок: {failed} · с оговорками: {warned}', { failed, warned }) : t('Не пройдено проверок: {failed}', { failed })}</p>
   </div>;
 }
 /** Харнесс упал целиком: модель есть, но инженерные проверки не выполнены */
@@ -95,6 +95,8 @@ export default function CadResultCard({ presentation, products, detailsOpen = fa
   const warnings = [...new Set([...(report?.warnings ?? []), ...(report?.conformance?.warnings ?? [])])];
   // Сначала ошибки, затем предупреждения: в короткий список попадает главное
   const rank = (text: string) => ({ error: 0, warn: 1, info: 2 })[parseViolation(text)?.severity ?? 'info'];
+  // Только «к сведению» — рамка нейтральная: жёлтая — когда есть ошибка или предупреждение (ревью #300)
+  const notesTone = warnings.some((text) => rank(text) < 2) ? 'warn' : 'info';
   const shortWarnings = [...warnings].sort((a, b) => rank(a) - rank(b)).slice(0, 2);
   const deviated = material.differs || mismatches.length > 0 || report?.conformance?.status === 'deviated';
   // T189: зелёный — только если проверки пройдены; при fail — красный, при замечаниях или отклонениях — жёлтый
@@ -135,8 +137,8 @@ export default function CadResultCard({ presentation, products, detailsOpen = fa
     {previewId && hasLabDna(cad) && <DnaBar cad={cad} conversationId={previewId} />}
     {mismatches.length > 0 && <p className="mt-3 text-warning">{t('Отклонений параметров: {count}', { count: mismatches.length })}</p>}
     {/* d50: это замечания построителя, а не инженерные проверки из строки вердикта — свой заголовок и состав по уровням,
-        чтобы «Предупреждения (5)» не спорило с «Не пройдено проверок: 1 · предупреждений: 3» */}
-    {warnings.length > 0 && <div data-build-notes={warnings.length} className="mt-3 rounded-lg border border-warning/30 p-2 text-xs text-warning"><h4 className="font-medium">{t('Замечания построения ({count})', { count: warnings.length })}{warnings.length > 1 && <span data-build-notes-breakdown className="font-normal text-ink-2">{` · ${severityBreakdown(warnings)}`}</span>}</h4>{shortWarnings.map((text, index) => <p key={index} className="mt-1"><Violation text={text} /></p>)}{warnings.length > shortWarnings.length && <p className="mt-1 text-muted">{t('Ещё {count} — в подробном отчёте', { count: warnings.length - shortWarnings.length })}</p>}</div>}
+        чтобы «Предупреждения (5)» не спорило со строкой вердикта; там проверки — «с оговорками», слово «предупреждений» только здесь */}
+    {warnings.length > 0 && <div data-build-notes={warnings.length} data-build-notes-tone={notesTone} className={`mt-3 rounded-lg border p-2 text-xs ${notesTone === 'info' ? 'border-line text-ink-2' : 'border-warning/30 text-warning'}`}><h4 className="font-medium">{t('Замечания построения ({count})', { count: warnings.length })}{warnings.length > 1 && <span data-build-notes-breakdown className="font-normal text-ink-2">{` · ${severityBreakdown(warnings)}`}</span>}</h4>{shortWarnings.map((text, index) => <p key={index} className="mt-1"><Violation text={text} /></p>)}{warnings.length > shortWarnings.length && <p className="mt-1 text-muted">{t('Ещё {count} — в подробном отчёте', { count: warnings.length - shortWarnings.length })}</p>}</div>}
     {!report && <p className="mt-3 text-xs text-muted">{t('Отчёт генерации отсутствует')}</p>}
     <details open={detailsOpen} className="mt-3"><summary className="cursor-pointer font-medium text-accent-text hover:text-accent-text-hover">{t('Подробный отчёт CAD v{version}', { version: cad.version })}</summary>
       <div className="mt-3 space-y-4 text-xs">

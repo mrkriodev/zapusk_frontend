@@ -54,30 +54,38 @@ function Meter({ icon: Icon, label, used, limit, percent, testId, state = "ok", 
   /** Подробности этого лимита — отдельной строкой под линией внутри карточки (сверх лимита, разбивка токенов) */
   details?: ReactNode;
 }) {
-  const pct = Math.min(100, Math.max(0, percent ?? 0));
+  // Сверх лимита тарифа (например, приветственные генерации или пока не действующие ограничения):
+  // полоса полная, без «500 %»; отдельно — сколько по тарифу и сколько сверх него
+  const over = limit ? Math.max(0, used - limit) : 0;
+  const pct = over > 0 ? 100 : Math.min(100, Math.max(0, percent ?? 0));
   // Цвет — только при действующих ограничениях (enforce); иначе расход информативный
   const tone = state === "stop" ? "bg-danger" : state === "warn" ? "bg-warning" : "bg-accent-strong";
+  const footLeft = over > 0 ? t("по тарифу {n}", { n: format(limit ?? 0) })
+    : t("использовано {p}%", { p: (percent ?? 0).toLocaleString(getLocale(), { maximumFractionDigits: 1 }) });
+  const footRight = over > 0 ? t("сверх тарифа {n}", { n: format(over) }) : t("осталось {n}", { n: format(left ?? Math.max(0, (limit ?? 0) - used)) });
   return (
-    <div data-testid={testId} data-state={state} className="min-w-0 rounded-2xl bg-panel p-4 ring-1 ring-line/70">
+    <div data-testid={testId} data-state={state} data-over={over > 0 ? "" : undefined} className="min-w-0 rounded-2xl bg-panel p-4 ring-1 ring-line/70">
       <span className="flex items-center gap-2 text-sm text-muted">
         <Icon className="h-4 w-4 shrink-0" strokeWidth={1.8} />
         <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
       </span>
       <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
         <span className="text-2xl font-semibold tracking-tight text-ink">{format(used)}</span>
-        {limit ? <span className="text-sm text-muted">{t("из {n}", { n: format(limit) })}</span> : <span className="text-sm text-muted">{t("без лимита")}</span>}
+        {!limit ? <span className="text-sm text-muted">{t("без лимита")}</span>
+          : over > 0 ? <span data-testid={`${testId}-total`} className="text-sm text-muted">{t("всего, лимит тарифа {n}", { n: format(limit) })}</span>
+          : <span className="text-sm text-muted">{t("из {n}", { n: format(limit) })}</span>}
       </p>
       {limit ? (
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-panel-3" role="progressbar" aria-label={label}
-          aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
+          aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)} aria-valuetext={`${footLeft}, ${footRight}`}>
           <div className={`h-full rounded-full ${tone}`} style={{ width: `${pct}%` }} />
         </div>
       ) : null}
       {limit ? (
         <p className="mt-1.5 flex flex-wrap justify-between gap-x-3 text-xs text-muted">
-          <span>{t("использовано {p}%", { p: (percent ?? 0).toLocaleString(getLocale(), { maximumFractionDigits: 1 }) })}</span>
-          {/* T179: остаток квоты (п. 7.5 оферты) */}
-          <span data-testid={`${testId}-left`}>{t("осталось {n}", { n: format(left ?? Math.max(0, limit - used)) })}</span>
+          <span data-testid={`${testId}-used`}>{footLeft}</span>
+          {/* T179: остаток квоты (п. 7.5 оферты); сверх лимита — сколько сверх тарифа */}
+          <span data-testid={over > 0 ? `${testId}-over` : `${testId}-left`}>{footRight}</span>
         </p>
       ) : null}
       {note && <p data-testid={`${testId}-note`} className="mt-1 text-xs text-muted">{note}</p>}
@@ -210,7 +218,7 @@ export default function PlanPage() {
                   note={u.team ? t("Общие для команды «Бюро»") : undefined}
                   details={u.bonus && (u.bonus.welcome_generations > 0 || u.bonus.extra_generations > 0) ? (
                     <p data-testid="plan-bonus">
-                      {t("Сверх лимита тарифа: приветственных генераций {w}, из пакетов {e}", { w: fmt(u.bonus.welcome_generations), e: fmt(u.bonus.extra_generations) })}
+                      {t("Доступно сверх тарифа: приветственных генераций {w}, из пакетов {e}", { w: fmt(u.bonus.welcome_generations), e: fmt(u.bonus.extra_generations) })}
                     </p>
                   ) : undefined} />
                 {/* T179 (#160): у «Бюро» — общий расход токенов команды (team.*), остаток — remaining от сервера */}
