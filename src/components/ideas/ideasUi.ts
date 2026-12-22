@@ -17,9 +17,52 @@ const emit = (next: Partial<IdeasUiState>) => {
   listeners.forEach((l) => l());
 };
 
+/** Кнопка, которой открыли окно идеи: после закрытия фокус возвращается на неё (Esc, «Закрыть», подложка, отправка) */
+let opener: HTMLElement | null = null;
+const openerOf = (from: unknown): HTMLElement | null => {
+  if (from instanceof HTMLElement) return from;
+  // onClick={ideasUi.open}: событие React — кнопка в currentTarget (Safari не ставит фокус на кнопку по щелчку)
+  const target = from && typeof from === "object" && "currentTarget" in from ? (from as { currentTarget: unknown }).currentTarget : null;
+  if (target instanceof HTMLElement) return target;
+  const active = typeof document !== "undefined" ? document.activeElement : null;
+  return active instanceof HTMLElement && active !== document.body ? active : null;
+};
+
+/** Черновик идеи до отправки: окно закрыли (Esc, «Закрыть», подложка) — при следующем открытии всё на месте, ничего не
+ *  пропадает молча. Только в памяти вкладки, вместе с вложением. Привязан к аккаунту: выход (и по 401) или вход
+ *  другим пользователем стирает его вместе с файлом (IdeaPanelHost). Начатая гостем идея идёт через вход по intent (T180). */
+export type IdeaDraftState = {
+  description: string;
+  section: IdeaSection;
+  type: IdeaType;
+  shareContext: boolean;
+  contactAllowed: boolean;
+  file: File | null;
+  owner: string | null;
+};
+let draftState: IdeaDraftState | null = null;
+export const ideaDraft = {
+  /** Черновик этого пользователя; чужой стирается */
+  take: (owner: string | null): IdeaDraftState | null => {
+    if (draftState && draftState.owner !== owner) draftState = null;
+    return draftState;
+  },
+  set: (next: IdeaDraftState | null) => { draftState = next; },
+  clear: () => { draftState = null; },
+};
+
 export const ideasUi = {
-  open: () => emit({ panelOpen: true }),
+  open: (from?: unknown) => {
+    opener = openerOf(from);
+    emit({ panelOpen: true });
+  },
   close: () => emit({ panelOpen: false }),
+  /** Вызывает окно при закрытии: фокус — на кнопку, которой его открыли, если она ещё на странице */
+  restoreFocus: () => {
+    const el = opener;
+    opener = null;
+    if (el?.isConnected) el.focus({ preventScroll: true });
+  },
   /** Вызывать только после ответа сервера, что идея сохранена */
   ignite: (number: string) => emit({ panelOpen: false, ignitedAt: Date.now(), lastNumber: number }),
   dismissToast: () => emit({ lastNumber: null }),
