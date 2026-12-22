@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { ShoppingBag, Store } from "lucide-react";
+import { ACCOUNT_H1, ACCOUNT_INTRO } from "../../components/pageLayout";
 import Layout from "../../components/Layout";
 import { useCancelPurchaseRequestMutation, useGetMyPurchaseRequestsQuery } from "../../api/repository/ModelplaceApi";
 import { PURCHASE_STATUS, fmtDate, licenseLabel } from "../../modelplace/catalog";
@@ -14,10 +15,11 @@ export default function MyPurchases() {
   const items = data ?? [];
 
   return (
-    <Layout title={t("Запросы на покупку")}>
+    <Layout liftContent={false}>
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-10 sm:px-6">
-        <div className="mx-auto max-w-3xl pt-4">
-          <p className="text-[15px] text-muted">{t("Запросы лицензий на модели из Моделплейса. Автор получает запрос в уведомлениях и отвечает через платформу.")}</p>
+        <div className="mx-auto max-w-3xl">
+          <h1 className={ACCOUNT_H1}>{t("Запросы на покупку")}</h1>
+          <p className={ACCOUNT_INTRO}>{t("Запросы лицензий на модели из Моделплейса. Автор получает запрос в уведомлениях и отвечает через платформу.")}</p>
 
           {!token && (
             <div className="mt-6 rounded-2xl bg-panel p-5 text-sm text-ink-2">

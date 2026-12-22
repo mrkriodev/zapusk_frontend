@@ -3,8 +3,8 @@
     python3 e2e/site_page_hero.py [OUT_DIR]   # BASE=http://localhost:4173
 
 Лаборатория без чатов и с открытым чатом, Моделплейс, Фабрика, Ядро знаний, Инструкция, Тарифы, О компании;
-1440, 1024, 390; светлая и тёмная тема; гость и вошедший пользователь (у гостя открытого чата нет, T183 — только Лаборатория без чатов). getBoundingClientRect().top у h1 совпадает ±2 px: с 1024 px — 14 px (на уровне кнопок шапки), на телефоне — 60 px
-(под кнопками). Моделплейс и Ядро знаний с кнопкой действия в шапке — с 1024 px тоже 60 px (HERO_BELOW_HEADER), заголовки по центру (Лаборатория, Фабрика) — 60 px при 1024–1343 (HERO_CENTER_CLEAR). Строки h1 не пересекают кнопки шапки; если кнопки шире (у вошедшего в Лаборатории «Локальный файл»), h1 по центру уходит под них. Шапка без фона и линии, pointer-events: none, у кнопок свой фон.
+1440, 1024, 390; светлая и тёмная тема; гость и вошедший пользователь (у гостя открытого чата нет, T183 — только Лаборатория без чатов). getBoundingClientRect().top у h1 совпадает ±2 px: с 1024 px — 30 px (на уровне кнопок шапки; +16 px над заголовками разделов, замечание дизайнера 22.12), на телефоне — 76 px
+(под кнопками). Моделплейс и Ядро знаний с кнопкой действия в шапке — с 1024 px тоже 76 px (HERO_BELOW_HEADER), заголовки по центру (Лаборатория, Фабрика) — 76 px при 1024–1343 (HERO_CENTER_CLEAR). Строки h1 не пересекают кнопки шапки; если кнопки шире (у вошедшего в Лаборатории «Локальный файл»), h1 по центру уходит под них. Шапка без фона и линии, pointer-events: none, у кнопок свой фон.
 Исключение: открытый чат Лаборатории — шапка над контентом (overlayHeader=false), h1 сразу под ней (64 px), на телефоне —
 сразу под вкладками «Диалог / Спецификация». На Фабрике нет плитки-иконки над заголовком.
 """
@@ -89,7 +89,7 @@ def measure(browser, width, height, theme, user):
               document.querySelector('[data-header-actions]').prepend(b); }""")
             expect(page.locator("[data-hdr][data-hdr-wide]")).to_have_count(1)
             page.wait_for_timeout(100)
-            assert abs(page.evaluate(TOP) - 60) <= 2, (width, "h1 не ушёл под широкие кнопки шапки", page.evaluate(TOP))
+            assert abs(page.evaluate(TOP) - 76) <= 2, (width, "h1 не ушёл под широкие кнопки шапки", page.evaluate(TOP))
             assert page.evaluate(HIT) == 0, (width, "h1 заезжает под широкие кнопки шапки")
             page.evaluate("() => document.querySelector('[data-e2e-wide]').remove()")
             expect(page.locator("[data-hdr][data-hdr-wide]")).to_have_count(0)
@@ -118,13 +118,13 @@ if __name__ == "__main__":
                     # (Лаборатория без чатов, Фабрика) — если область уже 1056 px (1024–1343 px при развёрнутом сайдбаре)
                     below = ("modelplace", "knowledge") + (("lab_empty", "factory") if width < 1344 else ()) if width >= 1024 else ()
                     for n in below:
-                        assert abs(tops[n] - 60) <= 2, (width, theme, user, n, tops[n])
+                        assert abs(tops[n] - 76) <= 2, (width, theme, user, n, tops[n])
                     names = [n for n, _ in PAGES if n in tops and (n != "lab_chat" or tops.get("tabs_bottom") is None)]
                     bad = {n: tops[n] for n in names if abs(tops[n] - base) > 2}
                     names = [n for n in names if n != "lab_chat" and n not in below]
                     bad = {n: tops[n] for n in names if abs(tops[n] - base) > 2}
                     assert not bad, (width, theme, user, base, bad)
-                    assert abs(base - (14 if width >= 1024 else 60)) <= 2, (width, theme, user, base)
+                    assert abs(base - (30 if width >= 1024 else 76)) <= 2, (width, theme, user, base)
                     if tops.get("tabs_bottom") is not None:
                         # Телефон, открытый чат: h1 сразу под вкладками «Диалог / Спецификация»
                         assert abs(tops["lab_chat"] - tops["tabs_bottom"]) <= 2, (width, theme, user, tops)

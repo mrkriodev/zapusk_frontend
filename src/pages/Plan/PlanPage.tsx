@@ -1,6 +1,7 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { AlertTriangle, Ban, Box, Cpu, Info, Sparkles } from "lucide-react";
+import { ACCOUNT_H1, ACCOUNT_INTRO } from "../../components/pageLayout";
 import Layout from "../../components/Layout";
 import { useAuth } from "../../auth/authStore";
 import { getLocale, t } from "../../i18n/i18n";
@@ -43,13 +44,15 @@ function limitState(u: AccountUsage, key: "generations" | "llm_tokens"): LimitSt
   return th.warn_pct != null && p >= th.warn_pct ? "warn" : "ok";
 }
 
-function Meter({ icon: Icon, label, used, limit, percent, testId, state = "ok", format = fmt, left, note }: {
+function Meter({ icon: Icon, label, used, limit, percent, testId, state = "ok", format = fmt, left, note, details }: {
   icon: LucideIcon; label: string; used: number; limit?: number | null; percent?: number | null; testId: string;
   state?: LimitState; format?: (n: number) => string;
   /** Остаток от сервера (remaining, п. 7.5 оферты); нет — считаем limit − used */
   left?: number | null;
   /** Подпись под шкалой, например «общие для команды» */
   note?: string;
+  /** Подробности этого лимита — отдельной строкой под линией внутри карточки (сверх лимита, разбивка токенов) */
+  details?: ReactNode;
 }) {
   const pct = Math.min(100, Math.max(0, percent ?? 0));
   // Цвет — только при действующих ограничениях (enforce); иначе расход информативный
@@ -78,6 +81,7 @@ function Meter({ icon: Icon, label, used, limit, percent, testId, state = "ok", 
         </p>
       ) : null}
       {note && <p data-testid={`${testId}-note`} className="mt-1 text-xs text-muted">{note}</p>}
+      {details && <div className="mt-3 border-t border-line pt-3 text-xs leading-relaxed text-muted">{details}</div>}
     </div>
   );
 }
@@ -115,7 +119,7 @@ const LIMIT_NAMES: Record<"generations" | "llm_tokens", string> = { generations:
 /** Плашки 80 % и 100 % — только когда лимиты действуют (enforce, T132) */
 function LimitNotice({ u }: { u: AccountUsage }) {
   if (!u.enforce) {
-    return <p data-testid="plan-not-enforced" className="mt-2 flex items-center gap-1.5 text-xs text-muted"><Info className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />{t("Ограничения пока не действуют")}</p>;
+    return <p data-testid="plan-not-enforced" className="mt-3 flex items-center gap-1.5 text-xs text-muted"><Info className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />{t("Ограничения пока не действуют")}</p>;
   }
   const keys = ["generations", "llm_tokens"] as const;
   const stop = keys.filter((k) => limitState(u, k) === "stop");
@@ -173,10 +177,11 @@ export default function PlanPage() {
     : resolveCurrentPlanId(p?.current, p?.plans.find((x) => x.id === p?.current)?.paid, p);
 
   return (
-    <Layout title={t("Тарифный план")} liftContent={false}>
+    <Layout liftContent={false}>
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-10 sm:px-6">
-        <div className="mx-auto max-w-6xl pt-4">
-          <p className="text-[15px] text-muted">{t("Текущий тариф, лимиты и расход генераций и токенов ИИ-инженера.")}</p>
+        <div className="mx-auto max-w-6xl">
+          <h1 className={ACCOUNT_H1}>{t("Тарифный план")}</h1>
+          <p className={ACCOUNT_INTRO}>{t("Текущий тариф, лимиты и расход генераций и токенов ИИ-инженера.")}</p>
 
           {loading && <p className="mt-8 text-sm text-muted">{t("Загрузка…")}</p>}
 
@@ -202,14 +207,20 @@ export default function PlanPage() {
                   state={u.enforce ? limitState(u, "generations") : "ok"}
                   used={u.team?.generations_used ?? u.usage.generations} limit={u.team ? u.team.generations_limit : u.limits.generations}
                   percent={u.percent.generations} left={u.remaining?.generations}
-                  note={u.team ? t("Общие для команды «Бюро»") : undefined} />
+                  note={u.team ? t("Общие для команды «Бюро»") : undefined}
+                  details={u.bonus && (u.bonus.welcome_generations > 0 || u.bonus.extra_generations > 0) ? (
+                    <p data-testid="plan-bonus">
+                      {t("Сверх лимита тарифа: приветственных генераций {w}, из пакетов {e}", { w: fmt(u.bonus.welcome_generations), e: fmt(u.bonus.extra_generations) })}
+                    </p>
+                  ) : undefined} />
                 {/* T179 (#160): у «Бюро» — общий расход токенов команды (team.*), остаток — remaining от сервера */}
                 <Meter testId="plan-meter-tokens" icon={Cpu} label={t("Токены ИИ-инженера")} format={compact}
                   state={u.enforce ? limitState(u, "llm_tokens") : "ok"}
                   used={u.team?.llm_tokens_used ?? u.usage.llm_tokens}
                   limit={u.team && u.team.llm_tokens_limit !== undefined ? u.team.llm_tokens_limit : u.limits.llm_tokens}
                   percent={u.percent.llm_tokens} left={u.remaining?.llm_tokens}
-                  note={u.team ? t("Общие для команды «Бюро»") : undefined} />
+                  note={u.team ? t("Общие для команды «Бюро»") : undefined}
+                  details={<p data-testid="plan-tokens-split">{t("Запрос {i} · ответ {o} · вызовов модели {c}", { i: compact(u.usage.llm_tokens_in), o: compact(u.usage.llm_tokens_out), c: fmt(u.usage.llm_calls) })}</p>} />
               </div>
               <LimitNotice u={u} />
               {u.ai_engineer_available === false && (
@@ -217,14 +228,6 @@ export default function PlanPage() {
                   {t("Токены на этот период закончились: ИИ-инженер недоступен до начала следующего периода, остальные функции тарифа работают (п. 7.1 оферты).")}
                 </p>
               )}
-              {u.bonus && (u.bonus.welcome_generations > 0 || u.bonus.extra_generations > 0) && (
-                <p data-testid="plan-bonus" className="mt-2 text-xs text-muted">
-                  {t("Сверх лимита тарифа: приветственных генераций {w}, из пакетов {e}", { w: fmt(u.bonus.welcome_generations), e: fmt(u.bonus.extra_generations) })}
-                </p>
-              )}
-              <p className="mt-2 text-xs text-muted">
-                {t("Запрос {i} · ответ {o} · вызовов модели {c}", { i: compact(u.usage.llm_tokens_in), o: compact(u.usage.llm_tokens_out), c: fmt(u.usage.llm_calls) })}
-              </p>
               <DailyTokens days={u.days} />
             </section>
           )}

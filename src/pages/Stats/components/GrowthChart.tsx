@@ -3,6 +3,9 @@ import { getLocale, t } from '../../../i18n/i18n';
 
 /** group — серия значений (например, версия контрольного набора): на смене группы линия рвётся */
 export type GrowthPoint = { day: string; value: number | null; group?: string | null };
+/** Высота ряда подписей меток над графиком, px */
+const LANE = 20;
+
 /** Вертикальная метка на дне: подпись над графиком и пояснение при наведении/фокусе */
 export type GrowthMarker = { day: string; label: string; hint: string };
 
@@ -63,11 +66,8 @@ export default function GrowthChart({
   const vals = days.map((d) => d.value).filter((v): v is number => v != null);
   const padR = 12;
   const marks = markers.filter((m) => data.length && dayMs(m.day) >= first && dayMs(m.day) <= last);
-  // Над метками — полоса для подписей, чтобы они не ложились на линию
-  const padT = marks.length ? 30 : 10;
   const padB = 26;
   const w = Math.max(width, 200);
-  const innerH = height - padT - padB;
   let min = vals.length ? Math.min(...vals) : 0;
   let max = vals.length ? Math.max(...vals) : 1;
   if (min === max) {
@@ -87,6 +87,25 @@ export default function GrowthChart({
   const n = days.length;
   const innerW = w - padL - padR;
   const x = (i: number) => padL + (n <= 1 ? innerW / 2 : (i / (n - 1)) * innerW);
+  const dayIndex = (day: string) => Math.round((dayMs(day) - first) / DAY_MS);
+  // Подписи меток не накладываются (замечание дизайнера 22.12, «новый контрольный набор» ×2): ширина — по числу символов
+  // (≈6,2 px при 11 px + поля), метка, которой нет места в ряду, уходит рядом ниже; полоса над графиком растёт на ряд
+  const lanes: number[] = [];
+  const laneEnds: number[] = [];
+  for (const m of marks) {
+    const mx = x(dayIndex(m.day));
+    const lw = Math.min(w, Math.ceil(m.label.length * 6.2) + 14);
+    const left = mx > w / 2 ? Math.max(0, mx - lw) : Math.min(mx, w - lw);
+    let lane = laneEnds.findIndex((end) => end + 6 <= left);
+    if (lane < 0) lane = laneEnds.length;
+    laneEnds[lane] = left + lw;
+    lanes.push(lane);
+  }
+  const laneCount = laneEnds.length;
+  const H = height + Math.max(0, laneCount - 1) * LANE;
+  // Над метками — полоса для подписей, чтобы они не ложились на линию
+  const padT = marks.length ? 30 + Math.max(0, laneCount - 1) * LANE : 10;
+  const innerH = H - padT - padB;
   const y = (v: number) => padT + innerH - ((v - min) / (max - min)) * innerH;
 
   // Отрезки без пропусков; одиночная точка между пропусками рисуется кружком
@@ -118,7 +137,6 @@ export default function GrowthChart({
 
   const labelEvery = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(innerW / 64))));
   const h = hover != null ? days[hover] : null;
-  const dayIndex = (day: string) => Math.round((dayMs(day) - first) / DAY_MS);
 
   return (
     <div ref={ref} className="relative w-full">
@@ -127,7 +145,7 @@ export default function GrowthChart({
           role="img"
           aria-label={label}
           width={w}
-          height={height}
+          height={H}
           className="block"
           onMouseLeave={() => setHover(null)}
           onMouseMove={(e) => {
@@ -147,7 +165,7 @@ export default function GrowthChart({
           {days.map((d, i) =>
             i % labelEvery === 0 || i === n - 1 ? (
               i === n - 1 || n - 1 - i >= labelEvery * 0.6 ? (
-                <text key={d.day} x={x(i)} y={height - 8} textAnchor={n > 1 && i === n - 1 ? 'end' : n > 1 && i === 0 ? 'start' : 'middle'} fontSize="11" fill="var(--color-muted)">
+                <text key={d.day} x={x(i)} y={H - 8} textAnchor={n > 1 && i === n - 1 ? 'end' : n > 1 && i === 0 ? 'start' : 'middle'} fontSize="11" fill="var(--color-muted)">
                   {shortDay(d.day)}
                 </text>
               ) : null
@@ -171,7 +189,7 @@ export default function GrowthChart({
         </svg>
       )}
       {width > 0 &&
-        marks.map((m) => {
+        marks.map((m, mi) => {
           const mx = x(dayIndex(m.day));
           const right = mx > w / 2;
           return (
@@ -185,20 +203,21 @@ export default function GrowthChart({
               onMouseLeave={() => setMarkHover(null)}
               onFocus={() => setMarkHover(m.day)}
               onBlur={() => setMarkHover(null)}
-              className="absolute top-0 cursor-help whitespace-nowrap rounded bg-card px-1.5 py-0.5 text-[11px] leading-4 text-ink ring-1 ring-line outline-none focus-visible:ring-accent"
-              style={right ? { right: Math.max(0, w - mx - 1) } : { left: Math.max(0, mx - 1) }}
+              className="absolute cursor-help whitespace-nowrap rounded bg-card px-1.5 py-0.5 text-[11px] leading-4 text-ink ring-1 ring-line outline-none focus-visible:ring-accent"
+              data-lane={lanes[mi]}
+              style={{ top: lanes[mi] * LANE, ...(right ? { right: Math.max(0, w - mx - 1) } : { left: Math.max(0, mx - 1) }) }}
             >
               {m.label}
             </span>
           );
         })}
-      {marks.map((m) =>
+      {marks.map((m, mi) =>
         markHover === m.day ? (
           <div
             key={m.day}
             role="tooltip"
-            className="pointer-events-none absolute top-6 z-10 w-60 rounded-lg bg-card px-2.5 py-1.5 text-xs leading-snug text-ink shadow-[0_6px_20px_rgb(0_0_0/0.12)] ring-1 ring-line"
-            style={{ left: Math.min(Math.max(0, x(dayIndex(m.day)) - 120), Math.max(0, w - 240)) }}
+            className="pointer-events-none absolute z-10 w-60 rounded-lg bg-card px-2.5 py-1.5 text-xs leading-snug text-ink shadow-[0_6px_20px_rgb(0_0_0/0.12)] ring-1 ring-line"
+            style={{ top: lanes[mi] * LANE + 24, left: Math.min(Math.max(0, x(dayIndex(m.day)) - 120), Math.max(0, w - 240)) }}
           >
             {m.hint}
           </div>

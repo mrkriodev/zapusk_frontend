@@ -275,7 +275,9 @@ function CoreGrowth({ stats, unavailable, prerender = false }: { stats: Knowledg
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_365px]">
-          <div className="grid min-w-0 grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+          {/* content-start items-start: карточки графиков по своей высоте, а не по высоте списка источников справа и не по
+              соседней карточке с пояснением (замечание дизайнера 22.12 — «не показывать пустоту») */}
+          <div className="grid min-w-0 grid-cols-1 content-start items-start gap-5 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
             <div className="min-w-0 rounded-2xl bg-panel p-4">
               <p className="text-sm font-medium text-ink">{t('Фрагментов в индексе')}</p>
               <PeriodNote series={series} missing={noSnap} missingLabel="дней без среза: {n}" />

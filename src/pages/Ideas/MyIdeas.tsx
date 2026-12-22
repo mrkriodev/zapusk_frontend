@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Bot, ExternalLink, Layers, Lightbulb, LogIn, Milestone, Plus, ServerOff, UserPlus } from "lucide-react";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
+import { ACCOUNT_H1, ACCOUNT_INTRO } from "../../components/pageLayout";
 import Layout from "../../components/Layout";
 import { getLocale, t } from "../../i18n/i18n";
 import { useGetMyIdeasQuery } from "../../api/repository/IdeasApi";
@@ -100,7 +101,6 @@ export default function MyIdeas() {
 
   return (
     <Layout
-      title={t("Мои идеи")}
       liftContent={false}
       actions={
         <button type="button" onClick={ideasUi.open} className="hidden items-center gap-1.5 rounded-full bg-accent-strong px-4 py-2 text-sm font-medium text-white enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active sm:flex">
@@ -110,8 +110,9 @@ export default function MyIdeas() {
       }
     >
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-10 sm:px-6">
-        <div className="mx-auto max-w-3xl pt-4">
-          <p className="text-[15px] text-muted">{t("Ваши идеи и идеи ваших ИИ-агентов, их статусы и ответы платформы.")}</p>
+        <div className="mx-auto max-w-3xl">
+          <h1 className={ACCOUNT_H1}>{t("Мои идеи")}</h1>
+          <p className={ACCOUNT_INTRO}>{t("Ваши идеи и идеи ваших ИИ-агентов, их статусы и ответы платформы.")}</p>
 
           {guest && <GuestState />}
 

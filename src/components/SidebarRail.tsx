@@ -6,7 +6,7 @@ import RailTooltip from "./RailTooltip";
 import { guardProfile } from "../auth/guard";
 import { useAuth } from "../auth/authStore";
 import { accountSections, isAccountPath, visibleNavItems } from "./navConfig";
-import { brandName, t } from "../i18n/i18n";
+import { t } from "../i18n/i18n";
 
 const btn = "flex h-11 w-11 items-center justify-center rounded-xl transition-colors";
 const railNav = ({ isActive }: { isActive: boolean }) =>
@@ -19,23 +19,20 @@ export default function SidebarRail({ onExpand, onNewChat }: { onExpand: () => v
   const { token } = useAuth();
   const accountMode = isAccountPath(pathname);
   const handleNewObject = onNewChat ?? (() => navigate("/lab", { state: { openCreate: true } }));
-  const homeLabel = t("{brand} — на главную", { brand: brandName() });
   const items = accountMode ? accountSections.flatMap((section) => section.items) : visibleNavItems(!!token);
 
   return (
     <div className="flex h-full w-full flex-col items-center bg-sidebar pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
-      <RailTooltip label={homeLabel}>
-        <Link to="/" aria-label={homeLabel} className="flex h-11 w-11 items-center justify-center">
-          <img src={logoMark} alt="" className="h-9 w-9 rounded-full" />
-        </Link>
+      {/* Вместо логотипа — кнопка разворота (замечание дизайнера 22.12, вариант A): логотип в покое, значок панели при
+          наведении и фокусе с клавиатуры, на сенсорном экране без hover — значок всегда. Цель 44×44, слои друг над другом —
+          при смене ничего не сдвигается. На главную из свёрнутого меню — через развёрнутое (логотип там ведёт на «/») */}
+      <RailTooltip label={t("Развернуть панель")}>
+        <button type="button" onClick={onExpand} aria-label={t("Развернуть панель")} data-testid="rail-expand"
+          className={`group relative ${btn} text-ink-2 hover:bg-panel-3 focus-visible:bg-panel-3 focus-visible:outline-2 focus-visible:outline-accent`}>
+          <img src={logoMark} alt="" data-rail-logo className="absolute inset-1 h-9 w-9 rounded-full transition-opacity group-hover:opacity-0 group-focus-visible:opacity-0 [@media(hover:none)]:opacity-0" />
+          <PanelLeft aria-hidden="true" data-rail-expand-icon className="h-5 w-5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100" strokeWidth={1.6} />
+        </button>
       </RailTooltip>
-      <div className="mt-2">
-        <RailTooltip label={t("Развернуть панель")}>
-          <button type="button" onClick={onExpand} aria-label={t("Развернуть панель")} className={`${btn} text-ink-2 hover:bg-panel-3`}>
-            <PanelLeft className="h-5 w-5" strokeWidth={1.6} />
-          </button>
-        </RailTooltip>
-      </div>
 
       <nav className="thin-scroll mt-3 flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto">
         {accountMode ? (
@@ -46,7 +43,7 @@ export default function SidebarRail({ onExpand, onNewChat }: { onExpand: () => v
           </RailTooltip>
         ) : (
           <RailTooltip label={t("Новый объект")}>
-            <button type="button" onClick={handleNewObject} aria-label={t("Новый объект")} className={`${btn} border border-line bg-surface text-ink-2 hover:bg-panel-3`}>
+            <button type="button" onClick={handleNewObject} aria-label={t("Новый объект")} className={`${btn} text-ink-2 hover:bg-panel-3`}>
               <Plus className="h-[18px] w-[18px]" strokeWidth={1.6} />
             </button>
           </RailTooltip>

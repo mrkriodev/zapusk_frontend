@@ -166,15 +166,16 @@ def page_checks(page, width, theme):
     weight = page.evaluate("""() => performance.getEntriesByType('resource').filter((r) => r.name.includes('/landing/engine'))
         .map((r) => [r.name.split('/').pop(), r.encodedBodySize || r.transferSize])""")
     check(weight and all(w < 120_000 for _, w in weight), f"{tag}: вес двигателя до 120 КБ ({weight})")
-    # Верх первого экрана — как на других страницах (08.12, прозрачная шапка): с 1024 px текст на уровне кнопок шапки (14 px),
-    # двигатель на 40 px ниже — под кнопками (с 1820 px по верху колонки); 640–1023 — под кнопками (60 px)
+    # Верх первого экрана (08.12, прозрачная шапка; 22.12 — дизайнер): с 1024 px первый экран по центру высоты видимой
+    # области, не выше 30 px (отступ над заголовками разделов) — центровку проверяет site_designer_pages.py; двигатель на
+    # 40 px ниже текста — под кнопками (с 1820 px по верху колонки); 640–1023 — под кнопками (76 px, +16 px 22.12)
     top = page.evaluate("""() => { const r = (q) => document.querySelector(q).getBoundingClientRect().top;
         return { text: r('[data-testid=landing-eyebrow]'), art: r('[data-testid=landing-hero-art] img') }; }""")
     if width >= 1024:
         shift = 0 if width >= 1820 else 40
-        check(abs(top["text"] - 14) <= 2 and abs(top["art"] - top["text"] - shift) <= 2, f"{tag}: текст и двигатель с самого верха ({top})")
+        check(top["text"] >= 28 and abs(top["art"] - top["text"] - shift) <= 2, f"{tag}: текст не выше 30 px, двигатель на {shift} px ниже ({top})")
     elif width >= 640:
-        check(abs(top["text"] - 60) <= 2, f"{tag}: текст с самого верха ({top})")
+        check(abs(top["text"] - 76) <= 2, f"{tag}: текст с самого верха ({top})")
     if width < 600:
         # Телефон: надзаголовок и H1 первыми у верха экрана (надзаголовок 22 px — до четырёх строк), двигатель — под формой
         pos = page.evaluate("""() => { const r = (q) => document.querySelector(q).getBoundingClientRect();
@@ -249,6 +250,12 @@ def run(p):
         page.goto("/")
         expect(page.get_by_test_id("landing-page")).to_be_visible(timeout=20000)
         link = page.get_by_test_id("landing-faq-factory")
+        # FAQ — раскрывающийся список (<details>, 22.12): ответ в HTML и до раскрытия; раскрываем с клавиатуры (Enter на вопросе)
+        check(link.count() == 1 and link.evaluate("(a) => !a.closest('details').open"), f"{lang}: FAQ свёрнут, ответ в HTML")
+        summary = page.locator("[data-testid=landing-faq-item]:has([data-testid=landing-faq-factory]) summary")
+        summary.focus()
+        page.keyboard.press("Enter")
+        check(link.evaluate("(a) => a.closest('details').open") and link.is_visible(), f"{lang}: Enter раскрывает вопрос FAQ")
         # словари грузятся лениво (import("./dict")): ждём текст на языке сайта, а не читаем его сразу (ревью #275)
         try:
             expect(link).to_have_text(label, timeout=20000)
@@ -256,7 +263,7 @@ def run(p):
             pass  # итог — в check ниже, с фактическим текстом
         check(link.count() == 1 and link.get_attribute("href") == "/factory" and link.inner_text().strip() == label,
               f"{lang}: FAQ «{label}» → /factory ({link.count() and link.get_attribute('href')}, {link.count() and link.inner_text()!r})")
-        check(link.evaluate("(a) => a.closest('[data-testid=landing-faq] dd') !== null"), f"{lang}: ссылка внутри ответа FAQ")
+        check(link.evaluate("(a) => a.closest('[data-testid=landing-faq] [data-testid=landing-faq-answer]') !== null"), f"{lang}: ссылка внутри ответа FAQ")
         logo = page.locator("a[href='/'] > span")
         want = "ЗАПУСК" if lang == "ru" else "ZAPUSK"
         try:

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Bell, CheckCheck, LogIn, Trash2 } from "lucide-react";
+import { ACCOUNT_H1 } from "../../components/pageLayout";
 import Layout from "../../components/Layout";
 import NotificationRow from "../../components/notifications/NotificationRow";
 import { useOpenNotification } from "../../notifications/useOpenNotification";
@@ -28,11 +29,12 @@ const ghost = `${ghostBase} disabled:opacity-50`;
 export default function NotificationsPage() {
   const { token } = useAuth();
   return (
-    <Layout title={t("Уведомления")} liftContent={false}>
+    <Layout liftContent={false}>
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-10 sm:px-6">
-        <div className="mx-auto max-w-3xl pt-4">
+        <div className="mx-auto max-w-3xl">
+          <h1 className={ACCOUNT_H1}>{t("Уведомления")}</h1>
           {token ? <Feed /> : (
-            <div data-testid="notif-page-login" className="mt-2 rounded-2xl bg-panel p-5 ring-1 ring-line/70">
+            <div data-testid="notif-page-login" className="mt-6 rounded-2xl bg-panel p-5 ring-1 ring-line/70">
               <p className="text-sm text-ink">{t("Войдите, чтобы видеть уведомления.")}</p>
               <button type="button" onClick={() => authStore.openDialog("login")} className={`${primary} mt-3`}><LogIn className="h-4 w-4" strokeWidth={1.8} />{t("Войти")}</button>
             </div>
@@ -138,7 +140,7 @@ function Feed() {
   );
 
   return (
-    <div className="mt-2 space-y-4">
+    <div className="mt-6 space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <div role="group" aria-label={t("Статус")} className="flex gap-1">
           {statusBtn("all", t("Все"))}

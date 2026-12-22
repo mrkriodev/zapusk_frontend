@@ -3,7 +3,7 @@ import { saveIntent } from "../../auth/guard";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Plus, UserRound } from "lucide-react";
 import Layout from "../../components/Layout";
-import { HEADER_CLEAR } from "../../components/pageLayout";
+import { ACCOUNT_H1, HEADER_CLEAR } from "../../components/pageLayout";
 import ModelItem from "./components/ModelItem";
 import PasswordBlock from "./components/PasswordBlock";
 import ProfileCard from "./components/ProfileCard";
@@ -294,9 +294,10 @@ function AccountProfile() {
   };
 
   return (
-    <Layout title={t("Мои объекты")} liftContent={false}>
+    <Layout liftContent={false}>
       <div className={`thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-8 lg:px-6 ${HEADER_CLEAR}`}>
         <div className="mx-auto max-w-6xl">
+          <h1 className={`${ACCOUNT_H1} mb-6`}>{t("Мои объекты")}</h1>
           <ProfileCard total={total} isLoading={isLoading} />
           <PasswordBlock />
           {token && <CreditsBlock />}
