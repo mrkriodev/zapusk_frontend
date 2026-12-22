@@ -57,13 +57,13 @@ function PromptForm() {
   // Прокрутка внутри поля — только когда копия упёрлась в предел ~7 строк (иначе полоса прокрутки в пустом поле, 09.12)
   const copyRef = useRef<HTMLDivElement>(null);
   const [scroll, setScroll] = useState(false);
-  // Кнопка по центру высоты поля, пока текст в одну-две строки; поле выше — кнопка у нижнего края (замечание дизайнера 22.12).
-  // Две строки — 2 × 24 px + поля 20 px = 68 px; до замера (пререндер) — по центру
+  // Кнопка во всю высоту поля, пока поле пустое или текст в одну-две строки (22.12, Игорь); текст длиннее — кнопка у нижнего края, высотой в две строки.
+  // Две строки — 2 × 24 px + поля 20 px = 68 px; до замера (пререндер) — во всю высоту
   const [tall, setTall] = useState(false);
   useLayoutEffect(() => {
     const copy = copyRef.current;
     if (!copy) return;
-    const check = () => { setScroll(copy.scrollHeight > copy.clientHeight + 1); setTall(copy.offsetHeight > 70); };
+    const check = () => { setScroll(copy.scrollHeight > copy.clientHeight + 1); setTall(text !== "" && copy.offsetHeight > 70); };
     check();
     const observer = new ResizeObserver(check);
     observer.observe(copy);
@@ -81,13 +81,13 @@ function PromptForm() {
     authStore.openDialog("register");
   };
   const label = token ? t("Перейти в Лабораторию") : t("Попробовать бесплатно");
-  const hint = t("Опишите деталь: например, кронштейн из Д16Т под нагрузку 2 кН, габарит 120 × 60 мм");
+  const hint = t("Выбери тягу и топливо ЖРД, получи расчёт цифрового двойника");
   return (
-    <form onSubmit={submit} data-testid="landing-prompt-form" data-tall={tall ? "" : undefined} className="@container mt-7 flex items-center gap-2 data-tall:items-end rounded-[26px] bg-card p-1.5 pl-4 shadow-[0_8px_28px_rgb(10_116_214/0.09)] ring-1 ring-line-strong focus-within:ring-2 focus-within:ring-accent sm:mt-8">
-      <label htmlFor="landing-prompt" className="sr-only">{t("Опишите деталь")}</label>
-      <div className="lp-grow grid min-w-0 flex-1">
-        <div ref={copyRef} aria-hidden="true" data-testid="landing-prompt-hint" className={`lp-grow-copy ${text ? "invisible" : "text-subtle"}`}>
-          {text ? `${text} ` : <><span className="@min-[41rem]:hidden">{t("Опишите деталь: например, кронштейн из Д16Т")}</span><span className="@max-[41rem]:hidden">{hint}</span></>}
+    <form onSubmit={submit} data-testid="landing-prompt-form" data-tall={tall ? "" : undefined} className="@container group/prompt mt-7 flex items-stretch gap-2 data-tall:items-end rounded-[26px] bg-card p-1.5 pl-4 shadow-[0_8px_28px_rgb(10_116_214/0.09)] ring-1 ring-line-strong focus-within:ring-2 focus-within:ring-accent sm:mt-8">
+      <label htmlFor="landing-prompt" className="sr-only">{hint}</label>
+      <div className="lp-grow grid min-w-0 flex-1 self-center">
+        <div ref={copyRef} aria-hidden="true" data-testid="landing-prompt-hint" className={`lp-grow-copy ${text ? "invisible" : "text-balance text-subtle"}`}>
+          {text ? `${text} ` : hint}
         </div>
         <textarea id="landing-prompt" data-testid="landing-prompt" value={text} onChange={(e) => setText(e.target.value)} rows={1} maxLength={3000}
           placeholder={hint} data-scroll={scroll ? "" : undefined}
@@ -95,9 +95,9 @@ function PromptForm() {
           className="lp-grow-field thin-scroll resize-none bg-transparent text-ink placeholder:text-transparent focus:outline-none" />
       </div>
       {/* Ссылки «Как это работает» в поле ввода нет (08.12, Игорь): блок «Как это работает» — ниже на странице.
-          Форма уже 464 px (телефон, колонка рядом с двигателем на 1024–1150) — кнопка круглая стрелка 44 px, подпись остаётся для чтения с экрана и в title */}
+          Форма уже 464 px (телефон, колонка рядом с двигателем на 1024–1150) — кнопка-стрелка 56 px, подпись остаётся для чтения с экрана и в title */}
       <button type="submit" data-testid="landing-start" title={label}
-        className={`${primary} h-11 shrink-0 @max-[29rem]:w-11 @max-[29rem]:px-0`}>
+        className={`${primary} h-auto min-h-11 shrink-0 rounded-[20px]! group-data-tall/prompt:h-17 @max-[29rem]:w-14 @max-[29rem]:px-0`}>
         <span className="@max-[29rem]:sr-only">{label}</span><ArrowRight className="h-4 w-4 @max-[29rem]:h-5 @max-[29rem]:w-5" strokeWidth={1.8} aria-hidden="true" />
       </button>
     </form>

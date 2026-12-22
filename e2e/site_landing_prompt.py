@@ -3,7 +3,7 @@
     BASE=http://localhost:4173 python3 e2e/site_landing_prompt.py [OUT_DIR]
 
 Проверки:
-  1. Поле: пустое — одна-две строки (не выше 84 px), кнопка внутри справа; форма уже 464 px — круглая стрелка 44 px
+  1. Поле: пустое — одна-две строки (не выше 84 px; телефон — три, 108 px), кнопка внутри справа; форма уже 464 px — стрелка 56 px
      с подписью для чтения с экрана; растёт по тексту до ~7 строк, дальше прокрутка внутри; форма в колонке заголовка,
      не заходит на двигатель; без горизонтальной прокрутки — 360/390/640/768/1024/1280/1440/1920, ru/en/zh, обе темы.
   2. Вошедший: текст → «Перейти в Лабораторию» → POST /conversations (как «Новый объект»), открыт новый объект
@@ -117,14 +117,17 @@ def layout(p, width, theme, lang):
     page.wait_for_timeout(300)
     form, btn, h1 = rect(page, "[data-testid=landing-prompt-form]"), rect(page, "[data-testid=landing-start]"), rect(page, "[data-testid=landing-hero] h1")
     art = rect(page, "[data-testid=landing-hero-art] img")
-    check(form["h"] <= 84, f"{tag}: пустое поле — не выше двух строк ({form['h']:.0f} px)")
+    check(form["h"] <= (108 if form["w"] < 464 else 84), f"{tag}: пустое поле — не выше двух строк (телефон — трёх) ({form['h']:.0f} px)")
     check(btn["l"] >= form["l"] and btn["r"] <= form["r"] + 0.5 and btn["t"] >= form["t"] and btn["b"] <= form["b"] + 0.5 and form["r"] - btn["r"] <= 12,
           f"{tag}: кнопка внутри поля справа ({btn}, {form})")
     check(btn["h"] >= 44 and form["l"] >= h1["l"] - 0.5 and form["r"] <= h1["r"] + 0.5, f"{tag}: кнопка не меньше 44 px, форма в колонке заголовка")
     if form["w"] < 464:
-        check(abs(btn["w"] - 44) < 1, f"{tag}: узкая форма — кнопка круглая стрелка 44 px ({btn['w']:.0f})")
+        check(abs(btn["w"] - 56) < 1, f"{tag}: узкая форма — кнопка-стрелка 56 px ({btn['w']:.0f})")
     else:
         check(btn["w"] > 60, f"{tag}: кнопка с подписью ({btn['w']:.0f})")
+    # 22.12 (Игорь): кнопка во всю высоту поля, отступы 6 px сверху, снизу и справа
+    check(all(abs(x - 6) < 1 for x in (btn["t"] - form["t"], form["b"] - btn["b"], form["r"] - btn["r"])),
+          f"{tag}: кнопка во всю высоту поля ({btn['h']:.0f} из {form['h']:.0f} px)")
     name = page.get_by_test_id("landing-start").evaluate("(b) => b.textContent.trim()")
     if LABEL.get(lang):
         check(name == LABEL[lang][0], f"{tag}: подпись кнопки «{name}» (для чтения с экрана — и у стрелки)")
@@ -145,6 +148,8 @@ def layout(p, width, theme, lang):
         box.fill("\n".join(f"Строка {i}: кронштейн, нагрузка, материал" for i in range(1, 15)))
         grown = rect(page, "[data-testid=landing-prompt-form]")["h"]
         sh = box.evaluate("(e) => [e.scrollHeight, e.clientHeight]")
+        low = rect(page, "[data-testid=landing-start]")
+        check(abs(low["h"] - 68) < 1, f"{tag}: длинный текст — кнопка у нижнего края, в две строки ({low['h']:.0f} px)")
         check(150 <= grown <= 230 and sh[0] > sh[1], f"{tag}: растёт до ~7 строк, дальше прокрутка ({grown:.0f} px, {sh})")
         if width == 390:
             page.screenshot(path=str(OUT / "prompt-grow-390.png"))
