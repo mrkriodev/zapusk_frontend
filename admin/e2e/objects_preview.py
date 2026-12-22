@@ -16,19 +16,21 @@ preview {status: ready|pending|none|failed, version, url}; url = /v1/admin/conve
 - смена страницы отменяет незавершённые запросы и освобождает blob;
 - высота строки не меняется от загрузки к готовой картинке; превью 48×48, aria-hidden, tabIndex −1;
 - клик по превью открывает карточку объекта;
-- 503 thumbnail_unavailable — заглушка без повтора;
+- 503 thumbnail_unavailable — повтор по Retry-After не больше 2 раз, затем спокойная заглушка (без точки);
+- контраст значков с фоном не ниже 3:1 в обеих темах; при prefers-reduced-motion заглушка загрузки не мерцает;
+- тестовый PNG собирается стандартной библиотекой (в CI нет PIL).
 - нет pageerror. Снимки: 1440 и 390, светлая и тёмная.
 """
-import io
+import functools
 import json
-import math
 import os
 import re
+import struct
 import sys
+import zlib
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from PIL import Image, ImageDraw
 from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -40,20 +42,32 @@ OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "/tmp/objects_preview")
 OUT.mkdir(parents=True, exist_ok=True)
 
 
+@functools.lru_cache(maxsize=16)
 def png(seed):
-    """Миниатюра 192×192, прозрачный фон, серо-голубая «деталь» в изометрии — как у сервера."""
-    im = Image.new("RGBA", (192, 192), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    cx, cy, r = 96, 100, 46 + (seed % 3) * 8
-    h = 30 + (seed % 4) * 12
-    top = [(cx + r * math.cos(a), cy - h + r * 0.5 * math.sin(a)) for a in [i * math.pi / 3 for i in range(6)]]
-    bot = [(x, y + 2 * h) for x, y in top]
-    d.polygon(top[0:4] + bot[3::-1], fill=(110, 128, 150, 255))
-    d.polygon(top, fill=(168, 186, 206, 255), outline=(90, 108, 130, 255))
-    d.ellipse((cx - r * 0.35, cy - h - r * 0.18, cx + r * 0.35, cy - h + r * 0.18), fill=(70, 86, 106, 255))
-    b = io.BytesIO()
-    im.save(b, "PNG")
-    return b.getvalue()
+    """Миниатюра 192×192, прозрачный фон, серо-голубой «цилиндр» в изометрии — как у сервера.
+    Только стандартная библиотека (zlib + struct): в CI нет PIL."""
+    size, cx, cy = 192, 96, 100
+    r = 40 + (seed % 3) * 8
+    h = 26 + (seed % 4) * 10
+    ry = r / 2
+    top, side, hole, clear = (168, 186, 206, 255), (110, 128, 150, 255), (70, 86, 106, 255), (0, 0, 0, 0)
+    rows = []
+    for y in range(size):
+        row = bytearray(b"\x00")  # фильтр строки: None
+        for x in range(size):
+            dx = (x - cx) / r
+            in_top = dx * dx + ((y - (cy - h)) / ry) ** 2 <= 1
+            in_hole = (dx / 0.35) ** 2 + ((y - (cy - h)) / (ry * 0.35)) ** 2 <= 1
+            in_body = abs(dx) <= 1 and cy - h <= y <= cy + h
+            in_bot = dx * dx + ((y - (cy + h)) / ry) ** 2 <= 1
+            row += bytes(hole if in_hole else top if in_top else side if (in_body or in_bot) else clear)
+        rows.append(bytes(row))
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    ihdr = struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(b"".join(rows), 6)) + chunk(b"IEND", b"")
 
 
 TITLES = ["Камера сгорания ЖРД 2 кН", "Сопло Лаваля для стенда", "Кронштейн крепления насоса", "Форсуночная головка", "Теплообменник SLM",
@@ -109,11 +123,13 @@ PROBE = """
 """
 
 
-def admin_page(browser, width, theme="light", with_preview=True):
+def admin_page(browser, width, theme="light", with_preview=True, reduced=False):
     mobile = width < 600
     opts = {"viewport": {"width": width, "height": 844 if mobile else 900}, "locale": "ru-RU", "timezone_id": "Europe/Moscow"}
     if mobile:
         opts.update({"is_mobile": True, "has_touch": True, "device_scale_factor": 2})
+    if reduced:
+        opts["reduced_motion"] = "reduce"
     ctx = browser.new_context(**opts)
     ctx.add_init_script("sessionStorage.setItem('zapusk.admin.token','adm-token');sessionStorage.setItem('zapusk.admin.me',JSON.stringify(%s));"
                         % json.dumps(ME, ensure_ascii=False))
@@ -146,11 +162,11 @@ def admin_page(browser, width, theme="light", with_preview=True):
         if kind == "h422":
             return route.fulfill(status=422, content_type="application/json", body=json.dumps({"detail": {"code": "thumbnail_failed", "message": "Сборка не удалась"}}))
         if kind == "h503":
-            return route.fulfill(status=503, content_type="application/json", headers={"Retry-After": "30"},
+            return route.fulfill(status=503, content_type="application/json", headers={"Retry-After": "1"},
                                  body=json.dumps({"detail": {"code": "thumbnail_unavailable", "message": "Мало памяти"}}))
         if kind == "h500":
             return route.fulfill(status=500, content_type="text/plain", body="boom")
-        route.fulfill(status=200, body=png(sum(map(ord, cid))), headers={"Content-Type": "image/png", "Cache-Control": "private, max-age=86400"})
+        route.fulfill(status=200, body=png(sum(map(ord, cid)) % 12), headers={"Content-Type": "image/png", "Cache-Control": "private, max-age=86400"})
 
     if with_preview:
         page.route(re.compile(r".*/admin/conversations(\?.*)?$"), conv_list)
@@ -178,6 +194,30 @@ def table_fits(page, label):
     assert w["scroll"] <= w["client"], f"{label}: таблица шире карточки {w}"
 
 
+CONTRAST = """() => {
+  const rgb = (c) => { const m = c.match(/[\\d.]+/g).map(Number); return {r: m[0], g: m[1], b: m[2], a: m.length > 3 ? m[3] : 1}; };
+  const over = (f, b) => ({r: f.r * f.a + b.r * (1 - f.a), g: f.g * f.a + b.g * (1 - f.a), b: f.b * f.a + b.b * (1 - f.a), a: 1});
+  const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
+  const bgOf = (el) => { const st = []; for (let e = el; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c.a > 0) st.push(c); if (c.a >= 1) break; }
+    return st.reverse().reduce((acc, c) => over(c, acc), {r: 255, g: 255, b: 255, a: 1}); };
+  return [...document.querySelectorAll('[data-testid=obj-thumb] svg')].map((svg) => {
+    const a = svg.closest('[data-testid=obj-thumb]'); const bg = bgOf(a);
+    let op = 1; for (let e = svg; e && e !== a.parentElement; e = e.parentElement) op *= Number(getComputedStyle(e).opacity);
+    const c = rgb(getComputedStyle(svg).stroke === 'none' ? getComputedStyle(svg).color : getComputedStyle(svg).stroke); c.a *= op;
+    const fg = over(c, bg), l1 = lum(fg), l2 = lum(bg);
+    return {state: a.dataset.state, ratio: (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)};
+  });
+}"""
+
+
+def check_contrast(page, label):
+    rs = page.evaluate(CONTRAST)
+    assert rs, f"{label}: нет значков"
+    worst = min(rs, key=lambda r: r["ratio"])
+    print("contrast", label, {st: round(min(r["ratio"] for r in rs if r["state"] == st), 2) for st in {r["state"] for r in rs}})
+    assert worst["ratio"] >= 3, f"{label}: контраст значка {worst}"
+
+
 def thumb_of(page, i):
     return page.locator("tbody tr").nth(i).get_by_test_id("obj-thumb")
 
@@ -198,6 +238,17 @@ with sync_playwright() as p:
     all_errors += errs
     page.context.close()
     print("old server ok")
+
+    # 1б. prefers-reduced-motion: заглушка загрузки без анимации
+    page, errs, hits = admin_page(browser, 1440, reduced=True)
+    page.add_init_script("window.addEventListener('DOMContentLoaded', () => { window.__thumb.delay = 5000; })")
+    page.goto(BASE + "/objects")
+    expect(thumb_of(page, 0)).to_have_attribute("data-state", "loading", timeout=15000)
+    anim = thumb_of(page, 0).locator("span").first.evaluate("e => getComputedStyle(e).animationName")
+    assert anim == "none", anim
+    all_errors += errs
+    page.context.close()
+    print("reduced motion ok")
 
     # 2. Основной сценарий, компьютер, светлая тема
     page, errs, hits = admin_page(browser, 1440)
@@ -239,8 +290,11 @@ with sync_playwright() as p:
     expect(thumb_of(page, 14)).to_have_attribute("data-state", "failed")
     expect(thumb_of(page, 15)).to_have_attribute("data-state", "unavailable")
     expect(thumb_of(page, 15)).to_have_attribute("title", "Превью временно недоступно — откройте список позже")
-    page.wait_for_timeout(1500)
-    assert hits[ITEMS[15]["id"]] == 1, hits  # 503 — без повтора до следующего открытия
+    page.wait_for_timeout(3500)
+    assert hits[ITEMS[15]["id"]] == 3, hits  # 503: первый запрос + 2 повтора по Retry-After, дальше тишина
+    expect(thumb_of(page, 15).locator("span.bg-warning")).to_have_count(0)  # спокойная заглушка, без точки
+    expect(thumb_of(page, 12).locator("span.bg-warning")).to_have_count(1)
+    check_contrast(page, "1440 light")
     pr = probe(page)
     assert pr["max"] <= 4, pr
     assert pr["auth"] == ["Bearer adm-token"], pr
@@ -281,6 +335,10 @@ with sync_playwright() as p:
         expect(thumb_of(page, 2)).to_have_attribute("data-state", "ready", timeout=15000)
         page.wait_for_timeout(600)
         assert probe(page)["max"] <= 4
+        page.mouse.wheel(0, 1200)
+        expect(thumb_of(page, 8)).to_have_attribute("data-state", "pending", timeout=10000)
+        page.mouse.wheel(0, -1200)
+        check_contrast(page, f"{width} {theme}")
         sw = page.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]")
         assert sw[0] <= sw[1], sw
         shot(page, f"objects_preview_{width}_{theme}")

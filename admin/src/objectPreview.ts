@@ -16,6 +16,10 @@ export const MAX_PARALLEL = 4;
 export const MAX_ATTEMPTS = 5;
 const DEFAULT_RETRY_S = 2;
 const MAX_RETRY_S = 10;
+/** 503 thumbnail_unavailable: повтор через Retry-After (обычно 30 с, не больше 60 с) не больше 2 раз, дальше — спокойная заглушка */
+export const MAX_UNAVAILABLE_RETRIES = 2;
+const UNAVAILABLE_DEFAULT_S = 30;
+const UNAVAILABLE_MAX_S = 60;
 
 export const PREVIEW_HINT: Record<PreviewState, string> = {
   loading: "Загружаем превью",
@@ -29,7 +33,8 @@ export const PREVIEW_HINT: Record<PreviewState, string> = {
 /**
  * Контракт GET /v1/admin/conversations/{id}/thumbnail: 200 image/png 192×192; 202 thumbnail_pending + Retry-After;
  * 404 thumbnail_none — модели нет; 422 thumbnail_failed — сборка не удалась (как и прочие ошибки — «недоступно»);
- * 503 thumbnail_unavailable — сервер временно перегружен: заглушка, повтор только при следующем открытии списка.
+ * 503 thumbnail_unavailable + Retry-After — нехватка памяти или места: заглушка, повтор по Retry-After (не больше 2 раз),
+ * дальше спокойная заглушка до следующего открытия списка.
  */
 
 let active = 0;
@@ -66,7 +71,7 @@ function acquire(signal: AbortSignal): Promise<() => void> {
   });
 }
 
-type Fetched = { kind: "ready"; blob: Blob } | { kind: "pending"; retryS: number } | { kind: "none" } | { kind: "unavailable" };
+type Fetched = { kind: "ready"; blob: Blob } | { kind: "pending"; retryS: number } | { kind: "none" } | { kind: "unavailable"; retryS: number };
 
 function retryAfter(r: Response): number {
   const v = Number(r.headers.get("Retry-After"));
@@ -84,7 +89,9 @@ async function fetchPreview(url: string, signal: AbortSignal): Promise<Fetched> 
   } catch (e) {
     if (signal.aborted) throw new DOMException("aborted", "AbortError");
     if (e instanceof ApiError && e.code === "thumbnail_none") return { kind: "none" };
-    if (e instanceof ApiError && e.code === "thumbnail_unavailable") return { kind: "unavailable" };
+    if (e instanceof ApiError && e.code === "thumbnail_unavailable") {
+      return { kind: "unavailable", retryS: Math.min(e.retryAfter ?? UNAVAILABLE_DEFAULT_S, UNAVAILABLE_MAX_S) };
+    }
     throw e;
   } finally {
     release();
@@ -116,18 +123,21 @@ export function usePreview(p: ConversationPreview | null | undefined, visible: b
     let objectUrl: string | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const put = (st: PreviewState, s: string | null = null) => setRes({ key, state: st, src: s });
-    const attempt = async (n: number) => {
+    const attempt = async (n: number, busy = 0) => {
       try {
         const r = await fetchPreview(url, ctl.signal);
         if (ctl.signal.aborted) return;
         if (r.kind === "ready") {
           objectUrl = URL.createObjectURL(r.blob);
           put("ready", objectUrl);
-        } else if (r.kind === "none" || r.kind === "unavailable") {
-          put(r.kind);
+        } else if (r.kind === "none") {
+          put("none");
+        } else if (r.kind === "unavailable") {
+          put("unavailable");
+          if (busy < MAX_UNAVAILABLE_RETRIES && n + 1 < MAX_ATTEMPTS) timer = setTimeout(() => void attempt(n + 1, busy + 1), r.retryS * 1000);
         } else {
           put("pending");
-          if (n + 1 < MAX_ATTEMPTS) timer = setTimeout(() => void attempt(n + 1), r.retryS * 1000);
+          if (n + 1 < MAX_ATTEMPTS) timer = setTimeout(() => void attempt(n + 1, busy), r.retryS * 1000);
         }
       } catch {
         if (!ctl.signal.aborted) put("failed");
