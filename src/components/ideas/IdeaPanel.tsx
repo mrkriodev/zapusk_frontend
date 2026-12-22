@@ -8,6 +8,7 @@ import { useSubmitIdeaMutation } from "../../api/repository/IdeasApi";
 import type { IdeaSection, IdeaType } from "../../types/apiTypes/IdeaTypes";
 import { IDEA_SECTIONS, IDEA_TYPES, ideasUi, useIdeasUi } from "./ideasUi";
 import { clearIntent, requireAuth, takeIntent } from "../../auth/guard";
+import { getAuthUser, useAuth } from "../../auth/authStore";
 import { ideaTitleFrom } from "./ideaTitle";
 import { stripHandoff } from "../../exportPackage/handoffUrl";
 
@@ -29,9 +30,14 @@ function fitDescription(el: HTMLTextAreaElement) {
 const FILE_MAX = 10 * 1024 * 1024;
 
 /** Черновик идеи до отправки: окно закрыли (Esc, «Закрыть», подложка) — при следующем открытии всё на месте, ничего не
- *  пропадает молча. Только в памяти вкладки, вместе с вложением; после отправки — сбрасывается. */
-type Draft = Omit<IdeaDraft, "title"> & { file: File | null };
+ *  пропадает молча. Только в памяти вкладки, вместе с вложением; после отправки — сбрасывается. Привязан к аккаунту:
+ *  выход или вход другим пользователем стирает его вместе с файлом (черновик гостя переходит к тому, кто вошёл). */
+type Draft = Omit<IdeaDraft, "title"> & { file: File | null; owner: string | null };
 let draft: Draft | null = null;
+const ownDraft = (): Draft | null => {
+  if (draft && draft.owner !== null && draft.owner !== (getAuthUser()?.id ?? null)) draft = null;
+  return draft;
+};
 
 /** Раздел подставляется по текущей странице, пользователь может сменить */
 const sectionByPath = (path: string): IdeaSection => {
@@ -60,12 +66,13 @@ function IdeaForm() {
   const [submitIdea, { isLoading }] = useSubmitIdeaMutation();
   // T180: идея, начатая до входа, — поля из sessionStorage (вложение не сохраняется)
   const [intent] = useState(() => takeIntent<IdeaDraft>("idea")?.data);
-  const saved: IdeaDraft | undefined = intent ?? draft ?? undefined;
+  const [own] = useState(ownDraft);
+  const saved: IdeaDraft | undefined = intent ?? own ?? undefined;
   const [description, setDescription] = useState(() =>
     saved?.title && !saved.description.startsWith(saved.title) ? `${saved.title}\n\n${saved.description}`.trim() : (saved?.description ?? ""));
   const [section, setSection] = useState<IdeaSection>(() => saved?.section ?? sectionByPath(location.pathname));
   const [type, setType] = useState<IdeaType>(saved?.type ?? "feature");
-  const [file, setFile] = useState<File | null>(() => (intent ? null : (draft?.file ?? null)));
+  const [file, setFile] = useState<File | null>(() => (intent ? null : (own?.file ?? null)));
   const [shareContext, setShareContext] = useState(saved?.shareContext ?? false);
   const [contactAllowed, setContactAllowed] = useState(saved?.contactAllowed ?? false);
   const [error, setError] = useState<string | null>(null);
@@ -74,7 +81,7 @@ function IdeaForm() {
 
   // Черновик — пока есть что терять (текст или файл); пустое окно раздел по странице не запоминает
   useEffect(() => {
-    draft = description.trim() || file ? { description, section, type, shareContext, contactAllowed, file } : null;
+    draft = description.trim() || file ? { description, section, type, shareContext, contactAllowed, file, owner: getAuthUser()?.id ?? null } : null;
   }, [description, section, type, shareContext, contactAllowed, file]);
 
   const handleFile = (next: File | null) => {
@@ -201,6 +208,16 @@ function IdeaForm() {
 
 export default function IdeaPanel() {
   const { panelOpen } = useIdeasUi();
+  // Выход из аккаунта или другой пользователь: черновик прежнего (с файлом) стирается, открытое окно закрывается
+  const userId = useAuth().user?.id ?? null;
+  const prevUser = useRef(userId);
+  useEffect(() => {
+    const prev = prevUser.current;
+    prevUser.current = userId;
+    if (prev === null || prev === userId) return;
+    draft = null;
+    ideasUi.close();
+  }, [userId]);
   // Окно закрыто любым способом — фокус на кнопку, которой его открыли
   useEffect(() => {
     if (!panelOpen) return;

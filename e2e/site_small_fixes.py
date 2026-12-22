@@ -5,7 +5,8 @@
 Проверки:
   — «Предложить идею»: Esc закрывает окно, фокус возвращается на кнопку-лампочку; введённое не пропадает молча — при
     закрытии и по Esc, и кнопкой «Закрыть» черновик остаётся до следующего открытия; после отправки поле пустое. Esc при
-    открытом своём списке (SelectBox, 1440) закрывает только список, второй Esc — окно;
+    открытом своём списке (SelectBox, 1440) закрывает только список, второй Esc — окно; после выхода из аккаунта
+    черновик вместе с файлом стёрт (1440);
   — Лаборатория, 390 и 1440: после перехода «Цитата приведена в [1]» пункт с обводкой виден целиком — не срезан краем
     ленты и не под кнопками шапки (на 390 [1] до перехода выше видимой области);
   — перехват vite:preloadError в SelectBox реагирует только на свой чанк SelectPopup сайта (тот же origin, /assets/),
@@ -121,6 +122,25 @@ def idea(browser):
             lamp.click()
             dlg.wait_for(timeout=10000)
             check(text.input_value() == "", f"идея {w}: после отправки поле пустое")
+            if w >= 1024:
+                # Выход из аккаунта стирает черновик вместе с файлом (смена пользователя идёт через выход)
+                text.fill("Черновик до выхода")
+                dlg.locator("input[type=file]").set_input_files({"name": "idea.png", "mimeType": "image/png", "buffer": b"\x89PNG\r\n\x1a\n"})
+                page.wait_for_timeout(200)
+                dlg.get_by_role("button", name="Закрыть").click()
+                page.get_by_test_id("sidebar-profile").locator("visible=true").click()
+                page.wait_for_url(BASE + "/profile", timeout=10000)
+                page.get_by_role("button", name="Выйти").click()
+                page.wait_for_function("!document.querySelector('[data-testid=sidebar-profile]')", timeout=10000)
+                page.keyboard.press("Escape")  # гостю на /profile открывается окно входа
+                page.wait_for_timeout(300)
+                if lamp.count() and lamp.is_visible():
+                    lamp.click()
+                    dlg.wait_for(timeout=10000)
+                    check(text.input_value() == "" and dlg.locator("text=idea.png").count() == 0, f"идея {w}: после выхода черновик и файл стёрты")
+                    dlg.get_by_role("button", name="Закрыть").click()
+                else:
+                    check(False, f"идея {w}: у гостя нет лампочки — проверить черновик после выхода нечем")
             check(not errors, f"идея {w}: без ошибок {errors}")
             ctx.close()
 
