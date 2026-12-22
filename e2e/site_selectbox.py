@@ -36,6 +36,7 @@ BEFORE = os.environ.get("MODE") == "before"
 SUFFIX = "before" if BEFORE else "after"
 DEMO = {**USER, "name": "Демо-профиль", "email": "demo@example.test"}
 LIST = "[data-select-list]"
+CDP = {}
 
 
 class Mp(ModelplaceMock):
@@ -55,6 +56,9 @@ def new_page(browser, width, theme, kind="site", touch=False):
             % json.dumps(DEMO, ensure_ascii=False))
     ctx.add_init_script(init)
     page = ctx.new_page()
+    # Одна CDP-сессия на страницу, до загрузки и без detach: в Chromium 131 (Playwright 1.49) detach сбрасывает
+    # эмуляцию, и (pointer: fine) на странице меняется — SelectBox законно закрыл бы список
+    CDP[page] = ctx.new_cdp_session(page)
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     if kind == "mp":
@@ -105,9 +109,7 @@ def active_text(page):
 def ax(page, name, labels=()):
     """Дерево доступности Chromium (CDP): сколько полей combobox и списков listbox с этим именем, фокус и
     активный вариант списка, сколько раз в дереве каждый вариант из labels."""
-    cdp = page.context.new_cdp_session(page)
-    nodes = cdp.send("Accessibility.getFullAXTree")["nodes"]
-    cdp.detach()
+    nodes = CDP[page].send("Accessibility.getFullAXTree")["nodes"]
     by_dom = {n.get("backendDOMNodeId"): n for n in nodes}
     live = [n for n in nodes if not n.get("ignored")]
     role = lambda n: (n.get("role") or {}).get("value")
@@ -360,10 +362,8 @@ def hybrid(browser, theme):
     expect(page.locator(LIST)).to_be_visible()
     b = sort.bounding_box()
     pt = {"x": b["x"] + b["width"] / 2, "y": b["y"] + b["height"] / 2}
-    cdp = page.context.new_cdp_session(page)
-    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [pt]})
-    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
-    cdp.detach()
+    CDP[page].send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [pt]})
+    CDP[page].send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
     page.wait_for_timeout(400)
     expect_closed(page, sort)
     assert not errors, errors
