@@ -5,10 +5,13 @@ export const API_BASE = (import.meta.env.VITE_API_URL || "/api").replace(/\/$/, 
 export class ApiError extends Error {
   status: number;
   code: string;
-  constructor(status: number, code: string, message: string) {
+  /** Retry-After из ответа, секунды (503/429/202), если сервер его прислал */
+  retryAfter: number | null;
+  constructor(status: number, code: string, message: string, retryAfter: number | null = null) {
     super(message);
     this.status = status;
     this.code = code;
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -47,7 +50,8 @@ async function toError(response: Response): Promise<ApiError> {
   } catch {
     /* тело не JSON */
   }
-  return new ApiError(response.status, code, message);
+  const ra = Number(response.headers.get("Retry-After"));
+  return new ApiError(response.status, code, message, Number.isFinite(ra) && ra > 0 ? ra : null);
 }
 
 export async function send(path: string, init: RequestInit & { auth?: boolean } = {}): Promise<Response> {
