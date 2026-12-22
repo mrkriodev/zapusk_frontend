@@ -199,10 +199,11 @@ export default function ProjectJournal({ project }: { project: Project }) {
           {items.map((e) => (
             <li key={e.id} data-action={e.action} className="flex items-start gap-3 px-3 py-2.5">
               {e.actor ? <UserDot user={e.actor} size="sm" /> : <span className="h-7 w-7 shrink-0 rounded-full bg-panel-3" />}
-              <p className="min-w-0 flex-1 text-sm text-ink-2">
+              {/* Первая строка текста и дата — по центру аватара 28 px (py-1 к строке 20 px), длинный текст переносится под ней (замечание дизайнера 22.12) */}
+              <p className="min-w-0 flex-1 py-1 text-sm leading-5 text-ink-2">
                 <span className="font-medium text-ink">{e.actor ? `@${e.actor.handle}` : t("Система")}</span> {describe(e, names)}
               </p>
-              <time dateTime={e.at} className="shrink-0 text-xs text-muted">{fmtDateTime(e.at)}</time>
+              <time dateTime={e.at} className="shrink-0 py-1 text-xs leading-5 text-muted">{fmtDateTime(e.at)}</time>
             </li>
           ))}
         </ol>

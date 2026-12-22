@@ -149,7 +149,8 @@ export default function ProfileCard({ total, isLoading }: { total: number; isLoa
         <div className="min-w-0 flex-1">
           {editing !== "name" && (
             <div className="flex min-w-0 items-center gap-1">
-              <h1 ref={nameHeading} title={nameCut ? displayName(user) ?? undefined : undefined} className="truncate text-lg font-medium tracking-tight text-ink sm:text-2xl">{displayName(user) ?? t("Гость")}</h1>
+              {/* Имя — h2: h1 страницы «Мои объекты» над карточкой, один h1 на страницу (замечание дизайнера 22.12) */}
+              <h2 ref={nameHeading} title={nameCut ? displayName(user) ?? undefined : undefined} className="truncate text-lg font-medium tracking-tight text-ink sm:text-2xl">{displayName(user) ?? t("Гость")}</h2>
               {user && !editing && (
                 <button ref={(el) => { editButtons.current.name = el; }} type="button" onClick={() => startEdit("name")} aria-label={user.name ? t("Изменить имя") : t("Указать имя")}
                   title={user.name ? t("Изменить имя") : t("Указать имя")} data-edit="name" className={nameEditIcon}>

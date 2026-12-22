@@ -58,7 +58,7 @@ export default function Sidebar({ onNewChat, chatsSection, onCollapse, onClose, 
         </Link>
         <div className="flex items-center gap-1 text-ink-2">
           {onCollapse && (
-            <button type="button" onClick={onCollapse} aria-label={t("Свернуть панель")} className="rounded-lg p-1.5 hover:bg-panel-3">
+            <button type="button" onClick={onCollapse} aria-label={t("Свернуть панель")} data-sidebar-collapse className="rounded-lg p-1.5 hover:bg-panel-3">
               <PanelLeft className="h-5 w-5" strokeWidth={1.6} />
             </button>
           )}

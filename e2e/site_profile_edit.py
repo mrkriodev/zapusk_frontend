@@ -75,7 +75,7 @@ def open_profile(browser, lang, width=1440, user=USER):
     page.route(re.compile(r"/api/users/me$"), users_me)
     page.goto(BASE + "/profile")
     card = page.locator("section").first
-    expect(card.get_by_role("heading", level=1)).to_have_text(user["name"], timeout=15000)
+    expect(card.get_by_role("heading", level=2)).to_have_text(user["name"], timeout=15000)
     return ctx, page, card, patches
 
 
@@ -109,13 +109,13 @@ with sync_playwright() as p:
     field = card.get_by_role("textbox", name="Имя")
     expect(field).to_have_value(USER["name"])
     field.press("Escape")
-    expect(card.get_by_role("heading", level=1)).to_have_text(USER["name"])
+    expect(card.get_by_role("heading", level=2)).to_have_text(USER["name"])
     expect(card.get_by_role("button", name="Изменить имя")).to_be_focused()  # фокус вернулся на карандаш
     card.get_by_role("button", name="Изменить имя").click()
     card.get_by_role("textbox", name="Имя").fill("Алексей С.")
     card.get_by_role("button", name="Сохранить").click()
     expect(card.get_by_text("Имя сохранено.")).to_be_visible()
-    expect(card.get_by_role("heading", level=1)).to_have_text("Алексей С.")
+    expect(card.get_by_role("heading", level=2)).to_have_text("Алексей С.")
     expect(card.get_by_role("button", name="Изменить имя")).to_be_focused()
     assert patches[-1] == {"name": "Алексей С."}, patches
 
@@ -166,15 +166,15 @@ with sync_playwright() as p:
         assert z["w"] >= 44 and z["h"] >= 44 and z["miss"] == 0, (key, z)
     avatar = card.get_by_role("button", name="Загрузить фото профиля").bounding_box()
     assert avatar["width"] >= 44 and avatar["height"] >= 44, avatar
-    expect(card.get_by_role("heading", level=1)).not_to_have_attribute("title", re.compile("."))  # имя целиком — подсказка не нужна
+    expect(card.get_by_role("heading", level=2)).not_to_have_attribute("title", re.compile("."))  # имя целиком — подсказка не нужна
     page.screenshot(path=str(OUT / "profile-390.png"))
     ctx.close()
 
     # длинное имя обрезается — полное имя в title; карандаш по-прежнему виден и нажимается
     for width in (390, 1440):
         ctx, page, card, _ = open_profile(browser, "ru", width, dict(USER, name=LONG_NAME))
-        h1 = card.get_by_role("heading", level=1)
-        cut = page.evaluate("() => { const h = document.querySelector('section h1'); return h.scrollWidth > h.clientWidth; }")
+        h1 = card.get_by_role("heading", level=2)
+        cut = page.evaluate("() => { const h = document.querySelector('section h2'); return h.scrollWidth > h.clientWidth; }")
         if cut:
             expect(h1).to_have_attribute("title", LONG_NAME)
         else:

@@ -41,6 +41,18 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
     setCollapsedState(value);
     localStorage.setItem(COLLAPSE_KEY, value ? "1" : "0");
   };
+  // Фокус с кнопки разворота не теряется: после разворота — на «Свернуть панель», после сворачивания — на «Развернуть панель»
+  const desktopAsideRef = useRef<HTMLElement>(null);
+  const moveFocus = useRef(false);
+  const toggleCollapsed = (value: boolean) => {
+    moveFocus.current = desktopAsideRef.current?.contains(document.activeElement) ?? false;
+    setCollapsed(value);
+  };
+  useEffect(() => {
+    if (!moveFocus.current) return;
+    moveFocus.current = false;
+    desktopAsideRef.current?.querySelector<HTMLElement>(collapsed ? "[data-testid=rail-expand]" : "[data-sidebar-collapse]")?.focus();
+  }, [collapsed]);
   const isMobileOpen = mobileOpen ?? innerOpen;
   // T137: название раздела в шапке повторяет подсвеченный пункт развёрнутого меню — на десктопе его не показываем.
   // При свёрнутом меню (только значки) и на телефоне (меню скрыто) оно остаётся: это единственная подпись раздела.
@@ -69,15 +81,13 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
   // целиком, снизу открывается белая полоса (T142, /knowledge при 1024×768).
   return (
     <div className="relative flex h-app w-full overflow-hidden bg-surface text-ink">
-      {collapsed ? (
-        <aside className="hidden w-16 shrink-0 border-r border-line/60 lg:block">
-          <SidebarRail onNewChat={onNewChat} onExpand={() => setCollapsed(false)} />
-        </aside>
-      ) : (
-        <aside className="hidden w-60 shrink-0 border-r border-line/60 lg:block">
-          <Sidebar onNewChat={onNewChat} chatsSection={chatsSection} onCollapse={() => setCollapsed(true)} />
-        </aside>
-      )}
+      <aside ref={desktopAsideRef} className={`hidden shrink-0 border-r border-line/60 lg:block ${collapsed ? "w-16" : "w-60"}`}>
+        {collapsed ? (
+          <SidebarRail onNewChat={onNewChat} onExpand={() => toggleCollapsed(false)} />
+        ) : (
+          <Sidebar onNewChat={onNewChat} chatsSection={chatsSection} onCollapse={() => toggleCollapsed(true)} />
+        )}
+      </aside>
 
       {isMobileOpen && <div onClick={() => setMobileOpen(false)} className="fixed inset-0 z-40 bg-black/40 lg:hidden" />}
       {/* Закрытое меню: inert убирает его из табуляции и чтения экранными дикторами, тень — только у открытого (S13) */}
@@ -116,9 +126,10 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
             <AccountButton />
           </div>
         </header>
-        {/* Отступ под шапку: у <main> — здесь, у других прокручиваемых областей — HEADER_CLEAR (src/components/pageLayout.ts) */}
+        {/* Отступ под шапку: у <main> — здесь, у других прокручиваемых областей — HEADER_CLEAR (src/components/pageLayout.ts).
+            22.12 (дизайнер): над заголовками разделов на 16 px больше — 76 px под кнопками, 30 px на уровне кнопок с lg */}
         <div ref={contentRef} data-hdr={lift ? "lift" : "clear"} data-hdr-wide={wide ? "" : undefined}
-          className={`group/hdr flex min-h-0 flex-1 flex-col ${overlayHeader ? `[&>main]:@container [&>main]:pt-15 ${lift ? "lg:[&>main]:pt-3.5" : ""}` : "pt-16"}`}>{children}</div>
+          className={`group/hdr flex min-h-0 flex-1 flex-col ${overlayHeader ? `[&>main]:@container [&>main]:pt-19 ${lift ? "lg:[&>main]:pt-7.5" : ""}` : "pt-16"}`}>{children}</div>
       </div>
       <IdeaPanelHost />
       <AuthDialog />

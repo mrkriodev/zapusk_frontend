@@ -910,16 +910,19 @@ export default function Creating() {
           {notFound && <p role="status" data-testid="lab-not-found" className="mt-6 rounded-2xl bg-warning-soft px-4 py-2.5 text-sm text-ink">{t("Объект не найден")}</p>}
           {/* T183: гостю фраза про чаты не нужна — у него нет списка проектов */}
           {token && !hasChats && <p className="mt-8 max-w-md text-sm leading-relaxed text-ink-2">{t("У вас пока нет объектов, создайте новый и начните генерировать!")}</p>}
-          <button type="button" onClick={() => setIsModalCreate(true)} data-testid="lab-start-new" className={`${token && !hasChats ? "mt-5" : "mt-8"} flex items-center gap-2 rounded-full bg-accent-strong px-5 py-2.5 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active`}>
+          {/* «Новый объект» и «Приложить файл» в один ряд, на телефоне — друг под другом (замечание дизайнера 22.12) */}
+          <div data-testid="lab-start-actions" className={`${token && !hasChats ? "mt-5" : "mt-8"} flex flex-col items-center gap-3 sm:flex-row sm:justify-center`}>
+          <button type="button" onClick={() => setIsModalCreate(true)} data-testid="lab-start-new" className={`flex items-center gap-2 rounded-full bg-accent-strong px-5 py-2.5 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active`}>
             <Plus className="h-4 w-4" />
             {t("Новый объект")}
           </button>
           {/* T184: скрепка видна и гостю — по клику окно входа; в аккаунте объект создаётся под файл */}
           {attachments.enabled && (
             <AttachButton accept={attachments.accept} onFiles={onAttachFiles} label={t("Приложить файл")}
-              className="mt-3 flex items-center gap-2 rounded-full bg-card px-5 py-2.5 text-sm font-medium text-ink ring-1 ring-line transition-colors hover:bg-panel focus-visible:outline-2 focus-visible:outline-accent" />
+              className="flex items-center gap-2 rounded-full bg-card px-5 py-2.5 text-sm font-medium text-ink ring-1 ring-line transition-colors hover:bg-panel focus-visible:outline-2 focus-visible:outline-accent" />
           )}
-          {attachments.enabled && <p className="mt-2 max-w-md text-xs text-muted">{t("Расчётная записка, таблица, чертёж PDF или модель STEP — до 200 МБ")}</p>}
+          </div>
+          {attachments.enabled && <p className="mt-3 max-w-md text-xs text-muted">{t("Расчётная записка, таблица, чертёж PDF или модель STEP — до 200 МБ")}</p>}
           {/* Файл не принят — объект не создан (или удалён), ошибка видна здесь */}
           {attachments.enabled && attachments.localFor(null).length > 0 && (
             <div data-empty-uploads className="mt-4 w-full max-w-md text-left">{renderLocalUploads(attachments.localFor(null))}</div>

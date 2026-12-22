@@ -1,6 +1,7 @@
 import { Languages, Monitor, Moon, ServerOff, Sun } from "lucide-react";
 import { useConsent, type Consent } from "../../analytics/consent";
 import { chooseConsent as applyConsent, metrikaAvailable } from "../../analytics/metrika";
+import { ACCOUNT_H1 } from "../../components/pageLayout";
 import Layout from "../../components/Layout";
 import { getLang, LANGS, setLang, t } from "../../i18n/i18n";
 import { setThemePref, useTheme, useThemePref, type ThemePref } from "../../theme/theme";
@@ -30,11 +31,11 @@ export default function Settings() {
   ];
 
   return (
-    // T137: h1 «Настройки» стоит сразу под шапкой — в шапке название не повторяем
-    <Layout>
+    // h1 «Настройки» стоит сразу под шапкой — в шапке название не повторяем; отступ сверху как у остальных страниц кабинета
+    <Layout liftContent={false}>
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-10 sm:px-6">
-        <div className="mx-auto max-w-2xl pt-6 sm:pt-10">
-          <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[36px]">{t("Настройки")}</h1>
+        <div className="mx-auto max-w-2xl">
+          <h1 className={ACCOUNT_H1}>{t("Настройки")}</h1>
 
           <section className="mt-6 divide-y divide-line rounded-2xl bg-panel ring-1 ring-line/70">
             <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
