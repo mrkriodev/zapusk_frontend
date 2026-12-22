@@ -7,6 +7,7 @@
 - текст SELECTED_ONLY_ANSWER / INVALID_DECISION_ANSWER сам объясняет, что ниже фрагменты, — серой пометки нет;
 - блок проверки величин T151 (answer_checks.explain, ссылки были) — пометка «Ответ не подтверждён — проверьте
   фрагменты ниже.» над блоком;
+- в чате Лаборатории перед ответом CORE_FALLBACK_NOTE — правило то же (фраза ищется не только в начале);
 - противоречивой «Подтверждение … не найдено» / «…не нашлось подтверждения…» нет ни в одном случае;
 - no_evidence без sources — прежняя пометка и блока нет; grounded — прежний заголовок «Источники из ядра знаний (N)»;
 - ru/en/zh; нет pageerror.
@@ -34,7 +35,10 @@ INVALID = ("Модель не смогла дать проверяемый от�
            "Ниже — фрагменты, найденные поиском; их относимость к вопросу не проверена. Повторите или уточните вопрос.")
 T151 = ("Ответ не показан: проверка величин не пройдена (степень расширения 40 в ответе, в источнике 4,0). "
         "Вероятно, перепутаны столбцы таблицы. Откройте источники ниже или уточните вопрос.")
-ANSWERS = {"selected": SELECTED, "invalid": INVALID, "t151": T151}
+# api/dialog_knowledge.py: в чате Лаборатории перед ответом может стоять CORE_FALLBACK_NOTE
+CORE_FALLBACK = "В приложенных файлах ответа нет; ответ дан по общему ядру ZAPUSK."
+ANSWERS = {"selected": SELECTED, "invalid": INVALID, "t151": T151,
+           "fallback": f"{CORE_FALLBACK}\n\n{SELECTED}", "fallback_t151": f"{CORE_FALLBACK}\n\n{T151}"}
 SOURCES = [
     {"citation_id": 1, "chunk_id": "c-1", "source": "Сопла ЖРД.pdf", "page": 12, "chapter": "2.1",
      "excerpt": "Степень расширения — отношение площади среза сопла к площади горла."},
@@ -76,7 +80,7 @@ def check_block(page, scope, lang, n, kind):
     expect(scope.locator("summary", has_text=tx["grounded"].format(n=n))).to_have_count(0)
     for old in tx["old"]:
         expect(scope.get_by_text(old, exact=True)).to_have_count(0)
-    if kind == "t151":
+    if kind.endswith("t151"):
         note = scope.get_by_test_id("knowledge-note")
         expect(note).to_have_count(1)
         expect(note).to_have_text(tx["note"])
@@ -156,7 +160,7 @@ def lab_chat(browser, lang, theme, width, status="no_evidence", sources=SOURCES,
         expect(page.locator("summary", has_text=TEXT[lang]["head"].format(n=0))).to_have_count(0)
         print("lab no_evidence without sources ok", tag)
     else:
-        reply = page.locator("li, article, div").filter(has_text=ANSWERS[kind]).filter(has=page.locator("details")).last
+        reply = page.locator("li, article, div").filter(has_text=ANSWERS[kind].split("\n\n")[-1]).filter(has=page.locator("details")).last
         expect(reply).to_be_visible(timeout=15000)
         details = check_block(page, reply, lang, len(sources), kind)
         details.scroll_into_view_if_needed()
@@ -174,6 +178,9 @@ with sync_playwright() as p:
             knowledge_page(browser, lang, theme, width, kind=kind)
             lab_chat(browser, lang, theme, width, kind=kind)
     knowledge_page(browser, "ru", "light", 1440, kind="invalid")
+    # CORE_FALLBACK_NOTE перед ответом: SELECTED_ONLY всё равно без пометки, T151 — с пометкой
+    lab_chat(browser, "ru", "light", 1440, kind="fallback")
+    lab_chat(browser, "ru", "dark", 390, kind="fallback_t151")
     knowledge_page(browser, "ru", "light", 1440, sources=[])
     knowledge_page(browser, "ru", "light", 1440, status="grounded")
     lab_chat(browser, "ru", "light", 1440, sources=[])
