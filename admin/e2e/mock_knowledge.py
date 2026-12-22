@@ -5,7 +5,8 @@
 STATE["pause_at"] = "embed" — задание останавливается на этой стадии (для скриншотов).
 Имя файла управляет сценарием: «dup» → 409, «fail» → ошибка разбора, .png/.jpg/.tiff → needs_ocr;
 .djvu — полная обработка, а «scan» в имени .djvu → задание done с result.needs_ocr после разбора (T164) со старым
-сообщением сервера «…будет на шаге 2» (до T211); «bigscan» в имени .pdf/.djvu → needs_ocr с причиной T211 «Скан 1240
+сообщением сервера «…будет на шаге 2» (до T211); «ocr» в имени → result.ocr_pages=42, «mixed» → scan_pages_skipped=12
+и источник active с причиной (zapusk #320); «bigscan» в имени .pdf/.djvu → needs_ocr с причиной T211 «Скан 1240
 страниц — больше лимита распознавания 1000; разделите файл». Изображениям сервер и после T211 шлёт NEEDS_OCR_MESSAGE.
 """
 import copy
@@ -349,9 +350,16 @@ def _advance(j):
             j["message"] = "Инвентаризация завершена"
             return j
         j["result"] = _result(1284, j.get("_novelty", 0.63), 0.026, 0.022)
+        # T211 (zapusk #320): ocr_pages всегда в итоге (0 — без распознавания), scan_pages_skipped — только если есть.
+        j["result"]["ocr_pages"] = j.get("_ocr_pages", 0)
+        if j.get("_scan_skipped"):
+            j["result"]["scan_pages_skipped"] = j["_scan_skipped"]
         s = _src_status(j, "active")
         if s:
             s.update({"chunks_total": 1284, "latex_chunks": 488, "pages": 136, "novelty": j["result"]["novelty"], "activated_at": iso(NOW)})
+            if j.get("_scan_skipped"):
+                s["status_message"] = (f"Не распознаны сканы ({j['_scan_skipped']} из 136 стр.): распознавание выключено; "
+                                       "после включения переиндексируйте источник")
     return j
 
 
@@ -360,6 +368,7 @@ def _src_status(j, status):
     if s:
         s["status"] = status
         s["last_job"] = {k: j.get(k) for k in ("id", "status", "stage", "progress", "kind", "created_at", "finished_at")}
+        s["last_job"]["ocr_pages"] = (j.get("result") or {}).get("ocr_pages") if j.get("status") == "done" else None
     return s
 
 
@@ -462,6 +471,10 @@ def handle(path, method, q, body, me, ok, err, raw_body=None):
             j["_scan_msg"] = "Скан 1240 страниц — больше лимита распознавания 1000; разделите файл"
         if "copy" in fname.lower():
             j["_novelty"] = 0.07
+        if "ocr" in fname.lower():
+            j["_ocr_pages"] = 42  # T211: скан распознан — «Распознано страниц: 42»
+        if "mixed" in fname.lower():
+            j["_scan_skipped"] = 12  # T211: смешанный файл при выключенном распознавании
         return ok({"source": _sout(s), "job": _jout(j)}, 202)
 
     # T165: источник по ссылке. «dup» в ссылке → 409 duplicate_url; чужой сайт → 422 url_not_allowed;

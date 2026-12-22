@@ -212,6 +212,7 @@ function JobsTab({ s, onChanged }: { s: KSourceDetail; onChanged: () => void }) 
       {job && (
         <JobPanel
           job={job}
+          ext={s.file_ext}
           onChange={(j: KJob) => {
             setJob(j);
             setFocus(j.id);
@@ -496,6 +497,9 @@ export default function SourceCard() {
                   ["Файл", <span key="f" className="break-all">{s.file_name ?? "—"}</span>],
                   ["Размер", fmtBytes(s.file_size)],
                   ["Страниц", fmtNum(s.pages)],
+                  ...(s.last_job?.ocr_pages != null && s.last_job.ocr_pages > 0
+                    ? ([["Распознано страниц", <span key="o" className="tabular" data-testid="source-ocr-pages">{fmtNum(s.last_job.ocr_pages)}</span>]] as [string, ReactNode][])
+                    : []),
                   ["SHA-256", <span key="h" className="break-all font-mono text-xs">{s.sha256 ?? "—"}</span>],
                   ["Теги", s.tags?.length ? <span key="t" className="flex flex-wrap gap-1">{s.tags.map((t) => <Badge key={t}>{t}</Badge>)}</span> : "—"],
                 ]}

@@ -300,6 +300,7 @@ export default function Upload() {
           ) : (
             <JobPanel
               job={job}
+              ext={created?.source.file_ext ?? ext}
               onChange={(j) => {
                 setJob(j);
                 setCreated((c) => (c ? { ...c, jobId: j.id } : c));

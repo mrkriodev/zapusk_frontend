@@ -52,7 +52,12 @@ export type KSource = {
   disabled_at?: string | null;
   disabled_by?: Person;
   updated_at?: string | null;
-  last_job?: (Pick<KJob, "id" | "status" | "stage" | "progress" | "kind"> & { created_at?: string | null; finished_at?: string | null }) | null;
+  last_job?: (Pick<KJob, "id" | "status" | "stage" | "progress" | "kind"> & {
+    created_at?: string | null;
+    finished_at?: string | null;
+    /** Распознано страниц по итогу задания (0 — без распознавания); null — задание не завершено. */
+    ocr_pages?: number | null;
+  }) | null;
   // Флаги прав от сервера (§14 ответа бэкенда): кнопки рисуем по ним
   can_edit?: boolean;
   can_disable?: boolean;
@@ -101,6 +106,12 @@ export type KJob = {
     points?: number | null;
     /** Файл сохранён, но текст не извлечён: изображение или скан, который не распознан (причина — в message). */
     needs_ocr?: boolean | null;
+    /** Распознано страниц (0 — без распознавания). */
+    ocr_pages?: number | null;
+    /** Сканированных страниц пропущено: распознавание выключено. */
+    scan_pages_skipped?: number | null;
+    /** Пустых страниц. */
+    empty_pages?: number | null;
   } | null;
   created_by?: Person;
   created_at?: string | null;
