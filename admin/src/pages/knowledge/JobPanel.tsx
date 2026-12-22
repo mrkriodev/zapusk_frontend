@@ -4,7 +4,7 @@ import { AlertTriangle, CheckCircle2, RotateCcw, Square } from "lucide-react";
 import { api, ApiError } from "../../api";
 import { useSession } from "../../session";
 import { fmtDateTime, fmtNum } from "../../format";
-import { canRetryJob, flag, fmtPp, hasPipeline, isLive, JOB_KIND, logText, metric, pct, pctInt, ppTone, STAGES, type KJob } from "../../knowledge";
+import { canRetryJob, flag, fmtPp, hasPipeline, isLive, JOB_KIND, logText, metric, ocrReason, pct, pctInt, ppTone, STAGES, type KJob } from "../../knowledge";
 import { Button } from "../../components/ui";
 import { JobStatusBadge, ProgressBar, StageTimeline } from "./common";
 
@@ -25,7 +25,7 @@ export function NoveltyNote({ novelty, message, warn }: { novelty: number | null
   );
 }
 
-export function JobResult({ job }: { job: KJob }) {
+export function JobResult({ job, ext }: { job: KJob; ext?: string | null }) {
   const r = job.result;
   if (job.status !== "done" || !r) return null;
   if (job.kind === "eval")
@@ -55,7 +55,7 @@ export function JobResult({ job }: { job: KJob }) {
     return (
       <div className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-ink-2">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
-        <span>{job.message || "Нужно распознавание текста — будет на шаге 2"}. Файл сохранён, в поиске источник пока не участвует.</span>
+        <span>{ocrReason(job.message, ext)}. Файл сохранён, в поиске источник пока не участвует.</span>
       </div>
     );
   const dh = r.delta_hit_at_k != null ? r.delta_hit_at_k * 100 : null;
@@ -83,6 +83,12 @@ export function JobResult({ job }: { job: KJob }) {
           <dd className={`tabular font-semibold ${ppTone(dm)}`}>{fmtPp(dm)}</dd>
         </div>
       </dl>
+      {(!!r.ocr_pages || !!r.scan_pages_skipped) && (
+        <p className="tabular mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-2" data-testid="job-ocr-pages">
+          {!!r.ocr_pages && r.ocr_pages > 0 && <span>Распознано страниц: {fmtNum(r.ocr_pages)}</span>}
+          {!!r.scan_pages_skipped && r.scan_pages_skipped > 0 && <span className="text-warning">Не распознано сканов: {fmtNum(r.scan_pages_skipped)}</span>}
+        </p>
+      )}
       {r.novelty != null && r.novelty < 0.15 && <NoveltyNote novelty={r.novelty} />}
     </div>
   );
@@ -95,12 +101,15 @@ export default function JobPanel({
   uploadPct,
   uploadTotal,
   showSourceLink,
+  ext,
 }: {
   job: KJob | null;
   onChange?: (j: KJob) => void;
   uploadPct?: number | null;
   uploadTotal?: string;
   showSourceLink?: boolean;
+  /** Расширение файла источника — чтобы у изображений была верная причина «нужно распознавание». */
+  ext?: string | null;
 }) {
   const { me } = useSession();
   const [busy, setBusy] = useState<"retry" | "cancel" | null>(null);
@@ -175,7 +184,7 @@ export default function JobPanel({
           )}
         </div>
       )}
-      {job && <JobResult job={job} />}
+      {job && <JobResult job={job} ext={ext} />}
 
       <div className="flex flex-wrap items-center gap-2">
         {job && isLive(job) && mayCancel && (

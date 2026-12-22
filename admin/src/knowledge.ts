@@ -52,7 +52,12 @@ export type KSource = {
   disabled_at?: string | null;
   disabled_by?: Person;
   updated_at?: string | null;
-  last_job?: (Pick<KJob, "id" | "status" | "stage" | "progress" | "kind"> & { created_at?: string | null; finished_at?: string | null }) | null;
+  last_job?: (Pick<KJob, "id" | "status" | "stage" | "progress" | "kind"> & {
+    created_at?: string | null;
+    finished_at?: string | null;
+    /** Распознано страниц по итогу задания (0 — без распознавания); null — задание не завершено. */
+    ocr_pages?: number | null;
+  }) | null;
   // Флаги прав от сервера (§14 ответа бэкенда): кнопки рисуем по ним
   can_edit?: boolean;
   can_disable?: boolean;
@@ -99,8 +104,14 @@ export type KJob = {
     mrr?: number | null;
     sources?: number | null;
     points?: number | null;
-    /** Скан PDF/DJVU без текстового слоя: файл сохранён, ждёт распознавания (шаг 2). */
+    /** Файл сохранён, но текст не извлечён: изображение или скан, который не распознан (причина — в message). */
     needs_ocr?: boolean | null;
+    /** Распознано страниц (0 — без распознавания). */
+    ocr_pages?: number | null;
+    /** Сканированных страниц пропущено: распознавание выключено. */
+    scan_pages_skipped?: number | null;
+    /** Пустых страниц. */
+    empty_pages?: number | null;
   } | null;
   created_by?: Person;
   created_at?: string | null;
@@ -252,11 +263,33 @@ export const STAGES: { id: Exclude<KStage, "done">; label: string; from: number;
 export const hasPipeline = (j: Pick<KJob, "kind"> | null | undefined) => !j || j.kind === "ingest" || j.kind === "reindex";
 
 /**
- * Форматы шага 1 полностью обрабатываются (DJVU — с текстовым слоем, T164); изображения сохраняются
- * со статусом «Нужно распознавание». Сканы PDF и DJVU без текстового слоя получают его после разбора.
+ * Форматы полной обработки; сканы PDF и DJVU распознаются (T211, до 1000 страниц). Изображения принимаются
+ * со статусом «Нужно распознавание»: их пока не распознают. Тот же статус у скана, который не удалось распознать.
  */
 export const FULL_EXT = ["pdf", "djvu", "docx", "xlsx", "txt", "md", "csv"];
 export const OCR_EXT = ["png", "jpg", "jpeg", "tif", "tiff"];
+/** Подпись под полем файла (и в моках): что принимается и что распознаётся */
+export const FORMATS_HINT =
+  "Полная обработка: PDF, DJVU, DOCX, XLSX, TXT, MD, CSV. Сканы PDF и DJVU распознаются, до 1000 страниц. Изображения PNG, JPG, TIFF принимаются, но пока не распознаются.";
+/** Ограничение распознавания (шаг B на prod, 22.12): файл распознаётся, только если текста в нём в среднем мало —
+ *  в смешанном файле (часть страниц с текстовым слоем) отсканированные страницы могут пропускаться */
+export const MIXED_SCAN_HINT = "Если в файле часть страниц с текстом, а часть — сканы, отсканированные страницы могут пропускаться.";
+export const IMAGE_OCR_TEXT = "Изображения PNG, JPG, TIFF пока не распознаются";
+
+/**
+ * Причина «Нужно распознавание» для показа. Своя причина сервера (скан больше 1000 страниц, слишком большой лист,
+ * распознавание выключено…) показывается как есть. Старые сообщения сервера «…будет на шаге 2» (до T211 и
+ * NEEDS_OCR_MESSAGE для изображений) заменяются понятным текстом. Без точки в конце: её ставит место показа.
+ */
+export function ocrReason(message?: string | null, ext?: string | null): string {
+  const m = (message ?? "").trim().replace(/[\s.]+$/, "");
+  const image = !!ext && OCR_EXT.includes(ext.toLowerCase());
+  if (m && !/шаг[еуа]?\s*2/i.test(m)) return m;
+  if (/djvu/i.test(m) || ext?.toLowerCase() === "djvu")
+    return "В DJVU нет текстового слоя (скан). Сканы DJVU теперь распознаются — переиндексируйте источник";
+  // NEEDS_OCR_MESSAGE сервер шлёт для изображений и запасным текстом обработчика — без расширения не угадываем
+  return image ? IMAGE_OCR_TEXT : "Нужно распознавание текста";
+}
 /** Лимит файла источника, МБ (KNOWLEDGE_UPLOAD_MAX_MB): запасной, если /admin/knowledge/overview не прислал
  *  disk.upload_max_mb. Тот же лимит у источника «по ссылке». */
 export const MAX_MB = 500;

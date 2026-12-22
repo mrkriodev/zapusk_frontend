@@ -4,7 +4,10 @@
 Задания двигаются по кадрам: каждый GET /jobs/{id} — следующий кадр.
 STATE["pause_at"] = "embed" — задание останавливается на этой стадии (для скриншотов).
 Имя файла управляет сценарием: «dup» → 409, «fail» → ошибка разбора, .png/.jpg/.tiff → needs_ocr;
-.djvu — полная обработка, а «scan» в имени .djvu → задание done с result.needs_ocr после разбора (T164).
+.djvu — полная обработка, а «scan» в имени .djvu → задание done с result.needs_ocr после разбора (T164) со старым
+сообщением сервера «…будет на шаге 2» (до T211); «ocr» в имени → result.ocr_pages=42, «mixed» → scan_pages_skipped=12
+и источник active с причиной (zapusk #320); «bigscan» в имени .pdf/.djvu → needs_ocr с причиной T211 «Скан 1240
+страниц — больше лимита распознавания 1000; разделите файл». Изображениям сервер и после T211 шлёт NEEDS_OCR_MESSAGE.
 """
 import copy
 import random
@@ -65,7 +68,8 @@ SOURCES0 = [
     _src(3, "NASA SP-125: Design of Liquid Propellant Rocket Engines", "Huzel D. K., Huang D. H.", 1967, "general", "active", 3160, 0.22, rights="public_domain", language="en", days=9),
     _src(4, "Гидравлика трубопроводных систем двигательных установок", "Идельчик И. Е.", 1992, "hydraulics", "processing", 0, None, by=TRAINER, days=0, rights="licensed", rights_note="Лицензия ООО «Техкнига», дог. 45-Л"),
     _src(5, "ГОСТ Р 57558-2017 Аддитивные технологические процессы", None, 2017, "general", "active", 186, 0.08, rights="standard_public", days=12, vis="public"),
-    _src(6, "Каталог шероховатостей SLM-образцов, сканы 1978", "ЦИАМ", 1978, "geometry", "needs_ocr", 0, None, ext="djvu", by=TRAINER, days=3, rights="own"),
+    _src(6, "Каталог шероховатостей SLM-образцов, сканы 1978", "ЦИАМ", 1978, "geometry", "needs_ocr", 0, None, ext="djvu", by=TRAINER, days=3, rights="own",
+         status_message="В DJVU нет текстового слоя (скан) — нужно распознавание текста, будет на шаге 2"),
     _src(7, "Конспект лекций по термодинамике рабочего тела", "Лебедев К. П.", 2011, "thermodynamics", "failed", 0, None, by=TRAINER, days=1, rights="own"),
     _src(8, "Геометрическое моделирование сопел Лаваля", "Шишков А. А.", 2008, "geometry", "disabled", 412, 0.35, days=20, disabled_at=ago(days=4), disabled_by=ROOT, rights="permission", rights_note="Разрешение автора от 02.09.2026"),
     _src(9, "Аэродинамика ракетных сопел (из прежней базы)", None, None, "general", "legacy", 5320, None, rights="legacy_unverified", days=80, registry_id=None, license_url=None),
@@ -312,7 +316,7 @@ def _advance(j):
         return j  # стоим на последнем кадре стадии
     if j.get("_scan_at") is not None and f >= j["_scan_at"]:
         # Как обработчик: скан DJVU без текстового слоя — задание done с result.needs_ocr (T164).
-        msg = "В DJVU нет текстового слоя (скан) — нужно распознавание текста, будет на шаге 2"
+        msg = j.get("_scan_msg") or "В DJVU нет текстового слоя (скан) — нужно распознавание текста, будет на шаге 2"
         j.update({"status": "done", "stage": "done", "progress": 100, "stage_progress": {}, "message": msg,
                   "finished_at": iso(NOW), "result": {"needs_ocr": True, "chunks_total": 0},
                   "log": LOG[:2] + [{"at": iso(NOW), "level": "warning", "text": msg}]})
@@ -346,9 +350,16 @@ def _advance(j):
             j["message"] = "Инвентаризация завершена"
             return j
         j["result"] = _result(1284, j.get("_novelty", 0.63), 0.026, 0.022)
+        # T211 (zapusk #320): ocr_pages всегда в итоге (0 — без распознавания), scan_pages_skipped — только если есть.
+        j["result"]["ocr_pages"] = j.get("_ocr_pages", 0)
+        if j.get("_scan_skipped"):
+            j["result"]["scan_pages_skipped"] = j["_scan_skipped"]
         s = _src_status(j, "active")
         if s:
             s.update({"chunks_total": 1284, "latex_chunks": 488, "pages": 136, "novelty": j["result"]["novelty"], "activated_at": iso(NOW)})
+            if j.get("_scan_skipped"):
+                s["status_message"] = (f"Не распознаны сканы ({j['_scan_skipped']} из 136 стр.): распознавание выключено; "
+                                       "после включения переиндексируйте источник")
     return j
 
 
@@ -357,6 +368,7 @@ def _src_status(j, status):
     if s:
         s["status"] = status
         s["last_job"] = {k: j.get(k) for k in ("id", "status", "stage", "progress", "kind", "created_at", "finished_at")}
+        s["last_job"]["ocr_pages"] = (j.get("result") or {}).get("ocr_pages") if j.get("status") == "done" else None
     return s
 
 
@@ -454,8 +466,15 @@ def handle(path, method, q, body, me, ok, err, raw_body=None):
             j["_fail_at"] = 2
         if ext == "djvu" and "scan" in fname.lower():
             j["_scan_at"] = 2  # DJVU идёт в обработку; скан становится needs_ocr после разбора
+        if ext in ("pdf", "djvu") and "bigscan" in fname.lower():
+            j["_scan_at"] = 2  # T211: скан больше лимита распознавания — причина от сервера
+            j["_scan_msg"] = "Скан 1240 страниц — больше лимита распознавания 1000; разделите файл"
         if "copy" in fname.lower():
             j["_novelty"] = 0.07
+        if "ocr" in fname.lower():
+            j["_ocr_pages"] = 42  # T211: скан распознан — «Распознано страниц: 42»
+        if "mixed" in fname.lower():
+            j["_scan_skipped"] = 12  # T211: смешанный файл при выключенном распознавании
         return ok({"source": _sout(s), "job": _jout(j)}, 202)
 
     # T165: источник по ссылке. «dup» в ссылке → 409 duplicate_url; чужой сайт → 422 url_not_allowed;
