@@ -20,6 +20,8 @@ export default function Objects() {
   const onOwner = useCallback((owner: string) => set({ owner }), [set]);
   // Старый сервер без поля preview — список как раньше, без места под превью и без запросов
   const withPreview = !!data?.items.some((c) => c.preview !== undefined);
+  // С превью колонка «Объект» шире: дата и время переносятся на две строки, чтобы таблица уместилась на 1440 без прокрутки
+  const dateWrap = withPreview ? "min-w-[96px]" : "whitespace-nowrap";
 
   return (
     <>
@@ -46,7 +48,7 @@ export default function Objects() {
                     <td className={`${td} ${withPreview ? "max-w-[380px] py-2.5" : "max-w-[320px]"}`}>
                       <div className={withPreview ? "flex items-center gap-3" : undefined}>
                         {withPreview && <ObjectThumb id={c.id} preview={c.preview} />}
-                        <div className={withPreview ? "min-w-[260px]" : undefined}>
+                        <div className={withPreview ? "min-w-[240px]" : undefined}>
                           <Link to={`/objects/${c.id}`} onClick={(e) => e.stopPropagation()} className="line-clamp-2 font-medium text-ink hover:text-accent-text">
                             {c.title || "Без названия"}
                           </Link>
@@ -57,8 +59,8 @@ export default function Objects() {
                     <td className={`${td} max-w-[240px]`}>
                       {c.owner_email ? <span className="break-words">{c.owner_email}</span> : <span className="whitespace-nowrap text-muted">Аноним · <span className="font-mono text-xs">{shortId(c.owner)}</span></span>}
                     </td>
-                    <td className={`${td} tabular whitespace-nowrap text-ink-2`}>{fmtDateTime(c.created_at)}</td>
-                    <td className={`${td} tabular whitespace-nowrap text-ink-2`}>{fmtDateTime(c.updated_at)}</td>
+                    <td className={`${td} tabular text-ink-2 ${dateWrap}`}>{fmtDateTime(c.created_at)}</td>
+                    <td className={`${td} tabular text-ink-2 ${dateWrap}`}>{fmtDateTime(c.updated_at)}</td>
                     <td className={`${td} tabular`}>{fmtNum(c.message_count)}</td>
                     <td className={`${td} tabular`}>{fmtNum(c.version_count)}</td>
                     <td className={td}>

@@ -170,6 +170,14 @@ def shot(page, name):
     print("saved", name)
 
 
+def table_fits(page, label):
+    """Таблица на 1440 помещается в карточку без горизонтальной прокрутки."""
+    w = page.evaluate("""() => { const t = document.querySelector('table'), b = t.parentElement;
+      return {scroll: b.scrollWidth, client: b.clientWidth, cols: [...t.querySelectorAll('thead th')].map(th => Math.round(th.getBoundingClientRect().width))}; }""")
+    print("table", label, w)
+    assert w["scroll"] <= w["client"], f"{label}: таблица шире карточки {w}"
+
+
 def thumb_of(page, i):
     return page.locator("tbody tr").nth(i).get_by_test_id("obj-thumb")
 
@@ -184,6 +192,7 @@ with sync_playwright() as p:
     expect(page.locator("tbody tr").first).to_be_visible(timeout=15000)
     expect(page.get_by_test_id("obj-thumb")).to_have_count(0)
     old_h = page.locator("tbody tr").first.bounding_box()["height"]
+    table_fits(page, "old")
     page.wait_for_timeout(800)
     assert probe(page)["started"] == 0 and not hits, (probe(page), hits)
     all_errors += errs
@@ -203,6 +212,7 @@ with sync_playwright() as p:
     assert abs(row0.bounding_box()["height"] - h_loading) < 0.5, (h_loading, row0.bounding_box())
     assert row0.bounding_box()["height"] <= old_h + 4, (old_h, row0.bounding_box())
     expect(thumb_of(page, 0).locator("img")).to_have_attribute("alt", "")
+    table_fits(page, "preview")
     # статусы из списка без запроса
     expect(thumb_of(page, 4)).to_have_attribute("data-state", "none")
     expect(thumb_of(page, 6)).to_have_attribute("data-state", "failed")
