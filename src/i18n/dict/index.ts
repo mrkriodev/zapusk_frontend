@@ -35,12 +35,13 @@ import credits from "./credits";
 import labVariants from "./labVariants";
 import partPassport from "./partPassport";
 import exportPackage from "./exportPackage";
+import sources from "./sources";
 
 type Dict = Record<string, string>;
 export type DictPart = { en: Dict; zh: Dict };
 
 // D2: partPassport первым — общие слова («Сохранить», «Все») остаются с прежним переводом
-const parts: DictPart[] = [partPassport, core, shell, lab, cad, ideas, modelplace, knowledge, factory, legal, activity, studio, studioAccess, studioCompare, studioFields, cadCompare, access, plan, userFiles, chatFiles, notifications, analytics, help, marketing, billing, spravochnik, landing, labDna, labLaunch, credits, exportPackage, labVariants];
+const parts: DictPart[] = [partPassport, core, shell, lab, cad, ideas, modelplace, knowledge, factory, legal, activity, studio, studioAccess, studioCompare, studioFields, cadCompare, access, plan, userFiles, chatFiles, notifications, analytics, help, marketing, billing, spravochnik, landing, labDna, labLaunch, credits, exportPackage, labVariants, sources];
 // Тарифы v2: команда «Бюро» за флагом оплаты
 if (import.meta.env.VITE_BILLING_ENABLED === "1") parts.push(team);
 if (import.meta.env.VITE_ENABLE_KOMPAS_LAB === "1") parts.push(localDocs);

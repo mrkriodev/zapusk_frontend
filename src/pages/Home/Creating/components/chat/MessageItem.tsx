@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Suspense, useId } from "react";
 import { lazyChunk } from "../../../../../utils/lazyChunk";
 import { BookOpen, Download, RotateCcw } from "lucide-react";
 import { KNOWLEDGE_RETRY, type DialogChatOut, type KnowledgeSource } from "../../../../../types/apiTypes/DialogTypes";
@@ -10,6 +10,8 @@ import MathText, { MathScope } from "../../../../../math/MathText";
 import { localizeReply } from "../../../../../glossary/capabilityLabels";
 import ErrorMessage from "./ErrorMessage";
 import { noEvidenceSourcesNote } from "../../../../../utils/noEvidenceNote";
+import { citationAnchor, sourceAuthors, sourceName } from "../../../../../knowledge/sourceInfo";
+import { SourceExcerpt, SourceLinks } from "../../../../../knowledge/SourceParts";
 
 /** Параметр из «Нужно уточнить»: `options` — допустимые значения из каталога полей (/capabilities) */
 /** label/unit — как с бэкенда (уходят в /chat «<поле>: <значение>»); title/unitTitle — подпись на языке сайта из глоссария */
@@ -59,6 +61,8 @@ export default function MessageItem({
 } : MessageItemProps){
 
     const isUser = message.role === "user"
+    // Якоря [n] в блоке источников: «Цитата приведена в [k]» ведёт к фрагменту k этого сообщения
+    const scope = useId().replace(/[^a-zA-Z0-9_-]/g, "")
     // no_evidence с фрагментами (бэкенд #282: SELECTED_ONLY_ANSWER): фрагменты найдены, ответа со ссылками нет
     const selectedOnly = knowledge?.status === "no_evidence" && knowledge.sources.length > 0
     // Пометка над фрагментами — только если текст ответа сам этого не объясняет (noEvidenceSourcesNote)
@@ -127,18 +131,22 @@ export default function MessageItem({
                         : t("Источники из ядра знаний ({count})", { count: knowledge.sources.length })}
                 </summary>
                 <ol className="mt-3 space-y-3">
-                    {knowledge.sources.map((source) => (
-                        <li key={`${source.citation_id}-${source.chunk_id}`} className="border-t border-line pt-3 first:border-t-0 first:pt-0">
-                            <p className="font-medium text-ink">[{source.citation_id}] {source.file_name ?? source.source} <SourceBadge source={source} /></p>
-                            {/* У файла пользователя место в файле — в метке источника */}
-                            {(source.chapter || (source.page != null && source.origin !== "user_file")) && (
-                                <p className="text-xs text-muted">{[source.chapter, source.page != null && source.origin !== "user_file" ? t("стр. {page}", { page: source.page }) : null].filter(Boolean).join(" · ")}</p>
+                    {knowledge.sources.map((source, index) => {
+                        const where = [sourceAuthors(source), source.chapter, source.page != null && source.origin !== "user_file" ? t("стр. {page}", { page: source.page }) : null].filter(Boolean);
+                        return (
+                        <li key={`${source.citation_id}-${source.chunk_id}`} id={citationAnchor(scope, source.citation_id)} tabIndex={-1} className="border-t border-line pt-3 outline-none first:border-t-0 first:pt-0">
+                            <p className="font-medium text-ink [overflow-wrap:anywhere]">[{source.citation_id}] {sourceName(source)} <SourceBadge source={source} /></p>
+                            {/* Автор, раздел и страница; у файла пользователя место в файле — в метке источника */}
+                            {where.length > 0 && (
+                                <p className="text-xs text-muted [overflow-wrap:anywhere]">{where.join(" · ")}</p>
                             )}
+                            <SourceLinks source={source} className="text-xs text-muted" />
                             <MathScope texts={[source.excerpt]}>
-                                <MathText text={source.excerpt} className="mt-1 whitespace-pre-wrap text-[13px] leading-snug text-ink-2" />
+                                <SourceExcerpt sources={knowledge.sources} index={index} scope={scope} keepEmpty className="mt-1 whitespace-pre-wrap text-[13px] leading-snug text-ink-2" />
                             </MathScope>
                         </li>
-                    ))}
+                        );
+                    })}
                 </ol>
             </details>
         )}

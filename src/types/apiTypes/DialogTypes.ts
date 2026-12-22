@@ -112,6 +112,14 @@ export interface KnowledgeSource {
   file_name?: string | null;
   /** Место в файле пользователя (zapusk.doc/1 ref) */
   ref?: DocRef | null;
+  /** Сведения об источнике и короткие цитаты: поля необязательны, без них вид прежний */
+  title?: string | null;
+  authors?: string | null;
+  source_url?: string | null;
+  license?: string | null;
+  license_url?: string | null;
+  display_mode?: "full" | "quote" | null;
+  truncated?: boolean | null;
 }
 export interface DialogChatOut extends DialogState {
   conversation_id: string;

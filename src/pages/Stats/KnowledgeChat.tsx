@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useId, useRef, useState } from 'react';
 import { lazyChunk } from '../../utils/lazyChunk';
 import { useSearchParams } from 'react-router-dom';
 import type { FormEvent } from 'react';
@@ -18,6 +18,8 @@ import { useGetUserFileQuery } from '../../api/repository/UserFilesApi';
 import { useChatAttachSupported } from '../../chatFiles/support';
 import { ATTACH_POLL_MS } from '../../chatFiles/useLabAttachments';
 import { noEvidenceSourcesNote } from '../../utils/noEvidenceNote';
+import { citationAnchor, sourceAuthors, sourceName } from '../../knowledge/sourceInfo';
+import { SourceExcerpt, SourceLinks } from '../../knowledge/SourceParts';
 
 // T184: сообщение-вложение и карточка «Как я понял» — отдельный чанк
 const ChatAttachment = lazyChunk(() => import('../../chatFiles/ChatAttachment'));
@@ -87,6 +89,7 @@ function errorText(error: unknown): string {
 }
 
 function Sources({ sources, selectedOnly = false }: { sources: RagSource[]; selectedOnly?: boolean }) {
+  const scope = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   return (
     <details className="group mt-3 rounded-2xl bg-panel px-4 py-3 text-sm">
       <summary className="flex cursor-pointer list-none items-center gap-2 font-medium text-ink [&::-webkit-details-marker]:hidden">
@@ -97,25 +100,27 @@ function Sources({ sources, selectedOnly = false }: { sources: RagSource[]; sele
         <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" strokeWidth={1.7} />
       </summary>
       <ol className="mt-3 space-y-3">
-        {sources.map((source, index) => (
-          <li key={source.chunk_id ?? index} className="border-t border-line pt-3 first:border-t-0 first:pt-0">
-            <p className="font-medium text-ink">
+        {sources.map((source, index) => {
+          const where = [sourceAuthors(source), source.chapter, source.page != null && source.origin !== 'user_file' ? t('стр. {page}', { page: source.page }) : null].filter(Boolean);
+          return (
+          <li key={source.chunk_id ?? index} id={citationAnchor(scope, source.citation_id ?? index + 1)} tabIndex={-1} className="border-t border-line pt-3 outline-none first:border-t-0 first:pt-0">
+            <p className="font-medium text-ink [overflow-wrap:anywhere]">
               <span className="mr-1.5 text-accent-text">[{source.citation_id ?? index + 1}]</span>
-              {source.file_name ?? source.source} <SourceBadge source={source} />
+              {sourceName(source)} <SourceBadge source={source} />
             </p>
-            {/* У файла пользователя место в файле — в метке источника */}
-            {(source.chapter || (source.page != null && source.origin !== 'user_file')) && (
-              <p className="mt-0.5 text-xs text-muted">
-                {[source.chapter, source.page != null && source.origin !== 'user_file' ? t('стр. {page}', { page: source.page }) : null].filter(Boolean).join(' · ')}
+            {/* Автор, раздел и страница; у файла пользователя место в файле — в метке источника */}
+            {where.length > 0 && (
+              <p className="mt-0.5 text-xs text-muted [overflow-wrap:anywhere]">
+                {where.join(' · ')}
               </p>
             )}
-            {source.excerpt && (
-              <MathScope texts={[source.excerpt]}>
-                <MathText text={source.excerpt} className="thin-scroll mt-1.5 max-h-40 overflow-y-auto whitespace-pre-wrap text-[13px] leading-relaxed text-ink-2" />
-              </MathScope>
-            )}
+            <SourceLinks source={source} className="mt-0.5 text-xs text-muted" />
+            <MathScope texts={[source.excerpt]}>
+              <SourceExcerpt sources={sources} index={index} scope={scope} className="thin-scroll mt-1.5 max-h-40 overflow-y-auto whitespace-pre-wrap text-[13px] leading-relaxed text-ink-2" />
+            </MathScope>
           </li>
-        ))}
+          );
+        })}
       </ol>
     </details>
   );
