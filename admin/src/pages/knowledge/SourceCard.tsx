@@ -6,6 +6,7 @@ import { useApi } from "../../useApi";
 import { useSession } from "../../session";
 import { fmtDate, fmtDateTime, fmtNum } from "../../format";
 import {
+  activeNote,
   canToggle,
   canUpload,
   deltaPp,
@@ -32,7 +33,8 @@ import {
   type KJob,
   type KRights,
   type KSourceDetail,
-  type KSourceImpact, activeNote } from "../../knowledge";
+  type KSourceImpact,
+} from "../../knowledge";
 import BackLink from "../../components/BackLink";
 import ReasonModal from "../../components/ReasonModal";
 import { selectCls } from "../../components/selectCls";
