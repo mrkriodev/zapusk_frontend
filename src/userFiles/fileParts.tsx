@@ -71,6 +71,33 @@ export function UploadList({ uploads, onHide, className = "mt-3 space-y-2", note
   );
 }
 
+/** Строка удалённого файла исчезает не сразу (после обновления списка): ждём её ухода и ставим фокус рядом */
+function focusAfterDelete(back: HTMLElement) {
+  const row = back.closest("li");
+  const scope = back.closest("section") ?? back.closest("main");
+  const attr = back.getAttributeNames().find((a) => a.startsWith("data-"));
+  const neighbours = row ? [row.nextElementSibling, row.previousElementSibling] : [];
+  const started = Date.now();
+  const pick = (): HTMLElement | null => {
+    for (const n of neighbours) {
+      if (!(n instanceof HTMLElement) || !n.isConnected) continue;
+      const el = (attr && n.querySelector<HTMLElement>(`[${attr}]`)) || n.querySelector<HTMLElement>("button:not([disabled]), a[href]");
+      if (el) return el;
+    }
+    const all = scope ? Array.from(scope.querySelectorAll<HTMLElement>("button:not([disabled])")) : [];
+    return all.find((el) => !row?.contains(el)) ?? null;
+  };
+  const step = () => {
+    const free = !document.activeElement || document.activeElement === document.body;
+    if (!free) return;
+    if (back.isConnected && (!row || row.isConnected) && Date.now() - started < 3000) return void requestAnimationFrame(step);
+    if (back.isConnected) return back.focus();
+    pick()?.focus();
+  };
+  // Окно к этому моменту ещё может быть в DOM — начинаем со следующего кадра
+  requestAnimationFrame(step);
+}
+
 export function DeleteFileModal({ file, title, text, onCancel, onDone }: { file: UserFile; title?: string; text?: string; onCancel: () => void; onDone: () => void }) {
   const [remove, state] = useDeleteUserFileMutation();
   const [error, setError] = useState<string | null>(null);
@@ -79,21 +106,30 @@ export function DeleteFileModal({ file, title, text, onCancel, onDone }: { file:
     setError(null);
     try {
       await remove(file.id).unwrap();
+      deleted.current = true;
       onDone();
     } catch (e) {
       const err = e as FetchBaseQueryError;
-      if (err.status === 404) return onDone();
+      if (err.status === 404) {
+        deleted.current = true;
+        return onDone();
+      }
       const code = (err.data as { detail?: { code?: string } } | undefined)?.detail?.code;
       setError(code === "file_busy" || code === "forbidden" || code === "project_archived" ? errorText(code === "forbidden" ? "delete_forbidden" : code) : t("Не удалось удалить файл. Попробуйте ещё раз."));
     }
   };
   const boxRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
-  // Фокус по умолчанию — на «Отмена» (Enter не удаляет сразу); после закрытия — обратно на кнопку, с которой открыли
+  const deleted = useRef(false);
+  // Фокус по умолчанию — на «Отмена» (Enter не удаляет сразу); после отмены — обратно на кнопку, с которой открыли,
+  // после удаления — на соседний файл или первую кнопку раздела, а не на <body>
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null;
     cancelRef.current?.focus();
-    return () => { if (back?.isConnected) back.focus(); };
+    return () => {
+      if (!deleted.current) return void (back?.isConnected && back.focus());
+      if (back) focusAfterDelete(back);
+    };
   }, []);
   useEffect(() => {
     // В фазе перехвата: Esc закрывает только это окно, а не карточку задачи под ним; Tab не уходит из окна

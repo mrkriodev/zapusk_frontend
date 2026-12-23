@@ -262,6 +262,8 @@ def main():
         expect(row(page, "f-old")).to_have_count(0)
         assert mock.deleted == ["f-old"], mock.deleted
         expect(page.locator("[data-tab=files] [data-files-count]")).to_have_text("4")
+        # фокус после удаления — на корзине соседнего файла, а не на <body>
+        page.wait_for_function("() => document.activeElement?.matches('[data-file] [data-delete]')", timeout=5000)
         assert not errors, errors
         page.context.close()
         mock = FilesMock("owner", delete_status=403)

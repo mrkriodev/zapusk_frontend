@@ -19,7 +19,8 @@
 9. Снимки 1440 и 390, светлая и тёмная, en и zh — без обрезанного текста и горизонтальной прокрутки, почта скрыта.
 10. Закрытие карточки во время загрузки: загрузка идёт дальше, видна на вкладке «Файлы» и в карточке; beforeunload.
 11. Отказы проверки: signature_mismatch, prepare_timeout, memory_limit, prepare_failed, files_busy; 403 при загрузке в задачу.
-12. Фокус в выборе файла, просмотре и окне удаления; 404 при откреплении обновляет список; /view не картинкой.
+12. Фокус в выборе файла, просмотре и окне удаления (и после удаления); 404 при откреплении обновляет список; /view не картинкой.
+13. Выход из аккаунта и 401: загрузка в задачу отменяется, beforeunload снят, картинки прежнего пользователя освобождаются.
 Без SITE_E2E_URL_PROJECTS сценарий пропускается.
 """
 import json
@@ -75,6 +76,7 @@ class TaskFilesMock(spf.FilesMock, spt.TasksMock):
         self.hold_uploads = False
         self.held_uploads = []  # (route, pid, tid, name) — ответ на загрузку придержан до release_uploads()
         self.view_html = set()  # /view этих файлов отвечает HTML вместо картинки
+        self.expired = False  # сессия истекла: запросы с токеном к проектам — 401
         if feature:
             self.ufiles["p-rd1"] += [
                 spf.ufile("f-img", "p-rd1", "Стенд — общий вид.png", 640 * 1024, "ready", U["dv"]["id"], 5),
@@ -132,6 +134,8 @@ class TaskFilesMock(spf.FilesMock, spt.TasksMock):
     def handle(self, route):
         req = route.request
         path = re.sub(r"^/api", "", urlparse(req.url).path)
+        if self.expired and path.startswith("/projects") and req.headers.get("authorization", "").startswith("Bearer "):
+            return self.err(route, 401, "auth_required")
         if self.feature and req.method == "POST" and path == "/user-files":
             raw = (req.post_data_buffer or b"").decode("utf-8", "replace")
             field = lambda n: (re.search(rf'name="{n}"\r\n\r\n([^\r]*)', raw) or [None, ""])[1]  # noqa: E731
@@ -716,6 +720,17 @@ def main():
         expect(dialog).to_have_count(0)
         expect(trash).to_be_focused()
         expect(page.get_by_test_id("task-card")).to_be_visible()
+        # после удаления фокус — на соседний файл, после последнего — на первую кнопку раздела, а не на <body>
+        trash.click()
+        dialog.locator("[data-confirm-delete]").click()
+        expect(trow(page, "f-note")).to_have_count(0, timeout=10000)
+        expect(trow(page, "f-img").locator("[data-delete-from-project]")).to_be_focused()
+        trow(page, "f-img").locator("[data-delete-from-project]").press("Enter")
+        dialog.locator("[data-confirm-delete]").click()
+        expect(section(page).locator("[data-task-file]")).to_have_count(0, timeout=10000)
+        expect(btn).to_be_focused()
+        page.keyboard.press("Escape")  # фокус не потерян: Esc закрывает карточку как обычно
+        expect(page.get_by_test_id("task-card")).to_have_count(0)
         assert not errors, errors
         page.context.close()
         # 404 task_file_not_found при откреплении: текст и строка пропадает (список обновлён)
@@ -743,6 +758,56 @@ def main():
         assert not errors, errors
         page.context.close()
         print("OK 12: фокус в выборе, просмотре и окне удаления; 404 при откреплении; /view не картинкой")
+
+        # 13. Выход из аккаунта и истёкшая сессия (401): загрузка в задачу отменяется, картинки прежнего пользователя освобождаются
+        blobs = """(() => { const make = URL.createObjectURL.bind(URL), drop = URL.revokeObjectURL.bind(URL);
+          window.__blobs = { made: [], gone: [] };
+          URL.createObjectURL = (o) => { const u = make(o); if (o && String(o.type).startsWith('image/')) window.__blobs.made.push(u); return u; };
+          URL.revokeObjectURL = (u) => { window.__blobs.gone.push(u); drop(u); }; })()"""
+        for how in ("logout", "401"):
+            mock = TaskFilesMock("owner")
+            mock.hold_uploads = True
+            page, errors = sp.new_page(browser, mock)
+            page.add_init_script(blobs)
+            failed = []
+            page.on("requestfailed", lambda r: failed.append(r.url) if r.method == "POST" and r.url.endswith("/user-files") else None)
+            open_card(page)
+            expect(trow(page, "f-img").locator("[data-thumb] img")).to_be_visible(timeout=10000)
+            with page.expect_file_chooser() as fc:
+                section(page).locator("[data-action=upload-task-file]").click()
+            fc.value.set_files([{"name": "Отчёт.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 test"}])
+            for _ in range(100):
+                if mock.held_uploads:
+                    break
+                page.wait_for_timeout(50)
+            assert mock.held_uploads, mock.task_uploads
+            assert page.evaluate(unload) is True
+            made = page.evaluate("() => window.__blobs.made.slice()")
+            assert made, "миниатюра не создана"
+            if how == "logout":
+                page.keyboard.press("Escape")
+                expect(page.get_by_test_id("task-card")).to_have_count(0)
+                page.evaluate("p => { history.pushState({}, '', p); dispatchEvent(new PopStateEvent('popstate')); }", "/profile")
+                out = page.get_by_role("button", name="Выйти", exact=True)
+                expect(out).to_be_visible(timeout=15000)
+                out.click()
+            else:
+                mock.expired = True
+                trow(page, "f-note").locator("[data-detach]").click()
+                expect(page.locator("[aria-labelledby=auth-title]")).to_be_visible(timeout=10000)
+            page.wait_for_function("() => !localStorage.getItem('zapusk.authToken')", timeout=10000)
+            for _ in range(100):
+                if failed:
+                    break
+                page.wait_for_timeout(50)
+            assert failed, f"{how}: загрузка не отменена"
+            assert page.evaluate(unload) is False, f"{how}: beforeunload после выхода"
+            gone = page.evaluate("() => window.__blobs.gone.slice()")
+            assert set(made) <= set(gone), f"{how}: картинки не освобождены {made} {gone}"
+            mock.held_uploads = []  # запросы уже отменены браузером
+            assert not errors, errors
+            page.context.close()
+        print("OK 13: выход и 401 — загрузка отменена, beforeunload снят, кэш картинок очищен")
 
         browser.close()
         print("OK site_task_files")
