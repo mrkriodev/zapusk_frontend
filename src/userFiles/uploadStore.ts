@@ -1,5 +1,5 @@
 import { useMemo, useSyncExternalStore } from "react";
-import { onAuthChange } from "../auth/authStore";
+import { onAccountChange } from "../auth/authStore";
 import type { Upload } from "./uploads";
 
 // Загрузки в задачи проекта живут дольше карточки задачи: закрыли карточку — файл догружается, ход виден на вкладке
@@ -53,7 +53,7 @@ export function unloadGuard(event: BeforeUnloadEvent) {
 if (typeof window !== "undefined") window.addEventListener("beforeunload", unloadGuard);
 
 // Вышли из аккаунта или вошли под другим — чужие загрузки останавливаем и забываем
-onAuthChange(() => {
+onAccountChange(() => {
   if (!items.length) return;
   items.forEach((u) => u.abort?.());
   items = [];

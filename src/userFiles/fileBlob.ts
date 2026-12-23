@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { API_BASE_URL } from "../api/baseApi";
 import { authHeaders } from "../api/authHeaders";
-import { onAuthChange } from "../auth/authStore";
+import { onAccountChange } from "../auth/authStore";
 import { UploadError } from "../api/repository/UserFilesApi";
 import type { UserFile } from "../types/apiTypes/UserFilesTypes";
 
@@ -53,7 +53,7 @@ export function clearImageCache() {
   cache.forEach((url) => void url.then((u) => URL.revokeObjectURL(u), () => undefined));
   cache.clear();
 }
-onAuthChange(clearImageCache);
+onAccountChange(() => clearImageCache());
 
 function viewUrl(id: string): Promise<string> {
   const hit = cache.get(id);
