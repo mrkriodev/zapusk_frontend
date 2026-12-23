@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import { AlertTriangle, Box, CheckCircle2, ChevronDown, ClipboardList, Clock, FileText, ImageIcon, Loader2, Paperclip, RotateCw, Table2, Trash2, X } from "lucide-react";
@@ -7,6 +7,7 @@ import { useDeleteUserFileMutation } from "../api/repository/UserFilesApi";
 import type { UserFile } from "../types/apiTypes/UserFilesTypes";
 import FileCard from "./FileCard";
 import type { Upload } from "./uploads";
+import { trapTab } from "./focusTrap";
 import { errorText, formatDate, formatSize, STATUS_LABEL } from "./texts";
 
 // Общие части «Моих файлов» и вкладки «Файлы» проекта: строка файла с карточкой «Как я понял»,
@@ -39,7 +40,7 @@ export function KindIcon({ file }: { file: UserFile }) {
 
 
 /** Ход загрузки по каждому файлу: процент и отмена; ошибка — текстом, скрывается крестиком */
-export function UploadList({ uploads, onHide, className = "mt-3 space-y-2" }: { uploads: Upload[]; onHide: (uid: string) => void; className?: string }) {
+export function UploadList({ uploads, onHide, className = "mt-3 space-y-2", notes = false }: { uploads: Upload[]; onHide: (uid: string) => void; className?: string; notes?: boolean }) {
   if (!uploads.length) return null;
   return (
     <ul className={className} aria-label={t("Загрузки")}>
@@ -48,7 +49,8 @@ export function UploadList({ uploads, onHide, className = "mt-3 space-y-2" }: { 
       return (
         <li key={u.uid} data-upload={u.state} className={`rounded-2xl px-4 py-3 text-sm ring-1 ${u.state === "error" ? "bg-danger-soft ring-danger/40" : "bg-panel ring-line/70"}`}>
           <div className="flex items-center gap-3">
-            <span className="min-w-0 flex-1 font-medium text-ink [overflow-wrap:anywhere]">{u.name}</span>
+            <span className="min-w-0 flex-1 font-medium text-ink [overflow-wrap:anywhere]">{u.name}
+              {notes && u.note && <span data-upload-note className="ml-2 text-xs font-normal text-muted">{u.note}</span>}</span>
             <span className="shrink-0 text-xs text-muted">{u.state === "uploading" ? `${pct} %` : formatSize(u.size)}</span>
             <button type="button" aria-label={u.state === "uploading" ? t("Отменить загрузку") : t("Скрыть")}
               onClick={() => (u.state === "uploading" ? u.abort?.() : onHide(u.uid))}
@@ -85,9 +87,18 @@ export function DeleteFileModal({ file, title, text, onCancel, onDone }: { file:
       setError(code === "file_busy" || code === "forbidden" || code === "project_archived" ? errorText(code === "forbidden" ? "delete_forbidden" : code) : t("Не удалось удалить файл. Попробуйте ещё раз."));
     }
   };
+  const boxRef = useRef<HTMLDivElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  // Фокус по умолчанию — на «Отмена» (Enter не удаляет сразу); после закрытия — обратно на кнопку, с которой открыли
   useEffect(() => {
-    // В фазе перехвата: Esc закрывает только это окно, а не карточку задачи под ним
+    const back = document.activeElement as HTMLElement | null;
+    cancelRef.current?.focus();
+    return () => { if (back?.isConnected) back.focus(); };
+  }, []);
+  useEffect(() => {
+    // В фазе перехвата: Esc закрывает только это окно, а не карточку задачи под ним; Tab не уходит из окна
     const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Tab") return trapTab(event, boxRef.current);
       if (event.key !== "Escape") return;
       event.stopPropagation();
       if (!busy) onCancel();
@@ -99,7 +110,7 @@ export function DeleteFileModal({ file, title, text, onCancel, onDone }: { file:
   return createPortal(
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/35" onClick={busy ? undefined : onCancel} />
-      <div role="alertdialog" aria-modal="true" aria-labelledby="delete-file-title" aria-describedby="delete-file-text" className="relative w-full max-w-sm rounded-3xl bg-card p-6 shadow-[0_24px_64px_rgb(0_0_0/0.18)]">
+      <div ref={boxRef} role="alertdialog" aria-modal="true" aria-labelledby="delete-file-title" aria-describedby="delete-file-text" className="relative w-full max-w-sm rounded-3xl bg-card p-6 shadow-[0_24px_64px_rgb(0_0_0/0.18)]">
         <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-full bg-danger-soft"><Trash2 className="h-5 w-5 text-danger" strokeWidth={1.8} /></div>
         <h2 id="delete-file-title" className="mb-2 text-xl font-medium tracking-tight text-ink">{title ?? t("Удалить файл?")}</h2>
         <p id="delete-file-text" className="mb-6 text-sm leading-relaxed text-muted [overflow-wrap:anywhere]">
@@ -107,8 +118,8 @@ export function DeleteFileModal({ file, title, text, onCancel, onDone }: { file:
         </p>
         {error && <p role="alert" data-delete-error className="-mt-3 mb-4 text-sm text-danger">{error}</p>}
         <div className="flex gap-2">
-          <button type="button" onClick={onCancel} disabled={busy} className="flex-1 rounded-full bg-panel-2 py-3 text-sm font-medium text-ink transition-colors hover:bg-panel-3 disabled:opacity-60">{t("Отмена")}</button>
-          <button type="button" data-confirm-delete onClick={confirm} disabled={busy} autoFocus className="flex-1 rounded-full bg-danger-strong py-3 text-sm font-medium text-white transition-colors enabled:hover:bg-danger-strong-hover enabled:active:bg-danger-strong-active disabled:opacity-60">
+          <button ref={cancelRef} type="button" data-cancel-delete onClick={onCancel} disabled={busy} className="flex-1 rounded-full bg-panel-2 py-3 text-sm font-medium text-ink transition-colors hover:bg-panel-3 disabled:opacity-60">{t("Отмена")}</button>
+          <button type="button" data-confirm-delete onClick={confirm} disabled={busy} className="flex-1 rounded-full bg-danger-strong py-3 text-sm font-medium text-white transition-colors enabled:hover:bg-danger-strong-hover enabled:active:bg-danger-strong-active disabled:opacity-60">
             {busy ? t("Удаление…") : t("Удалить")}
           </button>
         </div>

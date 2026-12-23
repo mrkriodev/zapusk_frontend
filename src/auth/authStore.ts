@@ -75,6 +75,11 @@ const subscribe = (cb: () => void) => {
 export const useAuth = () => useSyncExternalStore(subscribe, () => state);
 export const getAuthToken = () => state.token;
 export const getAuthUser = () => state.user;
+/** Сменился токен: выход или вход под другим аккаунтом */
+export const onAuthChange = (cb: () => void) => {
+  let last = state.token;
+  return subscribe(() => { if (state.token !== last) { last = state.token; cb(); } });
+};
 
 export const authStore = {
   signIn(token: string, user: AccountUser, notice: string | null) {

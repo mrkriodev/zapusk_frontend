@@ -25,6 +25,11 @@ const TASK_FILE_ERRORS: Record<string, string> = {
   forbidden: "Для этого действия вашей роли не хватает прав.",
 };
 
+/** Отказ загрузки в задачу: 403 — дело в праве править задачу, а не в праве загружать в проект; остальное — общий текст */
+export function taskUploadError(err: { code: string }): string | null {
+  return err.code === "forbidden" ? t("Загружать файлы в эту задачу может тот, кто может её править.") : null;
+}
+
 export function taskFileError(e: unknown): string {
   const code = (e as { data?: { detail?: { code?: string } } } | null)?.data?.detail?.code;
   const known = code ? TASK_FILE_ERRORS[code] : undefined;

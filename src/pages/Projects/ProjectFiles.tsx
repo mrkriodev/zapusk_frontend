@@ -14,6 +14,7 @@ import { DownloadButton, FileThumb, ImagePreview } from "../../userFiles/ImagePr
 import { canView } from "../../userFiles/fileBlob";
 import { useFileFeatures } from "../../userFiles/fileFeatures";
 import { extList, useFileUploads, useUploadLimits } from "../../userFiles/uploads";
+import { updateScoped, useScopedUploads } from "../../userFiles/uploadStore";
 import { formatDate, formatSize } from "../../userFiles/texts";
 import { sameUserId } from "../../utils/userId";
 import { deleteText } from "../../projects/files";
@@ -80,6 +81,12 @@ export default function ProjectFiles({ project, myId }: { project: Project; myId
     { type: "Projects", id: project.id }, { type: "Projects", id: "LIST" }, { type: "Projects", id: `${project.id}:tasks` },
   ]));
   const limits = useUploadLimits(false);
+  // Загрузки в задачи этого проекта, начатые из карточки задачи: идут и после её закрытия, их ход виден здесь
+  const taskUploads = useScopedUploads({ projectId: project.id }, true);
+  const hideTaskUpload = (uid: string) => {
+    const u = taskUploads.find((x) => x.uid === uid);
+    if (u) updateScoped(u, (prev) => prev.filter((x) => x.uid !== uid));
+  };
   const { uploads, hints, addFiles, hideUpload, hideHint } = useFileUploads({
     limits, resolveProject: async () => project.id, onUploaded: refreshCount, byServerList: true,
   });
@@ -135,6 +142,7 @@ export default function ProjectFiles({ project, myId }: { project: Project; myId
       {hints.length > 0 && <div className="mb-3 space-y-2">{hints.map((h) => (
         <ClosedFormatHint key={h.uid} name={h.name} cad={h.cad} drawing={h.drawing} onClose={() => hideHint(h.uid)} />
       ))}</div>}
+      <UploadList uploads={taskUploads} onHide={hideTaskUpload} notes className="mb-3 space-y-2" />
       <UploadList uploads={uploads} onHide={hideUpload} className="mb-3 space-y-2" />
 
       {notConnected ? (

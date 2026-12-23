@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch } from "react-redux";
 import { Link2, Paperclip, Search, Trash2, Undo2, Unlink, Upload } from "lucide-react";
 import { baseApi } from "../../../api/baseApi";
@@ -8,13 +8,14 @@ import type { Project } from "../../../api/repository/ProjectsApi";
 import type { Task } from "../../../api/repository/ProjectTasksApi";
 import type { TaskFile, UserFile } from "../../../types/apiTypes/UserFilesTypes";
 import { fmtDateTime } from "../../../projects/roles";
-import { deleteText, taskFileError } from "../../../projects/files";
+import { deleteText, taskFileError, taskUploadError } from "../../../projects/files";
 import { secondary } from "../../../projects/styles";
 import { CLOSED_EXTENSIONS, acceptedNow } from "../../../userFiles/formats";
 import ClosedFormatHint from "../../../userFiles/ClosedFormatHint";
 import { DeleteFileModal, KindIcon, StatusIcon, UploadList } from "../../../userFiles/fileParts";
 import { DownloadButton, FileThumb, ImagePreview } from "../../../userFiles/ImagePreview";
 import { canView } from "../../../userFiles/fileBlob";
+import { trapTab } from "../../../userFiles/focusTrap";
 import { useFileUploads, useUploadLimits } from "../../../userFiles/uploads";
 import { formatSize, STATUS_LABEL } from "../../../userFiles/texts";
 import { t } from "../../../i18n/i18n";
@@ -44,6 +45,7 @@ export default function TaskFiles({ project, task }: { project: Project; task: T
   const [preview, setPreview] = useState<UserFile | null>(null);
   const [rowErrors, setRowErrors] = useState<Record<string, string | null>>({});
   const inputRef = useRef<HTMLInputElement>(null);
+  const attachRef = useRef<HTMLButtonElement>(null);
 
   // files_count задачи, «в каких задачах» у файлов проекта, счётчик вкладки «Файлы»
   const refresh = () => dispatch(baseApi.util.invalidateTags([
@@ -51,8 +53,10 @@ export default function TaskFiles({ project, task }: { project: Project; task: T
     { type: "Projects", id: `${project.id}:tasks` }, { type: "Projects", id: project.id }, { type: "Projects", id: "LIST" },
   ]));
   const limits = useUploadLimits(!canUpload);
+  // Загрузка в задачу не прерывается закрытием карточки: очередь в общем хранилище, ход виден и на вкладке «Файлы»
   const { uploads, hints, addFiles, hideUpload, hideHint } = useFileUploads({
     limits, resolveProject: async () => project.id, onUploaded: refresh, byServerList: true, taskId: task.id,
+    background: { projectId: project.id, taskId: task.id }, note: t("В задачу #{n}", { n: task.number }), mapError: taskUploadError,
   });
   const accepted = limits.serverAccepted ?? acceptedNow(limits.enabledOptional);
 
@@ -63,6 +67,8 @@ export default function TaskFiles({ project, task }: { project: Project; task: T
       setNotice({ file });
     } catch (e) {
       setError(taskFileError(e));
+      // файла в задаче уже нет (убрали в другой вкладке) — список как после открепления
+      if ((e as { status?: unknown } | null)?.status === 404) refresh();
     }
   };
   const doAttach = async (file: UserFile) => {
@@ -83,7 +89,7 @@ export default function TaskFiles({ project, task }: { project: Project; task: T
           {q.data && <span data-task-files-count className="text-xs font-normal text-muted">{items.length}</span>}
         </h3>
         {canAttach && (
-          <button type="button" data-action="attach-file" aria-expanded={picking} onClick={() => setPicking((v) => !v)} className={secondary}>
+          <button ref={attachRef} type="button" data-action="attach-file" aria-expanded={picking} onClick={() => setPicking((v) => !v)} className={secondary}>
             <Link2 aria-hidden="true" className="h-3.5 w-3.5" />{t("Прикрепить из проекта")}
           </button>
         )}
@@ -101,7 +107,8 @@ export default function TaskFiles({ project, task }: { project: Project; task: T
       ))}</div>}
       <UploadList uploads={uploads} onHide={hideUpload} className="mb-2 space-y-2" />
 
-      {picking && canAttach && <AttachPicker projectId={project.id} attached={items} busy={busy} onPick={(f) => void doAttach(f)} onClose={() => setPicking(false)} />}
+      {picking && canAttach && <AttachPicker projectId={project.id} attached={items} busy={busy} onPick={(f) => void doAttach(f)}
+        onClose={() => { setPicking(false); attachRef.current?.focus(); }} />}
 
       {error && <p role="alert" data-task-files-error className="mb-2 text-xs text-danger">{error}</p>}
       {notice && (
@@ -180,9 +187,17 @@ function AttachPicker({ projectId, attached, busy, onPick, onClose }: {
   const taken = new Set(attached.map((f) => f.id));
   const all = (files.data?.items ?? []).filter((f) => !taken.has(f.id));
   const shown = query.trim() ? all.filter((f) => f.name.toLowerCase().includes(query.trim().toLowerCase())) : all;
+  const boxRef = useRef<HTMLDivElement>(null);
+  const ready = files.isSuccess || files.isError;
+  // Открыли выбор — фокус внутрь: на поиск, иначе на первый файл, иначе на «Готово»; Tab ходит по кругу внутри
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box || !ready || box.contains(document.activeElement)) return;
+    box.querySelector<HTMLElement>("input, [data-attach]:not([disabled]), [data-attach-done]")?.focus();
+  }, [ready]);
   return (
-    <div data-attach-picker role="group" aria-label={t("Прикрепить файл проекта")} className="mb-2 rounded-2xl bg-panel-2 p-2 ring-1 ring-line"
-      onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}>
+    <div ref={boxRef} data-attach-picker role="group" aria-label={t("Прикрепить файл проекта")} className="mb-2 rounded-2xl bg-panel-2 p-2 ring-1 ring-line"
+      onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } else trapTab(e, boxRef.current); }}>
       {(files.data?.items.length ?? 0) > 6 && (
         <label className="mb-2 flex items-center gap-2 rounded-xl bg-card px-3 ring-1 ring-line-strong focus-within:ring-2 focus-within:ring-accent">
           <Search aria-hidden="true" className="h-4 w-4 text-muted" />
@@ -212,7 +227,7 @@ function AttachPicker({ projectId, attached, busy, onPick, onClose }: {
         </ul>
       )}
       <div className="mt-1 flex justify-end">
-        <button type="button" onClick={onClose} className="rounded-full px-3 py-1 text-xs text-muted hover:text-ink">{t("Готово")}</button>
+        <button type="button" data-attach-done onClick={onClose} className="rounded-full px-3 py-1 text-xs text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-accent">{t("Готово")}</button>
       </div>
     </div>
   );

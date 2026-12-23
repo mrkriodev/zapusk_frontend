@@ -17,8 +17,12 @@
 7. Пустой список, ошибка списка с «Повторить», отказы 409 task_files_limit и 403 при откреплении.
 8. Клавиатура и подписи кнопок с именем файла.
 9. Снимки 1440 и 390, светлая и тёмная, en и zh — без обрезанного текста и горизонтальной прокрутки, почта скрыта.
+10. Закрытие карточки во время загрузки: загрузка идёт дальше, видна на вкладке «Файлы» и в карточке; beforeunload.
+11. Отказы проверки: signature_mismatch, prepare_timeout, memory_limit, prepare_failed, files_busy; 403 при загрузке в задачу.
+12. Фокус в выборе файла, просмотре и окне удаления; 404 при откреплении обновляет список; /view не картинкой.
 Без SITE_E2E_URL_PROJECTS сценарий пропускается.
 """
+import json
 import re
 import struct
 import sys
@@ -68,6 +72,9 @@ class TaskFilesMock(spf.FilesMock, spt.TasksMock):
         self.detach_status = detach_status
         self.task_uploads = []
         self.downloads = []
+        self.hold_uploads = False
+        self.held_uploads = []  # (route, pid, tid, name) — ответ на загрузку придержан до release_uploads()
+        self.view_html = set()  # /view этих файлов отвечает HTML вместо картинки
         if feature:
             self.ufiles["p-rd1"] += [
                 spf.ufile("f-img", "p-rd1", "Стенд — общий вид.png", 640 * 1024, "ready", U["dv"]["id"], 5),
@@ -103,6 +110,7 @@ class TaskFilesMock(spf.FilesMock, spt.TasksMock):
         can_detach = self.live() and role in WRITE and (role == "owner" or link[1] == "me")
         v = {**f, "attached_by": {"id": U[link[1]]["id"], "handle": U[link[1]]["handle"]} if link[1] else None,
              "attached_at": ago(hours=link[2]), "can_detach": can_detach}
+        v.pop("tasks", None)  # как бэкенд: tasks[] есть только в списке файлов проекта, в файлах задачи — нет
         if self.rights:
             v.update(can_detach=self.rights.get("can_detach", v["can_detach"]), can_delete=self.rights.get("can_delete", v["can_delete"]))
         return v
@@ -130,30 +138,55 @@ class TaskFilesMock(spf.FilesMock, spt.TasksMock):
             pid, tid = field("project_id"), field("task_id")
             name = (re.search(r'filename="([^"]*)"', raw) or [None, "file"])[1]
             self.task_uploads.append((pid, tid, name))
-            if "limit" in name:
-                return self.err(route, 409, "task_files_limit")
-            if not self.list_flags()["can_upload"]:
-                return self.err(route, 403, "forbidden")
-            f = spf.ufile(f"f-up{len(self.task_uploads)}", pid, name, 3000, "ready", ME["id"], 0)
-            self.ufiles.setdefault(pid, []).append(f)
-            if tid:
-                self.links.setdefault(tid, []).append([f["id"], "me", 0])
-            return self.ok(route, self.file_view(f), 202)
+            if self.hold_uploads:
+                self.held_uploads.append((route, pid, tid, name))
+                return None
+            return self.finish_upload(route, pid, tid, name)
         m = re.fullmatch(r"/user-files/([^/]+)/(download|view)", path)
         if m:
-            fid, mode = m.groups()
-            if not req.headers.get("authorization", "").startswith("Bearer "):
-                return self.err(route, 401, "auth_required")
-            self.downloads.append((mode, fid))
-            f = self.file_by_id(fid)
-            if not f or fid == "f-old":
-                return self.err(route, 404, "file_not_found", "Файл не найден")
-            if mode == "view" and f["ext"] not in (".png", ".jpg"):
-                return self.err(route, 409, "view_not_supported")
-            body = PNG if f["ext"] == ".png" else TXT if f["ext"] == ".txt" else b"PK\x03\x04 test"
-            ctype = "image/png" if f["ext"] == ".png" else "text/plain; charset=utf-8" if f["ext"] == ".txt" else "application/octet-stream"
-            return route.fulfill(status=200, body=body, headers={"Content-Type": ctype, "Content-Disposition": f"{'inline' if mode == 'view' else 'attachment'}; filename=\"file\""})
+            return self.serve_file(route, req, *m.groups())
         return super().handle(route)
+
+    def release_uploads(self):
+        held, self.held_uploads = self.held_uploads, []
+        for args in held:
+            self.finish_upload(*args)  # запрос отменён — fulfill бросит исключение, и тест это заметит
+
+    # отказы проверки файла на сервере (project_files.md, §5 и §9) — по имени файла
+    REFUSALS = {"signature": (422, "signature_mismatch"), "timeout": (422, "prepare_timeout"), "memory": (422, "memory_limit"),
+                "prepfail": (422, "prepare_failed"), "busy": (503, "files_busy")}
+
+    def finish_upload(self, route, pid, tid, name):
+        for key, (status, code) in self.REFUSALS.items():
+            if key in name:
+                return self.err(route, status, code)
+        if "forbidden-task" in name:
+            return route.fulfill(status=403, content_type="application/json",
+                                 body=json.dumps({"detail": {"code": "forbidden", "message": "Прикреплять файлы к этой задаче нельзя", "action": "attach"}}, ensure_ascii=False))
+        if "limit" in name:
+            return self.err(route, 409, "task_files_limit")
+        if not self.list_flags()["can_upload"]:
+            return self.err(route, 403, "forbidden")
+        f = spf.ufile(f"f-up{len(self.task_uploads)}", pid, name, 3000, "ready", ME["id"], 0)
+        self.ufiles.setdefault(pid, []).append(f)
+        if tid:
+            self.links.setdefault(tid, []).append([f["id"], "me", 0])
+        return self.ok(route, self.file_view(f), 202)
+
+    def serve_file(self, route, req, fid, mode):
+        if not req.headers.get("authorization", "").startswith("Bearer "):
+            return self.err(route, 401, "auth_required")
+        self.downloads.append((mode, fid))
+        f = self.file_by_id(fid)
+        if not f or fid == "f-old":
+            return self.err(route, 404, "file_not_found", "Файл не найден")
+        if mode == "view" and f["ext"] not in (".png", ".jpg"):
+            return self.err(route, 409, "view_not_supported")
+        body = PNG if f["ext"] == ".png" else TXT if f["ext"] == ".txt" else b"PK\x03\x04 test"
+        ctype = "image/png" if f["ext"] == ".png" else "text/plain; charset=utf-8" if f["ext"] == ".txt" else "application/octet-stream"
+        if mode == "view" and fid in self.view_html:
+            body, ctype = b"<html><body><script>window.__pwned = 1</script></body></html>", "text/html"
+        return route.fulfill(status=200, body=body, headers={"Content-Type": ctype, "Content-Disposition": f"{'inline' if mode == 'view' else 'attachment'}; filename=\"file\""})
 
     def projects_api(self, route, method, path, q, body):
         if self.feature and path == "/user-files" and method == "GET":
@@ -187,6 +220,9 @@ class TaskFilesMock(spf.FilesMock, spt.TasksMock):
                 self.log_audit(pid, "task.file_attached", {"file_id": fid}, "task", tid)
                 return self.ok(route, self.task_file_view(tid, next(link for link in links if link[0] == fid)), 201)
             if method == "DELETE":
+                if self.detach_status == 404:  # файл уже убрали в другой вкладке
+                    self.links[tid] = [link for link in links if link[0] != fid]
+                    return self.err(route, 404, "task_file_not_found")
                 if self.detach_status:
                     return self.err(route, self.detach_status, "forbidden")
                 self.links[tid] = [link for link in links if link[0] != fid]
@@ -306,7 +342,7 @@ def main():
         dialog = page.get_by_role("alertdialog")
         expect(dialog).to_contain_text("Удалить файл из проекта?")
         expect(dialog).to_contain_text("Расчётная записка РД-1.docx")
-        expect(dialog).to_contain_text("Он пропадёт и из задач: #3, #4.")
+        expect(dialog).to_contain_text("Он пропадёт и из этой задачи, и из всех других, где прикреплён.")  # номеров задач в карточке нет
         page.keyboard.press("Escape")
         expect(dialog).to_have_count(0)
         expect(page.get_by_test_id("task-card")).to_be_visible()
@@ -551,6 +587,162 @@ def main():
                 assert not errors, errors
                 page.context.close()
         print("OK 9: снимки 1440/390, светлая и тёмная, en и zh")
+
+        # 10. Закрытие карточки во время загрузки: загрузка не прерывается, ход виден на вкладке «Файлы» и в карточке;
+        #     beforeunload, пока идёт загрузка (и на вкладке «Файлы»)
+        unload = "() => { const e = new Event('beforeunload', { cancelable: true }); dispatchEvent(e); return e.defaultPrevented; }"
+        mock = TaskFilesMock("owner")
+        mock.hold_uploads = True
+        page, errors = sp.new_page(browser, mock)
+        open_card(page, "t-5")
+        assert page.evaluate(unload) is False
+        with page.expect_file_chooser() as fc:
+            section(page).locator("[data-action=upload-task-file]").click()
+        fc.value.set_files([{"name": "Длинный отчёт.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 test"}])
+        expect(section(page).locator("[data-upload=uploading]")).to_have_count(1, timeout=10000)
+        for _ in range(100):
+            if mock.held_uploads:
+                break
+            page.wait_for_timeout(50)
+        assert [h[3] for h in mock.held_uploads] == ["Длинный отчёт.pdf"], mock.task_uploads
+        assert page.evaluate(unload) is True
+        page.keyboard.press("Escape")
+        expect(page.get_by_test_id("task-card")).to_have_count(0)
+        # карточку открыли снова — загрузка ещё идёт и видна
+        page.locator('[data-task-row="t-5"]').click()
+        expect(section(page).locator("[data-upload=uploading]")).to_have_count(1, timeout=10000)
+        expect(section(page).locator("[data-upload-note]")).to_have_count(0)
+        page.get_by_test_id("task-card").get_by_role("button", name="Закрыть").first.click()
+        expect(page.get_by_test_id("task-card")).to_have_count(0)
+        # вкладка «Файлы»: та же загрузка с пометкой задачи
+        page.locator("[data-tab=files]").click()
+        expect(page.get_by_test_id("project-files")).to_be_visible()
+        bg = page.get_by_test_id("project-files").locator("[data-upload=uploading]")
+        expect(bg).to_have_count(1)
+        expect(bg.locator("[data-upload-note]")).to_have_text("В задачу #5")
+        assert page.evaluate(unload) is True
+        mock.release_uploads()  # запрос не отменён: fulfill прошёл бы с ошибкой
+        expect(bg).to_have_count(0, timeout=10000)
+        expect(page.locator("[data-file]").filter(has_text="Длинный отчёт.pdf")).to_have_count(1)
+        expect(page.locator("[data-file]").filter(has_text="Длинный отчёт.pdf").locator("[data-file-task]")).to_have_attribute("data-file-task", "t-5")
+        assert page.evaluate(unload) is False
+        # своя загрузка на вкладке «Файлы» тоже держит предупреждение
+        mock.hold_uploads = True
+        page.locator("[data-file-input]").set_input_files([{"name": "Ещё отчёт.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 test"}])
+        expect(page.locator("[data-upload=uploading]")).to_have_count(1, timeout=10000)
+        for _ in range(100):
+            if mock.held_uploads:
+                break
+            page.wait_for_timeout(50)
+        assert page.evaluate(unload) is True
+        mock.hold_uploads = False
+        mock.release_uploads()
+        expect(page.locator("[data-upload=uploading]")).to_have_count(0, timeout=10000)
+        assert page.evaluate(unload) is False
+        open_card(page, "t-5")
+        expect(trow(page, "f-up1")).to_contain_text("Длинный отчёт.pdf")
+        assert not errors, errors
+        page.context.close()
+        print("OK 10: закрытие карточки не прерывает загрузку; ход на вкладке «Файлы» и в карточке; beforeunload")
+
+        # 11. Отказы проверки файла (signature_mismatch, prepare_*, files_busy) и 403 при загрузке в задачу
+        mock = TaskFilesMock("owner")
+        page, errors = sp.new_page(browser, mock)
+        open_card(page, "t-5")
+        names = {"Битая signature.png": "Содержимое файла не совпадает с его расширением",
+                 "Долгий timeout.pdf": "Сервер не успел проверить файл. Попробуйте ещё раз",
+                 "Сложный memory.pdf": "Файл слишком сложный для проверки",
+                 "Сломанный prepfail.pdf": "Сервер не смог проверить файл",
+                 "Очередь busy.pdf": "Сервер занят проверкой других файлов. Попробуйте через минуту",
+                 "Чужая forbidden-task.pdf": "Загружать файлы в эту задачу может тот, кто может её править."}
+        with page.expect_file_chooser() as fc:
+            section(page).locator("[data-action=upload-task-file]").click()
+        fc.value.set_files([{"name": n, "mimeType": "image/png" if n.endswith(".png") else "application/pdf", "buffer": PNG if n.endswith(".png") else b"%PDF-1.4 test"} for n in names])
+        errs_up = section(page).locator("[data-upload=error]")
+        expect(errs_up).to_have_count(len(names), timeout=15000)
+        for n, text in names.items():
+            expect(errs_up.filter(has_text=n)).to_contain_text(text)
+        expect(errs_up.filter(has_text="Чужая forbidden-task.pdf")).not_to_contain_text("Нет прав на загрузку в этот проект")
+        expect(section(page).locator("[data-task-file]")).to_have_count(0)
+        assert not errors, errors
+        page.context.close()
+        print("OK 11: signature_mismatch, prepare_timeout, memory_limit, prepare_failed, files_busy, 403 attach")
+
+        # 12. Фокус: выбор «Прикрепить из проекта», просмотр картинки, окно удаления; 404 при откреплении; не картинка в /view
+        inside = "(sel) => !!document.activeElement?.closest(sel)"
+        mock = TaskFilesMock("owner")
+        page, errors = sp.new_page(browser, mock)
+        open_card(page)
+        expect(section(page).locator("[data-task-file]")).to_have_count(2)
+        btn = section(page).locator("[data-action=attach-file]")
+        btn.click()
+        picker = section(page).locator("[data-attach-picker]")
+        expect(picker.locator("[data-attach]").first).to_be_focused()  # фокус внутри выбора
+        for _ in range(6):
+            page.keyboard.press("Tab")
+            assert page.evaluate(inside, "[data-attach-picker]"), "Tab ушёл из выбора"
+        page.keyboard.press("Shift+Tab")
+        assert page.evaluate(inside, "[data-attach-picker]")
+        page.keyboard.press("Escape")
+        expect(picker).to_have_count(0)
+        expect(btn).to_be_focused()
+        expect(page.get_by_test_id("task-card")).to_be_visible()
+        btn.press("Enter")
+        expect(picker.locator("[data-attach]").first).to_be_focused()
+        picker.locator("[data-attach-done]").click()
+        expect(btn).to_be_focused()
+        # просмотр картинки: Tab по кругу внутри окна
+        thumb = trow(page, "f-img").locator("[data-open-preview]")
+        thumb.click()
+        preview = page.locator('[data-image-preview="f-img"]')
+        expect(preview).to_be_visible()
+        for _ in range(5):
+            page.keyboard.press("Tab")
+            assert page.evaluate(inside, "[data-image-preview]"), "Tab ушёл из просмотра"
+        page.keyboard.press("Shift+Tab")
+        assert page.evaluate(inside, "[data-image-preview]")
+        page.keyboard.press("Escape")
+        expect(preview).to_have_count(0)
+        expect(thumb).to_be_focused()
+        # окно удаления: фокус на «Отмена», Tab внутри, Esc — обратно на корзину
+        trash = trow(page, "f-note").locator("[data-delete-from-project]")
+        trash.click()
+        dialog = page.get_by_role("alertdialog")
+        expect(dialog.locator("[data-cancel-delete]")).to_be_focused()
+        for _ in range(3):
+            page.keyboard.press("Tab")
+            assert page.evaluate(inside, "[role=alertdialog]"), "Tab ушёл из окна удаления"
+        page.keyboard.press("Escape")
+        expect(dialog).to_have_count(0)
+        expect(trash).to_be_focused()
+        expect(page.get_by_test_id("task-card")).to_be_visible()
+        assert not errors, errors
+        page.context.close()
+        # 404 task_file_not_found при откреплении: текст и строка пропадает (список обновлён)
+        mock = TaskFilesMock("owner", detach_status=404)
+        page, errors = sp.new_page(browser, mock)
+        open_card(page)
+        trow(page, "f-img").locator("[data-detach]").click()
+        expect(section(page).locator("[data-task-files-error]")).to_have_text("Этого файла уже нет в задаче.")
+        expect(trow(page, "f-img")).to_have_count(0, timeout=10000)
+        expect(section(page).locator("[data-task-files-count]")).to_have_text("1")
+        expect(section(page).locator("[data-detached]")).to_have_count(0)
+        page.context.close()
+        # /view ответил не картинкой (HTML) — не показываем, ничего не исполняется
+        mock = TaskFilesMock("owner")
+        mock.view_html.add("f-img")
+        page, errors = sp.new_page(browser, mock)
+        open_card(page)
+        expect(trow(page, "f-img").locator("[data-open-preview]")).to_be_visible()
+        trow(page, "f-img").locator("[data-open-preview]").click()
+        preview = page.locator('[data-image-preview="f-img"]')
+        expect(preview.get_by_role("alert")).to_contain_text("Не удалось показать картинку")
+        expect(preview.locator("[data-preview-img]")).to_have_count(0)
+        expect(trow(page, "f-img").locator("[data-thumb] img")).to_have_count(0)
+        assert page.evaluate("() => window.__pwned") is None
+        assert not errors, errors
+        page.context.close()
+        print("OK 12: фокус в выборе, просмотре и окне удаления; 404 при откреплении; /view не картинкой")
 
         browser.close()
         print("OK site_task_files")

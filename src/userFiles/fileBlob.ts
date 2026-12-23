@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { API_BASE_URL } from "../api/baseApi";
 import { authHeaders } from "../api/authHeaders";
+import { onAuthChange } from "../auth/authStore";
 import { UploadError } from "../api/repository/UserFilesApi";
 import type { UserFile } from "../types/apiTypes/UserFilesTypes";
 
@@ -45,6 +46,14 @@ export async function downloadUserFile(file: UserFile): Promise<void> {
 // Миниатюры и просмотр одной картинки делят один Blob; держим не больше MAX картинок, старые освобождаем
 const MAX = 40;
 const cache = new Map<string, Promise<string>>();
+const VIEW_TYPES = ["image/jpeg", "image/png"];
+
+/** Выход из аккаунта или вход под другим: картинки прежнего пользователя освобождаем */
+export function clearImageCache() {
+  cache.forEach((url) => void url.then((u) => URL.revokeObjectURL(u), () => undefined));
+  cache.clear();
+}
+onAuthChange(clearImageCache);
 
 function viewUrl(id: string): Promise<string> {
   const hit = cache.get(id);
@@ -53,7 +62,11 @@ function viewUrl(id: string): Promise<string> {
     cache.set(id, hit);
     return hit;
   }
-  const next = fetchBlob(id, "view").then((blob) => URL.createObjectURL(blob));
+  // Для просмотра — только JPG и PNG: иной ответ (HTML, SVG) не превращаем в картинку, показываем «Не удалось показать»
+  const next = fetchBlob(id, "view").then((blob) => {
+    if (!VIEW_TYPES.includes(blob.type.split(";")[0].trim().toLowerCase())) throw new UploadError(0, "view_bad_type", "");
+    return URL.createObjectURL(blob);
+  });
   next.catch(() => cache.delete(id));
   cache.set(id, next);
   while (cache.size > MAX) {

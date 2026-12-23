@@ -6,6 +6,7 @@ import type { UserFile } from "../types/apiTypes/UserFilesTypes";
 import { canDownload, downloadUserFile, useImageUrl } from "./fileBlob";
 import { formatSize } from "./texts";
 import { fileErrorText } from "./fileErrors";
+import { trapTab } from "./focusTrap";
 import type { UploadError } from "../api/repository/UserFilesApi";
 
 /** Миниатюра картинки 40×40 вместо значка формата; пока грузится или не вышло — значок */
@@ -50,10 +51,12 @@ export function ImagePreview({ file, onClose }: { file: UserFile; onClose: () =>
   const { url, failed } = useImageUrl(file);
   const [error, setError] = useState<string | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null;
     closeRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Tab") return trapTab(e, boxRef.current);  // окно модальное: Tab не уходит на страницу под ним
       if (e.key !== "Escape") return;
       e.stopPropagation();
       onClose();
@@ -68,7 +71,7 @@ export function ImagePreview({ file, onClose }: { file: UserFile; onClose: () =>
   return createPortal(
     <div className="fixed inset-0 z-[70] flex items-center justify-center p-2 sm:p-6">
       <div className="absolute inset-0 bg-black/70" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-labelledby="image-preview-title" data-image-preview={file.id}
+      <div ref={boxRef} role="dialog" aria-modal="true" aria-labelledby="image-preview-title" data-image-preview={file.id}
         className="relative flex max-h-full w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-card shadow-[0_24px_64px_rgb(0_0_0/0.3)] sm:rounded-3xl">
         <div className="flex items-center gap-2 border-b border-line px-4 py-3">
           <div className="min-w-0 flex-1">
