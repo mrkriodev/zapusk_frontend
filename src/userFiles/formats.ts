@@ -73,11 +73,14 @@ export type FileCheck =
   | { ok: false; reason: "empty" };
 
 /** Проверка до загрузки; сервер всё равно проверяет расширение, сигнатуру и лимиты сам */
-export function checkFile(file: { name: string; size: number }, limit = MAX_FILE_BYTES, enabled: ReadonlySet<string> = new Set()): FileCheck {
+/** accepted — список расширений из GET /user-files/formats (enabled), если проверка идёт по серверу: тогда новые
+ *  форматы сервера принимаются без правки фронта. Без него — базовые и включённые сервером из OPTIONAL_ACCEPTED. */
+export function checkFile(file: { name: string; size: number }, limit = MAX_FILE_BYTES, enabled: ReadonlySet<string> = new Set(), accepted?: readonly string[] | null): FileCheck {
   const ext = extOf(file.name);
-  const cad = CLOSED[ext] ?? (isOptional(ext) && !enabled.has(ext) ? HINT_WHEN_OFF[ext] : undefined);
+  const list = accepted ?? acceptedNow(enabled);
+  const cad = list.includes(ext) ? undefined : CLOSED[ext] ?? (isOptional(ext) && !enabled.has(ext) ? HINT_WHEN_OFF[ext] : undefined);
   if (cad) return { ok: false, reason: "closed", cad, drawing: DRAWINGS.has(ext), ext };
-  if (!acceptedNow(enabled).includes(ext)) return { ok: false, reason: "unsupported", ext };
+  if (!list.includes(ext)) return { ok: false, reason: "unsupported", ext };
   if (file.size === 0) return { ok: false, reason: "empty" };
   if (file.size > limit) return { ok: false, reason: "too_big", limit };
   return { ok: true };

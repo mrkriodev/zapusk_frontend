@@ -29,6 +29,12 @@ export interface UserFile {
   read_at?: string | null;
   /** T184: ход чтения с оценкой процента (≤ 95 до конца, 100 — прочитан) */
   progress?: ReadProgress | null;
+  /** Файлы проекта и задач (project_files.md v1): вложение без чтения (JPG, PNG, TXT) — без «Как я понял» */
+  stored_only?: boolean;
+  /** Права из ответа сервера; старый сервер полей не присылает — тогда фронт решает по роли */
+  can_delete?: boolean;
+  download_url?: string | null;
+  view_url?: string | null;
 }
 
 /** T184: {stage, percent, eta_s, overdue} — оценка по размеру и формату, не по страницам */
@@ -64,6 +70,9 @@ export interface ConversationAttachmentList {
 
 export interface UserFileList {
   items: UserFile[];
+  /** project_files.md v1: можно ли загружать в проект (нет поля — старый сервер) */
+  can_upload?: boolean;
+  features?: { task_files?: boolean; download?: boolean; stored_formats?: boolean };
 }
 
 /** T177: GET /user-files/formats — какие форматы сервер читает сейчас */
