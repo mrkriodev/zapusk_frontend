@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type DragEvent } from "react";
 import { useDispatch } from "react-redux";
+import { Link } from "react-router-dom";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import { FolderOpen, Upload } from "lucide-react";
 import { baseApi } from "../../api/baseApi";
@@ -9,9 +10,14 @@ import type { UserFile } from "../../types/apiTypes/UserFilesTypes";
 import { acceptedNow, CLOSED_EXTENSIONS } from "../../userFiles/formats";
 import ClosedFormatHint from "../../userFiles/ClosedFormatHint";
 import { DeleteFileModal, FileRow, UploadList } from "../../userFiles/fileParts";
+import { DownloadButton, FileThumb, ImagePreview } from "../../userFiles/ImagePreview";
+import { canView } from "../../userFiles/fileBlob";
+import { useFileFeatures } from "../../userFiles/fileFeatures";
 import { extList, useFileUploads, useUploadLimits } from "../../userFiles/uploads";
+import { updateScoped, useScopedUploads } from "../../userFiles/uploadStore";
 import { formatDate, formatSize } from "../../userFiles/texts";
 import { sameUserId } from "../../utils/userId";
+import { deleteText } from "../../projects/files";
 import { card, primary } from "../../projects/styles";
 import { t } from "../../i18n/i18n";
 
@@ -21,11 +27,29 @@ import { t } from "../../i18n/i18n";
 
 const WRITERS = ["owner", "architect", "engineer"];
 
+/** «В задачах: #3, #7» — ссылки на карточки задач; файл без задач — строки нет */
+function FileTasks({ projectId, file }: { projectId: string; file: UserFile }) {
+  if (!file.tasks?.length) return null;
+  return (
+    <p data-file-tasks className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+      <span>{t("В задачах:")}</span>
+      {file.tasks.map((task) => (
+        <Link key={task.id} to={`/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(task.id)}`} data-file-task={task.id} title={task.title}
+          className="inline-flex max-w-52 items-center rounded-full bg-panel-2 px-2 py-0.5 text-ink-2 ring-1 ring-line hover:text-ink focus-visible:outline-2 focus-visible:outline-accent">
+          <span className="truncate">#{task.number} {task.title}</span>
+        </Link>
+      ))}
+    </p>
+  );
+}
+
 export default function ProjectFiles({ project, myId }: { project: Project; myId?: string }) {
   const dispatch = useDispatch();
   const archived = project.status === "archived";
   const isOwner = project.my_role === "owner";
   const files = useGetUserFilesQuery(project.id);
+  // Файлы задач, скачивание, вложения без чтения — только если сервер их включил (features); иначе вкладка прежняя
+  const features = useFileFeatures(files.data);
   // Права — из флагов ответа (can_upload, can_delete); старый сервер их не присылает — тогда по роли и архиву
   const canUpload = files.data?.can_upload ?? (!archived && WRITERS.includes(project.my_role));
   const canDelete = (file: UserFile) => file.can_delete ?? (canUpload && (isOwner || sameUserId(file.uploaded_by, myId)));
@@ -52,8 +76,17 @@ export default function ProjectFiles({ project, myId }: { project: Project; myId
   };
 
   // Счётчик у вкладки (files_count) и в списке проектов — из ответа сервера после загрузки и удаления
-  const refreshCount = () => dispatch(baseApi.util.invalidateTags([{ type: "Projects", id: project.id }, { type: "Projects", id: "LIST" }]));
+  // и files_count у задач: удалённый файл открепляется от всех задач
+  const refreshCount = () => dispatch(baseApi.util.invalidateTags([
+    { type: "Projects", id: project.id }, { type: "Projects", id: "LIST" }, { type: "Projects", id: `${project.id}:tasks` },
+  ]));
   const limits = useUploadLimits(false);
+  // Загрузки в задачи этого проекта, начатые из карточки задачи: идут и после её закрытия, их ход виден здесь
+  const taskUploads = useScopedUploads({ projectId: project.id }, true);
+  const hideTaskUpload = (uid: string) => {
+    const u = taskUploads.find((x) => x.uid === uid);
+    if (u) updateScoped(u, (prev) => prev.filter((x) => x.uid !== uid));
+  };
   const { uploads, hints, addFiles, hideUpload, hideHint } = useFileUploads({
     limits, resolveProject: async () => project.id, onUploaded: refreshCount, byServerList: true,
   });
@@ -63,6 +96,8 @@ export default function ProjectFiles({ project, myId }: { project: Project; myId
   const [drag, setDrag] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<UserFile | null>(null);
+  const [preview, setPreview] = useState<UserFile | null>(null);
+  const [rowErrors, setRowErrors] = useState<Record<string, string | null>>({});
   const pick = () => inputRef.current?.click();
 
   const dropProps = canUpload ? {
@@ -79,6 +114,7 @@ export default function ProjectFiles({ project, myId }: { project: Project; myId
   const notConnected = status === 404 || status === 405 || status === 501;
   const empty = files.isSuccess && items.length === 0;
   const formatsLine = t("{list} — до {size} каждый", { list: extList(accepted), size: formatSize(limits.maxBytes) });
+  const storedLine = limits.storedOnly.length ? `. ${t("{list} хранятся без чтения.", { list: extList(limits.storedOnly) })}` : "";
 
   return (
     <section data-testid="project-files" aria-labelledby="project-files-title" {...dropProps} data-drag={drag || undefined}
@@ -99,13 +135,14 @@ export default function ProjectFiles({ project, myId }: { project: Project; myId
           <button type="button" data-action="upload-file" onClick={pick} className={primary}>
             <Upload aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />{t("Загрузить файл")}
           </button>
-          <p className="min-w-0 flex-1 basis-60 text-xs text-muted">{t("Или перетащите файлы сюда.")} {formatsLine}</p>
+          <p className="min-w-0 flex-1 basis-60 text-xs text-muted">{t("Или перетащите файлы сюда.")} {formatsLine}{storedLine}</p>
         </div>
       )}
 
       {hints.length > 0 && <div className="mb-3 space-y-2">{hints.map((h) => (
         <ClosedFormatHint key={h.uid} name={h.name} cad={h.cad} drawing={h.drawing} onClose={() => hideHint(h.uid)} />
       ))}</div>}
+      <UploadList uploads={taskUploads} onHide={hideTaskUpload} notes className="mb-3 space-y-2" />
       <UploadList uploads={uploads} onHide={hideUpload} className="mb-3 space-y-2" />
 
       {notConnected ? (
@@ -130,7 +167,7 @@ export default function ProjectFiles({ project, myId }: { project: Project; myId
               <button type="button" data-action="upload-file" onClick={pick} className={`${primary} mt-4`}>
                 <Upload aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />{t("Загрузить файл")}
               </button>
-              <p className="mt-2 text-xs text-muted">{formatsLine}</p>
+              <p className="mt-2 text-xs text-muted">{formatsLine}{storedLine}</p>
             </>
           )}
         </div>
@@ -139,6 +176,12 @@ export default function ProjectFiles({ project, myId }: { project: Project; myId
           {items.map((file) => (
             <FileRow key={file.id} file={file} canEdit={canUpload} canDelete={canDelete(file)} open={openId === file.id}
               meta={<>{formatSize(file.size)} · {byline(file)}</>}
+              icon={canView(file) ? <FileThumb file={file} onOpen={() => setPreview(file)} /> : undefined}
+              actions={features.download && <DownloadButton file={file} compact onError={(text) => setRowErrors((prev) => ({ ...prev, [file.id]: text }))} />}
+              extra={<>
+                {features.taskFiles && <FileTasks projectId={project.id} file={file} />}
+                {rowErrors[file.id] && <p role="alert" data-download-error className="mt-1 text-xs text-danger">{rowErrors[file.id]}</p>}
+              </>}
               onToggle={() => setOpenId((prev) => (prev === file.id ? null : file.id))} onDelete={() => setDeleting(file)} />
           ))}
         </ul>
@@ -149,10 +192,11 @@ export default function ProjectFiles({ project, myId }: { project: Project; myId
 
       {deleting && (
         <DeleteFileModal file={deleting}
-          text={t("Файл «{name}» будет удалён из проекта безвозвратно, у всех участников. Удалятся и фрагменты из поиска, и подтверждённые значения.", { name: deleting.name })}
+          text={deleteText(deleting)}
           onCancel={() => setDeleting(null)}
           onDone={() => { if (openId === deleting.id) setOpenId(null); setDeleting(null); refreshCount(); }} />
       )}
+      {preview && <ImagePreview file={preview} onClose={() => setPreview(null)} />}
     </section>
   );
 }

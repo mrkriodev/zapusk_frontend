@@ -1,12 +1,13 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
-import { AlertTriangle, Box, CheckCircle2, ChevronDown, ClipboardList, Clock, FileText, Loader2, RotateCw, Table2, Trash2, X } from "lucide-react";
+import { AlertTriangle, Box, CheckCircle2, ChevronDown, ClipboardList, Clock, FileText, ImageIcon, Loader2, Paperclip, RotateCw, Table2, Trash2, X } from "lucide-react";
 import { t } from "../i18n/i18n";
 import { useDeleteUserFileMutation } from "../api/repository/UserFilesApi";
 import type { UserFile } from "../types/apiTypes/UserFilesTypes";
 import FileCard from "./FileCard";
 import type { Upload } from "./uploads";
+import { trapTab } from "./focusTrap";
 import { errorText, formatDate, formatSize, STATUS_LABEL } from "./texts";
 
 // Общие части «Моих файлов» и вкладки «Файлы» проекта: строка файла с карточкой «Как я понял»,
@@ -33,12 +34,13 @@ export function KindIcon({ file }: { file: UserFile }) {
   const cls = "h-5 w-5";
   if (file.kind === "model3d" || [".step", ".stp", ".stl", ".3mf", ".obj"].includes(file.ext)) return <Box aria-hidden="true" className={cls} strokeWidth={1.6} />;
   if (file.kind === "table" || [".xlsx", ".csv"].includes(file.ext)) return <Table2 aria-hidden="true" className={cls} strokeWidth={1.6} />;
+  if (file.kind === "image" || [".jpg", ".jpeg", ".png"].includes(file.ext)) return <ImageIcon aria-hidden="true" className={cls} strokeWidth={1.6} />;
   return <FileText aria-hidden="true" className={cls} strokeWidth={1.6} />;
 }
 
 
 /** Ход загрузки по каждому файлу: процент и отмена; ошибка — текстом, скрывается крестиком */
-export function UploadList({ uploads, onHide, className = "mt-3 space-y-2" }: { uploads: Upload[]; onHide: (uid: string) => void; className?: string }) {
+export function UploadList({ uploads, onHide, className = "mt-3 space-y-2", notes = false }: { uploads: Upload[]; onHide: (uid: string) => void; className?: string; notes?: boolean }) {
   if (!uploads.length) return null;
   return (
     <ul className={className} aria-label={t("Загрузки")}>
@@ -47,7 +49,8 @@ export function UploadList({ uploads, onHide, className = "mt-3 space-y-2" }: { 
       return (
         <li key={u.uid} data-upload={u.state} className={`rounded-2xl px-4 py-3 text-sm ring-1 ${u.state === "error" ? "bg-danger-soft ring-danger/40" : "bg-panel ring-line/70"}`}>
           <div className="flex items-center gap-3">
-            <span className="min-w-0 flex-1 font-medium text-ink [overflow-wrap:anywhere]">{u.name}</span>
+            <span className="min-w-0 flex-1 font-medium text-ink [overflow-wrap:anywhere]">{u.name}
+              {notes && u.note && <span data-upload-note className="ml-2 text-xs font-normal text-muted">{u.note}</span>}</span>
             <span className="shrink-0 text-xs text-muted">{u.state === "uploading" ? `${pct} %` : formatSize(u.size)}</span>
             <button type="button" aria-label={u.state === "uploading" ? t("Отменить загрузку") : t("Скрыть")}
               onClick={() => (u.state === "uploading" ? u.abort?.() : onHide(u.uid))}
@@ -68,7 +71,34 @@ export function UploadList({ uploads, onHide, className = "mt-3 space-y-2" }: { 
   );
 }
 
-export function DeleteFileModal({ file, text, onCancel, onDone }: { file: UserFile; text?: string; onCancel: () => void; onDone: () => void }) {
+/** Строка удалённого файла исчезает не сразу (после обновления списка): ждём её ухода и ставим фокус рядом */
+function focusAfterDelete(back: HTMLElement) {
+  const row = back.closest("li");
+  const scope = back.closest("section") ?? back.closest("main");
+  const attr = back.getAttributeNames().find((a) => a.startsWith("data-"));
+  const neighbours = row ? [row.nextElementSibling, row.previousElementSibling] : [];
+  const started = Date.now();
+  const pick = (): HTMLElement | null => {
+    for (const n of neighbours) {
+      if (!(n instanceof HTMLElement) || !n.isConnected) continue;
+      const el = (attr && n.querySelector<HTMLElement>(`[${attr}]`)) || n.querySelector<HTMLElement>("button:not([disabled]), a[href]");
+      if (el) return el;
+    }
+    const all = scope ? Array.from(scope.querySelectorAll<HTMLElement>("button:not([disabled])")) : [];
+    return all.find((el) => !row?.contains(el)) ?? null;
+  };
+  const step = () => {
+    const free = !document.activeElement || document.activeElement === document.body;
+    if (!free) return;
+    if (back.isConnected && (!row || row.isConnected) && Date.now() - started < 3000) return void requestAnimationFrame(step);
+    if (back.isConnected) return back.focus();
+    pick()?.focus();
+  };
+  // Окно к этому моменту ещё может быть в DOM — начинаем со следующего кадра
+  requestAnimationFrame(step);
+}
+
+export function DeleteFileModal({ file, title, text, onCancel, onDone }: { file: UserFile; title?: string; text?: string; onCancel: () => void; onDone: () => void }) {
   const [remove, state] = useDeleteUserFileMutation();
   const [error, setError] = useState<string | null>(null);
   const busy = state.isLoading;
@@ -76,33 +106,56 @@ export function DeleteFileModal({ file, text, onCancel, onDone }: { file: UserFi
     setError(null);
     try {
       await remove(file.id).unwrap();
+      deleted.current = true;
       onDone();
     } catch (e) {
       const err = e as FetchBaseQueryError;
-      if (err.status === 404) return onDone();
+      if (err.status === 404) {
+        deleted.current = true;
+        return onDone();
+      }
       const code = (err.data as { detail?: { code?: string } } | undefined)?.detail?.code;
-      setError(code === "file_busy" || code === "forbidden" ? errorText(code === "forbidden" ? "delete_forbidden" : code) : t("Не удалось удалить файл. Попробуйте ещё раз."));
+      setError(code === "file_busy" || code === "forbidden" || code === "project_archived" ? errorText(code === "forbidden" ? "delete_forbidden" : code) : t("Не удалось удалить файл. Попробуйте ещё раз."));
     }
   };
+  const boxRef = useRef<HTMLDivElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const deleted = useRef(false);
+  // Фокус по умолчанию — на «Отмена» (Enter не удаляет сразу); после отмены — обратно на кнопку, с которой открыли,
+  // после удаления — на соседний файл или первую кнопку раздела, а не на <body>
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && !busy && onCancel();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const back = document.activeElement as HTMLElement | null;
+    cancelRef.current?.focus();
+    return () => {
+      if (!deleted.current) return void (back?.isConnected && back.focus());
+      if (back) focusAfterDelete(back);
+    };
+  }, []);
+  useEffect(() => {
+    // В фазе перехвата: Esc закрывает только это окно, а не карточку задачи под ним; Tab не уходит из окна
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Tab") return trapTab(event, boxRef.current);
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      if (!busy) onCancel();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [busy, onCancel]);
   // В <body>: у <main> задан container-type, внутри него fixed-окно оказывается под шапкой на телефоне
   return createPortal(
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/35" onClick={busy ? undefined : onCancel} />
-      <div role="alertdialog" aria-modal="true" aria-labelledby="delete-file-title" aria-describedby="delete-file-text" className="relative w-full max-w-sm rounded-3xl bg-card p-6 shadow-[0_24px_64px_rgb(0_0_0/0.18)]">
+      <div ref={boxRef} role="alertdialog" aria-modal="true" aria-labelledby="delete-file-title" aria-describedby="delete-file-text" className="relative w-full max-w-sm rounded-3xl bg-card p-6 shadow-[0_24px_64px_rgb(0_0_0/0.18)]">
         <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-full bg-danger-soft"><Trash2 className="h-5 w-5 text-danger" strokeWidth={1.8} /></div>
-        <h2 id="delete-file-title" className="mb-2 text-xl font-medium tracking-tight text-ink">{t("Удалить файл?")}</h2>
+        <h2 id="delete-file-title" className="mb-2 text-xl font-medium tracking-tight text-ink">{title ?? t("Удалить файл?")}</h2>
         <p id="delete-file-text" className="mb-6 text-sm leading-relaxed text-muted [overflow-wrap:anywhere]">
           {text ?? t("Файл «{name}» будет удалён безвозвратно. Удалятся и фрагменты из поиска, и подтверждённые значения.", { name: file.name })}
         </p>
         {error && <p role="alert" data-delete-error className="-mt-3 mb-4 text-sm text-danger">{error}</p>}
         <div className="flex gap-2">
-          <button type="button" onClick={onCancel} disabled={busy} className="flex-1 rounded-full bg-panel-2 py-3 text-sm font-medium text-ink transition-colors hover:bg-panel-3 disabled:opacity-60">{t("Отмена")}</button>
-          <button type="button" data-confirm-delete onClick={confirm} disabled={busy} autoFocus className="flex-1 rounded-full bg-danger-strong py-3 text-sm font-medium text-white transition-colors enabled:hover:bg-danger-strong-hover enabled:active:bg-danger-strong-active disabled:opacity-60">
+          <button ref={cancelRef} type="button" data-cancel-delete onClick={onCancel} disabled={busy} className="flex-1 rounded-full bg-panel-2 py-3 text-sm font-medium text-ink transition-colors hover:bg-panel-3 disabled:opacity-60">{t("Отмена")}</button>
+          <button type="button" data-confirm-delete onClick={confirm} disabled={busy} className="flex-1 rounded-full bg-danger-strong py-3 text-sm font-medium text-white transition-colors enabled:hover:bg-danger-strong-hover enabled:active:bg-danger-strong-active disabled:opacity-60">
             {busy ? t("Удаление…") : t("Удалить")}
           </button>
         </div>
@@ -122,9 +175,15 @@ export type RowProps = {
   onReread?: () => void; rereading?: boolean; rereadError?: string | null;
   /** D2: технический паспорт поверх чертежа (флаг VITE_PART_PASSPORT_ENABLED) */
   onPassport?: () => void;
+  /** Вместо значка формата — например, миниатюра картинки */
+  icon?: ReactNode;
+  /** Кнопки перед «Удалить» (скачать, просмотр) */
+  actions?: ReactNode;
+  /** Строка под состоянием (в каких задачах файл) */
+  extra?: ReactNode;
 };
 
-export function FileRow({ file, canEdit, canDelete = canEdit, meta, open, onToggle, onDelete, onReread, rereading, rereadError, onPassport }: RowProps) {
+export function FileRow({ file, canEdit, canDelete = canEdit, meta, open, onToggle, onDelete, onReread, rereading, rereadError, onPassport, icon, actions, extra }: RowProps) {
   // Вложение без чтения (stored_only): ни карточки «Как я понял», ни подтверждения значений
   const readable = (file.status === "ready" || file.status === "partial") && !file.stored_only;
   const counts = [
@@ -135,18 +194,23 @@ export function FileRow({ file, canEdit, canDelete = canEdit, meta, open, onTogg
   return (
     <li data-file={file.id} data-status={file.status} className="rounded-2xl bg-panel ring-1 ring-line/70">
       <div className="flex items-start gap-3 p-3 sm:p-4">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-panel-2 text-ink-2"><KindIcon file={file} /></span>
+        {icon ?? <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-panel-2 text-ink-2"><KindIcon file={file} /></span>}
         <div className="min-w-0 flex-1">
           <p className="font-medium text-ink [overflow-wrap:anywhere]">{file.name}</p>
           <p data-file-meta className="mt-0.5 text-xs text-muted [overflow-wrap:anywhere]">{meta ?? <>{formatSize(file.size)} · {formatDate(file.created_at)}</>}</p>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-            <span data-status-badge className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium ring-1 ${STATUS_TONE[file.status]}`}>
-              <StatusIcon status={file.status} />{t(STATUS_LABEL[file.status])}
-            </span>
+            {file.stored_only
+              ? <span data-status-badge data-stored-only title={t("Хранится без чтения: значения из него не извлекаются")} className="inline-flex items-center gap-1 rounded-full bg-panel-2 px-2 py-0.5 font-medium text-ink-2 ring-1 ring-line">
+                  <Paperclip aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />{t("Вложение")}
+                </span>
+              : <span data-status-badge className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium ring-1 ${STATUS_TONE[file.status]}`}>
+                  <StatusIcon status={file.status} />{t(STATUS_LABEL[file.status])}
+                </span>}
             {counts.length > 0 && <span data-counts className="text-muted">{counts.join(" · ")}</span>}
           </div>
           {file.error_code && <p data-file-error className="mt-1 text-xs text-danger">{errorText(file.error_code)}</p>}
           {rereadError && <p role="alert" data-reread-row-error className="mt-1 text-xs text-danger">{rereadError}</p>}
+          {extra}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {readable && (
@@ -163,7 +227,8 @@ export function FileRow({ file, canEdit, canDelete = canEdit, meta, open, onTogg
               <span className="max-sm:sr-only">{t("Технический паспорт")}</span>
             </button>
           )}
-          {onReread && (
+          {actions}
+          {onReread && !file.stored_only && (
             <button type="button" data-reread onClick={onReread} disabled={rereading} title={t("Перечитать")} aria-label={t("Перечитать «{name}»", { name: file.name })}
               className="rounded-full p-2 text-muted transition-colors hover:bg-panel-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50">
               <RotateCw aria-hidden="true" className={`h-4 w-4 ${rereading ? "animate-spin" : ""}`} strokeWidth={1.8} />

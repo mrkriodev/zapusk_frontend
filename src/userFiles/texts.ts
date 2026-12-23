@@ -14,7 +14,7 @@ export const STATUS_LABEL: Record<UserFileStatus, string> = {
 
 /** Коды ошибок API (detail.code) и читателей (errors[].code) → понятный текст */
 const ERRORS: Record<string, string> = {
-  file_too_large: "Файл больше 100 МБ",
+  file_too_large: "Файл больше допустимого размера",
   quota_exceeded: "В проекте закончилось место для файлов",
   invalid_extension: "Этот формат не читается",
   signature_mismatch: "Содержимое файла не совпадает с его расширением",

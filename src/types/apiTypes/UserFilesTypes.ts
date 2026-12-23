@@ -5,7 +5,8 @@
 /** Статус чтения: queued → reading → ready | partial | error */
 export type UserFileStatus = "queued" | "reading" | "ready" | "partial" | "error";
 
-export type DocKind = "model3d" | "drawing" | "note" | "table" | "fields";
+/** image и text — вложения без чтения (JPG, PNG, TXT; project_files.md, §5) */
+export type DocKind = "model3d" | "drawing" | "note" | "table" | "fields" | "image" | "text";
 
 export interface UserFile {
   id: string;
@@ -35,6 +36,23 @@ export interface UserFile {
   can_delete?: boolean;
   download_url?: string | null;
   view_url?: string | null;
+  /** В каких задачах файл (только в списке проекта и при features.task_files) */
+  tasks?: FileTaskRef[];
+}
+
+export type FileTaskRef = { id: string; number: number; title: string };
+
+/** Файл в задаче (project_files.md, §2): прикрепил, когда и можно ли открепить — права из ответа */
+export interface TaskFile extends UserFile {
+  attached_by: { id: string; handle: string; name: string | null } | null;
+  attached_at: string;
+  can_detach: boolean;
+}
+
+export interface TaskFileList {
+  items: TaskFile[];
+  can_upload: boolean;
+  can_attach: boolean;
 }
 
 /** T184: {stage, percent, eta_s, overdue} — оценка по размеру и формату, не по страницам */
@@ -79,6 +97,8 @@ export interface UserFileList {
 export interface UserFileFormat {
   ext: string;
   enabled: boolean;
+  /** Вложение без чтения (JPG, PNG, TXT): хранится и скачивается, но не читается */
+  stored_only?: boolean;
   kind?: string | null;
   max_bytes?: number | null;
   /** Только при enabled:false — тот же текст, что POST /user-files отдаёт при отказе */

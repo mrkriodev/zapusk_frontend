@@ -246,15 +246,24 @@ def main():
         dialog = page.get_by_role("alertdialog")
         expect(dialog).to_contain_text("Испытания 2025.xlsx")
         expect(dialog).to_contain_text("у всех участников")
-        expect(dialog.locator("[data-confirm-delete]")).to_be_focused()
+        # фокус по умолчанию — на «Отмена»: Enter сразу не удаляет; Tab не уходит из окна; после Esc — снова на корзине
+        expect(dialog.locator("[data-cancel-delete]")).to_be_focused()
+        for _ in range(3):
+            page.keyboard.press("Tab")
+            assert page.evaluate("() => !!document.activeElement?.closest('[role=alertdialog]')")
+        page.keyboard.press("Shift+Tab")
+        assert page.evaluate("() => !!document.activeElement?.closest('[role=alertdialog]')")
         page.keyboard.press("Escape")
         expect(dialog).to_have_count(0)
+        expect(row(page, "f-old").locator("[data-delete]")).to_be_focused()
         assert mock.deleted == []
         row(page, "f-old").locator("[data-delete]").click()
         dialog.locator("[data-confirm-delete]").click()
         expect(row(page, "f-old")).to_have_count(0)
         assert mock.deleted == ["f-old"], mock.deleted
         expect(page.locator("[data-tab=files] [data-files-count]")).to_have_text("4")
+        # фокус после удаления — на корзине соседнего файла, а не на <body>
+        page.wait_for_function("() => document.activeElement?.matches('[data-file] [data-delete]')", timeout=5000)
         assert not errors, errors
         page.context.close()
         mock = FilesMock("owner", delete_status=403)

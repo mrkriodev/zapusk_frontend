@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Box, Flag, ListPlus } from "lucide-react";
+import { Box, Flag, ListPlus, Paperclip } from "lucide-react";
 import { flatPages, isLabObject, useGetProjectMembersQuery, useGetProjectObjectsInfiniteQuery, type Project } from "../../../api/repository/ProjectsApi";
 import { TASK_STATUSES, useGetMilestonesQuery, useListTasksInfiniteQuery, type TaskFilters, type TaskStatus } from "../../../api/repository/ProjectTasksApi";
 import { MorePages } from "../../../projects/ProjectBits";
@@ -130,6 +130,12 @@ export default function ProjectTasks({ project }: { project: Project }) {
                   {task.due_at && <DueLabel due={task.due_at} overdue={task.overdue} />}
                   {task.milestone && <span className="inline-flex max-w-40 items-center gap-1 truncate text-xs text-muted"><Flag className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} /><span className="truncate">{task.milestone.title}</span></span>}
                   {task.objects.length > 0 && <span className="inline-flex items-center gap-1 text-xs text-muted" title={t("Объекты")}><Box className="h-3.5 w-3.5" strokeWidth={1.8} />{task.objects.length}</span>}
+                  {(task.files_count ?? 0) > 0 && (
+                    <span data-task-files={task.files_count} className="inline-flex items-center gap-1 text-xs text-muted" title={t("Файлы")}>
+                      <Paperclip aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.8} /><span aria-hidden="true">{task.files_count}</span>
+                      <span className="sr-only">{t("файлов: {n}", { n: task.files_count ?? 0 })}</span>
+                    </span>
+                  )}
                 </span>
               </button>
             </li>

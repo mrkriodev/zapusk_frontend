@@ -3,7 +3,9 @@ import { useDispatch } from "react-redux";
 import { t } from "../i18n/i18n";
 import { invalidateUserFiles, uploadUserFile, UploadError, useGetUserFileFormatsQuery } from "../api/repository/UserFilesApi";
 import { acceptedNow, checkFile, extOf, MAX_FILE_BYTES, OPTIONAL_ACCEPTED, type CadSystem } from "./formats";
-import { errorText, formatSize } from "./texts";
+import { formatSize } from "./texts";
+import { fileErrorText } from "./fileErrors";
+import { holdUnload, updateScoped, useScopedUploads, type Scope } from "./uploadStore";
 
 // Очередь загрузки «Моих файлов» и вкладки «Файлы» проекта: лимиты с сервера, проверка до отправки, ход по каждому файлу.
 
@@ -15,6 +17,8 @@ export type Upload = {
   state: "uploading" | "error";
   error?: string;
   abort?: () => void;
+  /** «В задачу #3» — у загрузок в задачу на вкладке «Файлы» */
+  note?: string;
 };
 export type Hint = { uid: string; name: string; cad: CadSystem; drawing: boolean };
 
@@ -37,20 +41,31 @@ export function useUploadLimits(skip: boolean) {
     const list = (data?.enabled ?? data?.items.filter((f) => f.enabled).map((f) => f.ext) ?? []).map((ext) => ext.toLowerCase());
     return list.length ? list : null;
   }, [formats.data]);
-  return { enabledOptional, maxBytes, limitFor, serverAccepted };
+  // Вложения без чтения (JPG, PNG, TXT; project_files.md, §5): хранятся и скачиваются, значения из них не извлекаются
+  const storedOnly = useMemo(() => (formats.data?.items ?? []).filter((f) => f.enabled && f.stored_only).map((f) => f.ext.toLowerCase()), [formats.data]);
+  return { enabledOptional, maxBytes, limitFor, serverAccepted, storedOnly };
 }
 
 /** «PDF, DOCX, JPG» — расширения без точки, по одному разу (STEP и STP — оба, как их пишет сервер) */
 export const extList = (exts: readonly string[]) => [...new Set(exts.map((ext) => ext.replace(/^\./, "").toUpperCase()))].join(", ");
 
-/** Текст отказа сервера при загрузке: формат, размер, квота, нет прав, проект удалён — по коду */
-export const uploadErrorText = (err: UploadError) => errorText(err.code, err.message);
+/** Текст отказа сервера при загрузке: формат, размер, квота, нет прав, проект удалён — по коду.
+ *  file_too_large — с лимитом из GET /user-files/formats, а не с числом, зашитым в тексты. */
+export const uploadErrorText = (err: UploadError, limit?: number) =>
+  err.code === "file_too_large" && limit ? t("Файл больше {size}", { size: formatSize(limit) }) : fileErrorText(err.code, err.message);
 
 let uidSeq = 0;
 
 /** Очередь загрузки: проверка до отправки, по одному файлу с процентом, отмена при уходе со страницы.
- *  resolveProject — куда грузить (может создать проект); onUploaded — после каждого принятого сервером файла. */
-export function useFileUploads({ limits, resolveProject, onUploaded, byServerList = false }: {
+ *  resolveProject — куда грузить (может создать проект); onUploaded — после каждого принятого сервером файла.
+ *  background — загрузка в задачу: очередь в общем хранилище, закрытие карточки её не прерывает. */
+export function useFileUploads({ limits, resolveProject, onUploaded, byServerList = false, taskId, background, note, mapError }: {
+  /** Загрузка сразу в задачу (project_files.md, §3): файл попадает в проект и прикрепляется к задаче */
+  taskId?: string;
+  background?: Scope;
+  note?: string;
+  /** Свой текст отказа (например, 403 в задаче); null — общий */
+  mapError?: (err: UploadError) => string | null;
   limits: ReturnType<typeof useUploadLimits>;
   /** Принимать ровно то, что сервер перечислил в GET /user-files/formats (вкладка «Файлы» проекта) */
   byServerList?: boolean;
@@ -60,19 +75,30 @@ export function useFileUploads({ limits, resolveProject, onUploaded, byServerLis
   const { enabledOptional, limitFor } = limits;
   const serverList = byServerList ? limits.serverAccepted : null;
   const dispatch = useDispatch();
-  const [uploads, setUploads] = useState<Upload[]>([]);
+  const [localUploads, setLocalUploads] = useState<Upload[]>([]);
+  const shared = useScopedUploads(background ?? null);
+  const uploads = background ? shared : localUploads;
+  const bgPid = background?.projectId;
+  const bgTid = background?.taskId;
+  const setUploads = (fn: (prev: Upload[]) => Upload[]) => (bgPid ? updateScoped({ projectId: bgPid, taskId: bgTid }, fn) : setLocalUploads(fn));
   const [hints, setHints] = useState<Hint[]>([]);
   const aborts = useRef(new Set<() => void>());
-  // Ушли со страницы или вкладки — текущая загрузка отменяется, а оставшиеся в очереди файлы не отправляются
+  // Ушли со страницы или вкладки — текущая загрузка отменяется, а оставшиеся в очереди файлы не отправляются.
+  // Загрузки в задачу (background) идут дальше: их ход виден на вкладке «Файлы» и в карточке задачи.
   const alive = useRef(true);
+  const keep = Boolean(bgPid);
   useEffect(() => {
+    if (keep) return;
     alive.current = true;
     const set = aborts.current;
     return () => {
       alive.current = false;
       set.forEach((abort) => abort());
     };
-  }, []);
+  }, [keep]);
+  const busy = uploads.some((u) => u.state === "uploading");
+  // Свои загрузки (не в хранилище) тоже держат предупреждение при закрытии вкладки браузера
+  useEffect(() => (busy && !keep ? holdUnload() : undefined), [busy, keep]);
   const patch = (uid: string, next: Partial<Upload>) => setUploads((prev) => prev.map((u) => (u.uid === uid ? { ...u, ...next } : u)));
   const addFiles = async (list: FileList | File[]) => {
     const accepted: { file: File; uid: string }[] = [];
@@ -84,10 +110,10 @@ export function useFileUploads({ limits, resolveProject, onUploaded, byServerLis
       const error = check.reason === "too_big" ? t("Файл больше {size}", { size: formatSize(check.limit) })
         : check.reason === "empty" ? t("Файл пустой")
         : t("Формат {ext} не читается. Подойдут: {list}", { ext: check.ext || "?", list: (serverList ?? acceptedNow(enabledOptional)).join(" ") });
-      setUploads((prev) => [{ uid, name: file.name, size: file.size, loaded: 0, state: "error", error }, ...prev]);
+      setUploads((prev) => [{ uid, name: file.name, size: file.size, loaded: 0, state: "error", error, note }, ...prev]);
     }
     if (!accepted.length) return;
-    setUploads((prev) => [...accepted.map(({ file, uid }) => ({ uid, name: file.name, size: file.size, loaded: 0, state: "uploading" as const })), ...prev]);
+    setUploads((prev) => [...accepted.map(({ file, uid }) => ({ uid, name: file.name, size: file.size, loaded: 0, state: "uploading" as const, note })), ...prev]);
     let pid: string;
     try {
       pid = await resolveProject();
@@ -98,7 +124,7 @@ export function useFileUploads({ limits, resolveProject, onUploaded, byServerLis
     // По одному: большие файлы не делят канал, прогресс понятнее
     for (const { file, uid } of accepted) {
       if (!alive.current) return;
-      const handle = uploadUserFile(file, pid, (loaded, total) => patch(uid, { loaded: Math.min(loaded, total) }));
+      const handle = uploadUserFile(file, { projectId: pid, taskId }, (loaded, total) => patch(uid, { loaded: Math.min(loaded, total) }));
       aborts.current.add(handle.abort);
       patch(uid, { abort: handle.abort });
       try {
@@ -109,7 +135,7 @@ export function useFileUploads({ limits, resolveProject, onUploaded, byServerLis
       } catch (e) {
         const err = e as UploadError;
         if (err.code === "aborted") setUploads((prev) => prev.filter((u) => u.uid !== uid));
-        else patch(uid, { state: "error", error: uploadErrorText(err) });
+        else patch(uid, { state: "error", error: mapError?.(err) ?? uploadErrorText(err, limitFor(file.name)) });
       } finally {
         aborts.current.delete(handle.abort);
       }
@@ -118,5 +144,5 @@ export function useFileUploads({ limits, resolveProject, onUploaded, byServerLis
   };
   const hideUpload = (uid: string) => setUploads((prev) => prev.filter((x) => x.uid !== uid));
   const hideHint = (uid: string) => setHints((prev) => prev.filter((x) => x.uid !== uid));
-  return { uploads, hints, addFiles, hideUpload, hideHint, busy: uploads.some((u) => u.state === "uploading") };
+  return { uploads, hints, addFiles, hideUpload, hideHint, busy };
 }
