@@ -11,6 +11,9 @@
   — hit на личных страницах: url, title и referer без id и названий; на публичной — настоящие адрес и заголовок;
   — reachGoal и автоцель «Отправка формы» на личной странице видят обобщённый заголовок;
   — accurateTrackBounce выключен, notBounce через 15 с вызывается с обобщённым адресом;
+  — формы на первой странице визита: переход из onSubmit, обычная отправка и незаполненное обязательное поле (цель по таймеру)
+    — tag.js видит обобщённые заголовок и адрес, обработчик формы и «Назад» — настоящий адрес;
+  — tag.js не загрузился — ошибок нет;
   — на публичной странице init получает настоящие адрес и заголовок;
   — ни в одном вызове и ни в одном запросе к Метрике нет секретного заголовка и id.
 """
@@ -43,11 +46,21 @@ YM_ID = 114907777
 HUMAN = "Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false });"
 SECRET_TITLE = "СекретноеНазвание"
 SECRETS = [SECRET_TITLE, "0b6c-secret", "conv-secret", "tok-secret", "task-secret"]
-STUB = ("window.__ymTagLoaded = (window.__ymTagLoaded || 0) + 1; window.__ymSeen = window.__ymSeen || [];"
+STUB = ("window.__ymTagLoaded = (window.__ymTagLoaded || 0) + 1;"
+        # записи переживают обычную отправку формы (новый документ)
+        "window.__ymSeen = JSON.parse(sessionStorage.getItem('__ymSeen') || '[]');"
+        "window.__ymSeen.push = function () { var r = Array.prototype.push.apply(this, arguments); sessionStorage.setItem('__ymSeen', JSON.stringify(this)); return r; };"
         "window.ym = function () { window.__ymSeen.push({ a: JSON.parse(JSON.stringify([].slice.call(arguments))),"
         " title: document.title, href: location.href }); };"
-        # автоцель «Отправка формы»: обработчик submit tag.js читает document.title
-        "document.addEventListener('submit', function () { window.__ymSeen.push({ a: [0, 'form'], title: document.title, href: location.href }); }, true);")
+        # автоцель «Отправка формы», как в tag.js: обработчик submit на window в фазе перехвата читает заголовок и адрес;
+        # клик по кнопке отправки без submit — та же цель таймером через 300 мс
+        "var __ymClickForms = [];"
+        "window.addEventListener('submit', function (e) { __ymClickForms = __ymClickForms.filter(function (f) { return f !== e.target; });"
+        " window.__ymSeen.push({ a: [0, 'form'], title: document.title, href: location.href }); }, true);"
+        "window.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button, input');"
+        " if (!b || b.type !== 'submit' || !b.form) return; var f = b.form; __ymClickForms.push(f);"
+        " setTimeout(function () { if (__ymClickForms.indexOf(f) === -1) return; __ymClickForms = __ymClickForms.filter(function (x) { return x !== f; });"
+        " window.__ymSeen.push({ a: [0, 'form-click'], title: document.title, href: location.href }); }, 300); }, true);")
 
 failures: list[str] = []
 
@@ -141,7 +154,8 @@ def main():
             page.locator("#auth-password").press("Enter")
             page.wait_for_timeout(500)
             forms = seen(page, "form")
-            check(len(forms) == 1 and forms[0]["title"] == "Личный кабинет | ЗАПУСК", f"автоцель формы: tag.js видит обобщённый заголовок ({forms})")
+            check(len(forms) == 1 and forms[0]["title"] == "Личный кабинет | ЗАПУСК" and forms[0]["href"] == f"{BASE}/account/ideas",
+                  f"автоцель формы: tag.js видит обобщённые заголовок и адрес ({forms})")
             check(page.evaluate("() => document.title") == SECRET_TITLE, "после отправки формы заголовок страницы возвращён")
             page.keyboard.press("Escape")
         else:
@@ -178,6 +192,48 @@ def main():
         nb = seen(page, "notBounce")
         check(len(nb) == 1 and nb[0]["href"] == f"{BASE}/billing/pay/:id", f"notBounce через 15 с: tag.js видит обобщённый адрес ({nb})")
         check(not leaks(seen(page)) and not leaks(sent), "секретов в вызовах и запросах нет")
+        ctx.close()
+
+        # 2б. Формы на первой странице визита (до hit): переход из обработчика, обычная отправка, незаполненное поле
+        FORM = """(mode) => { document.title = '%s'; const f = document.createElement('form'); f.id = 'f-' + mode; f.method = 'get';
+          f.innerHTML = '<input name=q ' + (mode === 'required' ? 'required' : 'value=x') + '><button type=submit>go</button>';
+          f.addEventListener('submit', (e) => { window.__atSubmit = location.href; if (mode !== 'native') e.preventDefault();
+            if (mode === 'navigate') { history.pushState({}, '', '/lab'); dispatchEvent(new PopStateEvent('popstate')); } });
+          (document.querySelector('main') || document.body).appendChild(f); }""" % SECRET_TITLE
+        start = "/projects/0b6c-secret?conversation=conv-secret#tok-secret"
+        for mode in ("navigate", "required", "native"):
+            ctx, page, sent = new_page(browser, consent="all")
+            page.goto(start, wait_until="domcontentloaded")
+            page.wait_for_function("() => (window.__ymSeen || []).length > 0", timeout=20000)
+            page.evaluate(FORM, mode)
+            page.click(f"#f-{mode} button")
+            page.wait_for_timeout(1500)
+            forms = [c for c in seen(page) if c["a"][1] in ("form", "form-click")]
+            check(len(forms) == 1 and forms[0]["href"] == f"{BASE}/projects/:id" and forms[0]["title"] == "Проект | ЗАПУСК",
+                  f"форма ({mode}): tag.js видит обобщённые заголовок и адрес ({forms})")
+            at = page.evaluate("() => window.__atSubmit || null")
+            if mode == "navigate":
+                check(at == f"{BASE}{start}" and page.url == f"{BASE}/lab", f"форма (navigate): обработчик видит настоящий адрес, переход состоялся ({at} → {page.url})")
+                page.go_back(); page.wait_for_timeout(800)
+                check(page.url == f"{BASE}{start}", f"форма (navigate): «Назад» — настоящий адрес ({page.url})")
+            elif mode == "native":
+                check("/projects/0b6c-secret?q=x" in page.url, f"форма (native): обычная отправка ушла на настоящий адрес ({page.url})")
+            else:
+                check(page.url == f"{BASE}{start}" and page.evaluate("() => document.title") == SECRET_TITLE,
+                      "форма (required): заголовок и адрес страницы возвращены")
+            check(not leaks(forms) and not leaks(sent), f"форма ({mode}): секретов нет")
+            ctx.close()
+
+        # 2в. tag.js не загрузился: приложение работает, переходы без ошибок
+        ctx, page, sent = new_page(browser, consent="all")
+        errors: list[str] = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.route("**/metrika/tag.js*", lambda r: r.abort())
+        page.goto("/account/ideas", wait_until="domcontentloaded")
+        page.wait_for_selector("#root *", timeout=20000)
+        for path in ("/lab", "/pricing", "/account/settings"):
+            go(page, path)
+        check(not errors and page.evaluate("() => !!document.querySelector('#root *')"), f"tag.js не загрузился: ошибок нет, страница работает ({errors[:2]})")
         ctx.close()
 
         # 3. Публичная страница — как раньше

@@ -28,6 +28,10 @@ let started = false;
 /** tag.js загружен и init вызван: до этого вызовы копятся в pending */
 let ready = false;
 let pending: Array<() => void> = [];
+/** tag.js не загрузился (блокировщик, сеть): вызовы больше не копятся */
+let failed = false;
+/** Предел очереди до загрузки tag.js: дальше вызовы отбрасываются */
+const PENDING_MAX = 50;
 let lastUrl = "";
 /** Визит дольше 15 с — не отказ (как accurateTrackBounce: true) */
 const NOT_BOUNCE_MS = 15000;
@@ -72,7 +76,7 @@ function initMetrika() {
   const init = () => {
     if (ready) return;
     ready = true;
-    withSafePage(() => window.ym!(ID, "init", {
+    safeCall(() => window.ym!(ID, "init", {
       ssr: true,
       webvisor: false,
       clickmap: false,
@@ -86,25 +90,46 @@ function initMetrika() {
     window.setTimeout(() => call(() => window.ym!(ID, "notBounce")), NOT_BOUNCE_MS);
     const queued = pending;
     pending = [];
-    queued.forEach((fn) => withSafePage(fn));
+    queued.forEach((fn) => safeCall(fn));
+  };
+  const fail = () => {
+    failed = true;
+    pending = [];
   };
   // Тег — один на страницу: повторный вызов и уже вставленный tag.js не дублируются
   const existing = document.querySelector<HTMLScriptElement>(`script[src^="${TAG_URL}"]`);
-  if (existing) {
+  if (existing && (window as Window & { Ya?: { Metrika2?: unknown } }).Ya?.Metrika2) {
+    init();
+  } else if (existing) {
     existing.addEventListener("load", init, { once: true });
+    existing.addEventListener("error", fail, { once: true });
   } else {
     const script = document.createElement("script");
     script.async = true;
     script.src = `${TAG_URL}?id=${ID}`;
     script.addEventListener("load", init, { once: true });
+    script.addEventListener("error", fail, { once: true });
     document.head.appendChild(script);
   }
 }
 
 /** Вызов счётчика: после загрузки tag.js — сразу с подменой заголовка и адреса, до неё — после init */
 function call(fn: () => void) {
-  if (ready) withSafePage(fn);
-  else pending.push(fn);
+  if (ready) safeCall(fn);
+  else if (!failed && pending.length < PENDING_MAX) pending.push(fn);
+}
+
+/** Вызов с подменой; ошибка счётчика не ломает приложение и следующие вызовы. Адрес не подменился (частота
+ *  replaceState) — одна повторная попытка, иначе вызов отбрасывается: без подмены он ушёл бы с настоящим адресом */
+function safeCall(fn: () => void, pageHref?: string) {
+  const attempt = () => {
+    try {
+      return withSafePage(fn, pageHref);
+    } catch {
+      return true;
+    }
+  };
+  if (!attempt()) window.setTimeout(attempt, 300);
 }
 
 /** Учёт ссылок выключен: оставшийся от него ключ _ym…_il больше не нужен */

@@ -75,46 +75,101 @@ export function safeReferrer(ref: string): string {
   }
 }
 
+/** Подмена заголовка и адреса: swapPage → restore. null — адрес подменить не удалось (WebKit ограничивает
+ *  частоту replaceState), заголовок тогда тоже не трогаем */
+type Restore = () => void;
+
+function swapPage(title: string, url: string): Restore | null {
+  const realTitle = document.title;
+  const realHref = location.href;
+  const state: unknown = history.state;
+  if (realHref !== url) {
+    try {
+      history.replaceState(state, "", url);
+    } catch {
+      return null;
+    }
+  }
+  document.title = title;
+  return () => {
+    // Заголовок и адрес возвращаются, только если их за это время никто не сменил: обработчик мог перейти на другой маршрут
+    if (document.title === title) document.title = realTitle;
+    if (realHref === url || location.href !== url) return;
+    try {
+      history.replaceState(state, "", realHref);
+    } catch {
+      // Одна повторная попытка: если пользователь никуда не перешёл — прежние адрес и history.state
+      window.setTimeout(() => {
+        if (location.href !== url) return;
+        try {
+          history.replaceState(state, "", realHref);
+        } catch {
+          /* адрес остаётся шаблоном до следующего перехода */
+        }
+      }, 300);
+    }
+  };
+}
+
 /** Вызов tag.js с подменённым на время вызова заголовком и адресом (tag.js читает их синхронно).
  *  pageHref — страница, от имени которой вызов (init после загрузки tag.js — первая страница визита).
- *  Если и она, и текущая страница публичные — без подмены. */
-export function withSafePage(fn: () => void, pageHref: string = location.href) {
+ *  Если и она, и текущая страница публичные — без подмены. Адрес не подменился — вызова нет, false */
+export function withSafePage(fn: () => void, pageHref: string = location.href): boolean {
   const page = safePage(pageHref);
   const current = safePage(location.href);
-  if (page.title === null && current.title === null) return fn();
-  const title = document.title;
-  const href = location.href;
-  const state: unknown = history.state;
-  document.title = page.title ?? current.title ?? title;
-  try {
-    history.replaceState(state, "", page.url);
-  } catch {
-    /* адрес не подменить — заголовок всё равно подменён */
+  if (page.title === null && current.title === null) {
+    fn();
+    return true;
   }
+  const restore = swapPage(page.title ?? current.title ?? document.title, page.url);
+  if (!restore) return false;
   try {
     fn();
   } finally {
-    document.title = title;
-    try {
-      history.replaceState(state, "", href);
-    } catch {
-      /* ignore */
-    }
+    restore();
   }
+  return true;
 }
 
-/** Автоцель «Отправка формы» (настройка счётчика) tag.js отправляет из своего обработчика submit с document.title.
- *  Обработчик на window в фазе перехвата срабатывает раньше: на личной странице заголовок на время события
- *  обобщён и возвращается следующей задачей, если страница его за это время не сменила. Адрес не подменяется:
- *  обработчик формы может сам перейти на другой маршрут. */
+/** Автоцель «Отправка формы» (настройка счётчика): tag.js шлёт её из своего обработчика submit на window в фазе
+ *  перехвата и берёт document.title и адрес (page-ref). Наш обработчик на window зарегистрирован раньше — подменяет,
+ *  обработчик на document (та же фаза, сразу после window) возвращает. Подмена снята до обработчиков React
+ *  (navigate в onSubmit идёт с настоящего адреса) и до обычной отправки формы (action без атрибута — настоящий адрес). */
+let submitRestore: Restore | null = null;
+
+function restoreAfterSubmit() {
+  const r = submitRestore;
+  submitRestore = null;
+  r?.();
+}
+
+/** Второй путь той же автоцели: клик по кнопке отправки, после которого submit не наступил (поле не прошло проверку
+ *  браузера, onClick отменил отправку). tag.js тогда шлёт цель своим таймером через 300 мс. Наш таймер на 290 мс
+ *  (зарегистрирован раньше) подменяет заголовок и адрес на 60 мс вокруг него; был submit — таймер снимается. */
+const CLICK_GOAL_MS = 290;
+const CLICK_GOAL_HOLD_MS = 60;
+let clickTimer = 0;
+
 export function installSubmitGuard() {
+  window.addEventListener("click", (e) => {
+    const el = e.target instanceof Element ? e.target.closest("button, input") : null;
+    if (!(el instanceof HTMLButtonElement || el instanceof HTMLInputElement) || el.type !== "submit" || !el.form) return;
+    window.clearTimeout(clickTimer);
+    clickTimer = window.setTimeout(() => {
+      const page = safePage(location.href);
+      if (page.title === null) return;
+      const restore = swapPage(page.title, page.url);
+      if (restore) window.setTimeout(restore, CLICK_GOAL_HOLD_MS);
+    }, CLICK_GOAL_MS);
+  }, true);
   window.addEventListener("submit", () => {
+    window.clearTimeout(clickTimer);
+    restoreAfterSubmit();
     const page = safePage(location.href);
     if (page.title === null) return;
-    const title = document.title;
-    document.title = page.title;
-    window.setTimeout(() => {
-      if (document.title === page.title) document.title = title;
-    }, 0);
+    submitRestore = swapPage(page.title, page.url);
+    // Страховка: событие остановили до document — вернуть следующей задачей
+    if (submitRestore) window.setTimeout(restoreAfterSubmit, 0);
   }, true);
+  document.addEventListener("submit", restoreAfterSubmit, true);
 }
