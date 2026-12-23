@@ -13,6 +13,7 @@ import ListingsSync from "./modelplace/ListingsSync";
 import { t } from "../i18n/i18n";
 import { useLocation } from "react-router-dom";
 import { activeNavItem } from "./navConfig";
+import { HIDE_CLASS, isPrivatePage } from "../analytics/metrikaPage";
 
 type LayoutProps = {
   title?: ReactNode;
@@ -76,12 +77,16 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
   const fit = useTitleFit(headerTitle, titleRef, ownTitle);
   const SectionIcon = fit === "none" ? activeItem?.icon : undefined;
 
+  // Метрика: меню (имя, фото, чаты и объекты), название в шапке, кнопки шапки (аккаунт, уведомления, идеи) и окна
+  // не записываются никогда; на личных страницах (isPrivatePage) — весь каркас вместе с содержимым
+  const priv = isPrivatePage(pathname);
+
   // relative: каркас — блок-контейнер для всех absolute внутри. Без него sr-only и прочие absolute без
   // позиционированного предка выпадают из overflow-hidden и растягивают документ: страница уезжает
   // целиком, снизу открывается белая полоса (T142, /knowledge при 1024×768).
   return (
-    <div className="relative flex h-app w-full overflow-hidden bg-surface text-ink">
-      <aside ref={desktopAsideRef} className={`hidden shrink-0 border-r border-line/60 lg:block ${collapsed ? "w-16" : "w-60"}`}>
+    <div data-ym-layout data-ym-private={priv ? "" : undefined} className={`relative flex h-app w-full overflow-hidden bg-surface text-ink ${priv ? HIDE_CLASS : ""}`}>
+      <aside ref={desktopAsideRef} className={`${HIDE_CLASS} hidden shrink-0 border-r border-line/60 lg:block ${collapsed ? "w-16" : "w-60"}`}>
         {collapsed ? (
           <SidebarRail onNewChat={onNewChat} onExpand={() => toggleCollapsed(false)} />
         ) : (
@@ -91,7 +96,7 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
 
       {isMobileOpen && <div onClick={() => setMobileOpen(false)} className="fixed inset-0 z-40 bg-black/40 lg:hidden" />}
       {/* Закрытое меню: inert убирает его из табуляции и чтения экранными дикторами, тень — только у открытого (S13) */}
-      <aside className={`fixed left-0 top-0 z-50 h-app w-[78%] max-w-72 transition-transform duration-300 lg:hidden ${isMobileOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"}`} aria-hidden={!isMobileOpen} inert={!isMobileOpen}>
+      <aside className={`${HIDE_CLASS} fixed left-0 top-0 z-50 h-app w-[78%] max-w-72 transition-transform duration-300 lg:hidden ${isMobileOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"}`} aria-hidden={!isMobileOpen} inert={!isMobileOpen}>
         <Sidebar
           onNewChat={onNewChat ? () => { onNewChat(); } : undefined}
           chatsSection={chatsSection}
@@ -110,7 +115,7 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
           <button type="button" onClick={() => setMobileOpen(true)} aria-label={t("Открыть панель")} className="pointer-events-auto rounded-lg bg-surface p-1.5 text-ink-2 hover:bg-panel-2 lg:hidden">
             <PanelLeft className="h-5 w-5" strokeWidth={1.6} />
           </button>
-          <div ref={titleRef} className={`relative min-w-0 flex-1 truncate data-[measure=one]:whitespace-nowrap! data-[measure=two]:line-clamp-none! data-[measure=two]:whitespace-normal! data-[measure=two]:wrap-anywhere! data-[measure=two]:text-[15px]! data-[measure=two]:leading-[1.3]! data-[measure=two]:py-0.5! data-[measure=two]:pe-1.5! text-lg font-medium tracking-tight lg:text-[22px] ${duplicateTitle ? "lg:invisible" : ""} ${TITLE_FIT[fit]}`}
+          <div ref={titleRef} className={`${HIDE_CLASS} relative min-w-0 flex-1 truncate data-[measure=one]:whitespace-nowrap! data-[measure=two]:line-clamp-none! data-[measure=two]:whitespace-normal! data-[measure=two]:wrap-anywhere! data-[measure=two]:text-[15px]! data-[measure=two]:leading-[1.3]! data-[measure=two]:py-0.5! data-[measure=two]:pe-1.5! text-lg font-medium tracking-tight lg:text-[22px] ${duplicateTitle ? "lg:invisible" : ""} ${TITLE_FIT[fit]}`}
             data-header-title data-duplicate={duplicateTitle ? "yes" : undefined} data-fit={fit === "full" ? undefined : fit}>{title && <span className="rounded-lg bg-surface box-decoration-clone px-1.5 py-0.5" aria-hidden={SectionIcon ? true : undefined}>{title}</span>}
             {SectionIcon && headerTitle && (
               <span role="img" aria-label={headerTitle} title={headerTitle} data-header-title-icon
@@ -118,7 +123,7 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
                 <SectionIcon className="h-5 w-5" strokeWidth={1.6} aria-hidden />
               </span>
             )}</div>
-          <div ref={actionsRef} data-header-actions className="pointer-events-auto flex shrink-0 items-center gap-3 max-[400px]:gap-1.5">
+          <div ref={actionsRef} data-header-actions className="ym-hide-content pointer-events-auto flex shrink-0 items-center gap-3 max-[400px]:gap-1.5">
             {actions}
             <NotificationBell />
             <IdeaLamp />
@@ -131,8 +136,10 @@ export default function Layout({ title, actions, children, onNewChat, chatsSecti
         <div ref={contentRef} data-hdr={lift ? "lift" : "clear"} data-hdr-wide={wide ? "" : undefined}
           className={`group/hdr flex min-h-0 flex-1 flex-col ${overlayHeader ? `[&>main]:@container [&>main]:pt-19 ${lift ? "lg:[&>main]:pt-7.5" : ""}` : "pt-16"}`}>{children}</div>
       </div>
-      <IdeaPanelHost />
-      <AuthDialog />
+      <div className={`${HIDE_CLASS} contents`} data-ym-dialogs>
+        <IdeaPanelHost />
+        <AuthDialog />
+      </div>
       <ListingsSync />
     </div>
   );

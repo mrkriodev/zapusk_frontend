@@ -6,7 +6,7 @@
  *  (шаблон политики — docs/nginx/csp-yandex-metrica.conf). */
 import { stripHandoff } from "../exportPackage/handoffUrl";
 import { isBot } from "../utils/isBot";
-import { installSubmitGuard, safePage, safeReferrer, withSafePage } from "./metrikaPage";
+import { installPortalGuard, installSubmitGuard, safePage, safeReferrer, withSafePage } from "./metrikaPage";
 import { closeCookieSettings, getConsent, setConsent, subscribeConsent, type Consent } from "./consent";
 
 /** Цели. С такими же идентификаторами их нужно завести в интерфейсе счётчика (тип «JavaScript-событие»). */
@@ -56,6 +56,7 @@ function initMetrika() {
   started = true;
   installFieldGuard();
   installSubmitGuard();
+  installPortalGuard();
   // ecommerce: "dataLayer" — как в официальном коде счётчика
   const w = window as Window & { dataLayer?: unknown[] };
   w.dataLayer = w.dataLayer || [];
