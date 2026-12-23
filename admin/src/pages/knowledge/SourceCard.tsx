@@ -6,6 +6,7 @@ import { useApi } from "../../useApi";
 import { useSession } from "../../session";
 import { fmtDate, fmtDateTime, fmtNum } from "../../format";
 import {
+  activeNote,
   canToggle,
   canUpload,
   deltaPp,
@@ -391,6 +392,7 @@ export default function SourceCard() {
 
   if (error && !s) return <ErrorBox error={error} onRetry={reload} />;
   if (!s) return <Spinner />;
+  const note = activeNote(s);
 
   const own = canToggle(me?.roles, s, me?.user_id);
   const live = (s.jobs ?? []).some(isLive);
@@ -459,6 +461,14 @@ export default function SourceCard() {
       {s.status === "needs_ocr" && (
         <div className="mb-4 flex items-start gap-2 rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-ink-2">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" /> {ocrReason(s.status_message, s.file_ext)}. Файл сохранён, в поиске источник пока не участвует.
+        </div>
+      )}
+      {note && (
+        // zapusk #320: заметки о пропущенных страницах — как есть; итог неудачной/отменённой переиндексации —
+        // с пояснением (activeNote). Длинный список страниц переносится.
+        <div data-testid="source-status-note" className="mb-4 flex items-start gap-2 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-ink-2">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+          <span className="min-w-0 break-words">{note}</span>
         </div>
       )}
       {s.rights_basis === "legacy_unverified" && (
