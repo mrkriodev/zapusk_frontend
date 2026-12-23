@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { Idea, IdeaSection, IdeaType } from "../../types/apiTypes/IdeaTypes";
-import { getAuthState, onAccountChange } from "../../auth/authStore";
+import { getAuthState, needsReaccept, onAccountChange } from "../../auth/authStore";
 
 // Состояние «Лампочки», общее для всех страниц (Layout перемонтируется при переходах).
 type IdeasUiState = {
@@ -16,11 +16,12 @@ const listeners = new Set<() => void>();
 /** Esc — как кнопка «Закрыть», где бы ни был фокус. Слушатель ставится в момент открытия, а не в окне: окно — ленивый
  *  чанк, и Esc сразу после щелчка по лампочке (окно ещё грузится, фокус на лампочке) тоже закрывает.
  *  Открытый свой список (SelectBox, SelectPopup) гасит свой Esc сам (defaultPrevented): первый Esc закрывает только его.
- *  Поверх открыто окно входа или ограничения — Esc закрывает его (их слушатели на window, после document), а не окно идеи */
+ *  Поверх открыто окно входа или ограничения — Esc закрывает его (их слушатели на window, после document), а не окно идеи.
+ *  Поверх окно повторного принятия документов — Esc ничего не закрывает, даже если фокус ушёл из его формы */
 const onEscape = (event: KeyboardEvent) => {
   if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
   const auth = getAuthState();
-  if (auth.dialog || auth.gate) return;
+  if (auth.dialog || auth.gate || needsReaccept(auth)) return;
   event.preventDefault();
   emit({ panelOpen: false });
 };

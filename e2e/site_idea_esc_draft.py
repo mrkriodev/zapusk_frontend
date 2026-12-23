@@ -10,6 +10,7 @@
    b) то же, но вход другим пользователем — поле пустое;
    c) текст → Esc → сессия истекла (сервер ответил 401) → вход заново — поле пустое.
    Обычная перезагрузка: пользователь остаётся в аккаунте, окно открывается, ошибок нет.
+   Поверх — окно повторного принятия документов: Esc (фокус вне его формы) окно идеи не закрывает.
 """
 import json
 import re
@@ -219,6 +220,18 @@ with sync_playwright() as p:
     page.screenshot(path=str(OUT / "after_reload_1440_light.png"))
     page.keyboard.press("Escape")
     expect(dlg).to_be_hidden()
+    # поверх — окно повторного принятия документов (403 legal_reaccept_required): Esc, даже с фокусом вне его формы,
+    # окно идеи под ним не закрывает
+    dlg = open_panel(page)
+    page.route(re.compile(r".*/api/.*"), lambda route: route.fulfill(status=403, content_type="application/json", body=json.dumps(
+        {"detail": {"code": "legal_reaccept_required"}})) if route.request.headers.get("authorization", "").startswith("Bearer ") else route.fallback())
+    spa(page, "/lab?conversation=c-reaccept")
+    reaccept = page.get_by_test_id("legal-reaccept")
+    expect(reaccept).to_be_visible(timeout=15000)
+    page.evaluate("document.activeElement && document.activeElement.blur()")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(300)
+    check(dialog(page).count() == 1 and reaccept.is_visible(), "окно принятия документов поверх: Esc не закрывает окно идеи")
     check(not errors, f"черновик: без ошибок страницы {errors}")
     ctx.close()
     browser.close()
