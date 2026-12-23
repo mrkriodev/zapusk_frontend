@@ -19,6 +19,7 @@ import {
   JOB_KIND,
   LANGUAGE,
   metric,
+  ocrReason,
   pct,
   pctInt,
   personLabel,
@@ -211,6 +212,7 @@ function JobsTab({ s, onChanged }: { s: KSourceDetail; onChanged: () => void }) 
       {job && (
         <JobPanel
           job={job}
+          ext={s.file_ext}
           onChange={(j: KJob) => {
             setJob(j);
             setFocus(j.id);
@@ -456,7 +458,7 @@ export default function SourceCard() {
       <KnowledgeTabs />
       {s.status === "needs_ocr" && (
         <div className="mb-4 flex items-start gap-2 rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-ink-2">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" /> {s.status_message || "Нужно распознавание текста — будет на шаге 2"}. Файл сохранён, в поиске источник пока не участвует.
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" /> {ocrReason(s.status_message, s.file_ext)}. Файл сохранён, в поиске источник пока не участвует.
         </div>
       )}
       {s.rights_basis === "legacy_unverified" && (
@@ -495,6 +497,9 @@ export default function SourceCard() {
                   ["Файл", <span key="f" className="break-all">{s.file_name ?? "—"}</span>],
                   ["Размер", fmtBytes(s.file_size)],
                   ["Страниц", fmtNum(s.pages)],
+                  ...(s.last_job?.ocr_pages != null && s.last_job.ocr_pages > 0
+                    ? ([["Распознано страниц", <span key="o" className="tabular" data-testid="source-ocr-pages">{fmtNum(s.last_job.ocr_pages)}</span>]] as [string, ReactNode][])
+                    : []),
                   ["SHA-256", <span key="h" className="break-all font-mono text-xs">{s.sha256 ?? "—"}</span>],
                   ["Теги", s.tags?.length ? <span key="t" className="flex flex-wrap gap-1">{s.tags.map((t) => <Badge key={t}>{t}</Badge>)}</span> : "—"],
                 ]}

@@ -11,7 +11,7 @@ import { localizeReply } from "../../../../../glossary/capabilityLabels";
 import ErrorMessage from "./ErrorMessage";
 import { noEvidenceSourcesNote } from "../../../../../utils/noEvidenceNote";
 import { CITE_TARGET, citationAnchor, sourceAuthors, sourceName } from "../../../../../knowledge/sourceInfo";
-import { SourceExcerpt, SourceLinks } from "../../../../../knowledge/SourceParts";
+import { SourceExcerpt, SourceLinks, SourceOcrBadge } from "../../../../../knowledge/SourceParts";
 
 /** Параметр из «Нужно уточнить»: `options` — допустимые значения из каталога полей (/capabilities) */
 /** label/unit — как с бэкенда (уходят в /chat «<поле>: <значение>»); title/unitTitle — подпись на языке сайта из глоссария */
@@ -135,7 +135,7 @@ export default function MessageItem({
                         const where = [sourceAuthors(source), source.chapter, source.page != null && source.origin !== "user_file" ? t("стр. {page}", { page: source.page }) : null].filter(Boolean);
                         return (
                         <li key={`${source.citation_id}-${source.chunk_id}`} id={citationAnchor(scope, source.citation_id)} tabIndex={-1} className={`border-t border-line pt-3 first:border-t-0 first:pt-0 ${CITE_TARGET}`}>
-                            <p className="font-medium text-ink [overflow-wrap:anywhere]">[{source.citation_id}] {sourceName(source)} <SourceBadge source={source} /></p>
+                            <p className="font-medium text-ink [overflow-wrap:anywhere]">[{source.citation_id}] {sourceName(source)} <SourceBadge source={source} /> <SourceOcrBadge source={source} /></p>
                             {/* Автор, раздел и страница; у файла пользователя место в файле — в метке источника */}
                             {where.length > 0 && (
                                 <p className="text-xs text-muted [overflow-wrap:anywhere]">{where.join(" · ")}</p>

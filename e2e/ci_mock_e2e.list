@@ -122,9 +122,12 @@ site_lab_design_variants.py
 site_chunk_reload.py
 admin/e2e/chunk_reload.py
 admin/e2e/knowledge_upload_limit.py
+admin/e2e/knowledge_ocr_texts.py
+admin/e2e/knowledge_ocr_pages.py
 admin/e2e/objects_preview.py
 site_kb_no_evidence.py
 site_kb_source_info.py
+site_kb_ocr_label.py
 site_selectbox.py
 site_small_fixes.py
 site_task_files.py
