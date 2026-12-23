@@ -6,7 +6,7 @@ STATE["pause_at"] = "embed" — задание останавливается н
 Имя файла управляет сценарием: «dup» → 409, «fail» → ошибка разбора, .png/.jpg/.tiff → needs_ocr;
 .djvu — полная обработка, а «scan» в имени .djvu → задание done с result.needs_ocr после разбора (T164) со старым
 сообщением сервера «…будет на шаге 2» (до T211); «ocr» в имени → result.ocr_pages=42, «mixed» → scan_pages_skipped=12
-и источник active с причиной (zapusk #320); «bigscan» в имени .pdf/.djvu → needs_ocr с причиной T211 «Скан 1240
+и источник active с причиной (zapusk #320, текст как page_notes), «glitch» — сбой распознавания, 37 стр. и 3 пустые; «bigscan» в имени .pdf/.djvu → needs_ocr с причиной T211 «Скан 1240
 страниц — больше лимита распознавания 1000; разделите файл». Изображениям сервер и после T211 шлёт NEEDS_OCR_MESSAGE.
 """
 import copy
@@ -358,9 +358,28 @@ def _advance(j):
         if s:
             s.update({"chunks_total": 1284, "latex_chunks": 488, "pages": 136, "novelty": j["result"]["novelty"], "activated_at": iso(NOW)})
             if j.get("_scan_skipped"):
-                s["status_message"] = (f"Не распознаны сканы ({j['_scan_skipped']} из 136 стр.): распознавание выключено; "
-                                       "после включения переиндексируйте источник")
+                s["status_message"] = page_notes(j["_scan_skipped"], j.get("_ocr_error"), j.get("_empty", 0))
     return j
+
+
+def _pages_list(pages, limit=20):
+    head = ", ".join(str(p) for p in pages[:limit])
+    return head + (f" и ещё {len(pages) - limit}" if len(pages) > limit else "")
+
+
+def page_notes(scan, ocr_error=None, empty=0, total=136):
+    """Как api/knowledge_parse.page_notes (zapusk #320, 4f1b38e): статус активного источника о пропущенных страницах."""
+    parts = []
+    if scan:
+        head = (f"Не распознаны страницы без текстового слоя — сканы или рисунки ({scan} из {total} стр.): "
+                f"{_pages_list(list(range(3, 3 + scan)))} — ")
+        if ocr_error:
+            parts.append(head + f"распознавание не удалось ({ocr_error.rstrip('.')}), в поиск они не попали; повторите переиндексацией")
+        else:
+            parts.append(head + "распознавание выключено, в поиск они не попали; после включения переиндексируйте источник")
+    if empty:
+        parts.append(f"Без текста ({empty} из {total} стр., пустые или только графика): {_pages_list(list(range(120, 120 + empty)))}")
+    return ". ".join(parts) or None
 
 
 def _src_status(j, status):
@@ -475,6 +494,9 @@ def handle(path, method, q, body, me, ok, err, raw_body=None):
             j["_ocr_pages"] = 42  # T211: скан распознан — «Распознано страниц: 42»
         if "mixed" in fname.lower():
             j["_scan_skipped"] = 12  # T211: смешанный файл при выключенном распознавании
+        if "glitch" in fname.lower():
+            # zapusk #320: распознавание сканов не удалось — длинный список страниц, плюс пустые страницы
+            j.update({"_scan_skipped": 37, "_ocr_error": "tesseract завершился с ошибкой.", "_empty": 3})
         return ok({"source": _sout(s), "job": _jout(j)}, 202)
 
     # T165: источник по ссылке. «dup» в ссылке → 409 duplicate_url; чужой сайт → 422 url_not_allowed;

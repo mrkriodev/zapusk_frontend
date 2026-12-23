@@ -123,6 +123,8 @@ admin/e2e/chunk_reload.py
 admin/e2e/knowledge_upload_limit.py
 admin/e2e/knowledge_ocr_texts.py
 admin/e2e/knowledge_ocr_pages.py
+admin/e2e/knowledge_status_note.py
+admin/e2e/knowledge_screens.py
 admin/e2e/objects_preview.py
 site_kb_no_evidence.py
 site_kb_source_info.py

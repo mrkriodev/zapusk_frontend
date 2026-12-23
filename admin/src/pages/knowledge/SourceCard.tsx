@@ -461,6 +461,14 @@ export default function SourceCard() {
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" /> {ocrReason(s.status_message, s.file_ext)}. Файл сохранён, в поиске источник пока не участвует.
         </div>
       )}
+      {s.status === "active" && !!s.status_message?.trim() && (
+        // zapusk #320: у активного источника сервер пишет, какие страницы не попали в поиск (сканы без
+        // распознавания, сбой распознавания, пустые) — показываем как есть, длинный список переносится.
+        <div data-testid="source-status-note" className="mb-4 flex items-start gap-2 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-ink-2">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+          <span className="min-w-0 break-words">{s.status_message.trim().replace(/\.+$/, "")}.</span>
+        </div>
+      )}
       {s.rights_basis === "legacy_unverified" && (
         <div className="mb-4 flex items-start gap-2 rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-ink-2">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" /> Источник из прежней базы: права не проверены. Укажите основание прав или отключите источник.
