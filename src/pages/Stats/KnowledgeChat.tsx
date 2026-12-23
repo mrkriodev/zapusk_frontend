@@ -19,7 +19,7 @@ import { useChatAttachSupported } from '../../chatFiles/support';
 import { ATTACH_POLL_MS } from '../../chatFiles/useLabAttachments';
 import { noEvidenceSourcesNote } from '../../utils/noEvidenceNote';
 import { CITE_TARGET, citationAnchor, sourceAuthors, sourceName } from '../../knowledge/sourceInfo';
-import { SourceExcerpt, SourceLinks } from '../../knowledge/SourceParts';
+import { SourceExcerpt, SourceLinks, SourceOcrBadge } from '../../knowledge/SourceParts';
 
 // T184: сообщение-вложение и карточка «Как я понял» — отдельный чанк
 const ChatAttachment = lazyChunk(() => import('../../chatFiles/ChatAttachment'));
@@ -106,7 +106,7 @@ function Sources({ sources, selectedOnly = false }: { sources: RagSource[]; sele
           <li key={source.chunk_id ?? index} id={citationAnchor(scope, source.citation_id ?? index + 1)} tabIndex={-1} className={`border-t border-line pt-3 first:border-t-0 first:pt-0 ${CITE_TARGET}`}>
             <p className="font-medium text-ink [overflow-wrap:anywhere]">
               <span className="mr-1.5 text-accent-text">[{source.citation_id ?? index + 1}]</span>
-              {sourceName(source)} <SourceBadge source={source} />
+              {sourceName(source)} <SourceBadge source={source} /> <SourceOcrBadge source={source} />
             </p>
             {/* Автор, раздел и страница; у файла пользователя место в файле — в метке источника */}
             {where.length > 0 && (

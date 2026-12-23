@@ -63,18 +63,28 @@ function initMetrika() {
   }
   // C6: токен handoff из фрагмента в Метрику не попадает (main.tsx убирает его из адреса раньше; здесь — страховка)
   lastUrl = stripHandoff(location.href);
-  // Параметры — из официального кода счётчика. Первый просмотр init отправляет сам (url, referrer),
+  dropLinkStorage();
+  // Счётчик считает только просмотры и цели: Вебвизор, карта кликов и учёт ссылок выключены. Первый просмотр init отправляет сам (url, referrer),
   // дальше просмотры шлёт MetrikaRouteTracker при смене маршрута react-router.
   window.ym!(ID, "init", {
     ssr: true,
-    webvisor: true,
-    clickmap: true,
+    webvisor: false,
+    clickmap: false,
     ecommerce: "dataLayer",
     referrer: document.referrer,
     url: lastUrl,
     accurateTrackBounce: true,
-    trackLinks: true,
+    trackLinks: false,
   });
+}
+
+/** Учёт ссылок выключен: оставшийся от него ключ _ym…_il больше не нужен */
+function dropLinkStorage() {
+  try {
+    Object.keys(localStorage).filter((k) => /^_ym.*_il$/.test(k)).forEach((k) => localStorage.removeItem(k));
+  } catch {
+    /* localStorage недоступен */
+  }
 }
 
 /** Вызывается один раз при старте приложения: грузит счётчик сразу, если согласие уже дано, иначе — в момент «Принять» */
