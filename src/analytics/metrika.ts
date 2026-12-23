@@ -29,6 +29,8 @@ let started = false;
 let ready = false;
 let pending: Array<() => void> = [];
 let lastUrl = "";
+/** Визит дольше 15 с — не отказ (как accurateTrackBounce: true) */
+const NOT_BOUNCE_MS = 15000;
 /** P5: документ открыт по внешней ссылке /p/{token} — счётчик в нём не запускаем совсем (и после перехода внутри SPA) */
 let blocked = false;
 
@@ -77,9 +79,11 @@ function initMetrika() {
       ecommerce: "dataLayer",
       referrer: safeReferrer(document.referrer),
       url: safePage(firstUrl).url,
-      accurateTrackBounce: true,
+      // Свой таймер tag.js шлёт «не отказ» с настоящим адресом страницы: тот же учёт через 15 с — вызовом notBounce с подменой
+      accurateTrackBounce: false,
       trackLinks: false,
     }), firstUrl);
+    window.setTimeout(() => call(() => window.ym!(ID, "notBounce")), NOT_BOUNCE_MS);
     const queued = pending;
     pending = [];
     queued.forEach((fn) => withSafePage(fn));

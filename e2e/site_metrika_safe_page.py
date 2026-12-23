@@ -10,6 +10,7 @@
   — referrer со своего домена обобщён так же;
   — hit на личных страницах: url, title и referer без id и названий; на публичной — настоящие адрес и заголовок;
   — reachGoal и автоцель «Отправка формы» на личной странице видят обобщённый заголовок;
+  — accurateTrackBounce выключен, notBounce через 15 с вызывается с обобщённым адресом;
   — на публичной странице init получает настоящие адрес и заголовок;
   — ни в одном вызове и ни в одном запросе к Метрике нет секретного заголовка и id.
 """
@@ -114,8 +115,8 @@ def main():
             check(i["a"][2]["url"] == f"{BASE}/projects/:id/tasks/:id?utm_source=mail", f"init: url обобщён, метки рекламы на месте ({i['a'][2]['url']})")
             check(i["title"] == "Проект | ЗАПУСК", f"init: tag.js видит обобщённый заголовок ({i['title']})")
             check(i["href"] == f"{BASE}/projects/:id/tasks/:id?utm_source=mail", f"init: tag.js видит обобщённый адрес ({i['href']})")
-            want = {"ssr": True, "webvisor": False, "clickmap": False, "trackLinks": False, "accurateTrackBounce": True}
-            check(all(i["a"][2].get(k) == v for k, v in want.items()), f"init: Вебвизор, карта кликов и учёт ссылок выключены ({i['a'][2]})")
+            want = {"ssr": True, "webvisor": False, "clickmap": False, "trackLinks": False, "accurateTrackBounce": False}
+            check(all(i["a"][2].get(k) == v for k, v in want.items()), f"init: Вебвизор, карта кликов, учёт ссылок и встроенный таймер отказов выключены ({i['a'][2]})")
         check(page.evaluate("() => document.title") == SECRET_TITLE and "0b6c-secret" in page.url and "#frag" in page.url,
               "после вызова заголовок и адрес страницы возвращены")
         check(not seen(page, "hit"), "первый просмотр — только init, без отдельного hit")
@@ -172,6 +173,10 @@ def main():
         i = seen(page, "init")[0]
         check(i["a"][2]["url"] == f"{BASE}/billing/pay/:id" and i["a"][2]["referrer"] == f"{BASE}/projects/:id" and i["title"] == "Оплата | ЗАПУСК",
               f"init с сохранённым согласием: url, referrer и заголовок обобщены ({i})")
+        # «Не отказ» через 15 с: свой вызов notBounce с обобщённым адресом (встроенный таймер tag.js выключен)
+        page.wait_for_timeout(16000)
+        nb = seen(page, "notBounce")
+        check(len(nb) == 1 and nb[0]["href"] == f"{BASE}/billing/pay/:id", f"notBounce через 15 с: tag.js видит обобщённый адрес ({nb})")
         check(not leaks(seen(page)) and not leaks(sent), "секретов в вызовах и запросах нет")
         ctx.close()
 
