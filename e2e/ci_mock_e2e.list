@@ -126,5 +126,6 @@ admin/e2e/knowledge_ocr_pages.py
 admin/e2e/objects_preview.py
 site_kb_no_evidence.py
 site_kb_source_info.py
+site_kb_ocr_label.py
 site_selectbox.py
 site_small_fixes.py
