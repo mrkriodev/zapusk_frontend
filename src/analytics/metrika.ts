@@ -6,6 +6,7 @@
  *  (шаблон политики — docs/nginx/csp-yandex-metrica.conf). */
 import { stripHandoff } from "../exportPackage/handoffUrl";
 import { isBot } from "../utils/isBot";
+import { installSubmitGuard, safePage, safeReferrer, withSafePage } from "./metrikaPage";
 import { closeCookieSettings, getConsent, setConsent, subscribeConsent, type Consent } from "./consent";
 
 /** Цели. С такими же идентификаторами их нужно завести в интерфейсе счётчика (тип «JavaScript-событие»). */
@@ -24,6 +25,9 @@ export const TAG_URL = "https://mc.yandex.ru/metrika/tag.js";
 const ID = Number(import.meta.env.VITE_YM_ID || 0);
 
 let started = false;
+/** tag.js загружен и init вызван: до этого вызовы копятся в pending */
+let ready = false;
+let pending: Array<() => void> = [];
 let lastUrl = "";
 /** P5: документ открыт по внешней ссылке /p/{token} — счётчик в нём не запускаем совсем (и после перехода внутри SPA) */
 let blocked = false;
@@ -45,6 +49,7 @@ function initMetrika() {
   if (started || blocked || isPrivateLinkPath(location.pathname) || !metrikaAvailable() || getConsent() !== "all") return;
   started = true;
   installFieldGuard();
+  installSubmitGuard();
   // ecommerce: "dataLayer" — как в официальном коде счётчика
   const w = window as Window & { dataLayer?: unknown[] };
   w.dataLayer = w.dataLayer || [];
@@ -54,28 +59,48 @@ function initMetrika() {
     ym.l = Date.now();
     window.ym = ym;
   }
-  // Тег — один на страницу: повторный вызов и уже вставленный tag.js не дублируются
-  if (!document.querySelector(`script[src^="${TAG_URL}"]`)) {
-    const script = document.createElement("script");
-    script.async = true;
-    script.src = `${TAG_URL}?id=${ID}`;
-    document.head.appendChild(script);
-  }
   // C6: токен handoff из фрагмента в Метрику не попадает (main.tsx убирает его из адреса раньше; здесь — страховка)
   lastUrl = stripHandoff(location.href);
   dropLinkStorage();
   // Счётчик считает только просмотры и цели: Вебвизор, карта кликов и учёт ссылок выключены. Первый просмотр init отправляет сам (url, referrer),
   // дальше просмотры шлёт MetrikaRouteTracker при смене маршрута react-router.
-  window.ym!(ID, "init", {
-    ssr: true,
-    webvisor: false,
-    clickmap: false,
-    ecommerce: "dataLayer",
-    referrer: document.referrer,
-    url: lastUrl,
-    accurateTrackBounce: true,
-    trackLinks: false,
-  });
+  // init — только после загрузки tag.js: из очереди ym.a tag.js забирает вызов позже и читает настоящий document.title и адрес,
+  // а после загрузки вызов выполняется сразу, внутри подмены заголовка и адреса (withSafePage).
+  const firstUrl = lastUrl;
+  const init = () => {
+    if (ready) return;
+    ready = true;
+    withSafePage(() => window.ym!(ID, "init", {
+      ssr: true,
+      webvisor: false,
+      clickmap: false,
+      ecommerce: "dataLayer",
+      referrer: safeReferrer(document.referrer),
+      url: safePage(firstUrl).url,
+      accurateTrackBounce: true,
+      trackLinks: false,
+    }), firstUrl);
+    const queued = pending;
+    pending = [];
+    queued.forEach((fn) => withSafePage(fn));
+  };
+  // Тег — один на страницу: повторный вызов и уже вставленный tag.js не дублируются
+  const existing = document.querySelector<HTMLScriptElement>(`script[src^="${TAG_URL}"]`);
+  if (existing) {
+    existing.addEventListener("load", init, { once: true });
+  } else {
+    const script = document.createElement("script");
+    script.async = true;
+    script.src = `${TAG_URL}?id=${ID}`;
+    script.addEventListener("load", init, { once: true });
+    document.head.appendChild(script);
+  }
+}
+
+/** Вызов счётчика: после загрузки tag.js — сразу с подменой заголовка и адреса, до неё — после init */
+function call(fn: () => void) {
+  if (ready) withSafePage(fn);
+  else pending.push(fn);
 }
 
 /** Учёт ссылок выключен: оставшийся от него ключ _ym…_il больше не нужен */
@@ -104,9 +129,11 @@ export function hitPage(rawUrl: string = location.href) {
   // P5: /p/{token} — ни hit, ни url (уже загруженный счётчик выгружает перезагрузка, см. leavePrivateLinkWithMetrika)
   if (isPrivateLinkPath(new URL(url, location.href).pathname)) return;
   if (!enabled() || url === lastUrl) return;
-  const referer = lastUrl;
+  const referer = safePage(lastUrl).url;
   lastUrl = url;
-  window.ym!(ID, "hit", url, { title: document.title, referer });
+  const page = safePage(url);
+  const title = page.title ?? document.title;
+  call(() => window.ym!(ID, "hit", page.url, { title, referer }));
 }
 
 /** Счётчик уже загружен в этом документе (tag.js и Вебвизор работают) */
@@ -124,7 +151,7 @@ export function leavePrivateLinkWithMetrika(pathname: string): boolean {
 /** Цель Метрики. Без согласия или без счётчика — ничего не делает. */
 export function reachGoal(goal: Goal, params?: Record<string, unknown>) {
   if (!enabled()) return;
-  window.ym!(ID, "reachGoal", goal, params);
+  call(() => window.ym!(ID, "reachGoal", goal, params));
 }
 
 /** Цель, которая засчитывается не чаще раза за визит (вкладку): например, первый запрос в Лаборатории */

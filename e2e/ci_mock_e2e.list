@@ -118,6 +118,7 @@ site_sidebar_fit.py
 site_designer_pages.py
 site_c6_export.py
 site_c6_handoff_metrika.py
+site_metrika_safe_page.py
 site_lab_design_variants.py
 site_chunk_reload.py
 admin/e2e/chunk_reload.py
