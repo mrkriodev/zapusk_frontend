@@ -9,6 +9,9 @@ BASE=http://localhost:4240 python3 admin/e2e/knowledge_status_note.py [OUT_DIR]
 - сбой распознавания с длинным списком страниц и пустыми страницами — текст полностью, переносится, плашка в ширине
   экрана, без горизонтальной прокрутки;
 - активный источник без сообщения (и с сообщением из пробелов) — плашки нет;
+- неудачная, прерванная или отменённая переиндексация (last_job.status failed/cancelled, источник active) —
+  «Последняя обработка не удалась: <текст>. В поиске прежняя версия источника.» / «Последняя обработка отменена. …»;
+- точка не добавляется после «…», «?», «!»;
 - у needs_ocr по-прежнему своя плашка, вторая не появляется.
 Снимки: OUT_DIR/note-<что>-<ш>-<тема>.png (почта администратора закрыта).
 """
@@ -30,6 +33,15 @@ check = kt.check
 
 OFF = mock_knowledge.page_notes(12)
 GLITCH = mock_knowledge.page_notes(37, "tesseract завершился с ошибкой.", 3)
+
+KEEP = " В поиске прежняя версия источника."
+CASES = [
+    (4, "failed", "Внутренняя ошибка обработки", "Последняя обработка не удалась: Внутренняя ошибка обработки." + KEEP, "переиндексация не удалась"),
+    (5, "failed", "Обработка прервалась.", "Последняя обработка не удалась: Обработка прервалась." + KEEP, "переиндексация прервалась"),
+    (6, "cancelled", "Обработка отменена", "Последняя обработка отменена." + KEEP, "переиндексация отменена"),
+    (7, "failed", "Нет ответа от модели эмбеддингов…", "Последняя обработка не удалась: Нет ответа от модели эмбеддингов…" + KEEP, "ошибка с «…»"),
+]
+PUNCT = [(4, "Часть страниц пропущена…"), (5, "Проверьте файл?"), (6, "Страницы 3–5 не прочитаны!")]
 
 
 def src(sid):
@@ -54,6 +66,10 @@ def run(browser, width, dark):
     tag = f"{width}-{'dark' if dark else 'light'}"
     mock_knowledge.reset()
     active = [x for x in mock_knowledge.STATE["sources"] if x["status"] == "active"]
+    # для случаев переиндексации и пунктуации — ещё источники, переведённые в active (кроме ks-0006: он needs_ocr)
+    active += [x for x in mock_knowledge.STATE["sources"] if x["status"] != "active" and x["id"] != "ks-0006"][:4]
+    for x in active:
+        x["status"] = "active"
     a, b, c = active[0], active[1], active[2]
     a["status_message"] = OFF
     b["status_message"] = GLITCH
@@ -78,6 +94,26 @@ def run(browser, width, dark):
     plain = active[3]
     open_card(page, plain["id"], plain["title"][:10])
     check(note.count() == 0, f"{tag}: активный источник без сообщения — плашки нет")
+
+    # Неудачная/отменённая переиндексация (_restore_source вернул active) — с пояснением по last_job.status
+    for x, st, msg, want, what in CASES:
+        x = active[x]
+        x["status_message"] = msg
+        x["last_job"] = {"id": f"kj-{x['id']}", "status": st, "stage": "parse", "progress": 30, "kind": "reindex"}
+        open_card(page, x["id"], x["title"][:10])
+        expect(note).to_have_text(want)
+        check(True, f"{tag}: {what} — «{want}»")
+        if what == "переиндексация не удалась":
+            layout_ok(page, note, f"{tag} {what}")
+            kt.shot(page, f"note-reindex-failed-{tag}")
+    # Точка не добавляется после «…», «?» и «!»
+    for x, msg in PUNCT:
+        x = active[x]
+        x["status_message"] = msg
+        x["last_job"] = {"id": f"kj-{x['id']}", "status": "done", "stage": "done", "progress": 100, "kind": "reindex", "ocr_pages": 0}
+        open_card(page, x["id"], x["title"][:10])
+        expect(note).to_have_text(msg)
+        check(True, f"{tag}: без лишней точки — «{msg}»")
 
     page.goto(f"{BASE}/knowledge/sources/ks-0006")
     expect(page.get_by_text(kt.DJVU_OLD, exact=False)).to_be_visible(timeout=15000)

@@ -276,6 +276,31 @@ export const FORMATS_HINT =
 export const MIXED_SCAN_HINT = "Если в файле часть страниц с текстом, а часть — сканы, отсканированные страницы могут пропускаться.";
 export const IMAGE_OCR_TEXT = "Изображения PNG, JPG, TIFF пока не распознаются";
 
+/** Конец предложения: точка, только если текст не кончается на «.», «…», «!» или «?». */
+export function sentence(text: string): string {
+  const t = text.trim();
+  return /[.…!?]$/.test(t) ? t : `${t}.`;
+}
+
+/**
+ * Плашка у активного источника (zapusk #320). Сервер пишет в status_message две разные вещи:
+ * заметки о пропущенных страницах (page_notes) — показываем как есть; и итог неудачной, отменённой
+ * или прерванной переиндексации (_restore_source вернул источнику active) — тогда последнее задание
+ * failed/cancelled, и текст нужен с пояснением, что в поиске прежняя версия. null — плашки нет.
+ */
+export function activeNote(s: Pick<KSourceDetail, "status" | "status_message" | "last_job">): string | null {
+  const msg = s.status_message?.trim();
+  if (s.status !== "active" || !msg) return null;
+  const st = s.last_job?.status;
+  if (st === "failed" || st === "cancelled") {
+    const head = st === "cancelled" ? "Последняя обработка отменена" : "Последняя обработка не удалась";
+    // «Обработка отменена» от сервера повторяет заголовок — не дублируем
+    const body = /^обработка отменена\.?$/i.test(msg) ? "" : `: ${msg.replace(/\.+$/, "")}`;
+    return `${sentence(head + body)} В поиске прежняя версия источника.`;
+  }
+  return sentence(msg);
+}
+
 /**
  * Причина «Нужно распознавание» для показа. Своя причина сервера (скан больше 1000 страниц, слишком большой лист,
  * распознавание выключено…) показывается как есть. Старые сообщения сервера «…будет на шаге 2» (до T211 и
