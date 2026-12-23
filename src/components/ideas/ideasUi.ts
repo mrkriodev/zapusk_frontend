@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { Idea, IdeaSection, IdeaType } from "../../types/apiTypes/IdeaTypes";
+import { getAuthState, needsReaccept, onAccountChange } from "../../auth/authStore";
 
 // Состояние «Лампочки», общее для всех страниц (Layout перемонтируется при переходах).
 type IdeasUiState = {
@@ -12,8 +13,25 @@ type IdeasUiState = {
 
 let state: IdeasUiState = { panelOpen: false, ignitedAt: null, lastNumber: null };
 const listeners = new Set<() => void>();
+/** Esc — как кнопка «Закрыть», где бы ни был фокус. Слушатель ставится в момент открытия, а не в окне: окно — ленивый
+ *  чанк, и Esc сразу после щелчка по лампочке (окно ещё грузится, фокус на лампочке) тоже закрывает.
+ *  Открытый свой список (SelectBox, SelectPopup) гасит свой Esc сам (defaultPrevented): первый Esc закрывает только его.
+ *  Поверх открыто окно входа или ограничения — Esc закрывает его (их слушатели на window, после document), а не окно идеи.
+ *  Поверх окно повторного принятия документов — Esc ничего не закрывает, даже если фокус ушёл из его формы */
+const onEscape = (event: KeyboardEvent) => {
+  if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+  const auth = getAuthState();
+  if (auth.dialog || auth.gate || needsReaccept(auth)) return;
+  event.preventDefault();
+  emit({ panelOpen: false });
+};
 const emit = (next: Partial<IdeasUiState>) => {
+  const was = state.panelOpen;
   state = { ...state, ...next };
+  if (typeof document !== "undefined" && was !== state.panelOpen) {
+    if (state.panelOpen) document.addEventListener("keydown", onEscape);
+    else document.removeEventListener("keydown", onEscape);
+  }
   listeners.forEach((l) => l());
 };
 
@@ -30,7 +48,8 @@ const openerOf = (from: unknown): HTMLElement | null => {
 
 /** Черновик идеи до отправки: окно закрыли (Esc, «Закрыть», подложка) — при следующем открытии всё на месте, ничего не
  *  пропадает молча. Только в памяти вкладки, вместе с вложением. Привязан к аккаунту: выход (и по 401) или вход
- *  другим пользователем стирает его вместе с файлом (IdeaPanelHost). Начатая гостем идея идёт через вход по intent (T180). */
+ *  другим пользователем стирает его вместе с файлом — подписка на смену аккаунта ниже, в самом хранилище входа,
+ *  поэтому работает и на страницах, где IdeaPanelHost не смонтирован (например /profile). Начатая гостем идея идёт через вход по intent (T180). */
 export type IdeaDraftState = {
   description: string;
   section: IdeaSection;
@@ -50,6 +69,13 @@ export const ideaDraft = {
   set: (next: IdeaDraftState | null) => { draftState = next; },
   clear: () => { draftState = null; },
 };
+
+// Выход, истёкшая сессия, вход (в том числе тем же или другим пользователем): черновик прежнего стирается вместе с файлом.
+// Окно аккаунта закрывается; окно гостя при входе остаётся — его идея продолжится после входа (T180, intent)
+onAccountChange((prev) => {
+  draftState = null;
+  if (prev !== null && state.panelOpen) emit({ panelOpen: false });
+});
 
 export const ideasUi = {
   open: (from?: unknown) => {

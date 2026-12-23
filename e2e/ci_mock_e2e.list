@@ -12,6 +12,7 @@ site_spec_of_default.py
 site_activity_screens.py
 site_ideas_screens.py
 site_ideas_single_field.py
+site_idea_esc_draft.py
 site_glossary_screens.py
 site_lang_screens.py
 site_notifications_bell.py
