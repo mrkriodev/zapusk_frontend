@@ -173,3 +173,26 @@ export function installSubmitGuard() {
   }, true);
   document.addEventListener("submit", restoreAfterSubmit, true);
 }
+
+/** Личная страница: адрес и заголовок для Метрики обобщаются, содержимое закрыто от записи (HIDE_CLASS) */
+export const isPrivatePage = (pathname: string): boolean => safePage(pathname).title !== null;
+
+/** Класс Метрики: элемент и всё внутри не записываются (Вебвизор) */
+export const HIDE_CLASS = "ym-hide-content";
+
+/** Модалки и всплывающие списки через createPortal ложатся прямо в <body>, вне #root: закрыты всегда,
+ *  на публичных страницах тоже — в них личные данные (имя, файлы, параметры объекта) */
+export function installPortalGuard() {
+  const mark = (n: Node) => {
+    if (n instanceof HTMLElement && n.id !== "root" && !(n instanceof HTMLScriptElement) && !n.classList.contains(HIDE_CLASS)) n.classList.add(HIDE_CLASS);
+  };
+  document.body.childNodes.forEach(mark);
+  if (typeof MutationObserver === "undefined") return;
+  new MutationObserver((records) => {
+    for (const r of records) {
+      // React при смене className стирает чужие классы — возвращаем
+      if (r.type === "attributes") { if (r.target.parentNode === document.body) mark(r.target); }
+      else if (r.target === document.body) r.addedNodes.forEach(mark);
+    }
+  }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+}
