@@ -309,12 +309,14 @@ def run_leave(p):
     mock.install(page)
     page.goto(BASE + "/account/knowledge")
     expect(page.locator("li[data-file]").first).to_be_visible(timeout=15000)
-    drop(page, ["Первый.step", "Второй.step", "Третий.step"])
+    drop(page, ["Первый.step", "Второй.step", "Третий.step", "Четвёртый.step"])
     for _ in range(100):
-        if mock.uploads:
+        if len(mock.uploads) >= 3:
             break
         page.wait_for_timeout(50)
-    assert [u["name"] for u in mock.uploads] == ["Первый.step"], mock.uploads
+    page.wait_for_timeout(300)
+    # до трёх файлов сразу, четвёртый ждёт
+    assert sorted(u["name"] for u in mock.uploads) == sorted(["Первый.step", "Второй.step", "Третий.step"]), mock.uploads
     leave_in_app(page, "/")
     expect(page.locator("[data-dropzone]")).to_have_count(0, timeout=10000)
     try:
@@ -322,7 +324,7 @@ def run_leave(p):
     except Exception:  # noqa: BLE001
         pass
     page.wait_for_timeout(1500)
-    assert len(mock.uploads) == 1, mock.uploads
+    assert len(mock.uploads) == 3, mock.uploads
     assert not errors, errors
     browser.close()
     print("ok leave", flush=True)

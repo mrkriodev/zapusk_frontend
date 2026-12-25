@@ -21,6 +21,8 @@
 11. Отказы проверки: signature_mismatch, prepare_timeout, memory_limit, prepare_failed, files_busy; 403 при загрузке в задачу.
 12. Фокус в выборе файла, просмотре и окне удаления (и после удаления); 404 при откреплении обновляет список; /view не картинкой.
 13. Выход из аккаунта и 401: загрузка в задачу отменяется, beforeunload снят, картинки прежнего пользователя освобождаются.
+14. Несколько файлов: до трёх сразу, остальные «В очереди», после передачи — «Проверка…»; отмена из очереди.
+15. «Удалить из проекта» в карточке: строка и счётчик сразу после ответа, при ошибке файл остаётся.
 Без SITE_E2E_URL_PROJECTS сценарий пропускается.
 """
 import json
@@ -76,6 +78,10 @@ class TaskFilesMock(spf.FilesMock, spt.TasksMock):
         self.hold_uploads = False
         self.held_uploads = []  # (route, pid, tid, name) — ответ на загрузку придержан до release_uploads()
         self.view_html = set()  # /view этих файлов отвечает HTML вместо картинки
+        self.up_seq = 0  # номера загруженных файлов: f-up1, f-up2… по порядку ответов
+        self.hold_names = set()  # придержать только загрузки, в имени которых есть эта строка
+        self.hold_task_lists = False  # GET списка файлов задачи придержан до release_task_lists() — медленный сервер
+        self.held_lists = []
         self.expired = False  # сессия истекла: запросы с токеном к проектам — 401
         if feature:
             self.ufiles["p-rd1"] += [
@@ -142,14 +148,22 @@ class TaskFilesMock(spf.FilesMock, spt.TasksMock):
             pid, tid = field("project_id"), field("task_id")
             name = (re.search(r'filename="([^"]*)"', raw) or [None, "file"])[1]
             self.task_uploads.append((pid, tid, name))
-            if self.hold_uploads:
+            if self.hold_uploads or any(n in name for n in self.hold_names):
                 self.held_uploads.append((route, pid, tid, name))
                 return None
             return self.finish_upload(route, pid, tid, name)
         m = re.fullmatch(r"/user-files/([^/]+)/(download|view)", path)
         if m:
             return self.serve_file(route, req, *m.groups())
+        if self.hold_task_lists and req.method == "GET" and re.fullmatch(r"/projects/[^/]+/tasks/[^/]+/files", path):
+            self.held_lists.append(route)
+            return None
         return super().handle(route)
+
+    def release_task_lists(self):
+        held, self.held_lists = self.held_lists, []
+        for route in held:
+            super().handle(route)
 
     def release_uploads(self):
         held, self.held_uploads = self.held_uploads, []
@@ -171,7 +185,8 @@ class TaskFilesMock(spf.FilesMock, spt.TasksMock):
             return self.err(route, 409, "task_files_limit")
         if not self.list_flags()["can_upload"]:
             return self.err(route, 403, "forbidden")
-        f = spf.ufile(f"f-up{len(self.task_uploads)}", pid, name, 3000, "ready", ME["id"], 0)
+        self.up_seq += 1
+        f = spf.ufile(f"f-up{self.up_seq}", pid, name, 3000, "ready", ME["id"], 0)
         self.ufiles.setdefault(pid, []).append(f)
         if tid:
             self.links.setdefault(tid, []).append([f["id"], "me", 0])
@@ -231,7 +246,7 @@ class TaskFilesMock(spf.FilesMock, spt.TasksMock):
                     return self.err(route, self.detach_status, "forbidden")
                 self.links[tid] = [link for link in links if link[0] != fid]
                 return self.ok(route, None)
-        if self.feature and method == "DELETE" and re.fullmatch(r"/user-files/[^/]+", path):
+        if self.feature and method == "DELETE" and re.fullmatch(r"/user-files/[^/]+", path) and not self.delete_status:
             fid = path.rsplit("/", 1)[1]
             for tid in self.links:
                 self.links[tid] = [link for link in self.links[tid] if link[0] != fid]
@@ -808,6 +823,140 @@ def main():
             assert not errors, errors
             page.context.close()
         print("OK 13: выход и 401 — загрузка отменена, beforeunload снят, кэш картинок очищен")
+
+        # 14. Несколько файлов сразу: мелкие не ждут большой; одновременно не больше трёх, остальные «В очереди»;
+        #     все байты ушли — «Проверка…», а не «0 %»
+        def wait_held(mock, n):
+            for _ in range(200):
+                if len(mock.held_uploads) >= n:
+                    break
+                page.wait_for_timeout(50)
+            return len(mock.held_uploads)
+        # Перехваченный запрос браузер не передаёт по сети, и событий хода отправки нет. Эмулируем то, что браузер
+        # присылает, когда все байты ушли: progress (loaded = total) и load у xhr.upload
+        sent_all = """(() => { const send = XMLHttpRequest.prototype.send;
+          XMLHttpRequest.prototype.send = function (body) {
+            send.call(this, body);
+            if (!(body instanceof FormData)) return;
+            const size = [...body.values()].reduce((n, v) => n + (v instanceof Blob ? v.size : 0), 0);
+            const up = this.upload;
+            setTimeout(() => {
+              up.dispatchEvent(new ProgressEvent('progress', { lengthComputable: true, loaded: size, total: size }));
+              up.dispatchEvent(new ProgressEvent('load', { lengthComputable: true, loaded: size, total: size }));
+            }, 100);
+          }; })()"""
+        pdf = {"name": "Отчёт испытаний big.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 " + b"0" * 200_000}
+        small = [{"name": "Стенд сбоку.png", "mimeType": "image/png", "buffer": PNG},
+                 {"name": "Замеры.txt", "mimeType": "text/plain", "buffer": TXT}]
+        mock = TaskFilesMock("owner")
+        mock.hold_names = {"big"}
+        page, errors = sp.new_page(browser, mock)
+        page.add_init_script(sent_all)
+        open_card(page, "t-5")
+        with page.expect_file_chooser() as fc:
+            section(page).locator("[data-action=upload-task-file]").click()
+        fc.value.set_files([pdf, *small])
+        assert wait_held(mock, 1) == 1
+        # PNG и TXT ушли параллельно с PDF и уже в задаче, PDF ещё идёт
+        expect(section(page).locator("[data-task-file]")).to_have_count(2, timeout=10000)
+        big = section(page).locator("[data-upload=uploading]").filter(has_text="Отчёт испытаний big.pdf")
+        expect(big).to_have_count(1)
+        expect(big.locator("[data-upload-label]")).not_to_have_text("В очереди")
+        expect(big).to_have_attribute("data-upload-phase", "checking", timeout=10000)
+        expect(big.locator("[data-upload-label]")).to_have_text("Проверка…")
+        assert sorted(n for _, _, n in mock.task_uploads) == sorted(["Отчёт испытаний big.pdf", "Стенд сбоку.png", "Замеры.txt"]), mock.task_uploads
+        mock.release_uploads()
+        expect(section(page).locator("[data-upload]")).to_have_count(0, timeout=10000)
+        expect(section(page).locator("[data-task-file]")).to_have_count(3)
+        assert not errors, errors
+        page.context.close()
+        # пять файлов, сервер отвечает медленно: три уходят, два ждут; отмена из очереди — файл не отправляется
+        names = [f"Лист {i} big.pdf" for i in range(1, 6)]
+        mock = TaskFilesMock("owner")
+        mock.hold_uploads = True
+        page, errors = sp.new_page(browser, mock)
+        page.add_init_script(sent_all)
+        open_card(page, "t-5")
+        with page.expect_file_chooser() as fc:
+            section(page).locator("[data-action=upload-task-file]").click()
+        fc.value.set_files([{**pdf, "name": n} for n in names])
+        assert wait_held(mock, 3) == 3
+        page.wait_for_timeout(500)
+        assert len(mock.task_uploads) == 3, mock.task_uploads  # не больше трёх запросов сразу
+        queued = section(page).locator("[data-upload-phase=queued]")
+        expect(queued).to_have_count(2)
+        expect(queued.first.locator("[data-upload-label]")).to_have_text("В очереди")
+        expect(section(page).locator("[data-upload-phase=checking]")).to_have_count(3, timeout=10000)
+        last = section(page).locator("[data-upload]").filter(has_text="Лист 5 big.pdf")
+        expect(last).to_have_attribute("data-upload-phase", "queued")
+        last.get_by_role("button", name="Отменить загрузку").click()
+        expect(last).to_have_count(0)
+        mock.hold_uploads = False
+        mock.release_uploads()
+        expect(section(page).locator("[data-upload]")).to_have_count(0, timeout=15000)
+        assert sorted(n for _, _, n in mock.task_uploads) == sorted(names[:4]), mock.task_uploads
+        expect(section(page).locator("[data-task-file]")).to_have_count(4)
+        assert not errors, errors
+        page.context.close()
+        # снимки очереди: 1440 и 390, светлая и тёмная
+        for width, height in ((1440, 900), (390, 844)):
+            for dark in (False, True):
+                mock = TaskFilesMock("owner")
+                mock.hold_uploads = True
+                page, errors = sp.new_page(browser, mock, width, height, dark)
+                page.add_init_script(sent_all)
+                open_card(page, "t-5")
+                with page.expect_file_chooser() as fc:
+                    section(page).locator("[data-action=upload-task-file]").click()
+                fc.value.set_files([{**pdf, "name": n} for n in names[:4]])
+                assert wait_held(mock, 3) == 3
+                expect(section(page).locator("[data-upload-phase=checking]")).to_have_count(3, timeout=10000)
+                expect(section(page).locator("[data-upload-phase=queued]")).to_have_count(1)
+                section(page).scroll_into_view_if_needed()
+                shot_card(page, f"task_files_queue_{width}_{'dark' if dark else 'light'}")
+                mock.held_uploads = []
+                assert not errors, errors
+                page.context.close()
+        print("OK 14: до трёх загрузок сразу, «В очереди», «Проверка…», отмена из очереди")
+
+        # 15. «Удалить из проекта» в карточке: строка и счётчик меняются сразу после ответа, не дожидаясь нового списка;
+        #     при ошибке файл остаётся
+        for width, height in ((1440, 900), (390, 844)):
+            for dark in (False, True):
+                tag = f"{width}_{'dark' if dark else 'light'}"
+                mock = TaskFilesMock("owner")
+                page, errors = sp.new_page(browser, mock, width, height, dark)
+                open_card(page)
+                expect(section(page).locator("[data-task-file]")).to_have_count(2)
+                mock.hold_task_lists = True  # новый список файлов задачи сервер отдаёт медленно
+                trow(page, "f-note").locator("[data-delete-from-project]").click()
+                page.get_by_role("alertdialog").locator("[data-confirm-delete]").click()
+                expect(page.get_by_role("alertdialog")).to_have_count(0)
+                expect(trow(page, "f-note")).to_have_count(0, timeout=1500)
+                expect(section(page).locator("[data-task-files-count]")).to_have_text("1")
+                assert mock.held_lists, "список файлов задачи не перезапрошен"
+                section(page).scroll_into_view_if_needed()
+                shot_card(page, f"task_files_deleted_{tag}")
+                mock.hold_task_lists = False
+                mock.release_task_lists()
+                page.wait_for_timeout(300)
+                expect(trow(page, "f-note")).to_have_count(0)
+                expect(section(page).locator("[data-task-files-count]")).to_have_text("1")
+                assert not errors, errors
+                page.context.close()
+        mock = TaskFilesMock("owner")
+        mock.delete_status = 403
+        page, errors = sp.new_page(browser, mock)
+        open_card(page)
+        trow(page, "f-note").locator("[data-delete-from-project]").click()
+        page.get_by_role("alertdialog").locator("[data-confirm-delete]").click()
+        expect(page.locator("[data-delete-error]")).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(trow(page, "f-note")).to_have_count(1)
+        expect(section(page).locator("[data-task-files-count]")).to_have_text("2")
+        assert not errors, errors
+        page.context.close()
+        print("OK 15: удаление из проекта в карточке — строка и счётчик сразу, при ошибке файл остаётся")
 
         browser.close()
         print("OK site_task_files")
