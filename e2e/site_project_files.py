@@ -222,7 +222,8 @@ def main():
         expect(up.filter(has_text="Заметка.exe")).to_contain_text("Формат .exe не читается")
         expect(up.filter(has_text="Отчёт quota.pdf")).to_contain_text("В проекте закончилось место для файлов")
         expect(up.filter(has_text="Отчёт forbidden.pdf")).to_contain_text("Нет прав на загрузку в этот проект")
-        assert [n for _, n in mock.uploads] == ["Стенд — фото.jpg", "Отчёт quota.pdf", "Отчёт forbidden.pdf"], mock.uploads
+        # до трёх загрузок сразу — порядок прихода на сервер не фиксирован
+        assert sorted(n for _, n in mock.uploads) == sorted(["Стенд — фото.jpg", "Отчёт quota.pdf", "Отчёт forbidden.pdf"]), mock.uploads
         assert all(pid == "p-rd1" for pid, _ in mock.uploads), mock.uploads
         expect(page.locator("[data-file]")).to_have_count(4)
         expect(page.locator("[data-file]").filter(has_text="Стенд — фото.jpg").locator("[data-status-badge]")).to_have_text("В очереди")
