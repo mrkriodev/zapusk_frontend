@@ -365,13 +365,16 @@ def main():
             page, errors = sp.new_page(browser, mock)
             open_files(page)
             page.locator("[data-file-input]").set_input_files([
-                {"name": f"Очередь {i}.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 test"} for i in (1, 2, 3)])
+                {"name": f"Очередь {i}.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 test"} for i in range(1, 6)])
             expect(page.locator("[data-upload=uploading]").first).to_be_visible(timeout=10000)
             for _ in range(100):
-                if mock.uploads:
+                if len(mock.uploads) >= 3:
                     break
                 page.wait_for_timeout(50)
-            assert [n for _, n in mock.uploads] == ["Очередь 1.pdf"], mock.uploads
+            page.wait_for_timeout(300)
+            # до трёх файлов сразу, остальные ждут
+            assert sorted(n for _, n in mock.uploads) == [f"Очередь {i}.pdf" for i in (1, 2, 3)], mock.uploads
+            expect(page.locator("[data-upload-phase=queued]")).to_have_count(2)
             if leave == "tab":
                 page.locator("[data-tab=members]").click()
             else:
@@ -383,7 +386,7 @@ def main():
                 except Exception:  # noqa: BLE001
                     pass
             page.wait_for_timeout(1500)
-            assert len(mock.uploads) == 1, (leave, mock.uploads)
+            assert len(mock.uploads) == 3, (leave, mock.uploads)
             assert not errors, errors
             page.context.close()
         print("OK 5a: уход со вкладки и со страницы останавливает очередь")
