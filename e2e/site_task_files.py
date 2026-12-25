@@ -246,7 +246,7 @@ class TaskFilesMock(spf.FilesMock, spt.TasksMock):
                     return self.err(route, self.detach_status, "forbidden")
                 self.links[tid] = [link for link in links if link[0] != fid]
                 return self.ok(route, None)
-        if self.feature and method == "DELETE" and re.fullmatch(r"/user-files/[^/]+", path):
+        if self.feature and method == "DELETE" and re.fullmatch(r"/user-files/[^/]+", path) and not self.delete_status:
             fid = path.rsplit("/", 1)[1]
             for tid in self.links:
                 self.links[tid] = [link for link in self.links[tid] if link[0] != fid]
