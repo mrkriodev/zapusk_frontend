@@ -27,7 +27,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeout, expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).parent))
 from site_mock_api import SiteMock, USER  # noqa: E402
@@ -196,6 +196,27 @@ def scenario_e404(browser):
     ctx.close()
 
 
+def is_variants(r):
+    return r.request.method == "GET" and urlparse(r.url).path.endswith(f"/conversations/{CONV}/cad/1/variants")
+
+
+def rare_check(page, tries=3):
+    """Минута часов страницы до редкой проверки …/variants и её ответ (T224).
+
+    Таймер редкой проверки (60 с) приложение ставит от ответа на прошлый запрос (T234). Если ответ ещё в пути или не
+    разобран, fast_forward сработавших таймеров не находит, а таймер, поставленный после, сработает только через минуту
+    реального времени. Поэтому ждём ответ, а не фиксированную паузу, и если запроса не было — сдвигаем часы ещё раз.
+    """
+    for _ in range(tries):
+        try:
+            with page.expect_response(is_variants, timeout=3000):
+                page.clock.fast_forward("01:00")
+            return
+        except PlaywrightTimeout:
+            continue
+    raise AssertionError(f"нет редкой проверки …/variants за {tries} мин часов страницы")
+
+
 def scenario_late(browser):
     mock = Mock(cad_state(ENGINE, datetime.now(timezone.utc) - timedelta(seconds=40)))
     ctx, page, errors, console = open_page(browser, mock, clock=True)
@@ -205,11 +226,11 @@ def scenario_late(browser):
         if mock.variant_polls >= 3:
             break
         page.wait_for_timeout(1000)
-    page.clock.fast_forward("01:00")
-    page.wait_for_timeout(1500)
+    assert mock.variant_polls >= 3, mock.variant_polls
+    rare_check(page)  # 404: PicoGK ещё не записан
     expect(card.locator("[data-cad-compare]")).to_have_count(0)
     mock.variants = READY  # PicoGK записан на 3-й минуте
-    page.clock.fast_forward("01:00")
+    rare_check(page)
     box = card.locator("[data-cad-compare]")
     expect(box).to_be_visible(timeout=10000)
     expect(box.locator("[data-variant='picogk']")).to_have_attribute("data-status", "ready")
