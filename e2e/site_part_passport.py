@@ -436,6 +436,19 @@ def run_viewer(p):
     browser.close()
 
 
+def run_frw_button(p):
+    """Фрагмент КОМПАС .frw (сервер читает его при включённом флаге) — кнопка паспорта есть, у заметки — нет"""
+    mock = PassportMock()
+    mock.files.insert(0, ufile("f-frw", "Эскиз.frw", ".frw", 64_000, "ready", "drawing", total=3, confirm=3, chunks=1))
+    browser, ctx = context(p, "ru", "light", 1440)
+    page = ctx.new_page()
+    mock.install(page)
+    page.goto(f"{BASE}/account/knowledge")
+    expect(page.locator("li[data-file='f-frw'] [data-open-passport]")).to_have_count(1)
+    expect(page.locator(f"li[data-file='{F_NOTE}'] [data-open-passport]")).to_have_count(0)
+    browser.close()
+
+
 def run_build_flag_off(p, base):
     """Сборка без VITE_PART_PASSPORT_ENABLED: кнопки нет, запросов /passport нет"""
     mock = PassportMock()
@@ -466,6 +479,7 @@ if __name__ == "__main__":
         run_sheets_viewer(p)
         run_flag_off_server(p)
         run_viewer(p)
+        run_frw_button(p)
         off = os.environ.get("SITE_E2E_URL_USER_FILES")
         if off:
             run_build_flag_off(p, off.rstrip("/"))

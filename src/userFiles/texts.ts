@@ -83,12 +83,15 @@ export function visibleDocErrors<T extends { code: string; message?: string | nu
 const INFO_CODES = new Set([
   "macro_ignored", "formula_computed", "hidden_sheet",
   "macros_ignored", "embedded_objects_ignored", "hidden_ignored", "dwg_converted", "units_guess",
+  // фрагмент КОМПАС .frw: фамилии с инициалами скрыты намеренно — это примечание, а не потеря данных
+  "persons_hidden",
 ]);
 /** Тексты примечаний по коду; для остальных — сообщение сервера */
 const INFO_TEXTS: Record<string, string> = {
   macro_ignored: "Макросы не выполнялись",
   formula_computed: "Формулы пересчитаны",
   hidden_sheet: "В файле есть скрытый лист",
+  persons_hidden: "Фамилии из файла не показываются",
 };
 
 /** Коды, которые всегда предупреждение, даже при status=ok: часть данных файла не выдана (усечение, лимиты) */

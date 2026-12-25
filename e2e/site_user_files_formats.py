@@ -2,7 +2,8 @@
 
 Случаи: формат включён (файлы уходят на POST /user-files, под зоной загрузки «Чертежи: …»);
 формат выключен и ручки нет (404, как до T177): подсказка про PDF/STEP для CDW/SPW/DWG, «не читается» для DXF, на сервер ничего не уходит.
-.m3d, .a3d и .frw закрыты всегда. Лимит файла — max_bytes из ответа (у формата или общий), без ответа 100 МБ. Проверка на ru, en и zh.
+.m3d и .a3d закрыты всегда. .frw — как на сервере с флагом USER_FILES_READ_KOMPAS_FRW: при выключенном флаге
+формата нет в ответе вовсе (подсказка КОМПАС, без загрузки), при включённом — принимается и виден в «Чертежи и спецификации». Лимит файла — max_bytes из ответа (у формата или общий), без ответа 100 МБ. Проверка на ru, en и zh.
 
     VITE_USER_FILES_ENABLED=1 npm run build && npx vite preview --port 4174 &
     SITE_E2E_URL_USER_FILES=http://localhost:4174 python3 e2e/site_user_files_formats.py [OUT_DIR]
@@ -23,18 +24,19 @@ OPTIONAL = [".cdw", ".spw", ".dxf", ".dwg"]
 DRAWINGS = ["Корпус форсунки.cdw", "Спецификация узла.spw", "Фланец.dxf", "План цеха.dwg"]
 ALWAYS_CLOSED = ["Камера.m3d", "Сборка ТНА.a3d", "Эскиз.frw"]
 TEXT = {
-    "ru": {"drawings": "Чертежи и спецификации: CDW, SPW, DXF, DWG", "dxf": "Формат .dxf не читается"},
-    "en": {"drawings": "Drawings and specifications: CDW, SPW, DXF, DWG", "dxf": "The .dxf format cannot be read"},
-    "zh": {"drawings": "图纸和明细表：CDW, SPW, DXF, DWG", "dxf": "无法读取 .dxf 格式"},
+    "ru": {"drawings": "Чертежи и спецификации: CDW, SPW, DXF, DWG", "drawings_frw": "Чертежи и спецификации: CDW, SPW, FRW, DXF, DWG", "dxf": "Формат .dxf не читается"},
+    "en": {"drawings": "Drawings and specifications: CDW, SPW, DXF, DWG", "drawings_frw": "Drawings and specifications: CDW, SPW, FRW, DXF, DWG", "dxf": "The .dxf format cannot be read"},
+    "zh": {"drawings": "图纸和明细表：CDW, SPW, DXF, DWG", "drawings_frw": "图纸和明细表：CDW, SPW, FRW, DXF, DWG", "dxf": "无法读取 .dxf 格式"},
 }
 
 
 class FormatsMock(FilesMock):
     """mode: on — все четыре включены; off — выключены (с reason); none — ручки нет, 404 как у роутера без T177"""
 
-    def __init__(self, mode, max_bytes=MB100, ext_max=None):
+    def __init__(self, mode, max_bytes=MB100, ext_max=None, frw=False):
         super().__init__()
         self.mode = mode
+        self.frw = frw  # флаг сервера: при выключенном .frw в ответе нет совсем
         self.max_bytes = max_bytes
         self.ext_max = ext_max or {}  # свой лимит у отдельных форматов
         self.format_gets = 0
@@ -49,6 +51,8 @@ class FormatsMock(FilesMock):
             items = [{"ext": e, "enabled": True, "kind": "note", "max_bytes": MB100} for e in BASE_EXT]
             items += [{"ext": e, "enabled": on, "kind": "drawing", "max_bytes": MB100,
                        **({} if on else {"reason": f"Файлы {e[1:].upper()} пока не читаются: пришлите PDF или STEP"})} for e in OPTIONAL]
+            if self.frw:
+                items += [{"ext": ".frw", "enabled": True, "kind": "drawing", "max_bytes": MB100}]
             items += [{"ext": ".igs", "enabled": True, "kind": "model", "max_bytes": MB100}]  # чужой флаг — фронт его не трогает
             for i in items:
                 i["max_bytes"] = self.ext_max.get(i["ext"], self.max_bytes)
@@ -96,6 +100,32 @@ def run_on(p, lang, theme, width, shot=False):
         page.screenshot(path=str(OUT / f"t177-formats-on-{lang}-{width}-{theme}.png"))
     browser.close()
     print("ok on", lang, width, theme, flush=True)
+
+
+def run_frw(p, lang, theme, width, shot=False):
+    """Сервер включил чтение фрагментов КОМПАС: .frw в списке, уходит на POST /user-files; m3d/a3d — по-прежнему подсказка"""
+    browser, page, mock = open_page(p, "on", lang, theme, width, frw=True)
+    expect(page.locator("[data-optional-formats]")).to_have_text(TEXT[lang]["drawings_frw"])
+    drop(page, ["Эскиз.frw"])
+    for _ in range(100):
+        if mock.held:
+            mock.release()
+        if mock.uploads and not mock.held:
+            break
+        page.wait_for_timeout(100)
+    assert [u["name"] for u in mock.uploads] == ["Эскиз.frw"], mock.uploads
+    expect(page.locator("[data-closed-hint]")).to_have_count(0)
+    expect(page.locator("li[data-upload='error']")).to_have_count(0)
+    drop(page, ["Камера.m3d", "Сборка ТНА.a3d"])
+    expect(page.locator("[data-closed-hint='kompas']")).to_have_count(2)
+    assert len(mock.uploads) == 1, mock.uploads
+    no_overflow(page)
+    if shot:
+        page.locator("[data-dropzone]").scroll_into_view_if_needed()
+        page.wait_for_timeout(250)
+        page.screenshot(path=str(OUT / f"frw-on-{lang}-{width}-{theme}.png"))
+    browser.close()
+    print("ok frw", lang, width, theme, flush=True)
 
 
 def run_off(p, mode, lang, theme, width, shot=False):
@@ -155,6 +185,11 @@ if __name__ == "__main__":
         run_on(p, "ru", "dark", 390, shot=True)
         run_on(p, "en", "light", 1440, shot=True)
         run_on(p, "zh", "dark", 390)
+        run_frw(p, "ru", "light", 1440, shot=True)
+        run_frw(p, "ru", "dark", 390, shot=True)
+        run_frw(p, "ru", "dark", 1440, shot=True)
+        run_frw(p, "ru", "light", 390, shot=True)
+        run_frw(p, "zh", "light", 1440)
         run_off(p, "off", "ru", "light", 1440, shot=True)
         run_off(p, "off", "ru", "dark", 390, shot=True)
         run_off(p, "none", "ru", "light", 1440)
