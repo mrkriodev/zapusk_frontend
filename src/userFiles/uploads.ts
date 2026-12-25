@@ -15,6 +15,8 @@ export type Upload = {
   size: number;
   loaded: number;
   state: "uploading" | "error";
+  /** Ход загрузки: ждёт места в очереди, передаётся, все байты ушли и сервер проверяет файл */
+  phase?: "queued" | "sending" | "checking";
   error?: string;
   abort?: () => void;
   /** «В задачу #3» — у загрузок в задачу на вкладке «Файлы» */
@@ -56,7 +58,24 @@ export const uploadErrorText = (err: UploadError, limit?: number) =>
 
 let uidSeq = 0;
 
-/** Очередь загрузки: проверка до отправки, по одному файлу с процентом, отмена при уходе со страницы.
+/** Одновременно уходит не больше трёх файлов на всю вкладку: мелкие не ждут большой, сервер не перегружается
+ *  (проверка картинок и текста на сервере — в нескольких подпроцессах, при нехватке мест — 503 files_busy) */
+export const MAX_PARALLEL = 3;
+let active = 0;
+const waiting: (() => void)[] = [];
+function takeSlot(): Promise<() => void> {
+  const release = () => {
+    active -= 1;
+    waiting.shift()?.();
+  };
+  if (active < MAX_PARALLEL) {
+    active += 1;
+    return Promise.resolve(release);
+  }
+  return new Promise((resolve) => waiting.push(() => { active += 1; resolve(release); }));
+}
+
+/** Очередь загрузки: проверка до отправки, до трёх файлов сразу с процентом, отмена при уходе со страницы.
  *  resolveProject — куда грузить (может создать проект); onUploaded — после каждого принятого сервером файла.
  *  background — загрузка в задачу: очередь в общем хранилище, закрытие карточки её не прерывает. */
 export function useFileUploads({ limits, resolveProject, onUploaded, byServerList = false, taskId, background, note, mapError }: {
@@ -113,34 +132,50 @@ export function useFileUploads({ limits, resolveProject, onUploaded, byServerLis
       setUploads((prev) => [{ uid, name: file.name, size: file.size, loaded: 0, state: "error", error, note }, ...prev]);
     }
     if (!accepted.length) return;
-    setUploads((prev) => [...accepted.map(({ file, uid }) => ({ uid, name: file.name, size: file.size, loaded: 0, state: "uploading" as const, note })), ...prev]);
+    // Отмена файла, который ещё ждёт очереди: он не отправляется
+    const cancelled = new Set<string>();
+    const dropQueued = (uid: string) => {
+      cancelled.add(uid);
+      setUploads((prev) => prev.filter((u) => u.uid !== uid));
+    };
+    setUploads((prev) => [...accepted.map(({ file, uid }) => ({
+      uid, name: file.name, size: file.size, loaded: 0, state: "uploading" as const, phase: "queued" as const, note, abort: () => dropQueued(uid),
+    })), ...prev]);
     let pid: string;
     try {
       pid = await resolveProject();
     } catch {
-      if (alive.current) accepted.forEach(({ uid }) => patch(uid, { state: "error", error: t("Не удалось создать проект для файлов") }));
+      if (alive.current) accepted.forEach(({ uid }) => patch(uid, { state: "error", phase: undefined, error: t("Не удалось создать проект для файлов") }));
       return;
     }
-    // По одному: большие файлы не делят канал, прогресс понятнее
-    for (const { file, uid } of accepted) {
-      if (!alive.current) return;
-      const handle = uploadUserFile(file, { projectId: pid, taskId }, (loaded, total) => patch(uid, { loaded: Math.min(loaded, total) }));
-      aborts.current.add(handle.abort);
-      patch(uid, { abort: handle.abort });
+    // До MAX_PARALLEL файлов сразу (общий предел на вкладку), остальные — «В очереди»
+    const one = async ({ file, uid }: { file: File; uid: string }) => {
+      const release = await takeSlot();
       try {
-        await handle.promise;
-        setUploads((prev) => prev.filter((u) => u.uid !== uid));
-        dispatch(invalidateUserFiles());
-        onUploaded?.(pid);
-      } catch (e) {
-        const err = e as UploadError;
-        if (err.code === "aborted") setUploads((prev) => prev.filter((u) => u.uid !== uid));
-        else patch(uid, { state: "error", error: mapError?.(err) ?? uploadErrorText(err, limitFor(file.name)) });
+        if (!alive.current || cancelled.has(uid)) return;
+        const handle = uploadUserFile(file, { projectId: pid, taskId }, (loaded, total) => {
+          const sent = Math.min(loaded, total);
+          patch(uid, { loaded: sent, phase: total > 0 && sent >= total ? "checking" : "sending" });
+        });
+        aborts.current.add(handle.abort);
+        patch(uid, { abort: handle.abort, phase: "sending" });
+        try {
+          await handle.promise;
+          setUploads((prev) => prev.filter((u) => u.uid !== uid));
+          dispatch(invalidateUserFiles());
+          onUploaded?.(pid);
+        } catch (e) {
+          const err = e as UploadError;
+          if (err.code === "aborted") setUploads((prev) => prev.filter((u) => u.uid !== uid));
+          else patch(uid, { state: "error", phase: undefined, error: mapError?.(err) ?? uploadErrorText(err, limitFor(file.name)) });
+        } finally {
+          aborts.current.delete(handle.abort);
+        }
       } finally {
-        aborts.current.delete(handle.abort);
+        release();
       }
-      if (!alive.current) return;
-    }
+    };
+    await Promise.all(accepted.map(one));
   };
   const hideUpload = (uid: string) => setUploads((prev) => prev.filter((x) => x.uid !== uid));
   const hideHint = (uid: string) => setHints((prev) => prev.filter((x) => x.uid !== uid));

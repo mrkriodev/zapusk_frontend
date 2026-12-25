@@ -30,7 +30,9 @@ export default function TaskFiles({ project, task }: { project: Project; task: T
   const dispatch = useDispatch();
   const args = { projectId: project.id, taskId: task.id };
   const q = useGetTaskFilesQuery(args);
-  const items = useMemo(() => q.data?.items ?? [], [q.data]);
+  // Удалённые из проекта файлы убираем сразу после ответа сервера, не дожидаясь нового списка задачи
+  const [gone, setGone] = useState<ReadonlySet<string>>(() => new Set());
+  const items = useMemo(() => (q.data?.items ?? []).filter((f) => !gone.has(f.id)), [q.data, gone]);
   const canUpload = q.data?.can_upload === true;
   const canAttach = q.data?.can_attach === true;
   const pending = items.some((f) => f.status === "queued" || f.status === "reading");
@@ -171,7 +173,7 @@ export default function TaskFiles({ project, task }: { project: Project; task: T
 
       {deleting && (
         <DeleteFileModal file={deleting} title={t("Удалить файл из проекта?")} text={deleteText(deleting, true)}
-          onCancel={() => setDeleting(null)} onDone={() => { setDeleting(null); refresh(); }} />
+          onCancel={() => setDeleting(null)} onDone={() => { const id = deleting.id; setGone((prev) => new Set(prev).add(id)); setDeleting(null); refresh(); }} />
       )}
       {preview && <ImagePreview file={preview} onClose={() => setPreview(null)} />}
     </section>

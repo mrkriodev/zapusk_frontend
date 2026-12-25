@@ -9,15 +9,17 @@ export const MAX_FILE_BYTES = 100 * 1024 * 1024;
 /** Читатели P0 (контракт T146-A): DOCX и PDF, XLSX/CSV, STEP/STL/3MF/OBJ — принимаются всегда */
 export const BASE_ACCEPTED = [".pdf", ".docx", ".xlsx", ".csv", ".step", ".stp", ".stl", ".3mf", ".obj"] as const;
 
-/** T177: чертежи КОМПАС (CDW, SPW), DXF и DWG — принимаются, только если сервер включил формат
- *  (GET /user-files/formats → items[].enabled). Пока ответа нет или формат выключен — как раньше: подсказка про PDF/STEP. */
-export const OPTIONAL_ACCEPTED = [".cdw", ".spw", ".dxf", ".dwg"] as const;
+/** T177: чертежи КОМПАС (CDW, SPW), фрагменты КОМПАС (FRW), DXF и DWG — принимаются, только если сервер включил формат
+ *  (GET /user-files/formats → items[].enabled). Пока ответа нет или формат выключен — как раньше: подсказка про PDF/STEP.
+ *  FRW при выключенном флаге сервер в items вообще не присылает — тогда он остаётся закрытым форматом (CLOSED). */
+export const OPTIONAL_ACCEPTED = [".cdw", ".spw", ".frw", ".dxf", ".dwg"] as const;
 
 export const ACCEPTED = [...BASE_ACCEPTED, ...OPTIONAL_ACCEPTED] as const;
 
 export type CadSystem = "kompas" | "tflex" | "solidworks" | "nx" | "inventor" | "nanocad" | "catia";
 
-/** Закрытые форматы САПР: прочитать их без самой САПР нельзя, просим сохранить в STEP (модель) и PDF (чертёж) */
+/** Закрытые форматы САПР: прочитать их без самой САПР нельзя, просим сохранить в STEP (модель) и PDF (чертёж).
+ *  .frw — закрытый, пока сервер не включил чтение фрагментов (тогда он в списке принятых и подсказки нет) */
 const CLOSED: Record<string, CadSystem> = {
   ".m3d": "kompas", ".a3d": "kompas", ".frw": "kompas",
   ".grb": "tflex", ".grs": "tflex",

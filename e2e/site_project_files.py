@@ -222,7 +222,8 @@ def main():
         expect(up.filter(has_text="Заметка.exe")).to_contain_text("Формат .exe не читается")
         expect(up.filter(has_text="Отчёт quota.pdf")).to_contain_text("В проекте закончилось место для файлов")
         expect(up.filter(has_text="Отчёт forbidden.pdf")).to_contain_text("Нет прав на загрузку в этот проект")
-        assert [n for _, n in mock.uploads] == ["Стенд — фото.jpg", "Отчёт quota.pdf", "Отчёт forbidden.pdf"], mock.uploads
+        # до трёх загрузок сразу — порядок прихода на сервер не фиксирован
+        assert sorted(n for _, n in mock.uploads) == sorted(["Стенд — фото.jpg", "Отчёт quota.pdf", "Отчёт forbidden.pdf"]), mock.uploads
         assert all(pid == "p-rd1" for pid, _ in mock.uploads), mock.uploads
         expect(page.locator("[data-file]")).to_have_count(4)
         expect(page.locator("[data-file]").filter(has_text="Стенд — фото.jpg").locator("[data-status-badge]")).to_have_text("В очереди")
@@ -365,13 +366,16 @@ def main():
             page, errors = sp.new_page(browser, mock)
             open_files(page)
             page.locator("[data-file-input]").set_input_files([
-                {"name": f"Очередь {i}.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 test"} for i in (1, 2, 3)])
+                {"name": f"Очередь {i}.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 test"} for i in range(1, 6)])
             expect(page.locator("[data-upload=uploading]").first).to_be_visible(timeout=10000)
             for _ in range(100):
-                if mock.uploads:
+                if len(mock.uploads) >= 3:
                     break
                 page.wait_for_timeout(50)
-            assert [n for _, n in mock.uploads] == ["Очередь 1.pdf"], mock.uploads
+            page.wait_for_timeout(300)
+            # до трёх файлов сразу, остальные ждут
+            assert sorted(n for _, n in mock.uploads) == [f"Очередь {i}.pdf" for i in (1, 2, 3)], mock.uploads
+            expect(page.locator("[data-upload-phase=queued]")).to_have_count(2)
             if leave == "tab":
                 page.locator("[data-tab=members]").click()
             else:
@@ -383,7 +387,7 @@ def main():
                 except Exception:  # noqa: BLE001
                     pass
             page.wait_for_timeout(1500)
-            assert len(mock.uploads) == 1, (leave, mock.uploads)
+            assert len(mock.uploads) == 3, (leave, mock.uploads)
             assert not errors, errors
             page.context.close()
         print("OK 5a: уход со вкладки и со страницы останавливает очередь")
