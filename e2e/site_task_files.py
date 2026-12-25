@@ -832,12 +832,26 @@ def main():
                     break
                 page.wait_for_timeout(50)
             return len(mock.held_uploads)
+        # Перехваченный запрос браузер не передаёт по сети, и событий хода отправки нет. Эмулируем то, что браузер
+        # присылает, когда все байты ушли: progress (loaded = total) и load у xhr.upload
+        sent_all = """(() => { const send = XMLHttpRequest.prototype.send;
+          XMLHttpRequest.prototype.send = function (body) {
+            send.call(this, body);
+            if (!(body instanceof FormData)) return;
+            const size = [...body.values()].reduce((n, v) => n + (v instanceof Blob ? v.size : 0), 0);
+            const up = this.upload;
+            setTimeout(() => {
+              up.dispatchEvent(new ProgressEvent('progress', { lengthComputable: true, loaded: size, total: size }));
+              up.dispatchEvent(new ProgressEvent('load', { lengthComputable: true, loaded: size, total: size }));
+            }, 100);
+          }; })()"""
         pdf = {"name": "Отчёт испытаний big.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 " + b"0" * 200_000}
         small = [{"name": "Стенд сбоку.png", "mimeType": "image/png", "buffer": PNG},
                  {"name": "Замеры.txt", "mimeType": "text/plain", "buffer": TXT}]
         mock = TaskFilesMock("owner")
         mock.hold_names = {"big"}
         page, errors = sp.new_page(browser, mock)
+        page.add_init_script(sent_all)
         open_card(page, "t-5")
         with page.expect_file_chooser() as fc:
             section(page).locator("[data-action=upload-task-file]").click()
@@ -861,6 +875,7 @@ def main():
         mock = TaskFilesMock("owner")
         mock.hold_uploads = True
         page, errors = sp.new_page(browser, mock)
+        page.add_init_script(sent_all)
         open_card(page, "t-5")
         with page.expect_file_chooser() as fc:
             section(page).locator("[data-action=upload-task-file]").click()
@@ -889,6 +904,7 @@ def main():
                 mock = TaskFilesMock("owner")
                 mock.hold_uploads = True
                 page, errors = sp.new_page(browser, mock, width, height, dark)
+                page.add_init_script(sent_all)
                 open_card(page, "t-5")
                 with page.expect_file_chooser() as fc:
                     section(page).locator("[data-action=upload-task-file]").click()
