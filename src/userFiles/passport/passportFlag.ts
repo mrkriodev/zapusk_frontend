@@ -5,8 +5,8 @@ import type { PassportGroup, PassportItem, UserFile } from "../../types/apiTypes
 
 export const PART_PASSPORT_ENABLED = import.meta.env.VITE_PART_PASSPORT_ENABLED === "1";
 
-/** Чертежи, у которых сервер собирает паспорт: DXF, DWG, PDF, КОМПАС (у КОМПАС листа нет, только список) */
-const DRAWING_EXTS = new Set([".dxf", ".dwg", ".pdf", ".cdw", ".spw"]);
+/** Чертежи, у которых сервер собирает паспорт: DXF, DWG, PDF, КОМПАС — CDW, SPW и фрагменты FRW (у КОМПАС листа нет, только список) */
+const DRAWING_EXTS = new Set([".dxf", ".dwg", ".pdf", ".cdw", ".spw", ".frw"]);
 
 export function hasPassport(file: UserFile): boolean {
   const ext = file.ext.startsWith(".") ? file.ext.toLowerCase() : `.${file.ext.toLowerCase()}`;
