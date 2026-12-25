@@ -45,7 +45,9 @@ export function useUploadLimits(skip: boolean) {
   }, [formats.data]);
   // Вложения без чтения (JPG, PNG, TXT; project_files.md, §5): хранятся и скачиваются, значения из них не извлекаются
   const storedOnly = useMemo(() => (formats.data?.items ?? []).filter((f) => f.enabled && f.stored_only).map((f) => f.ext.toLowerCase()), [formats.data]);
-  return { enabledOptional, maxBytes, limitFor, serverAccepted, storedOnly };
+  // Список ещё не пришёл (первый запрос): выбранные файлы ждут его, а не проверяются по запасному списку
+  const loading = !skip && formats.isLoading;
+  return { enabledOptional, maxBytes, limitFor, serverAccepted, storedOnly, loading };
 }
 
 /** «PDF, DOCX, JPG» — расширения без точки, по одному разу (STEP и STP — оба, как их пишет сервер) */
@@ -57,6 +59,9 @@ export const uploadErrorText = (err: UploadError, limit?: number) =>
   err.code === "file_too_large" && limit ? t("Файл больше {size}", { size: formatSize(limit) }) : fileErrorText(err.code, err.message);
 
 let uidSeq = 0;
+
+/** Сколько ждать список форматов, прежде чем проверить файлы по запасному списку */
+const FORMATS_WAIT_MS = 15_000;
 
 /** Одновременно уходит не больше трёх файлов на всю вкладку: мелкие не ждут большой, сервер не перегружается
  *  (проверка картинок и текста на сервере — в нескольких подпроцессах, при нехватке мест — 503 files_busy) */
@@ -91,8 +96,13 @@ export function useFileUploads({ limits, resolveProject, onUploaded, byServerLis
   resolveProject: () => Promise<string>;
   onUploaded?: (projectId: string) => void;
 }) {
-  const { enabledOptional, limitFor } = limits;
-  const serverList = byServerList ? limits.serverAccepted : null;
+  // Файлы, выбранные до ответа GET /user-files/formats, проверяются по свежему списку, когда он придёт
+  const latest = useRef(limits);
+  const formatWaiters = useRef<(() => void)[]>([]);
+  useEffect(() => {
+    latest.current = limits;
+    if (!limits.loading) formatWaiters.current.splice(0).forEach((done) => done());
+  });
   const dispatch = useDispatch();
   const [localUploads, setLocalUploads] = useState<Upload[]>([]);
   const shared = useScopedUploads(background ?? null);
@@ -120,9 +130,28 @@ export function useFileUploads({ limits, resolveProject, onUploaded, byServerLis
   useEffect(() => (busy && !keep ? holdUnload() : undefined), [busy, keep]);
   const patch = (uid: string, next: Partial<Upload>) => setUploads((prev) => prev.map((u) => (u.uid === uid ? { ...u, ...next } : u)));
   const addFiles = async (list: FileList | File[]) => {
+    const files = Array.from(list).map((file) => ({ file, uid: `u${++uidSeq}` }));
+    // Список форматов ещё грузится: файлы стоят «В очереди» и ждут его (не дольше FORMATS_WAIT_MS);
+    // запрос не удался — проверка по запасному списку, как раньше
+    const dropped = new Set<string>();
+    if (latest.current.loading && files.length) {
+      setUploads((prev) => [...files.map(({ file, uid }) => ({
+        uid, name: file.name, size: file.size, loaded: 0, state: "uploading" as const, phase: "queued" as const, note,
+        abort: () => { dropped.add(uid); setUploads((p) => p.filter((u) => u.uid !== uid)); },
+      })), ...prev]);
+      await new Promise<void>((done) => {
+        formatWaiters.current.push(done);
+        setTimeout(done, FORMATS_WAIT_MS);
+      });
+      const waited = new Set(files.map((f) => f.uid));
+      setUploads((prev) => prev.filter((u) => !waited.has(u.uid)));
+      if (!alive.current) return;
+    }
+    const { enabledOptional, limitFor } = latest.current;
+    const serverList = byServerList ? latest.current.serverAccepted : null;
     const accepted: { file: File; uid: string }[] = [];
-    for (const file of Array.from(list)) {
-      const uid = `u${++uidSeq}`;
+    for (const { file, uid } of files) {
+      if (dropped.has(uid)) continue;
       const check = checkFile(file, limitFor(file.name), enabledOptional, serverList);
       if (check.ok) { accepted.push({ file, uid }); continue; }
       if (check.reason === "closed") { setHints((prev) => [{ uid, name: file.name, cad: check.cad, drawing: check.drawing }, ...prev]); continue; }

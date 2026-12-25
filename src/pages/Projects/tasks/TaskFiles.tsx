@@ -60,6 +60,7 @@ export default function TaskFiles({ project, task }: { project: Project; task: T
     limits, resolveProject: async () => project.id, onUploaded: refresh, byServerList: true, taskId: task.id,
     background: { projectId: project.id, taskId: task.id }, note: t("В задачу #{n}", { n: task.number }), mapError: taskUploadError,
   });
+  // Пока список форматов грузится, окно выбора без фильтра: выбранные файлы дождутся списка сервера
   const accepted = limits.serverAccepted ?? acceptedNow(limits.enabledOptional);
 
   const doDetach = async (file: TaskFile) => {
@@ -100,7 +101,7 @@ export default function TaskFiles({ project, task }: { project: Project; task: T
             <Upload aria-hidden="true" className="h-3.5 w-3.5" />{t("Загрузить")}
           </button>
         )}
-        {canUpload && <input ref={inputRef} type="file" multiple hidden data-task-file-input accept={[...accepted, ...CLOSED_EXTENSIONS].join(",")}
+        {canUpload && <input ref={inputRef} type="file" multiple hidden data-task-file-input accept={limits.loading ? undefined : [...accepted, ...CLOSED_EXTENSIONS].join(",")}
           onChange={(event) => { if (event.target.files) void addFiles(event.target.files); event.target.value = ""; }} />}
       </div>
 
