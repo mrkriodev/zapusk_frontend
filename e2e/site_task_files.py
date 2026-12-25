@@ -24,7 +24,8 @@
 14. Несколько файлов: до трёх сразу, остальные «В очереди», после передачи — «Проверка…»; отмена из очереди.
 15. «Удалить из проекта» в карточке: строка и счётчик сразу после ответа, при ошибке файл остаётся.
 16. Файлы выбраны до ответа GET /user-files/formats (карточка задачи и вкладка «Файлы»): ждут списка «В очереди», а не
-    отклоняются по запасному списку; список не пришёл (500) — проверка по запасному списку, как раньше.
+    отклоняются по запасному списку; список не пришёл (500) — проверка по запасному списку, как раньше; карточку закрыли,
+    пока список грузится, — файлы всё равно проверяются по списку сервера; фокус на «Отменить загрузку» не теряется.
 Без SITE_E2E_URL_PROJECTS сценарий пропускается.
 """
 import json
@@ -1001,6 +1002,51 @@ def main():
         expect(section(page).locator("[data-task-file]")).to_have_count(2, timeout=10000)
         expect(section(page).locator("[data-upload]")).to_have_count(0)
         assert sorted(n for _, _, n in mock.task_uploads) == sorted(f["name"] for f in small), mock.task_uploads
+        assert not errors, errors
+        page.context.close()
+        # фокус на «Отменить загрузку» ждущей строки остаётся после ответа списка (строка меняется на месте)
+        mock = TaskFilesMock("owner")
+        mock.hold_formats = True
+        mock.hold_uploads = True
+        page, errors = sp.new_page(browser, mock)
+        open_card(page, "t-5")
+        wait_formats(mock)
+        with page.expect_file_chooser() as fc:
+            section(page).locator("[data-action=upload-task-file]").click()
+        fc.value.set_files(small)
+        first = section(page).locator("[data-upload-phase=queued]").filter(has_text=small[0]["name"])
+        first.get_by_role("button", name="Отменить загрузку").focus()
+        mock.release_formats()
+        assert wait_held(mock, 2) == 2
+        page.wait_for_timeout(300)
+        focused = page.evaluate("() => { const a = document.activeElement; return [a?.tagName, a?.getAttribute('aria-label') || a?.textContent || '', a?.closest('[data-upload]')?.textContent || ''] }")
+        assert focused[0] == "BUTTON" and small[0]["name"] in focused[2], ("фокус потерян после ответа списка", focused)
+        mock.hold_uploads = False
+        mock.release_uploads()
+        expect(section(page).locator("[data-task-file]")).to_have_count(2, timeout=10000)
+        assert not errors, errors
+        page.context.close()
+        # карточку закрыли, пока список грузится: загрузка в задачу идёт дальше и проверяется по списку сервера
+        mock = TaskFilesMock("owner")
+        mock.hold_formats = True
+        page, errors = sp.new_page(browser, mock)
+        open_card(page, "t-5")
+        wait_formats(mock)
+        with page.expect_file_chooser() as fc:
+            section(page).locator("[data-action=upload-task-file]").click()
+        fc.value.set_files(small)
+        expect(section(page).locator("[data-upload-phase=queued]")).to_have_count(2)
+        page.locator("body").focus()
+        page.keyboard.press("Escape")
+        expect(page.get_by_test_id("task-card")).to_have_count(0)
+        page.wait_for_timeout(300)
+        mock.release_formats()
+        for _ in range(100):
+            if len(mock.task_uploads) == 2:
+                break
+            page.wait_for_timeout(50)
+        assert sorted(n for _, _, n in mock.task_uploads) == sorted(f["name"] for f in small), ("после закрытия карточки", mock.task_uploads)
+        assert all(tid == "t-5" for _, tid, _ in mock.task_uploads), mock.task_uploads
         assert not errors, errors
         page.context.close()
         # вкладка «Файлы»: то же; отмена файла, ждущего список, — он не отправляется
