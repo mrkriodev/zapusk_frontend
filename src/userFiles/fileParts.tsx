@@ -76,31 +76,34 @@ export function UploadList({ uploads, onHide, className = "mt-3 space-y-2", note
   );
 }
 
-/** Строка удалённого файла исчезает не сразу (после обновления списка): ждём её ухода и ставим фокус рядом */
+/** Куда поставить фокус после удаления: соседи строки запоминаем при открытии окна — строка может исчезнуть
+ *  вместе с окном (карточка задачи убирает её сразу) или позже, после обновления списка */
 function focusAfterDelete(back: HTMLElement) {
   const row = back.closest("li");
   const scope = back.closest("section") ?? back.closest("main");
   const attr = back.getAttributeNames().find((a) => a.startsWith("data-"));
   const neighbours = row ? [row.nextElementSibling, row.previousElementSibling] : [];
-  const started = Date.now();
-  const pick = (): HTMLElement | null => {
-    for (const n of neighbours) {
-      if (!(n instanceof HTMLElement) || !n.isConnected) continue;
-      const el = (attr && n.querySelector<HTMLElement>(`[${attr}]`)) || n.querySelector<HTMLElement>("button:not([disabled]), a[href]");
-      if (el) return el;
-    }
-    const all = scope ? Array.from(scope.querySelectorAll<HTMLElement>("button:not([disabled])")) : [];
-    return all.find((el) => !row?.contains(el)) ?? null;
+  return () => {
+    const started = Date.now();
+    const pick = (): HTMLElement | null => {
+      for (const n of neighbours) {
+        if (!(n instanceof HTMLElement) || !n.isConnected) continue;
+        const el = (attr && n.querySelector<HTMLElement>(`[${attr}]`)) || n.querySelector<HTMLElement>("button:not([disabled]), a[href]");
+        if (el) return el;
+      }
+      const all = scope?.isConnected ? Array.from(scope.querySelectorAll<HTMLElement>("button:not([disabled])")) : [];
+      return all.find((el) => !row?.contains(el)) ?? null;
+    };
+    const step = () => {
+      const free = !document.activeElement || document.activeElement === document.body;
+      if (!free) return;
+      if (back.isConnected && (!row || row.isConnected) && Date.now() - started < 3000) return void requestAnimationFrame(step);
+      if (back.isConnected) return back.focus();
+      pick()?.focus();
+    };
+    // Окно к этому моменту ещё может быть в DOM — начинаем со следующего кадра
+    requestAnimationFrame(step);
   };
-  const step = () => {
-    const free = !document.activeElement || document.activeElement === document.body;
-    if (!free) return;
-    if (back.isConnected && (!row || row.isConnected) && Date.now() - started < 3000) return void requestAnimationFrame(step);
-    if (back.isConnected) return back.focus();
-    pick()?.focus();
-  };
-  // Окно к этому моменту ещё может быть в DOM — начинаем со следующего кадра
-  requestAnimationFrame(step);
 }
 
 export function DeleteFileModal({ file, title, text, onCancel, onDone }: { file: UserFile; title?: string; text?: string; onCancel: () => void; onDone: () => void }) {
@@ -130,10 +133,11 @@ export function DeleteFileModal({ file, title, text, onCancel, onDone }: { file:
   // после удаления — на соседний файл или первую кнопку раздела, а не на <body>
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null;
+    const afterDelete = back ? focusAfterDelete(back) : null;
     cancelRef.current?.focus();
     return () => {
       if (!deleted.current) return void (back?.isConnected && back.focus());
-      if (back) focusAfterDelete(back);
+      afterDelete?.();
     };
   }, []);
   useEffect(() => {
