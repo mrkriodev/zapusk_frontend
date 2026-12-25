@@ -91,6 +91,7 @@ export default function ProjectFiles({ project, myId }: { project: Project; myId
     limits, resolveProject: async () => project.id, onUploaded: refreshCount, byServerList: true,
   });
   // Форматы — из GET /user-files/formats: новые форматы сервера (JPG, PNG, TXT…) появятся здесь сами
+  // Пока список форматов грузится, окно выбора без фильтра: выбранные файлы дождутся списка сервера
   const accepted = limits.serverAccepted ?? acceptedNow(limits.enabledOptional);
   const inputRef = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
@@ -120,7 +121,7 @@ export default function ProjectFiles({ project, myId }: { project: Project; myId
     <section data-testid="project-files" aria-labelledby="project-files-title" {...dropProps} data-drag={drag || undefined}
       className={`rounded-2xl transition-shadow ${drag ? "ring-2 ring-accent ring-offset-4 ring-offset-bg" : ""}`}>
       <h2 id="project-files-title" className="sr-only">{t("Файлы проекта")}</h2>
-      <input ref={inputRef} type="file" multiple hidden data-file-input accept={[...accepted, ...CLOSED_EXTENSIONS].join(",")}
+      <input ref={inputRef} type="file" multiple hidden data-file-input accept={limits.loading ? undefined : [...accepted, ...CLOSED_EXTENSIONS].join(",")}
         onChange={(event) => { if (event.target.files) void addFiles(event.target.files); event.target.value = ""; }} />
 
       {!canUpload && (

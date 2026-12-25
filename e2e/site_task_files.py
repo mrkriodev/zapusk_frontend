@@ -23,6 +23,8 @@
 13. Выход из аккаунта и 401: загрузка в задачу отменяется, beforeunload снят, картинки прежнего пользователя освобождаются.
 14. Несколько файлов: до трёх сразу, остальные «В очереди», после передачи — «Проверка…»; отмена из очереди.
 15. «Удалить из проекта» в карточке: строка и счётчик сразу после ответа, при ошибке файл остаётся.
+16. Файлы выбраны до ответа GET /user-files/formats (карточка задачи и вкладка «Файлы»): ждут списка «В очереди», а не
+    отклоняются по запасному списку; список не пришёл (500) — проверка по запасному списку, как раньше.
 Без SITE_E2E_URL_PROJECTS сценарий пропускается.
 """
 import json
@@ -82,6 +84,10 @@ class TaskFilesMock(spf.FilesMock, spt.TasksMock):
         self.hold_names = set()  # придержать только загрузки, в имени которых есть эта строка
         self.hold_task_lists = False  # GET списка файлов задачи придержан до release_task_lists() — медленный сервер
         self.held_lists = []
+        self.hold_formats = False  # GET /user-files/formats придержан до release_formats() — медленный ответ
+        self.held_formats = []
+        self.formats_fail = False  # GET /user-files/formats — 500
+        self.formats_gets = 0
         self.expired = False  # сессия истекла: запросы с токеном к проектам — 401
         if feature:
             self.ufiles["p-rd1"] += [
@@ -142,6 +148,13 @@ class TaskFilesMock(spf.FilesMock, spt.TasksMock):
         path = re.sub(r"^/api", "", urlparse(req.url).path)
         if self.expired and path.startswith("/projects") and req.headers.get("authorization", "").startswith("Bearer "):
             return self.err(route, 401, "auth_required")
+        if self.feature and req.method == "GET" and path == "/user-files/formats":
+            self.formats_gets += 1
+            if self.formats_fail:
+                return self.err(route, 500, "internal")
+            if self.hold_formats:
+                self.held_formats.append(route)
+                return None
         if self.feature and req.method == "POST" and path == "/user-files":
             raw = (req.post_data_buffer or b"").decode("utf-8", "replace")
             field = lambda n: (re.search(rf'name="{n}"\r\n\r\n([^\r]*)', raw) or [None, ""])[1]  # noqa: E731
@@ -159,6 +172,12 @@ class TaskFilesMock(spf.FilesMock, spt.TasksMock):
             self.held_lists.append(route)
             return None
         return super().handle(route)
+
+    def release_formats(self):
+        self.hold_formats = False
+        held, self.held_formats = self.held_formats, []
+        for route in held:
+            super().handle(route)
 
     def release_task_lists(self):
         held, self.held_lists = self.held_lists, []
@@ -957,6 +976,68 @@ def main():
         assert not errors, errors
         page.context.close()
         print("OK 15: удаление из проекта в карточке — строка и счётчик сразу, при ошибке файл остаётся")
+
+        # 16. Файлы выбраны раньше, чем пришёл список форматов: ждут его «В очереди», затем уходят (TXT и PNG сервер принимает,
+        #     в запасном списке их нет). Карточка задачи и вкладка «Файлы» проекта.
+        def wait_formats(mock):
+            for _ in range(200):
+                if mock.formats_gets:
+                    break
+                page.wait_for_timeout(50)
+            assert mock.formats_gets, "фронт не спросил GET /user-files/formats"
+        mock = TaskFilesMock("owner")
+        mock.hold_formats = True
+        page, errors = sp.new_page(browser, mock)
+        open_card(page, "t-5")
+        wait_formats(mock)
+        with page.expect_file_chooser() as fc:
+            section(page).locator("[data-action=upload-task-file]").click()
+        fc.value.set_files(small)
+        expect(section(page).locator("[data-upload-phase=queued]")).to_have_count(2)
+        expect(section(page).locator("[data-upload=error]")).to_have_count(0)
+        page.wait_for_timeout(500)
+        assert not mock.task_uploads, ("ушло до списка форматов", mock.task_uploads)
+        mock.release_formats()
+        expect(section(page).locator("[data-task-file]")).to_have_count(2, timeout=10000)
+        expect(section(page).locator("[data-upload]")).to_have_count(0)
+        assert sorted(n for _, _, n in mock.task_uploads) == sorted(f["name"] for f in small), mock.task_uploads
+        assert not errors, errors
+        page.context.close()
+        # вкладка «Файлы»: то же; отмена файла, ждущего список, — он не отправляется
+        mock = TaskFilesMock("owner")
+        mock.hold_formats = True
+        page, errors = sp.new_page(browser, mock)
+        spf.open_files(page)
+        wait_formats(mock)
+        before = page.locator("[data-file]").count()
+        page.locator("[data-file-input]").set_input_files([*small, {**small[0], "name": "Лишний снимок.png"}])
+        waiting = page.locator("[data-upload-phase=queued]")
+        expect(waiting).to_have_count(3)
+        expect(page.locator("[data-upload=error]")).to_have_count(0)
+        waiting.filter(has_text="Лишний снимок.png").get_by_role("button", name="Отменить загрузку").click()
+        expect(waiting).to_have_count(2)
+        mock.release_formats()
+        expect(page.locator("[data-file]")).to_have_count(before + 2, timeout=10000)
+        expect(page.locator("[data-upload]")).to_have_count(0)
+        assert sorted(n for _, _, n in mock.task_uploads) == sorted(f["name"] for f in small), mock.task_uploads
+        assert not errors, errors
+        page.context.close()
+        # список не пришёл (500): прежняя проверка по запасному списку — TXT отклонён, на сервер не ушёл
+        mock = TaskFilesMock("owner")
+        mock.formats_fail = True
+        page, errors = sp.new_page(browser, mock)
+        open_card(page, "t-5")
+        wait_formats(mock)
+        page.wait_for_timeout(300)
+        with page.expect_file_chooser() as fc:
+            section(page).locator("[data-action=upload-task-file]").click()
+        fc.value.set_files(small[1:])
+        expect(section(page).locator("[data-upload=error]")).to_contain_text("Формат .txt не читается", timeout=10000)
+        page.wait_for_timeout(300)
+        assert not mock.task_uploads, mock.task_uploads
+        assert not errors, errors
+        page.context.close()
+        print("OK 16: файлы, выбранные до списка форматов, ждут его; без списка — запасной")
 
         browser.close()
         print("OK site_task_files")
