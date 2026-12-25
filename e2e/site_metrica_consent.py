@@ -9,7 +9,7 @@
 Проверки:
   — сборка со счётчиком, выбора нет: баннер виден, текст — одна фраза (ru/en/zh), политика — кнопка «Подробнее»; tag.js не запрашивается, window.ym нет;
   — «Только необходимые»: баннер скрыт, tag.js не запрашивается и после перезагрузки;
-  — «Принять»: tag.js?id=114907777 запрошен ровно один раз, один <script>, init с параметрами официального кода,
+  — «Принять»: tag.js?id=114907777 запрошен ровно один раз, один <script>, init только для просмотров и целей,
     hit при смене маршрута react-router, цель signup_start, поля входа с ym-disable-keys; после перезагрузки — сразу, без баннера;
   — все поля ввода на всех страницах (/, Лаборатория, панель идей, окно покупки, приватные) получают ym-disable-keys,
     в том числе появившиеся позже и после смены className;
@@ -143,9 +143,11 @@ def main():
         ctx, page, tags, other = new_page(browser, BASE_YM)
         open_home(page)
         check(not tags, "до «Принять» tag.js не запрашивается")
+        page.evaluate("() => { localStorage.setItem('_ym1_il', 'x'); localStorage.setItem('_ym1_reqNum', '1'); }")
         page.get_by_test_id("cookie-accept").click()
         expect(page.get_by_test_id("cookie-banner")).to_be_hidden()
         page.wait_for_function("() => window.__ymTagLoaded === 1", timeout=10000)
+        check(page.evaluate("() => [localStorage.getItem('_ym1_il'), localStorage.getItem('_ym1_reqNum')]") == [None, "1"], "при старте счётчика ключ учёта ссылок удалён, остальные на месте")
         check(page.evaluate("() => localStorage.getItem('zapusk.cookieConsent')") == "all", "выбор «Принять» в localStorage")
         check(tags == [f"https://mc.yandex.ru/metrika/tag.js?id={YM_ID}"], f"после «Принять» tag.js запрошен один раз с id ({tags})")
         check(page.locator("script[src^='https://mc.yandex.ru/metrika/tag.js']").count() == 1, "тег Метрики на странице один")
@@ -155,9 +157,9 @@ def main():
         if inits:
             opts = inits[0][2]
             report["init"] = opts
-            want = {"ssr": True, "webvisor": True, "clickmap": True, "ecommerce": "dataLayer", "accurateTrackBounce": True, "trackLinks": True}
+            want = {"ssr": True, "webvisor": False, "clickmap": False, "ecommerce": "dataLayer", "accurateTrackBounce": True, "trackLinks": False}
             check(all(opts.get(k) == v for k, v in want.items()) and opts.get("url", "").startswith(BASE_YM) and "referrer" in opts,
-                  f"параметры init как в официальном коде ({opts})")
+                  f"init: только просмотры и цели, Вебвизор, карта кликов и учёт ссылок выключены ({opts})")
         check(not [a for a in q if a[1] == "hit"], "первый просмотр отправляет только init: отдельного hit нет, просмотр не задваивается")
         # Смена маршрута react-router → hit с referer
         page.evaluate("() => { history.pushState({}, '', '/knowledge'); dispatchEvent(new PopStateEvent('popstate')); }")
