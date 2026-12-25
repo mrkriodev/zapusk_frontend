@@ -46,12 +46,15 @@ export function UploadList({ uploads, onHide, className = "mt-3 space-y-2", note
     <ul className={className} aria-label={t("Загрузки")}>
     {uploads.map((u) => {
       const pct = u.size ? Math.round((u.loaded / u.size) * 100) : 0;
+      // «В очереди» — ждёт, пока уйдут другие файлы; «Проверка…» — все байты на сервере, он проверяет файл
+      const phase = u.state === "uploading" ? u.phase ?? "sending" : undefined;
+      const label = phase === "queued" ? t("В очереди") : phase === "checking" ? t("Проверка…") : `${pct} %`;
       return (
-        <li key={u.uid} data-upload={u.state} className={`rounded-2xl px-4 py-3 text-sm ring-1 ${u.state === "error" ? "bg-danger-soft ring-danger/40" : "bg-panel ring-line/70"}`}>
+        <li key={u.uid} data-upload={u.state} data-upload-phase={phase} className={`rounded-2xl px-4 py-3 text-sm ring-1 ${u.state === "error" ? "bg-danger-soft ring-danger/40" : "bg-panel ring-line/70"}`}>
           <div className="flex items-center gap-3">
             <span className="min-w-0 flex-1 font-medium text-ink [overflow-wrap:anywhere]">{u.name}
               {notes && u.note && <span data-upload-note className="ml-2 text-xs font-normal text-muted">{u.note}</span>}</span>
-            <span className="shrink-0 text-xs text-muted">{u.state === "uploading" ? `${pct} %` : formatSize(u.size)}</span>
+            <span data-upload-label className="shrink-0 text-xs text-muted">{u.state === "uploading" ? label : formatSize(u.size)}</span>
             <button type="button" aria-label={u.state === "uploading" ? t("Отменить загрузку") : t("Скрыть")}
               onClick={() => (u.state === "uploading" ? u.abort?.() : onHide(u.uid))}
               className="-m-1 shrink-0 rounded-full p-1 text-muted hover:bg-panel-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent">
@@ -59,9 +62,11 @@ export function UploadList({ uploads, onHide, className = "mt-3 space-y-2", note
             </button>
           </div>
           {u.state === "uploading" ? (
-            <div role="progressbar" aria-label={t("Загрузка «{name}»", { name: u.name })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}
+            <div role="progressbar" aria-label={t("Загрузка «{name}»", { name: u.name })} aria-valuemin={0} aria-valuemax={100}
+              aria-valuenow={phase === "sending" ? pct : undefined} aria-valuetext={phase === "sending" ? undefined : label}
               className="mt-2 h-1.5 overflow-hidden rounded-full bg-panel-3">
-              <div className="h-full rounded-full bg-accent-strong transition-[width]" style={{ width: `${pct}%` }} />
+              <div className={`h-full rounded-full transition-[width] ${phase === "checking" ? "animate-pulse bg-accent-strong/70" : "bg-accent-strong"}`}
+                style={{ width: phase === "queued" ? "0%" : phase === "checking" ? "100%" : `${pct}%` }} />
             </div>
           ) : <p role="alert" className="mt-1 text-xs text-danger">{u.error}</p>}
         </li>
