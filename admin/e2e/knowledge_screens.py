@@ -1,8 +1,9 @@
 """Ядро знаний (T43): админка на мок-API. Сборка админки на :4194.
 
-python3 admin/e2e/knowledge_screens.py [OUT_DIR]
+BASE=http://localhost:4240 python3 admin/e2e/knowledge_screens.py [OUT_DIR]   (по умолчанию :4194)
 """
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -14,7 +15,7 @@ import mock_knowledge
 from mock_api import ENGINEER, ME, SUPPORT, TRAINER, install_mocks
 from ideas2_screens_helpers import ARGS, no_clip
 
-BASE = "http://localhost:4194"
+BASE = os.environ.get("BASE", "http://localhost:4194").rstrip("/")
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "/home/user/workspace/dev-manager/drafts/knowledge/mock")
 OUT.mkdir(parents=True, exist_ok=True)
 FILES = Path("/tmp/knowledge_e2e_files")
@@ -297,7 +298,8 @@ with sync_playwright() as p:
     page.goto(BASE + "/members")
     expect(page.get_by_label("Обучение ядра знаний").first).to_be_visible()
     page.get_by_label("Обучение ядра знаний").first.check()
-    expect(page.get_by_text("Анна Соколова")).to_be_visible()
+    # имя встречается и в списке, и в «Служебных токенах» — проверяем строку списка администраторов
+    expect(page.get_by_role("row").filter(has_text="Анна Соколова").filter(has_text="Обучение ядра знаний").first).to_be_visible()
     shot(page, "23_roles_members")
 
     mock_knowledge.reset()

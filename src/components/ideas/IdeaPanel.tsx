@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useLocation } from "react-router-dom";
 import { Paperclip, X } from "lucide-react";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
@@ -8,7 +8,7 @@ import { useSubmitIdeaMutation } from "../../api/repository/IdeasApi";
 import type { IdeaSection, IdeaType } from "../../types/apiTypes/IdeaTypes";
 import { IDEA_SECTIONS, IDEA_TYPES, ideaDraft, ideasUi, useIdeasUi } from "./ideasUi";
 import { clearIntent, requireAuth, takeIntent } from "../../auth/guard";
-import { getAuthUser, useAuth } from "../../auth/authStore";
+import { getAuthUser } from "../../auth/authStore";
 import { ideaTitleFrom } from "./ideaTitle";
 import { stripHandoff } from "../../exportPackage/handoffUrl";
 
@@ -200,24 +200,29 @@ function IdeaForm() {
 
 export default function IdeaPanel() {
   const { panelOpen } = useIdeasUi();
-  // Поверх открыто окно входа или регистрации — Esc закрывает его (свой обработчик), а не окно идеи под ним
-  const { dialog, gate } = useAuth();
   // Окно закрыто любым способом — фокус на кнопку, которой его открыли
   useEffect(() => {
     if (!panelOpen) return;
     return () => ideasUi.restoreFocus();
   }, [panelOpen]);
-  // Esc — как кнопка «Закрыть». Открытый свой список (SelectBox) гасит свой Esc сам: первый Esc закрывает только его
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing || dialog || gate) return;
-    event.preventDefault();
-    ideasUi.close();
-  };
+  // Esc закрывает окно из ideasUi (слушатель ставится при открытии, ещё до загрузки этого чанка)
+  // Фокус при открытии: в поле описания; на сенсорном экране — на само окно, чтобы не выскакивала клавиатура
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!panelOpen) return;
+    const box = boxRef.current;
+    if (!box || box.contains(document.activeElement)) return;
+    const touch = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+    const field = touch ? null : box.querySelector<HTMLTextAreaElement>("#idea-description");
+    (field ?? box).focus({ preventScroll: true });
+    // Черновик на месте — курсор в конец текста, продолжать с того места, где остановились
+    if (field) field.setSelectionRange(field.value.length, field.value.length);
+  }, [panelOpen]);
   if (!panelOpen) return null;
   return (
     <div className="fixed inset-0 z-[60] flex justify-end">
       <div className="absolute inset-0 bg-black/35" onClick={ideasUi.close} />
-      <div role="dialog" aria-modal="true" aria-labelledby="idea-panel-title" onKeyDown={onKeyDown} className="relative flex h-full w-full max-w-md flex-col bg-card shadow-[0_24px_64px_rgb(0_0_0/0.18)]">
+      <div ref={boxRef} role="dialog" aria-modal="true" aria-labelledby="idea-panel-title" tabIndex={-1} className="relative flex outline-none h-full w-full max-w-md flex-col bg-card shadow-[0_24px_64px_rgb(0_0_0/0.18)]">
         <div className="flex items-start justify-between gap-3 px-5 pb-3 pt-5">
           <div>
             <h2 id="idea-panel-title" className="text-xl font-medium tracking-tight text-ink">{t("Предложить идею")}</h2>

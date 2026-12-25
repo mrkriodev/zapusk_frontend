@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react";
+import { Suspense, useState, type FormEvent } from "react";
+import { lazyChunk } from "../../utils/lazyChunk";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Archive, ArrowLeft, CalendarDays, ListChecks, LogIn, Pencil, Trash2 } from "lucide-react";
 import Layout from "../../components/Layout";
@@ -18,17 +19,23 @@ import ProjectTasks from "./tasks/ProjectTasks";
 import TaskCard from "./tasks/TaskCard";
 import AssemblyCard from "./assemblies/AssemblyCard";
 import ProjectLinks from "./ProjectLinks";
+import { USER_FILES_ENABLED } from "../../userFiles/formats";
+
+// Вкладка «Файлы» с карточкой «Как я понял» — отдельный чанк, грузится при открытии вкладки
+const ProjectFiles = lazyChunk(() => import("./ProjectFiles"));
 
 // P2 (ТЗ 9.6.3): карточка проекта — шапка и вкладки «Объекты», «Задачи», «Участники», «Журнал».
 // P4: «Задачи» с этапами; карточка задачи — /projects/:id/tasks/:taskId поверх вкладки.
 // P3: сборки — в «Объектах»; карточка сборки — /projects/:id/assemblies/:assemblyId (new — создание) поверх вкладки.
 // P5: вкладка «Ссылки» (внешняя ссылка, links_manage) — владельцу и архитекторам.
+// Файлы проекта (за флагом «Моих файлов»): вкладка «Файлы» — те же /user-files?project_id, счётчик из files_count.
 // Ядро, Чат, Ассистент — следующие этапы, здесь их пока нет.
 
-type Tab = "objects" | "tasks" | "members" | "links" | "journal";
+type Tab = "objects" | "tasks" | "files" | "members" | "links" | "journal";
 const TABS: { id: Tab; label: string }[] = [
   { id: "objects", label: "Объекты" },
   { id: "tasks", label: "Задачи" },
+  { id: "files", label: "Файлы" },
   { id: "members", label: "Участники" },
   { id: "links", label: "Ссылки" },
   { id: "journal", label: "Журнал" },
@@ -177,7 +184,7 @@ export default function ProjectPage() {
   const [params, setParams] = useSearchParams();
   const { data: project, isLoading, error } = useGetProjectQuery(id, { skip: !token || !id });
   const rights = can(project?.my_role, project?.status === "archived");
-  const tabs = TABS.filter((tab) => (tab.id !== "journal" || rights.viewAudit) && (tab.id !== "links" || rights.manageLinks));
+  const tabs = TABS.filter((tab) => (tab.id !== "journal" || rights.viewAudit) && (tab.id !== "links" || rights.manageLinks) && (tab.id !== "files" || USER_FILES_ENABLED));
   const asked = params.get("tab") as Tab | null;
   const tab: Tab = taskId ? "tasks" : assemblyId ? "objects" : tabs.some((x) => x.id === asked) ? (asked as Tab) : "objects";
   /** вкладку меняем через адрес: из карточки задачи /projects/:id/tasks/:taskId — обратно на /projects/:id */
@@ -224,6 +231,7 @@ export default function ProjectPage() {
                     {t(x.label)}
                     {x.id === "objects" && <span className="ml-1.5 text-xs text-muted">{project.objects_count}</span>}
                     {x.id === "tasks" && project.tasks && <span className="ml-1.5 text-xs text-muted">{project.tasks.total - project.tasks.done}</span>}
+                    {x.id === "files" && project.files_count != null && <span data-files-count className="ml-1.5 text-xs text-muted">{project.files_count}</span>}
                     {x.id === "members" && <span className="ml-1.5 text-xs text-muted">{project.members_count}</span>}
                   </button>
                 ))}
@@ -231,6 +239,7 @@ export default function ProjectPage() {
               <div role="tabpanel" className="pt-4">
                 {tab === "objects" && <ProjectObjects project={project} myId={me?.id} />}
                 {tab === "tasks" && <ProjectTasks project={project} />}
+                {tab === "files" && <Suspense fallback={<p className="py-10 text-center text-sm text-muted">{t("Загрузка…")}</p>}><ProjectFiles project={project} myId={me?.id} /></Suspense>}
                 {tab === "members" && <ProjectMembers project={project} myId={me?.id} />}
                 {tab === "links" && <ProjectLinks project={project} />}
                 {tab === "journal" && <ProjectJournal project={project} />}

@@ -14,7 +14,7 @@ export const STATUS_LABEL: Record<UserFileStatus, string> = {
 
 /** Коды ошибок API (detail.code) и читателей (errors[].code) → понятный текст */
 const ERRORS: Record<string, string> = {
-  file_too_large: "Файл больше 100 МБ",
+  file_too_large: "Файл больше допустимого размера",
   quota_exceeded: "В проекте закончилось место для файлов",
   invalid_extension: "Этот формат не читается",
   signature_mismatch: "Содержимое файла не совпадает с его расширением",
@@ -23,6 +23,13 @@ const ERRORS: Record<string, string> = {
   forbidden: "Нет прав на загрузку в этот проект",
   not_ready: "Файл ещё читается",
   file_busy: "Файл ещё читается, попробуйте удалить через несколько секунд",
+  delete_forbidden: "Удалить файл может владелец проекта или тот, кто его загрузил",
+  project_deleted: "Проект удалён во время загрузки — загрузите файл ещё раз",
+  project_not_found: "Проект не найден или у вас нет к нему доступа",
+  project_archived: "Проект в архиве: файлы можно только открыть",
+  file_not_found: "Файл уже удалён или недоступен",
+  image_too_large: "Картинка слишком большая по числу пикселей",
+  invalid_text: "Текстовый файл должен быть в кодировке UTF-8 или Windows-1251",
   network: "Нет связи с сервером. Проверьте подключение и попробуйте ещё раз",
   reader_not_available: "Для этого формата пока нет читателя",
   reader_failed: "Читатель не смог разобрать файл",

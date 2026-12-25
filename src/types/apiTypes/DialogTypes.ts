@@ -120,6 +120,8 @@ export interface KnowledgeSource {
   license_url?: string | null;
   display_mode?: "full" | "quote" | null;
   truncated?: boolean | null;
+  /** Источник распознан со скана (OCR): числа стоит сверить с оригиналом. Нет поля — обычный текст */
+  ocr?: boolean | null;
 }
 export interface DialogChatOut extends DialogState {
   conversation_id: string;

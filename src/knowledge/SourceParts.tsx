@@ -1,4 +1,5 @@
 import type { MouseEvent, ReactNode } from "react";
+import { ScanText } from "lucide-react";
 import { t } from "../i18n/i18n";
 import MathText from "../math/MathText";
 import { citationAnchor, licenseName, quoted, quotedIn, safeUrl, type SourceInfo } from "./sourceInfo";
@@ -17,6 +18,18 @@ function jump(e: MouseEvent<HTMLAnchorElement>, id: string) {
 }
 
 const linkClass = "text-accent-text underline underline-offset-2 hover:no-underline [overflow-wrap:anywhere]";
+
+/** Метка «Распознано со скана, сверьте с оригиналом» — только при ocr === true; без поля вид прежний.
+ *  Предупреждение внутри текста ответа приходит с сервера, здесь его не повторяем. */
+export function SourceOcrBadge({ source }: { source: SourceInfo }) {
+  if (source.ocr !== true) return null;
+  return (
+    <span data-testid="source-ocr" className="inline-flex max-w-full items-center gap-1 rounded-full bg-warning-soft px-2 py-0.5 align-middle text-[11px] font-medium text-ink-2 ring-1 ring-warning/30">
+      <ScanText aria-hidden="true" className="h-3 w-3 shrink-0" strokeWidth={2} />
+      <span className="min-w-0 [overflow-wrap:anywhere]">{t("Распознано со скана, сверьте с оригиналом")}</span>
+    </span>
+  );
+}
 
 /** «Открыть источник» и лицензия со ссылкой на текст; ничего не выводит, если полей нет */
 export function SourceLinks({ source, className }: { source: SourceInfo; className: string }) {

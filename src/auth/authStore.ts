@@ -61,8 +61,23 @@ function readUser(): AccountUser | null {
 
 let state: AuthState = { token: localStorage.getItem(TOKEN_KEY), user: readUser(), dialog: null, notice: null };
 const listeners = new Set<() => void>();
+/** Смена аккаунта во вкладке: выход (кнопкой, по 401, истёкшая сессия), вход, вход другим пользователем.
+ *  Срабатывает в самом хранилище — не зависит от того, какие компоненты сейчас смонтированы */
+type AccountChange = (prev: string | null, next: string | null) => void;
+const accountListeners = new Set<AccountChange>();
+export const onAccountChange = (cb: AccountChange) => {
+  accountListeners.add(cb);
+  return () => {
+    accountListeners.delete(cb);
+  };
+};
 const emit = (next: Partial<AuthState>) => {
+  const prevId = state.user?.id ?? null;
+  const wasIn = !!state.token;
   state = { ...state, ...next };
+  const nextId = state.user?.id ?? null;
+  // Выход и повторный вход тем же пользователем — две смены (A → гость → A), а не «ничего не изменилось»
+  if (prevId !== nextId || wasIn !== !!state.token) accountListeners.forEach((l) => l(wasIn ? prevId : null, state.token ? nextId : null));
   listeners.forEach((l) => l());
 };
 const subscribe = (cb: () => void) => {
@@ -75,6 +90,8 @@ const subscribe = (cb: () => void) => {
 export const useAuth = () => useSyncExternalStore(subscribe, () => state);
 export const getAuthToken = () => state.token;
 export const getAuthUser = () => state.user;
+/** Текущее состояние входа вне React (например, открыто ли поверх окно входа или ограничения) */
+export const getAuthState = () => state;
 
 export const authStore = {
   signIn(token: string, user: AccountUser, notice: string | null) {

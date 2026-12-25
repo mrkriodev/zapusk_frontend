@@ -365,6 +365,7 @@ def no_clip(page):
     bad = page.evaluate("""() => [...document.querySelectorAll('p, span, h1, h2, h3, a, button, label, li, dt, dd')].filter(e => {
         const s = getComputedStyle(e);
         if (!e.offsetParent || !e.textContent.trim() || e.closest('[aria-hidden=true], .sr-only, nav, aside')) return false;
+        if (s.position === 'absolute' && e.offsetWidth <= 1 && e.offsetHeight <= 1) return false;  // max-sm:sr-only и т. п.
         const clip = s.overflow !== 'visible' || s.textOverflow === 'ellipsis';
         return clip && !s.textOverflow.includes('ellipsis') && !s.webkitLineClamp?.match(/\\d/) && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2) && e.clientWidth > 0;
       }).map(e => e.textContent.trim().slice(0, 60))""")
@@ -403,7 +404,8 @@ def check_role(browser, role):
     tabs = page.get_by_role("tab")
     expect(page.locator("[data-tab=journal]")).to_have_count(1 if role in ("owner", "architect", "auditor") else 0)
     expect(page.locator("[data-tab=links]")).to_have_count(1 if role in MANAGE else 0)  # P5: links_manage
-    expect(tabs).to_have_count((4 if role in ("owner", "architect", "auditor") else 3) + (1 if role in MANAGE else 0))
+    expect(page.locator("[data-tab=files]")).to_have_count(1)  # сборка проектов идёт с VITE_USER_FILES_ENABLED: «Файлы» видят все роли
+    expect(tabs).to_have_count((5 if role in ("owner", "architect", "auditor") else 4) + (1 if role in MANAGE else 0))
     expect(page.locator("[data-tab=tasks]")).to_have_count(1)  # P4: «Задачи» видят все роли
     for hidden in ("Этапы", "Ядро", "Чат", "Ассистент"):
         expect(page.get_by_role("tab", name=hidden)).to_have_count(0)

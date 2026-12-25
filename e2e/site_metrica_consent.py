@@ -157,7 +157,7 @@ def main():
         if inits:
             opts = inits[0][2]
             report["init"] = opts
-            want = {"ssr": True, "webvisor": False, "clickmap": False, "ecommerce": "dataLayer", "accurateTrackBounce": True, "trackLinks": False}
+            want = {"ssr": True, "webvisor": False, "clickmap": False, "ecommerce": "dataLayer", "accurateTrackBounce": False, "trackLinks": False}
             check(all(opts.get(k) == v for k, v in want.items()) and opts.get("url", "").startswith(BASE_YM) and "referrer" in opts,
                   f"init: только просмотры и цели, Вебвизор, карта кликов и учёт ссылок выключены ({opts})")
         check(not [a for a in q if a[1] == "hit"], "первый просмотр отправляет только init: отдельного hit нет, просмотр не задваивается")

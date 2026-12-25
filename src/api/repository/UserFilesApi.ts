@@ -60,7 +60,8 @@ export const userFilesApi = baseApi.injectEndpoints({
     }),
     deleteUserFile: builder.mutation<void, string>({
       query: (id) => ({ url: `/user-files/${encodeURIComponent(id)}`, method: "DELETE" }),
-      invalidatesTags: [{ type: "UserFiles", id: "list" }],
+      // связи с задачами снимаются каскадом — списки файлов задач тоже
+      invalidatesTags: [{ type: "UserFiles", id: "list" }, { type: "UserFiles", id: "task-files" }],
     }),
     /** Перечитать файл (владелец проекта, zapusk #103). Есть подтверждённые значения — без force 409 confirmed_values
      *  с их числом (detail.confirmed); с force=true они сбрасываются (confirmed_reset в ответе). */
@@ -104,7 +105,7 @@ export type UploadHandle<T = UserFile> = { promise: Promise<T>; abort: () => voi
 
 /** T184: куда загружать. Без projectId сервер кладёт файл в проект «Файлы из чатов»; с conversationId —
  *  создаёт сообщение-вложение и ответ «Читаю файл…» в этом диалоге. */
-export type UploadTarget = { projectId?: string | null; conversationId?: string | null };
+export type UploadTarget = { projectId?: string | null; conversationId?: string | null; taskId?: string | null };
 
 export class UploadError extends Error {
   status: number;
@@ -120,7 +121,7 @@ export class UploadError extends Error {
 export function uploadUserFile(
   file: File, target: string | UploadTarget, onProgress: (loaded: number, total: number) => void, material?: string | null,
 ): UploadHandle<ChatUploadResult> {
-  const { projectId, conversationId } = typeof target === "string" ? { projectId: target, conversationId: null } : target;
+  const { projectId, conversationId, taskId } = typeof target === "string" ? { projectId: target, conversationId: null, taskId: null } : target;
   const xhr = new XMLHttpRequest();
   const promise = (async () => {
     const headers = await authHeaders();
@@ -145,6 +146,8 @@ export function uploadUserFile(
       const body = new FormData();
       if (projectId) body.append("project_id", projectId);
       if (conversationId) body.append("conversation_id", conversationId);
+      // project_files.md, §3: файл и связь с задачей создаются в одной транзакции
+      if (taskId) body.append("task_id", taskId);
       if (material) body.append("material", material);
       body.append("file", file, file.name);
       xhr.send(body);

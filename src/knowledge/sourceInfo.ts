@@ -14,6 +14,8 @@ export type SourceInfo = {
   license_url?: string | null;
   display_mode?: "full" | "quote" | null;
   truncated?: boolean | null;
+  /** Источник распознан со скана (OCR); нет поля — обычный текст */
+  ocr?: boolean | null;
 };
 
 /** Ссылка только на http:// и https:// с непустым хостом, без пробелов; иначе null — текст выводится без ссылки */

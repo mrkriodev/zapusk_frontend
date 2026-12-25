@@ -5,7 +5,8 @@
 /** Статус чтения: queued → reading → ready | partial | error */
 export type UserFileStatus = "queued" | "reading" | "ready" | "partial" | "error";
 
-export type DocKind = "model3d" | "drawing" | "note" | "table" | "fields";
+/** image и text — вложения без чтения (JPG, PNG, TXT; project_files.md, §5) */
+export type DocKind = "model3d" | "drawing" | "note" | "table" | "fields" | "image" | "text";
 
 export interface UserFile {
   id: string;
@@ -29,6 +30,29 @@ export interface UserFile {
   read_at?: string | null;
   /** T184: ход чтения с оценкой процента (≤ 95 до конца, 100 — прочитан) */
   progress?: ReadProgress | null;
+  /** Файлы проекта и задач (project_files.md v1): вложение без чтения (JPG, PNG, TXT) — без «Как я понял» */
+  stored_only?: boolean;
+  /** Права из ответа сервера; старый сервер полей не присылает — тогда фронт решает по роли */
+  can_delete?: boolean;
+  download_url?: string | null;
+  view_url?: string | null;
+  /** В каких задачах файл (только в списке проекта и при features.task_files) */
+  tasks?: FileTaskRef[];
+}
+
+export type FileTaskRef = { id: string; number: number; title: string };
+
+/** Файл в задаче (project_files.md, §2): прикрепил, когда и можно ли открепить — права из ответа */
+export interface TaskFile extends UserFile {
+  attached_by: { id: string; handle: string; name: string | null } | null;
+  attached_at: string;
+  can_detach: boolean;
+}
+
+export interface TaskFileList {
+  items: TaskFile[];
+  can_upload: boolean;
+  can_attach: boolean;
 }
 
 /** T184: {stage, percent, eta_s, overdue} — оценка по размеру и формату, не по страницам */
@@ -64,12 +88,17 @@ export interface ConversationAttachmentList {
 
 export interface UserFileList {
   items: UserFile[];
+  /** project_files.md v1: можно ли загружать в проект (нет поля — старый сервер) */
+  can_upload?: boolean;
+  features?: { task_files?: boolean; download?: boolean; stored_formats?: boolean };
 }
 
 /** T177: GET /user-files/formats — какие форматы сервер читает сейчас */
 export interface UserFileFormat {
   ext: string;
   enabled: boolean;
+  /** Вложение без чтения (JPG, PNG, TXT): хранится и скачивается, но не читается */
+  stored_only?: boolean;
   kind?: string | null;
   max_bytes?: number | null;
   /** Только при enabled:false — тот же текст, что POST /user-files отдаёт при отказе */

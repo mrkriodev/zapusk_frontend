@@ -6,6 +6,7 @@ import { useApi } from "../../useApi";
 import { useSession } from "../../session";
 import { fmtDate, fmtDateTime, fmtNum } from "../../format";
 import {
+  activeNote,
   canToggle,
   canUpload,
   deltaPp,
@@ -19,6 +20,7 @@ import {
   JOB_KIND,
   LANGUAGE,
   metric,
+  ocrReason,
   pct,
   pctInt,
   personLabel,
@@ -211,6 +213,7 @@ function JobsTab({ s, onChanged }: { s: KSourceDetail; onChanged: () => void }) 
       {job && (
         <JobPanel
           job={job}
+          ext={s.file_ext}
           onChange={(j: KJob) => {
             setJob(j);
             setFocus(j.id);
@@ -389,6 +392,7 @@ export default function SourceCard() {
 
   if (error && !s) return <ErrorBox error={error} onRetry={reload} />;
   if (!s) return <Spinner />;
+  const note = activeNote(s);
 
   const own = canToggle(me?.roles, s, me?.user_id);
   const live = (s.jobs ?? []).some(isLive);
@@ -456,7 +460,15 @@ export default function SourceCard() {
       <KnowledgeTabs />
       {s.status === "needs_ocr" && (
         <div className="mb-4 flex items-start gap-2 rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-ink-2">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" /> {s.status_message || "Нужно распознавание текста — будет на шаге 2"}. Файл сохранён, в поиске источник пока не участвует.
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" /> {ocrReason(s.status_message, s.file_ext)}. Файл сохранён, в поиске источник пока не участвует.
+        </div>
+      )}
+      {note && (
+        // zapusk #320: заметки о пропущенных страницах — как есть; итог неудачной/отменённой переиндексации —
+        // с пояснением (activeNote). Длинный список страниц переносится.
+        <div data-testid="source-status-note" className="mb-4 flex items-start gap-2 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-ink-2">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+          <span className="min-w-0 break-words">{note}</span>
         </div>
       )}
       {s.rights_basis === "legacy_unverified" && (
@@ -495,6 +507,9 @@ export default function SourceCard() {
                   ["Файл", <span key="f" className="break-all">{s.file_name ?? "—"}</span>],
                   ["Размер", fmtBytes(s.file_size)],
                   ["Страниц", fmtNum(s.pages)],
+                  ...(s.last_job?.ocr_pages != null && s.last_job.ocr_pages > 0
+                    ? ([["Распознано страниц", <span key="o" className="tabular" data-testid="source-ocr-pages">{fmtNum(s.last_job.ocr_pages)}</span>]] as [string, ReactNode][])
+                    : []),
                   ["SHA-256", <span key="h" className="break-all font-mono text-xs">{s.sha256 ?? "—"}</span>],
                   ["Теги", s.tags?.length ? <span key="t" className="flex flex-wrap gap-1">{s.tags.map((t) => <Badge key={t}>{t}</Badge>)}</span> : "—"],
                 ]}

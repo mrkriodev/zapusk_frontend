@@ -3,6 +3,14 @@ import type { DictPart } from ".";
 /* T146: «Мои файлы» — личное ядро знаний, карточка «Как я понял» файла, метки источника, закрытые форматы САПР */
 const userFiles: DictPart = {
   en: {
+    // Файлы проекта: тексты отказов
+    "Удалить файл может владелец проекта или тот, кто его загрузил": "Only the project owner or the person who uploaded the file can delete it",
+    "Проект удалён во время загрузки — загрузите файл ещё раз": "The project was deleted during the upload. Upload the file again",
+    "Проект не найден или у вас нет к нему доступа": "The project was not found or you have no access to it",
+    "Проект в архиве: файлы можно только открыть": "The project is archived: files can only be opened",
+    "Файл уже удалён или недоступен": "The file has been deleted or is unavailable",
+    "Картинка слишком большая по числу пикселей": "The image has too many pixels",
+    "Текстовый файл должен быть в кодировке UTF-8 или Windows-1251": "The text file must be in UTF-8 or Windows-1251 encoding",
     // T151 (zapusk #100): перенос в Лабораторию
     "Нет подтверждённых значений: отметьте значения из файла, затем перенесите": "No confirmed values: tick values from the file, then send them to the Laboratory",
     "Ни одно подтверждённое значение не подошло полям Лаборатории": "None of the confirmed values fit Laboratory fields",
@@ -80,7 +88,7 @@ const userFiles: DictPart = {
     "Мои файлы": "My files",
     "{title} — общий доступ": "{title} — shared with me",
     "Это чужой проект: загруженные сюда файлы принадлежат его владельцу и занимают его место. Их видят все участники проекта, удалить файл может владелец или тот, кто его загрузил. Для личных файлов выберите свой проект.": "This project belongs to someone else: files you upload here belong to its owner and use their storage. All project members can see them; a file can be deleted by the owner or by whoever uploaded it. For personal files, choose your own project.",
-    "Файл больше 100 МБ": "The file is larger than 100 MB",
+    "Файл больше допустимого размера": "The file is larger than the allowed size",
     "Файл пустой": "The file is empty",
     "Формат {ext} не читается. Подойдут: {list}": "The {ext} format cannot be read. Supported: {list}",
     "Не удалось создать проект для файлов": "Could not create a project for files",
@@ -165,6 +173,14 @@ const userFiles: DictPart = {
     "Не удалось удалить проект. Попробуйте ещё раз.": "Could not delete the project. Please try again.",
   },
   zh: {
+    // Файлы проекта: тексты отказов
+    "Удалить файл может владелец проекта или тот, кто его загрузил": "只有项目所有者或上传者可以删除此文件",
+    "Проект удалён во время загрузки — загрузите файл ещё раз": "上传期间项目已被删除，请重新上传文件",
+    "Проект не найден или у вас нет к нему доступа": "未找到项目，或您无权访问",
+    "Проект в архиве: файлы можно только открыть": "项目已归档：文件只能打开查看",
+    "Файл уже удалён или недоступен": "文件已删除或不可用",
+    "Картинка слишком большая по числу пикселей": "图片像素过多",
+    "Текстовый файл должен быть в кодировке UTF-8 или Windows-1251": "文本文件须为 UTF-8 或 Windows-1251 编码",
     "Нет подтверждённых значений: отметьте значения из файла, затем перенесите": "没有已确认的数值：请先勾选文件中的数值，再进行转移",
     "Ни одно подтверждённое значение не подошло полям Лаборатории": "已确认的数值均不适用于实验室字段",
     "{text}: {reasons}": "{text}：{reasons}",
@@ -241,7 +257,7 @@ const userFiles: DictPart = {
     "Мои файлы": "我的文件",
     "{title} — общий доступ": "{title} — 共享给我",
     "Это чужой проект: загруженные сюда файлы принадлежат его владельцу и занимают его место. Их видят все участники проекта, удалить файл может владелец или тот, кто его загрузил. Для личных файлов выберите свой проект.": "这是他人的项目：上传到这里的文件归项目所有者所有，并占用其存储空间。项目的所有成员都能看到这些文件，所有者或上传者可以删除文件。个人文件请选择您自己的项目。",
-    "Файл больше 100 МБ": "文件超过 100 MB",
+    "Файл больше допустимого размера": "文件超过允许的大小",
     "Файл пустой": "文件为空",
     "Формат {ext} не читается. Подойдут: {list}": "无法读取 {ext} 格式。支持：{list}",
     "Не удалось создать проект для файлов": "无法为文件创建项目",
