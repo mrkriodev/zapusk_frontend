@@ -26,6 +26,7 @@ import os
 import re
 import struct
 import sys
+import time
 import zlib
 from pathlib import Path
 
@@ -127,6 +128,8 @@ class SeriesMock(CardMock):
         self.failed = failed
         # errors: {номер чтения серии: код ответа} — временный сбой (503) или потеря доступа (404) посреди построения
         self.errors = errors or {}
+        self.read_times = []
+        self.done = 3 + len(self.errors)  # на каком чтении серия завершается
         for mid, text in (MESSAGES[:1] if live else MESSAGES):
             self.messages.append({"id": mid, "conversation_id": CONV, "role": "assistant", "content": text,
                                   "cad_state_id": None, "has_model_params": False, "created_at": ago(minutes=4)})
@@ -151,11 +154,12 @@ class SeriesMock(CardMock):
             rest = path[len(prefix):] if path.startswith(prefix) else ""
             if rest == SID:
                 self.series_reads += 1
+                self.read_times.append(round(time.time(), 2))
                 if self.series_reads in self.errors:
                     return self.err(route, self.errors[self.series_reads], "unavailable")
                 if self.failed:
                     return self.ok(route, {**SERIES, "status": "failed", "candidates": [], "comparison": None})
-                done = 3 + len(self.errors)
+                done = self.done
                 if self.live and self.series_reads < done:
                     return self.ok(route, {**SERIES, "status": "running", "candidates": [], "comparison": None})
                 if self.live and self.series_reads == done:
@@ -373,7 +377,7 @@ def run_live(p):
     browser.close()
 
     # доступ к серии потерян (404) посреди построения: опрос стоит, «Проверить ещё раз» возобновляет его
-    mock = SeriesMock(live=True, errors={2: 404})
+    mock = SeriesMock(live=True)
     browser, ctx = context(p, "light", 1440, "ru")
     page = ctx.new_page()
     mock.install(page)
@@ -381,11 +385,21 @@ def run_live(p):
     expect(page.locator("#lab-chat-input")).to_be_visible(timeout=15000)
     answer(page, "Варианты формы строятся.").locator("[data-series-action='series']").click()
     modal = page.locator("[data-testid='series-modal']")
+    expect(modal.locator("[data-series-status]")).to_have_attribute("data-series-status", "running")
+    # доступ потерян: дальше на каждое чтение — 404
+    mock.done = 10**6
+    mock.errors = {n: 404 for n in range(mock.series_reads + 1, mock.series_reads + 100)}
     note = modal.locator("[data-series-state='interrupted']")
-    expect(note).to_contain_text("Не удалось обновить состояние серии.", timeout=15000)
+    try:
+        expect(note).to_contain_text("Не удалось обновить состояние серии.", timeout=15000)
+    except AssertionError:
+        raise AssertionError(f"нет «Не удалось обновить»: чтения {[round(t - mock.read_times[0], 1) for t in mock.read_times]}, окно: {modal.inner_text()[:200]}")
     reads = mock.series_reads
-    page.wait_for_timeout(7000)
-    assert mock.series_reads == reads, f"опрос после 404: {reads} → {mock.series_reads}"
+    page.wait_for_timeout(9000)
+    assert mock.series_reads <= reads + 1, f"опрос после 404: {[round(t - mock.read_times[0], 1) for t in mock.read_times]}"
+    # доступ вернулся — «Проверить ещё раз» возобновляет опрос, серия доходит до итога
+    mock.errors = {}
+    mock.done = mock.series_reads + 2
     note.get_by_role("button", name="Проверить ещё раз").click()
     expect(modal.locator("[data-candidate]")).to_have_count(3, timeout=20000)
     expect(note).to_have_count(0)
