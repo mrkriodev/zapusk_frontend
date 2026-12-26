@@ -47,6 +47,7 @@ site_user_files.py
 site_user_files_scroll.py
 site_user_files_formats.py
 site_user_files_labels.py
+site_user_files_kompas3d.py
 site_user_files_race.py
 site_user_files_to_lab.py
 site_user_files_reread.py

@@ -14,7 +14,7 @@ import {
   useCreateProjectMutation, useDeleteProjectMutation, useGetProjectsQuery, useGetUserFilesQuery, useRereadUserFileMutation,
 } from "../api/repository/UserFilesApi";
 import type { Project, UserFile } from "../types/apiTypes/UserFilesTypes";
-import { ACCEPTED, CLOSED_EXTENSIONS, OPTIONAL_ACCEPTED } from "./formats";
+import { ACCEPTED, CLOSED_EXTENSIONS, KOMPAS_MODELS, OPTIONAL_DRAWINGS } from "./formats";
 import ClosedFormatHint from "./ClosedFormatHint";
 import { DeleteFileModal, FileRow, UploadList } from "./fileParts";
 import { useFileUploads, useUploadLimits } from "./uploads";
@@ -265,9 +265,14 @@ export default function UserFilesPage() {
                 <Upload aria-hidden="true" className="h-7 w-7 text-ink-2" strokeWidth={1.6} />
                 <p className="mt-2 text-[15px] font-medium text-ink">{t("Перетащите файлы сюда")}</p>
                 <p className="mt-1 text-xs text-muted">{t("PDF, DOCX, XLSX, CSV, STEP, STL, 3MF, OBJ — до {size} каждый", { size: formatSize(maxBytes) })}</p>
-                {enabledOptional.size > 0 && (
+                {OPTIONAL_DRAWINGS.some((ext) => enabledOptional.has(ext)) && (
                   <p className="text-xs text-muted" data-optional-formats>
-                    {t("Чертежи и спецификации: {list}", { list: OPTIONAL_ACCEPTED.filter((ext) => enabledOptional.has(ext)).map((ext) => ext.slice(1).toUpperCase()).join(", ") })}
+                    {t("Чертежи и спецификации: {list}", { list: OPTIONAL_DRAWINGS.filter((ext) => enabledOptional.has(ext)).map((ext) => ext.slice(1).toUpperCase()).join(", ") })}
+                  </p>
+                )}
+                {KOMPAS_MODELS.some((ext) => enabledOptional.has(ext)) && (
+                  <p className="text-xs text-muted" data-kompas-models>
+                    {t("Модели КОМПАС-3D, только свойства и картинка: {list}", { list: KOMPAS_MODELS.filter((ext) => enabledOptional.has(ext)).map((ext) => ext.slice(1).toUpperCase()).join(", ") })}
                   </p>
                 )}
                 <button type="button" disabled={!projectsReady} onClick={() => inputRef.current?.click()}
