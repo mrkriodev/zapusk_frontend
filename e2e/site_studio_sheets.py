@@ -395,7 +395,7 @@ def run_lang(p, lang):
     page.goto(f"{BASE}/account/knowledge")
     for fid in (F_DXF, F_CDW, F_SPW):
         open_studio(page, fid)
-        expect(win(page).locator("[data-studio-list]")).to_be_visible()
+        expect(win(page).locator("[data-spec] table" if fid == F_SPW else "[data-studio-list]")).to_be_visible()
         if fid == F_DXF:
             page.locator(f"[data-box='{pp.dia_id()}']").dispatch_event("click")
             expect(win(page).locator(f"[data-value-card='{pp.dia_id()}']")).to_be_visible()
