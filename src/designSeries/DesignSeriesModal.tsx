@@ -1,5 +1,5 @@
-import { useEffect, useRef, type RefObject } from "react";
-import { Download, Layers, X } from "lucide-react";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { Check, Download, Layers, X } from "lucide-react";
 import { getLang, t } from "../i18n/i18n";
 import CadDownloadButton from "../cadDownload/CadDownloadButton";
 import PlanDownloadNote from "../studio/PlanDownloadNote";
@@ -7,7 +7,7 @@ import AuthImage from "./AuthImage";
 import { seriesPath, type DesignSeries, type SeriesCandidate } from "./designSeriesApi";
 import type { SeriesAction } from "./seriesActions";
 import { useSeriesPoll } from "./seriesPoll";
-import { baseComponents, candidateName, firstReady, rejectReason, selectedNumber, seriesStatus, templateNote } from "./seriesText";
+import { baseComponents, candidateName, rejectReason, selectedNumber, seriesStatus, templateNote } from "./seriesText";
 
 // «Серия вариантов» из ответа чата: статус серии, сравнение, карточки вариантов (превью, причина отказа,
 // пометка «по шаблону», скачивание STEP тем же механизмом, что у версий). Выбор — командой в чате.
@@ -19,13 +19,28 @@ function errorStatus(error: unknown): number | null {
   return typeof s === "number" ? s : null;
 }
 
-export default function DesignSeriesModal({ action, canDownload, onClose }: { action: SeriesAction; canDownload: boolean; onClose: () => void }) {
+/** Выбор варианта: та же фраза, что пользователь написал бы в чате; false — не отправлено (чат занят) */
+export type SeriesSelect = { send: (text: string) => boolean; disabled: boolean };
+
+export default function DesignSeriesModal({ action, canDownload, onClose, select }: { action: SeriesAction; canDownload: boolean; onClose: () => void; select?: SeriesSelect }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const comparisonRef = useRef<HTMLElement>(null);
   const args = { conversationId: action.conversationId, version: action.version, seriesId: action.seriesId };
   // пока серия строится — перечитываем (без опроса — при скрытой вкладке, по итогу и после предела времени)
   const q = useSeriesPoll(args);
   const series = q.data;
+
+  // «Выбрать»: одна отправка на окно — повторное нажатие (двойной клик) до закрытия ничего не шлёт
+  const sentRef = useRef(false);
+  const [sending, setSending] = useState(false);
+  const pick = select && ((n: number) => {
+    if (sentRef.current || select.disabled) return;
+    sentRef.current = true;
+    setSending(true);
+    if (select.send(selectCommand(n))) { onClose(); return; }
+    sentRef.current = false;
+    setSending(false);
+  });
 
   const closeFn = useRef(onClose);
   useEffect(() => { closeFn.current = onClose; });
@@ -86,30 +101,29 @@ export default function DesignSeriesModal({ action, canDownload, onClose }: { ac
               <button type="button" onClick={q.retry} className="font-medium text-accent-text underline underline-offset-2 hover:no-underline">{t("Проверить ещё раз")}</button>
             </p>
           )}
-          {series && <SeriesBody series={series} action={action} canDownload={canDownload} comparisonRef={comparisonRef} />}
+          {series && <SeriesBody series={series} action={action} canDownload={canDownload} comparisonRef={comparisonRef}
+            pick={pick} pickDisabled={sending || Boolean(select?.disabled)} />}
         </div>
       </div>
     </div>
   );
 }
 
-function SeriesBody({ series, action, canDownload, comparisonRef }: {
+/** Фраза выбора — та, что понимает сервер (design_series.selection_number): «Сохрани вариант N» / «Save variant N» */
+const selectCommand = (n: number) => (getLang() === "ru" ? `Сохрани вариант ${n}` : `Save variant ${n}`);
+
+function SeriesBody({ series, action, canDownload, comparisonRef, pick, pickDisabled }: {
   series: DesignSeries; action: SeriesAction; canDownload: boolean; comparisonRef: RefObject<HTMLElement | null>;
+  pick?: (n: number) => void; pickDisabled: boolean;
 }) {
   const base = seriesPath({ conversationId: action.conversationId, version: action.version, seriesId: action.seriesId });
   const chosen = selectedNumber(series);
-  const ready = firstReady(series);
-  const command = (n: number) => (getLang() === "ru" ? `Сохрани вариант ${n}` : `Save variant ${n}`);
   const anyStep = series.candidates.some((c) => c.status === "ready" && c.files.step);
   return (
     <div className="space-y-4">
-      {chosen !== null ? (
+      {chosen !== null && (
         <p data-series-hint="selected" className="rounded-xl bg-success-soft px-3 py-2 text-sm text-ink">{t("Выбран вариант {n}.", { n: chosen })}</p>
-      ) : ready !== null ? (
-        <p data-series-hint="select" className="rounded-xl bg-panel-2 px-3 py-2 text-sm text-ink">
-          {t("Чтобы выбрать вариант, напишите в чате «{command}».", { command: command(ready) })}
-        </p>
-      ) : null}
+      )}
 
       {series.comparison && (
         <section ref={comparisonRef} data-series-comparison aria-labelledby="series-cmp" className="scroll-mt-2">
@@ -119,9 +133,10 @@ function SeriesBody({ series, action, canDownload, comparisonRef }: {
         </section>
       )}
 
-      <ul className="grid gap-3 sm:grid-cols-2" aria-label={t("Варианты")}>
+      <ul className="grid items-start gap-3 sm:grid-cols-2" aria-label={t("Варианты")}>
         {series.candidates.map((c) => (
-          <Candidate key={c.id} c={c} base={base} action={action} canDownload={canDownload} chosen={chosen === c.number} />
+          <Candidate key={c.id} c={c} base={base} action={action} canDownload={canDownload} chosen={chosen === c.number}
+            pick={chosen === null ? pick : undefined} pickDisabled={pickDisabled} />
         ))}
       </ul>
       {!canDownload && anyStep && <PlanDownloadNote compact purchase={{ conversationId: action.conversationId, version: action.version }} />}
@@ -129,7 +144,9 @@ function SeriesBody({ series, action, canDownload, comparisonRef }: {
   );
 }
 
-function Candidate({ c, base, action, canDownload, chosen }: { c: SeriesCandidate; base: string; action: SeriesAction; canDownload: boolean; chosen: boolean }) {
+function Candidate({ c, base, action, canDownload, chosen, pick, pickDisabled }: {
+  c: SeriesCandidate; base: string; action: SeriesAction; canDownload: boolean; chosen: boolean; pick?: (n: number) => void; pickDisabled: boolean;
+}) {
   // адреса файлов строим сами по id: в ответе сервера они с префиксом API (/v1/…)
   const file = (kind: string) => `${base}/candidates/${encodeURIComponent(c.id)}/files/${kind}`;
   const name = candidateName(c);
@@ -157,13 +174,22 @@ function Candidate({ c, base, action, canDownload, chosen }: { c: SeriesCandidat
         </p>
       )}
       {ready && baseComponents(c) && <p data-base-components className="text-xs text-muted">{t("Часть деталей оставлена базовой из-за пересечения с корпусом")}</p>}
-      {hasStep && canDownload && (
+      {((hasStep && canDownload) || (ready && pick)) && (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <CadDownloadButton testId="series-step" ariaLabel={t("Скачать STEP варианта {n}", { n: c.number })}
-            target={{ conversationId: action.conversationId, version: action.version, format: "step", path: file("step"), fileName: `variant_${c.number}_v${action.version}.step` }}
-            className={`${btn} bg-accent-strong text-white enabled:hover:bg-accent-strong-hover`}>
-            <Download aria-hidden="true" className="h-3.5 w-3.5" />STEP
-          </CadDownloadButton>
+          {ready && pick && (
+            <button type="button" data-series-select={c.number} disabled={pickDisabled} onClick={() => pick(c.number)}
+              aria-label={t("Выбрать вариант {n}", { n: c.number })}
+              className={`${btn} bg-accent-strong text-white enabled:hover:bg-accent-strong-hover disabled:cursor-not-allowed`}>
+              <Check aria-hidden="true" className="h-3.5 w-3.5" />{t("Выбрать")}
+            </button>
+          )}
+          {hasStep && canDownload && (
+            <CadDownloadButton testId="series-step" ariaLabel={t("Скачать STEP варианта {n}", { n: c.number })}
+              target={{ conversationId: action.conversationId, version: action.version, format: "step", path: file("step"), fileName: `variant_${c.number}_v${action.version}.step` }}
+              className={`${btn} bg-card text-ink ring-1 ring-line enabled:hover:bg-panel-2`}>
+              <Download aria-hidden="true" className="h-3.5 w-3.5" />STEP
+            </CadDownloadButton>
+          )}
         </div>
       )}
     </li>

@@ -8,12 +8,13 @@
 1. В тексте ответов нет разметки «](» и адресов /v1/; под ответами — кнопки «Открыть серию» / «Сравнить варианты»;
    чужая /v1/-ссылка — подписью без адреса.
 2. «Открыть серию»: статус серии, три варианта; у собранного по шаблону — «Собран по шаблону: модель не ответила»;
-   у отклонённого — причина текстом сайта (без текста сервера); подсказка «Сохрани вариант 1» (en/zh — «Save variant 1»).
+   у отклонённого — причина текстом сайта (без текста сервера), карточка не растянута по соседней; «Выбрать» — только у готовых.
    Превью и сравнение — картинки по blob-адресам, запросы с токеном.
 3. «STEP» варианта — тот же механизм скачивания, что у версий: один запрос …/candidates/{id}/files/step, файл сохраняется.
 4. Закрытие (Escape) — blob-адреса картинок освобождены; фокус возвращается на кнопку в чате.
 5. «Сравнить варианты» — экран серии сразу у картинки сравнения.
 6. Серия другого пользователя или удалённая (404) — «Не найдено» без подробностей.
+   «Выбрать» отправляет в чат «Сохрани вариант N» (en/zh — «Save variant N») и закрывает окно; двойной клик — одна отправка.
 7. FREE (studio.can_download=false): кнопки STEP нет, вместо неё — пометка тарифа.
 8. База готова, серия строится: экран серии и лента сами получают варианты и итог без перезагрузки; опрос затем стихает.
    При скрытой вкладке опрос стоит; серия, завершившаяся ошибкой (failed), не опрашивается.
@@ -51,6 +52,13 @@ def png(w, h, rgb):
 
 PREVIEW = png(160, 120, (120, 150, 190))
 COMPARISON = png(480, 160, (190, 170, 120))
+# SERIES_PREVIEWS=<папка> с preview_1.png, preview_3.png, comparison.png — снимки с картинками деталей вместо заливок
+_REAL = Path(os.environ["SERIES_PREVIEWS"]) if os.environ.get("SERIES_PREVIEWS") else None
+
+
+def picture(name, fallback):
+    f = _REAL / name if _REAL else None
+    return f.read_bytes() if f and f.is_file() else fallback
 STEP = b"ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\nENDSEC;\nEND-ISO-10303-21;\n" * 50
 
 SUMMARY = (f"Варианты для версии 3\n1. Плавная — готов\n2. Гранёная — отклонён\n3. Органическая — готов\n"
@@ -83,11 +91,11 @@ SERIES = {
 
 TEXT = {
     "ru": {"open": "Открыть серию", "cmp": "Сравнить варианты", "tpl": "Собран по шаблону: модель не ответила", "rej": "Детали пересекаются",
-           "hint": "Сохрани вариант 1", "nf": "Не найдено", "title": "Серия вариантов", "status": "Готово вариантов: 2 из 3"},
+           "pick": "Сохрани вариант 3", "nf": "Не найдено", "title": "Серия вариантов", "status": "Готово вариантов: 2 из 3"},
     "en": {"open": "Open series", "cmp": "Compare variants", "tpl": "Built from a template: the model did not respond", "rej": "Parts intersect",
-           "hint": "Save variant 1", "nf": "Not found", "title": "Variant series", "status": "Variants ready: 2 of 3"},
+           "pick": "Save variant 3", "nf": "Not found", "title": "Variant series", "status": "Variants ready: 2 of 3"},
     "zh": {"open": "打开系列", "cmp": "比较方案", "tpl": "按模板生成：模型未响应", "rej": "零件相交",
-           "hint": "Save variant 1", "nf": "未找到", "title": "方案系列", "status": "已完成方案：2/3"},
+           "pick": "Save variant 3", "nf": "未找到", "title": "方案系列", "status": "已完成方案：2/3"},
 }
 
 # видимость вкладки: document.visibilityState и событие visibilitychange
@@ -124,6 +132,12 @@ class SeriesMock(CardMock):
         authed = req.headers.get("authorization", "").startswith("Bearer ")
         if path == "/users/me" and not self.can_download:
             return self.ok(route, {**USER, "plan": "FREE", "studio": {"lightweight_only": True, "can_download": False, "enforce": True}})
+        if path == f"/conversations/{CONV}/chat" and req.method == "POST":
+            text = json.loads(req.post_data or "{}").get("text", "")
+            if re.fullmatch(r"(Сохрани|Save) (вариант|variant) \d", text):
+                self.chats.append({"text": text})
+                state = {**self.state, "_answer": f"Вариант {text[-1]} сохранён как версия 4."}
+                return self.reply(route, text, state)
         prefix = f"/conversations/{C}/cad/3/design-series/"
         if path.startswith(prefix) or "/design-series/" in path:
             self.series_log.append((req.method, path, authed))
@@ -141,10 +155,10 @@ class SeriesMock(CardMock):
                                           "cad_state_id": None, "has_model_params": False, "created_at": ago(minutes=0)})
                 return self.ok(route, SERIES)
             if rest == f"{SID}/comparison":
-                return route.fulfill(status=200, body=COMPARISON, headers={"Content-Type": "image/png"})
+                return route.fulfill(status=200, body=picture("comparison.png", COMPARISON), headers={"Content-Type": "image/png"})
             m = re.fullmatch(rf"{SID}/candidates/(c-\d)/files/(\w+)", rest)
             if m and m[2] == "preview":
-                return route.fulfill(status=200, body=PREVIEW, headers={"Content-Type": "image/png"})
+                return route.fulfill(status=200, body=picture(f"preview_{m[1][2:]}.png", PREVIEW), headers={"Content-Type": "image/png"})
             if m and m[2] == "step":
                 if not self.can_download:
                     return self.err(route, 403, "plan_required")
@@ -212,7 +226,14 @@ def run(p, theme, width, lang):
     expect(modal.locator("[data-candidate='2']")).to_have_attribute("data-status", "rejected")
     expect(modal.locator("[data-candidate='2'] [data-reject-reason]")).to_have_text(tx["rej"])
     assert "geometry_rejected" not in modal.inner_text() and "collision" not in modal.inner_text(), "серверные коды на экране"
-    expect(modal.locator("[data-series-hint='select']")).to_contain_text(tx["hint"])
+    # «Выбрать» — у готовых вариантов, у отклонённого нет; подсказки «напишите в чате» больше нет
+    expect(modal.locator("[data-series-select]")).to_have_count(2)
+    expect(modal.locator("[data-candidate='2'] [data-series-select]")).to_have_count(0)
+    expect(modal.locator("[data-series-hint='select']")).to_have_count(0)
+    # отклонённый вариант не растянут на высоту соседней карточки с превью
+    h1 = modal.locator("[data-candidate='1']").bounding_box()["height"]
+    h2 = modal.locator("[data-candidate='2']").bounding_box()["height"]
+    assert h2 < h1 * 0.6, f"отклонённый растянут: {h2} из {h1}"
     expect(modal.locator("img[data-blob]")).to_have_count(3, timeout=10000)  # сравнение + два превью
     for src in modal.locator("img[data-blob]").evaluate_all("els => els.map(e => e.src)"):
         assert src.startswith("blob:"), src
@@ -260,6 +281,16 @@ def run(p, theme, width, lang):
     expect(modal.locator("[data-series-state='not-found']")).to_have_text(tx["nf"])
     assert "series not found" not in modal.inner_text()
     page.keyboard.press("Escape")
+
+    # 7. «Выбрать» варианта 3: та же фраза в чат, окно закрывается; двойной клик — одна отправка
+    summary.locator("[data-series-action='series']").click()
+    pick = modal.locator("[data-candidate='3'] [data-series-select]")
+    expect(pick).to_be_enabled()
+    pick.dblclick()
+    expect(modal).to_have_count(0)
+    expect(page.locator("body")).to_contain_text("Вариант 3 сохранён как версия 4.")
+    sent = [c["text"] for c in mock.chats if "ариант" in c.get("text", "") or "variant" in c.get("text", "")]
+    assert sent == [tx["pick"]], sent
 
     assert not errors, errors
     browser.close()

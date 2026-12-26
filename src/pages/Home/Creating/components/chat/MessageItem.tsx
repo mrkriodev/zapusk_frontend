@@ -51,6 +51,9 @@ type MessageItemProps = {
   canDownload?: boolean;
   /** Последний ответ ассистента: пока его серия строится, лента ждёт её итог */
   latest?: boolean;
+  /** «Выбрать» на экране серии: отправить фразу в чат (false — не отправлено); sendDisabled — чат занят */
+  onSend?: (text: string) => boolean;
+  sendDisabled?: boolean;
 };
 
 const knowledgeNotes: Partial<Record<DialogChatOut["knowledge_status"], string>> = {
@@ -68,6 +71,8 @@ export default function MessageItem({
     onFixParams,
     canDownload = false,
     latest = false,
+    onSend,
+    sendDisabled = false,
 } : MessageItemProps){
 
     const isUser = message.role === "user"
@@ -118,7 +123,8 @@ export default function MessageItem({
         )}
         {parsed.links.length > 0 && (
             <Suspense fallback={null}>
-                <SeriesActions links={parsed.links} canDownload={canDownload} latest={latest} chatId={message.conversation_id} />
+                <SeriesActions links={parsed.links} canDownload={canDownload} latest={latest} chatId={message.conversation_id}
+                    select={onSend ? { send: onSend, disabled: sendDisabled } : undefined} />
             </Suspense>
         )}
         {isUser && message.has_model_params && (

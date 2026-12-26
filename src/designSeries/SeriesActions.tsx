@@ -7,6 +7,7 @@ import { baseApi } from "../api/baseApi";
 import type { AppDispatch } from "../store/store";
 import { isBuilding, useSeriesPoll } from "./seriesPoll";
 import { seriesActions, type SeriesAction } from "./seriesActions";
+import type { SeriesSelect } from "./DesignSeriesModal";
 
 const DesignSeriesModal = lazyChunk(() => import("./DesignSeriesModal"));
 
@@ -34,7 +35,9 @@ function useSeriesWatch(action: SeriesAction | undefined, chatId: string) {
   }, [action, status, chatId, dispatch]);
 }
 
-export default function SeriesActions({ links, canDownload, latest, chatId }: { links: string[]; canDownload: boolean; latest: boolean; chatId: string }) {
+export default function SeriesActions({ links, canDownload, latest, chatId, select }: {
+  links: string[]; canDownload: boolean; latest: boolean; chatId: string; select?: SeriesSelect;
+}) {
   const [open, setOpen] = useState<SeriesAction | null>(null);
   const actions = useMemo(() => seriesActions(links), [links]);
   useSeriesWatch(latest ? actions.find((a) => a.kind === "series") ?? actions[0] : undefined, chatId);
@@ -52,7 +55,7 @@ export default function SeriesActions({ links, canDownload, latest, chatId }: { 
       </div>
       {open && (
         <Suspense fallback={null}>
-          <DesignSeriesModal action={open} canDownload={canDownload} onClose={() => setOpen(null)} />
+          <DesignSeriesModal action={open} canDownload={canDownload} onClose={() => setOpen(null)} select={select} />
         </Suspense>
       )}
     </>

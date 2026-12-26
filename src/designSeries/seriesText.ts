@@ -68,7 +68,3 @@ export function selectedNumber(s: DesignSeries): number | null {
   return id ? s.candidates.find((c) => c.id === id)?.number ?? null : null;
 }
 
-/** Первый готовый вариант — для подсказки «Сохрани вариант N» */
-export function firstReady(s: DesignSeries): number | null {
-  return s.candidates.find((c) => c.status === "ready")?.number ?? null;
-}
