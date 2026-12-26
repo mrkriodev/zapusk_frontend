@@ -47,6 +47,8 @@ type MessageItemProps = {
   retryDisabled?: boolean;
   /** T207 (d46): «Исправить параметры» у сообщения о неудачной генерации */
   onFixParams?: () => void;
+  /** Тариф позволяет скачивать файлы (STEP вариантов серии) */
+  canDownload?: boolean;
 };
 
 const knowledgeNotes: Partial<Record<DialogChatOut["knowledge_status"], string>> = {
