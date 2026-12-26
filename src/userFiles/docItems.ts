@@ -1,6 +1,7 @@
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import { propellantLabel } from "../pages/Home/Creating/components/chat/clarifyOptionsData";
-import { t } from "../i18n/i18n";
+import { getLang, t } from "../i18n/i18n";
+import { dimLabel, dimText } from "./dimText";
 import type { DocRef, EngineeringDocument } from "../types/apiTypes/UserFilesTypes";
 import { CONFIDENCE_CONFIRM, formatNumber } from "./texts";
 
@@ -57,10 +58,9 @@ export function collect(doc: EngineeringDocument, label: (key: string | null, ra
     code: enumDisplay(p.key, p.value) != null ? String(p.value) : null, valueRaw: p.value_raw ?? null, si: p.si_value ?? null, ref: p.ref, confidence: p.confidence, needsConfirm: need(p), folded: p.card === "folded",
   }));
   doc.dimensions.forEach((d, i) => {
-    const tol = d.fit ? ` ${d.fit}` : d.tol_plus != null || d.tol_minus != null
-      ? ` (${d.tol_plus != null ? `+${formatNumber(d.tol_plus)}` : ""}${d.tol_minus != null ? ` ${formatNumber(d.tol_minus)}` : ""})` : "";
     items.push({
-      id: d.value_id ?? `dimensions/${i}`, key: null, label: t("Размер"), raw: null, display: `${fmt(d.value, d.unit)}${tol}`,
+      // как на чертеже: ⌀8 H10 (+0,058) мм, R8 мм, M12, 37°38′ (dimText — общий с паспортом)
+      id: d.value_id ?? `dimensions/${i}`, key: null, label: t(dimLabel(d)), raw: null, display: dimText(d, getLang()),
       unit: d.unit, si: null, ref: d.ref, confidence: d.confidence, needsConfirm: need(d), folded: d.card === "folded",
     });
   });
