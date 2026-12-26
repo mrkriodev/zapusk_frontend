@@ -138,3 +138,6 @@ export function splitMath(text: string): MathSegment[] {
 }
 
 export const hasMath = (segments: MathSegment[]) => segments.some((seg) => seg.type === "math");
+
+/** Текст для показа без KaTeX: «\$» вне формул и кода — знак доллара, формулы — исходником с разделителями */
+export const plainText = (segments: MathSegment[]) => segments.map((seg) => (seg.type === "math" ? seg.raw : seg.value)).join("");

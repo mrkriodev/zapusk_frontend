@@ -61,11 +61,16 @@ function Filters({ v, set, facets, labels }: { v: Record<Key, string>; set: (p: 
   const technologies = Object.keys(facets?.technology ?? {});
   const [pmin, setPmin] = useState(v.price_min);
   const [pmax, setPmax] = useState(v.price_max);
-  // Цена из адреса (сброс фильтров, «назад») заменяет введённую
-  const [seen, setSeen] = useState(`${v.price_min}|${v.price_max}`);
-  if (seen !== `${v.price_min}|${v.price_max}`) {
-    setSeen(`${v.price_min}|${v.price_max}`);
+  // Цена из адреса (сброс фильтров, «назад», ссылка) заменяет введённую — но только в том поле, чьё значение
+  // в адресе изменилось: уход фокуса с «от» записывает в адрес только «от», и набранное в «до» не стирается
+  const [seenMin, setSeenMin] = useState(v.price_min);
+  const [seenMax, setSeenMax] = useState(v.price_max);
+  if (seenMin !== v.price_min) {
+    setSeenMin(v.price_min);
     setPmin(v.price_min);
+  }
+  if (seenMax !== v.price_max) {
+    setSeenMax(v.price_max);
     setPmax(v.price_max);
   }
   const priceHint = facets?.price && facets.price.max != null ? t("от {min} до {max} ₽", { min: (facets.price.min ?? 0).toLocaleString(getLocale()), max: facets.price.max.toLocaleString(getLocale()) }) : null;
