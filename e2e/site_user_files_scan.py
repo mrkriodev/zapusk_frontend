@@ -20,7 +20,7 @@ IMAGES = [".jpg", ".jpeg", ".png", ".tif", ".tiff"]
 W, H = 2000, 1400
 CELLS = {"designation": ("ТЕСТ.000001.001", [1200, 1000, 1900, 1080]), "name": ("Втулка учебная", [1200, 1100, 1600, 1200]), "mass_kg": (0.42, [1650, 1100, 1900, 1200])}
 CHECK = {"ru": "Распознано со скана — проверьте", "en": "Recognised from a scan — please check", "zh": "由扫描件识别，请核对"}
-SCANS = {"ru": "JPG, PNG, TIFF; в TIFF распознаются первые 20 стр.", "en": "JPG, PNG, TIFF; only the first 20 pages of a TIFF are recognised", "zh": "JPG、PNG、TIFF"}
+SCANS = {"ru": "JPG, PNG, TIFF; в TIFF до 100 стр., распознаются первые 20", "en": "JPG, PNG, TIFF; up to 100 pages per TIFF, the first 20 are recognised", "zh": "JPG、PNG、TIFF"}
 LOW = "Разрешение страницы 1 около 90 dpi"
 
 
@@ -73,7 +73,7 @@ class ScanMock(FilesMock):
             for e in IMAGES:
                 tif = e.startswith(".tif")
                 items.append({"ext": e, "enabled": self.scan or not tif, "stored_only": not self.scan, "max_bytes": 10 ** 8,
-                              **({"scan": True, "max_pixels": 150_000_000, "max_pages": 20 if tif else 1, "attachment_allowed": self.attach and not tif} if self.scan else {})})
+                              **({"scan": True, "max_pixels": 150_000_000, "max_pages": 20 if tif else 1, "ocr_max_pages": 20, "accept_max_pages": 100 if tif else 1, "attachment_allowed": self.attach and not tif} if self.scan else {})})
             return self.ok(route, {"items": items, "enabled": [i["ext"] for i in items if i["enabled"]], "max_bytes": 10 ** 8})
         if path == "/user-files" and req.method == "POST":
             body = (req.post_data_buffer or b"").decode("utf-8", "replace")

@@ -31,9 +31,10 @@ export type Hint = { uid: string; name: string; cad: CadSystem; drawing: boolean
 function limitsFrom(data: UserFileFormats | undefined) {
   const items = data?.items ?? [];
   const enabledOptional = new Set([...readableExts(items)].filter((ext) => (OPTIONAL_ACCEPTED as readonly string[]).includes(ext)));
-  // Картинки, которые сервер умеет читать как чертёж, и сколько страниц TIFF он распознаёт (принимает больше)
+  // Картинки, которые сервер умеет читать как чертёж, и пределы страниц TIFF: сколько принимает и сколько первых распознаёт
   const scans = new Set([...enabledOptional].filter(isScanImage));
-  const scanReadPages = items.find((f) => f.scan === true && isTiff(f.ext?.toLowerCase()))?.max_pages ?? null;
+  const tiff = items.find((f) => f.scan === true && isTiff(f.ext?.toLowerCase()));
+  const tiffPages = { accept: tiff?.accept_max_pages ?? null, read: tiff?.ocr_max_pages ?? null };
   const positive = (n: number | null | undefined) => (typeof n === "number" && n > 0 ? n : undefined);
   const maxBytes = positive(data?.max_bytes) ?? MAX_FILE_BYTES;
   const limitFor = (name: string) => {
@@ -47,7 +48,7 @@ function limitsFrom(data: UserFileFormats | undefined) {
   // Картинку, которую сервер умеет читать, можно сохранить и вложением — только если он сам это сообщил; TIFF только читается
   const attachable = new Set(items.filter((f) => f.enabled && f.scan && f.attachment_allowed === true && !isTiff(f.ext.toLowerCase())).map((f) => f.ext.toLowerCase()));
   const storedOnly = items.filter((f) => f.enabled && (f.stored_only || attachable.has(f.ext.toLowerCase()))).map((f) => f.ext.toLowerCase());
-  return { enabledOptional, maxBytes, limitFor, serverAccepted, storedOnly, scans, attachable, scanReadPages };
+  return { enabledOptional, maxBytes, limitFor, serverAccepted, storedOnly, scans, attachable, tiffPages };
 }
 
 export function useUploadLimits(skip: boolean) {
