@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { AlertTriangle, ArrowRight, CheckCircle2, FileSpreadsheet } from "lucide-react";
 import { Link } from "react-router-dom";
-import { t } from "../../../i18n/i18n";
+import { getLocale, t } from "../../../i18n/i18n";
 import type { Org } from "../../../types/apiTypes/FactoryTypes";
 import type { Agent, MissingItem } from "../../../types/apiTypes/FactoryAgentTypes";
 import { useGetFactoryCatalogQuery } from "../../../api/repository/FactoryApi";
@@ -38,10 +38,16 @@ function Tile({ label, value, hint, children, warn }: { label: string; value: Re
 }
 
 function missingText(m: MissingItem, proc: (code: string) => string) {
-  const tpl = MISSING_TEXT[m.code];
-  const base = tpl
-    ? t(tpl, { machine: m.machine ?? "", material: m.material ?? m.field ?? "", field: m.field ? editLabel(m.field.split(".")) : "", count: String(m.count ?? "") })
-    : (m.text || t("Не хватает данных для оценки"));
+  let base: string;
+  if (m.code === "passport_conflict") {
+    // Текст сервера: «Расхождение с паспортом: envelope_mm.z» — поле переводим подписью
+    const field = (m.text ?? "").split(":").slice(1).join(":").trim();
+    base = t("Расхождение с паспортом: {field}", { field: field ? editLabel(field.split(".")) : "—" });
+  } else if (MISSING_TEXT[m.code]) {
+    base = t(MISSING_TEXT[m.code]);
+  } else {
+    base = m.text ? t(m.text) : t("Не хватает данных для оценки");
+  }
   return m.process_code ? `${proc(m.process_code)}: ${base}` : base;
 }
 
@@ -50,15 +56,17 @@ export default function Overview({ org, agent, go }: { org: Org; agent: Agent; g
   const proc = (code: string) => cname(catalog?.processes.find((p) => p.code === code), code);
   const m = agent.metrics;
   const f = agent.freshness;
-  const expired = (f.expired_certificates ?? 0) + (f.expired_rates ?? 0);
+  const expired = f.expired ?? (f.expired_certificates ?? 0) + (f.expired_rates ?? 0);
   const src = agent.counts.sources;
   const facts = agent.counts.facts;
-  const required = agent.missing.filter((x) => x.severity !== "recommended");
-  const recommended = agent.missing.filter((x) => x.severity === "recommended");
+  // weight 1 — «улучшит точность»; 2 и 0 (расхождения, истёкшие сроки, пустой паспорт) — нужно для оценки
+  const isExtra = (x: MissingItem) => x.weight === 1;
+  const required = agent.missing.filter((x) => !isExtra(x));
+  const recommended = agent.missing.filter(isExtra);
 
   const action = (x: MissingItem) => {
     const cls = "inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-medium text-accent hover:underline";
-    if (x.target === "template" || x.template) {
+    if (x.where === "template" || x.template) {
       const tp = TEMPLATES.find((tt) => tt.id === x.template);
       return (
         <button type="button" className={cls} onClick={() => go("sources", x.template ? { template: x.template } : {})}>
@@ -67,10 +75,11 @@ export default function Overview({ org, agent, go }: { org: Org; agent: Agent; g
         </button>
       );
     }
-    if (x.target === "facts" || x.code === "facts_pending" || x.code === "passport_conflict") {
-      return <button type="button" className={cls} onClick={() => go("facts", { filter: x.code === "passport_conflict" ? "conflicts" : "pending" })}>{t("К фактам")}<ArrowRight className="h-4 w-4" /></button>;
+    if (x.where === "facts") {
+      const filter = x.code === "passport_conflict" ? "conflicts" : x.code === "expired" ? "expired" : "pending";
+      return <button type="button" className={cls} onClick={() => go("facts", { filter })}>{t("К фактам")}<ArrowRight className="h-4 w-4" /></button>;
     }
-    if (x.target === "passport" || x.capability_id) {
+    if (x.where === "passport" || x.capability_id) {
       return <Link className={cls} to={`/factory/vendor?org=${org.id}&tab=passport`}>{t("В паспорт")}<ArrowRight className="h-4 w-4" /></Link>;
     }
     return <button type="button" className={cls} onClick={() => go("sources")}>{t("К источникам")}<ArrowRight className="h-4 w-4" /></button>;
@@ -120,7 +129,7 @@ export default function Overview({ org, agent, go }: { org: Org; agent: Agent; g
                     {(items as MissingItem[]).map((x, i) => (
                       <li key={`${x.code}-${i}`} className="flex flex-col gap-1.5 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-4">
                         <span className="flex min-w-0 items-start gap-2 text-sm text-ink">
-                          <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${x.severity === "recommended" ? "bg-subtle" : "bg-warning"}`} aria-hidden />
+                          <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${isExtra(x) ? "bg-subtle" : "bg-warning"}`} aria-hidden />
                           <span className="min-w-0 [overflow-wrap:anywhere]">{missingText(x, proc)}</span>
                         </span>
                         <span className="pl-4 sm:pl-0">{action(x)}</span>
@@ -134,17 +143,22 @@ export default function Overview({ org, agent, go }: { org: Org; agent: Agent; g
         )}
       </Panel>
 
-      {!!agent.completeness_by_capability?.length && (
-        <Panel title={t("Полнота по строкам паспорта")}>
-          <ul className="space-y-3">
-            {agent.completeness_by_capability.map((c) => (
-              <li key={c.capability_id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5">
-                <span className="min-w-0 truncate text-sm text-ink" title={proc(c.process_code)}>{proc(c.process_code)}</span>
-                <span className="text-sm tabular-nums text-ink-2">{pct(c.completeness)}</span>
-                <div className="col-span-2"><Meter value={c.completeness} /></div>
-              </li>
+      {(m.hit_at_k != null || m.mrr != null) && (
+        <Panel title={t("Проверка поиска по ядру")}>
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+            {[
+              [t("Нашёл нужный фрагмент"), pct(m.hit_at_k), t("в первых {k} результатах", { k: String(m.eval_top_k ?? 5) })],
+              [t("Средняя позиция"), m.mrr == null ? "—" : m.mrr.toLocaleString(getLocale(), { maximumFractionDigits: 2 }), t("MRR: 1 — нужный фрагмент первый")],
+              [t("Тестовых заказов"), num(m.synthetic_orders ?? null), t("собраны из паспорта")],
+              [t("Пересчитано"), fmtDate(m.computed_at), t("после каждого изменения ядра")],
+            ].map(([k, v, h]) => (
+              <div key={k} className="min-w-0">
+                <dt className="text-xs text-muted">{k}</dt>
+                <dd className="mt-0.5 text-lg font-medium tabular-nums text-ink">{v}</dd>
+                <dd className="text-xs text-muted [overflow-wrap:anywhere]">{h}</dd>
+              </div>
             ))}
-          </ul>
+          </dl>
         </Panel>
       )}
 

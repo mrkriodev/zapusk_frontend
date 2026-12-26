@@ -1,20 +1,50 @@
 import { baseApi } from "../baseApi";
-import type { Agent, AgentFact, AgentJob, AgentSource, FactStatus, FactType, ShareConsent, SourceKind, SourceStatus, UploadSourceInput } from "../../types/apiTypes/FactoryAgentTypes";
+import type { Agent, AgentFact, AgentJob, AgentNote, AgentSource, FactType, ShareConsent, SourceKind, SourceStatus, UploadSourceInput } from "../../types/apiTypes/FactoryAgentTypes";
 
 // Агент фабриканта, 1г-1 (контракт T47, §6.3): всё в пути организации, права проверяет сервер по членству и роли.
 // Имена эндпоинтов с префиксом fab — чтобы не пересекаться с другими API (FemApi.getCapabilities уже был).
 const agent = (org: string) => `/factory/orgs/${encodeURIComponent(org)}/agent`;
 const list = <T,>(res: { items: T[] } | T[]) => (Array.isArray(res) ? res : (res?.items ?? []));
+const share = (v: unknown) => (typeof v === "number" ? (v > 1 ? v / 100 : v) : null);
+
+type RawAgent = Omit<Agent, "id" | "freshness" | "storage_bytes" | "quota_bytes"> & {
+  agent_id?: string | null;
+  metrics: Agent["metrics"] & { freshness?: Agent["freshness"] };
+  storage?: { bytes?: number; quota_bytes?: number } | null;
+};
+
+/** Ответ GET agent → объект для экранов: полнота и покрытие сервер присылает в процентах (0–100),
+ *  экраны работают с долями; freshness лежит в metrics, место — в storage{} */
+export function normalizeAgent(raw: RawAgent): Agent {
+  const { agent_id, storage, metrics, ...rest } = raw;
+  const { freshness, ...m } = metrics ?? ({} as RawAgent["metrics"]);
+  return {
+    ...rest,
+    id: agent_id ?? null,
+    metrics: { ...m, completeness: share(m.completeness), coverage: share(m.coverage) },
+    freshness: { expired_certificates: 0, expired_rates: 0, last_change_at: null, ...freshness },
+    missing: raw.missing ?? [],
+    counts: { sources: {}, facts: {}, chunks: 0, ...raw.counts },
+    storage_bytes: storage?.bytes ?? 0,
+    quota_bytes: storage?.quota_bytes ?? 1024 ** 3,
+  };
+}
+
+/** Все статусы фактов, которые показываем во вкладках (по умолчанию сервер не отдаёт rejected) */
+const FACT_STATUSES = "passport,confirmed,proposed,expired,rejected";
 
 export const factoryAgentApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getFabAgent: builder.query<Agent, string>({
       query: (org) => agent(org),
+      transformResponse: normalizeAgent,
       providesTags: (_r, _e, org) => [{ type: "FabAgent", id: org }],
     }),
 
-    putFabAgentSettings: builder.mutation<Agent, { org: string; enabled: boolean; password?: string }>({
+    /** Любое изменение настроек — с паролем владельца */
+    putFabAgentSettings: builder.mutation<Agent, { org: string; enabled: boolean; password: string }>({
       query: ({ org, ...body }) => ({ url: `${agent(org)}/settings`, method: "PUT", body }),
+      transformResponse: normalizeAgent,
       invalidatesTags: (_r, _e, { org }) => [{ type: "FabAgent", id: org }],
     }),
 
@@ -29,7 +59,7 @@ export const factoryAgentApi = baseApi.injectEndpoints({
         const body = new FormData();
         body.append("file", file);
         body.append("kind", fields.kind);
-        body.append("title", fields.title);
+        if (fields.title.trim()) body.append("title", fields.title.trim());
         body.append("rights_basis", fields.rights_basis);
         body.append("no_third_party_confidential", String(fields.no_third_party_confidential));
         return { url: `${agent(org)}/sources`, method: "POST", body };
@@ -48,7 +78,7 @@ export const factoryAgentApi = baseApi.injectEndpoints({
 
     retryFabSource: builder.mutation<{ job: AgentJob }, { org: string; id: string }>({
       query: ({ org, id }) => ({ url: `${agent(org)}/sources/${encodeURIComponent(id)}/retry`, method: "POST" }),
-      invalidatesTags: (_r, _e, { org }) => [{ type: "FabSources", id: org }],
+      invalidatesTags: (_r, _e, { org }) => [{ type: "FabSources", id: org }, { type: "FabAgent", id: org }],
     }),
 
     deleteFabSource: builder.mutation<{ job?: AgentJob }, { org: string; id: string }>({
@@ -65,8 +95,8 @@ export const factoryAgentApi = baseApi.injectEndpoints({
       query: ({ org, id }) => `${agent(org)}/jobs/${encodeURIComponent(id)}`,
     }),
 
-    getFabFacts: builder.query<AgentFact[], { org: string; type?: FactType; status?: FactStatus }>({
-      query: ({ org, ...params }) => ({ url: `${agent(org)}/facts`, params }),
+    getFabFacts: builder.query<AgentFact[], { org: string; type?: FactType }>({
+      query: ({ org, ...params }) => ({ url: `${agent(org)}/facts`, params: { ...params, status: FACT_STATUSES, limit: 500 } }),
       transformResponse: list<AgentFact>,
       providesTags: (_r, _e, { org }) => [{ type: "FabFacts", id: org }],
     }),
@@ -79,6 +109,16 @@ export const factoryAgentApi = baseApi.injectEndpoints({
     rejectFabFact: builder.mutation<AgentFact, { org: string; id: string; reason: string }>({
       query: ({ org, id, reason }) => ({ url: `${agent(org)}/facts/${encodeURIComponent(id)}/reject`, method: "POST", body: { reason } }),
       invalidatesTags: (_r, _e, { org }) => [{ type: "FabFacts", id: org }, { type: "FabAgent", id: org }],
+    }),
+
+    getFabNote: builder.query<AgentNote, string>({
+      query: (org) => `${agent(org)}/note`,
+      providesTags: (_r, _e, org) => [{ type: "FabSources", id: org }],
+    }),
+
+    putFabNote: builder.mutation<{ source: AgentSource | null; job: AgentJob | null }, { org: string; text: string }>({
+      query: ({ org, text }) => ({ url: `${agent(org)}/note`, method: "PUT", body: { text } }),
+      invalidatesTags: (_r, _e, { org }) => [{ type: "FabSources", id: org }, { type: "FabAgent", id: org }],
     }),
   }),
 });
@@ -96,7 +136,12 @@ export const {
   useGetFabFactsQuery,
   useConfirmFabFactMutation,
   useRejectFabFactMutation,
+  useGetFabNoteQuery,
+  usePutFabNoteMutation,
 } = factoryAgentApi;
+
+/** Путь файла источника (скачивается через fetch с токеном) */
+export const sourceFilePath = (org: string, id: string) => `${agent(org)}/sources/${encodeURIComponent(id)}/file`;
 
 /** Путь шаблона XLSX (скачивается через fetch с токеном) */
 export const templatePath = (org: string, name: "machines" | "rates" | "constraints") => `${agent(org)}/templates/${name}.xlsx`;

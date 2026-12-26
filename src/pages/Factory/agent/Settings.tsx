@@ -5,7 +5,6 @@ import { errorDetail } from "../../../api/repository/FactoryApi";
 import { usePutFabAgentSettingsMutation } from "../../../api/repository/FactoryAgentApi";
 import type { Org } from "../../../types/apiTypes/FactoryTypes";
 import type { Agent } from "../../../types/apiTypes/FactoryAgentTypes";
-import { fmtDate } from "../util";
 import { Btn, Dialog, Notice, Panel, Pill, TextInput } from "../ui";
 import { agentCan, agentErrorText } from "./agent";
 
@@ -26,24 +25,23 @@ function Switch({ checked, onChange, disabled, label }: { checked: boolean; onCh
 }
 
 export default function AgentSettings({ org, agent }: { org: Org; agent: Agent }) {
-  const canToggle = agentCan(agent, org.my_role, "toggle") && org.status === "approved";
+  const owner = agentCan(agent, org.my_role, "settings");
+  const canToggle = owner && org.status === "approved" && agent.status !== "purging";
   const [save, { isLoading }] = usePutFabAgentSettingsMutation();
-  const [ask, setAsk] = useState<null | { enabled: boolean; password: boolean }>(null);
+  // Любое изменение настроек сервер принимает только с паролем — спрашиваем его и при включении, и при выключении
+  const [ask, setAsk] = useState<null | { enabled: boolean }>(null);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const apply = async (enabled: boolean, pwd?: string) => {
+  const close = () => { setAsk(null); setError(null); setPassword(""); };
+  const apply = async (enabled: boolean, pwd: string) => {
     setError(null);
     try {
-      await save({ org: org.id, enabled, ...(pwd ? { password: pwd } : {}) }).unwrap();
-      setAsk(null);
-      setPassword("");
+      await save({ org: org.id, enabled, password: pwd }).unwrap();
+      close();
     } catch (e) {
-      const code = errorDetail(e).code;
-      if (code === "password_required" || code === "invalid_password") {
-        setAsk({ enabled, password: true });
-        if (code === "invalid_password") setError(agentErrorText(code));
-      } else setError(agentErrorText(code));
+      const d = errorDetail(e);
+      setError(agentErrorText(d.code, d.message));
     }
   };
 
@@ -55,16 +53,16 @@ export default function AgentSettings({ org, agent }: { org: Org; agent: Agent }
             <p className="flex items-center gap-2 text-sm font-medium text-ink"><Power className="h-4 w-4 shrink-0 text-muted" />{agent.enabled ? t("Агент включён") : t("Агент выключен")}</p>
             <p className="mt-1 text-sm text-ink-2">
               {agent.enabled
-                ? t("Агент изучает источники и паспорт и обновляет ядро знаний. Включён {date}.", { date: fmtDate(agent.enabled_at) })
+                ? t("Агент изучает источники и паспорт и обновляет ядро знаний.")
                 : t("Пока агент выключен, источники можно загружать, но они не обрабатываются.")}
             </p>
-            {!agentCan(agent, org.my_role, "toggle") && <p className="mt-2 flex items-center gap-1.5 text-xs text-muted"><Lock className="h-3.5 w-3.5" />{t("Включает и выключает агента владелец организации.")}</p>}
+            {!owner && <p className="mt-2 flex items-center gap-1.5 text-xs text-muted"><Lock className="h-3.5 w-3.5" />{t("Включает и выключает агента владелец организации.")}</p>}
           </div>
           <Switch
             checked={agent.enabled}
             disabled={!canToggle || isLoading}
             label={t("Агент включён")}
-            onChange={() => (agent.enabled ? setAsk({ enabled: false, password: false }) : void apply(true))}
+            onChange={() => setAsk({ enabled: !agent.enabled })}
           />
         </div>
         {error && !ask && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
@@ -92,22 +90,24 @@ export default function AgentSettings({ org, agent }: { org: Org; agent: Agent }
 
       {ask && (
         <Dialog
-          title={ask.enabled ? t("Подтвердите действие") : t("Выключить агента?")}
-          onClose={() => { setAsk(null); setError(null); setPassword(""); }}
+          title={ask.enabled ? t("Включить агента?") : t("Выключить агента?")}
+          onClose={close}
           footer={
             <>
-              <Btn variant="ghost" onClick={() => { setAsk(null); setError(null); setPassword(""); }}>{t("Отмена")}</Btn>
-              <Btn variant={ask.enabled ? "primary" : "danger"} disabled={isLoading || (ask.password && !password)} onClick={() => apply(ask.enabled, ask.password ? password : undefined)}>
+              <Btn variant="ghost" onClick={close}>{t("Отмена")}</Btn>
+              <Btn variant={ask.enabled ? "primary" : "danger"} disabled={isLoading || !password} onClick={() => apply(ask.enabled, password)}>
                 {ask.enabled ? t("Включить") : t("Выключить")}
               </Btn>
             </>
           }
         >
           <div className="space-y-3">
-            {!ask.enabled && <p className="text-sm text-ink-2">{t("Агент перестанет обрабатывать источники. Загруженные файлы и факты сохранятся — включить агента можно в любой момент.")}</p>}
-            {ask.password && (
-              <TextInput label={t("Пароль от аккаунта")} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} hint={t("Изменение настроек агента подтверждается паролем.")} />
-            )}
+            <p className="text-sm text-ink-2">
+              {ask.enabled
+                ? t("Агент начнёт обрабатывать загруженные источники и паспорт возможностей.")
+                : t("Агент перестанет обрабатывать источники. Загруженные файлы и факты сохранятся — включить агента можно в любой момент.")}
+            </p>
+            <TextInput label={t("Пароль от аккаунта")} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} hint={t("Изменение настроек агента подтверждается паролем.")} />
             {error && <Notice tone="danger">{error}</Notice>}
           </div>
         </Dialog>

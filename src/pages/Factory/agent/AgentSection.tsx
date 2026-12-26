@@ -23,7 +23,9 @@ export type AgentTab = (typeof AGENT_TABS)[number]["id"];
 /** Раздел «Агент» кабинета фабриканта (/factory/vendor/agent), часть 1г-1 */
 export default function AgentSection({ org }: { org: Org }) {
   const [params, setParams] = useSearchParams();
-  const sec = (AGENT_TABS.find((x) => x.id === params.get("sec"))?.id ?? "overview") as AgentTab;
+  // ?sec= — наш параметр; ?tab= — так ведут ссылки из уведомлений агента (/factory/vendor/agent?org=…&tab=sources)
+  const want = params.get("sec") ?? params.get("tab");
+  const sec = (AGENT_TABS.find((x) => x.id === want)?.id ?? "overview") as AgentTab;
   const allowed = AGENT_ORG_STATUSES.includes(org.status);
   const { data: agent, isLoading, error } = useGetFabAgentQuery(org.id, { skip: !allowed, pollingInterval: 15_000, skipPollingIfUnfocused: true });
   const go = (s: AgentTab, extra: Record<string, string> = {}) => setParams({ org: org.id, ...(s === "overview" ? {} : { sec: s }), ...extra });
