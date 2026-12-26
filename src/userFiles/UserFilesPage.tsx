@@ -14,7 +14,7 @@ import {
   useCreateProjectMutation, useDeleteProjectMutation, useGetProjectsQuery, useGetUserFilesQuery, useRereadUserFileMutation,
 } from "../api/repository/UserFilesApi";
 import type { Project, UserFile } from "../types/apiTypes/UserFilesTypes";
-import { ACCEPTED, CLOSED_EXTENSIONS, KOMPAS_MODELS, OPTIONAL_DRAWINGS } from "./formats";
+import { ACCEPTED, CAD_FILES, CLOSED_EXTENSIONS, KOMPAS_MODELS, OPTIONAL_DRAWINGS } from "./formats";
 import ClosedFormatHint from "./ClosedFormatHint";
 import { DeleteFileModal, FileRow, UploadList } from "./fileParts";
 import { useFileUploads, useUploadLimits } from "./uploads";
@@ -23,10 +23,12 @@ import DeleteProjectModal from "./DeleteProjectModal";
 import { projectDeleteError, projectDeleteErrorText, useProjectDeleteSupported } from "./projectDelete";
 import { errorText, formatSize } from "./texts";
 import { hasPassport, PART_PASSPORT_ENABLED } from "./passport/passportFlag";
+import { STUDIO_SHEETS_ENABLED, studioModes, studioParam, type StudioMode } from "../studio/sheets/studioSheetsFlag";
 import SelectBox from "../components/SelectBox";
 
 // D2: экран паспорта — отдельный чанк, грузится по кнопке «Технический паспорт»
 const PartPassportModal = lazyChunk(() => import("./passport/PartPassportModal"));
+const StudioFileWindow = lazyChunk(() => import("../studio/sheets/StudioFileWindow"));
 
 function GuestState() {
   return (
@@ -89,25 +91,34 @@ export default function UserFilesPage() {
   // Список из кэша мог устареть: решаем по ответу запроса, начатого после перехода по ссылке
   const [focusReq, setFocusReq] = useState<string | undefined>(undefined);
   const [missingFile, setMissingFile] = useState(false);
+  // С1: &studio=3d|sheet|1 — сразу открыть файл в Студии
+  const [studioAsk, setStudioAsk] = useState<StudioMode | "auto" | null>(null);
+  const [studioFile, setStudioFile] = useState<UserFile | null>(null);
+  const [studioMode, setStudioMode] = useState<StudioMode | undefined>(undefined);
   if (location.search !== deepSearch) {
     setDeepSearch(location.search);
     const q = new URLSearchParams(location.search);
     const p = q.get("project");
     const f = q.get("file");
     if (p) setProjectId(p);
-    if (f) { setFocusFile(f); setFocusReq(files.requestId); setMissingFile(false); }
+    if (f) { setFocusFile(f); setFocusReq(files.requestId); setMissingFile(false); setStudioAsk(STUDIO_SHEETS_ENABLED ? studioParam(q.get("studio")) : null); }
   }
   const [scrollTo, setScrollTo] = useState<string | null>(null);
   if (focusFile && files.currentData && !files.isFetching && files.requestId !== focusReq) {
     setFocusFile(null);
-    if (files.currentData.items.some((f) => f.id === focusFile)) { setOpenId(focusFile); setScrollTo(focusFile); }
-    else setMissingFile(true);
+    const found = files.currentData.items.find((f) => f.id === focusFile);
+    if (found) {
+      setOpenId(focusFile); setScrollTo(focusFile);
+      if (studioAsk && studioModes(found).length) { setStudioFile(found); setStudioMode(studioAsk === "auto" ? undefined : studioAsk); }
+    } else setMissingFile(true);
+    setStudioAsk(null);
   }
   useEffect(() => {
     const q = new URLSearchParams(location.search);
-    if (!q.has("project") && !q.has("file")) return;
+    if (!q.has("project") && !q.has("file") && !q.has("studio")) return;
     q.delete("project");
     q.delete("file");
+    q.delete("studio");
     const rest = q.toString();
     navigate({ pathname: location.pathname, search: rest ? `?${rest}` : "", hash: location.hash }, { replace: true });
   }, [location.search, location.pathname, location.hash, navigate]);
@@ -275,6 +286,11 @@ export default function UserFilesPage() {
                     {t("Модели КОМПАС-3D, только свойства и картинка: {list}", { list: KOMPAS_MODELS.filter((ext) => enabledOptional.has(ext)).map((ext) => ext.slice(1).toUpperCase()).join(", ") })}
                   </p>
                 )}
+                {CAD_FILES.some((ext) => enabledOptional.has(ext)) && (
+                  <p className="text-xs text-muted" data-cad-files>
+                    {t("NX, SolidWorks, T-FLEX, для расчётов нужен STEP: {list}", { list: CAD_FILES.filter((ext) => enabledOptional.has(ext)).map((ext) => ext.slice(1).toUpperCase()).join(", ") })}
+                  </p>
+                )}
                 <button type="button" disabled={!projectsReady} onClick={() => inputRef.current?.click()}
                   className="mt-3 rounded-full bg-accent-strong px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-strong-hover active:bg-accent-strong-active focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50">
                   {t("Выбрать файлы")}
@@ -312,7 +328,8 @@ export default function UserFilesPage() {
                     onToggle={() => setOpenId((prev) => (prev === file.id ? null : file.id))} onDelete={() => setDeleting(file)}
                     onReread={isOwner && file.status !== "queued" && file.status !== "reading" ? () => void reread(file) : undefined}
                     rereading={rereadState.isLoading && rereadState.originalArgs?.id === file.id} rereadError={rereadErrors[file.id]}
-                    onPassport={PART_PASSPORT_ENABLED && hasPassport(file) ? () => setPassportFile(file) : undefined} />
+                    onPassport={PART_PASSPORT_ENABLED && hasPassport(file) ? () => setPassportFile(file) : undefined}
+                    onStudio={STUDIO_SHEETS_ENABLED && studioModes(file).length > 0 ? () => { setStudioMode(undefined); setStudioFile(file); } : undefined} />
                 ))}
               </ul>
             )}
@@ -328,6 +345,12 @@ export default function UserFilesPage() {
         <Suspense fallback={null}>
           <PartPassportModal file={passportFile} canEdit={canEdit} onClose={() => setPassportFile(null)}
             onReread={isOwner && passportFile.status !== "queued" && passportFile.status !== "reading" ? () => void reread(passportFile) : undefined} />
+        </Suspense>
+      )}
+      {studioFile && (
+        <Suspense fallback={null}>
+          <StudioFileWindow file={studioFile} mode={studioMode} canEdit={canEdit} onClose={() => setStudioFile(null)}
+            onReread={isOwner && studioFile.status !== "queued" && studioFile.status !== "reading" ? () => void reread(studioFile) : undefined} />
         </Suspense>
       )}
       {deleting && <DeleteFileModal file={deleting} onCancel={() => setDeleting(null)} onDone={() => { if (openId === deleting.id) setOpenId(null); setDeleting(null); }} />}

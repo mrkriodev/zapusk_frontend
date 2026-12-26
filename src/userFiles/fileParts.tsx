@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
-import { AlertTriangle, Box, CheckCircle2, ChevronDown, ClipboardList, Clock, FileText, ImageIcon, Loader2, Paperclip, RotateCw, Table2, Trash2, X } from "lucide-react";
+import { AlertTriangle, Box, CheckCircle2, ChevronDown, ClipboardList, Clock, DraftingCompass, FileText, ImageIcon, Loader2, Paperclip, RotateCw, Table2, Trash2, X } from "lucide-react";
 import { t } from "../i18n/i18n";
 import { useDeleteUserFileMutation } from "../api/repository/UserFilesApi";
 import type { UserFile } from "../types/apiTypes/UserFilesTypes";
 import FileCard from "./FileCard";
-import { useThumbnailUrl } from "./fileBlob";
-import { KOMPAS_MODELS } from "./formats";
+import { useNearScreen, useThumbnailUrl } from "./fileBlob";
+import { isPropertiesOnly, KOMPAS_MODELS } from "./formats";
 import type { Upload } from "./uploads";
 import { trapTab } from "./focusTrap";
 import { errorText, formatDate, formatSize, STATUS_LABEL } from "./texts";
@@ -34,17 +34,18 @@ export function StatusIcon({ status }: { status: UserFile["status"] }) {
 
 export function KindIcon({ file }: { file: UserFile }) {
   const cls = "h-5 w-5";
-  if (file.kind === "model3d" || [".step", ".stp", ".stl", ".3mf", ".obj", ...KOMPAS_MODELS].includes(file.ext)) return <Box aria-hidden="true" className={cls} strokeWidth={1.6} />;
+  if (file.kind === "model3d" || [".step", ".stp", ".stl", ".3mf", ".obj", ...KOMPAS_MODELS, ".prt", ".sldprt", ".sldasm"].includes(file.ext)) return <Box aria-hidden="true" className={cls} strokeWidth={1.6} />;
   if (file.kind === "table" || [".xlsx", ".csv"].includes(file.ext)) return <Table2 aria-hidden="true" className={cls} strokeWidth={1.6} />;
   if (file.kind === "image" || [".jpg", ".jpeg", ".png"].includes(file.ext)) return <ImageIcon aria-hidden="true" className={cls} strokeWidth={1.6} />;
   return <FileText aria-hidden="true" className={cls} strokeWidth={1.6} />;
 }
 
-/** Значок строки: картинка из файла КОМПАС, а пока её нет или она не загрузилась — значок формата */
+/** Значок строки: картинка из файла САПР, а пока её нет или она не загрузилась — значок формата */
 export function FileIcon({ file }: { file: UserFile }) {
-  const { url } = useThumbnailUrl(file);
+  const [ref, near] = useNearScreen();
+  const { url } = useThumbnailUrl(file, near);
   return (
-    <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-panel-2 text-ink-2">
+    <span ref={ref} className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-panel-2 text-ink-2">
       {url ? <img src={url} alt="" data-file-thumbnail className="h-full w-full bg-white object-contain" /> : <KindIcon file={file} />}
     </span>
   );
@@ -195,6 +196,8 @@ export type RowProps = {
   onReread?: () => void; rereading?: boolean; rereadError?: string | null;
   /** D2: технический паспорт поверх чертежа (флаг VITE_PART_PASSPORT_ENABLED) */
   onPassport?: () => void;
+  /** С1: файл в Студии — чертёж в режиме «Лист», модель в «3D» (флаг VITE_STUDIO_SHEETS_ENABLED) */
+  onStudio?: () => void;
   /** Вместо значка формата — например, миниатюра картинки */
   icon?: ReactNode;
   /** Кнопки перед «Удалить» (скачать, просмотр) */
@@ -203,11 +206,11 @@ export type RowProps = {
   extra?: ReactNode;
 };
 
-export function FileRow({ file, canEdit, canDelete = canEdit, meta, open, onToggle, onDelete, onReread, rereading, rereadError, onPassport, icon, actions, extra }: RowProps) {
+export function FileRow({ file, canEdit, canDelete = canEdit, meta, open, onToggle, onDelete, onReread, rereading, rereadError, onPassport, onStudio, icon, actions, extra }: RowProps) {
   // Вложение без чтения (stored_only): ни карточки «Как я понял», ни подтверждения значений
   const readable = (file.status === "ready" || file.status === "partial") && !file.stored_only;
-  // У 3D-модели КОМПАС числовых значений для подтверждения нет — счётчик «значений: 0» только сбивает
-  const noValues = (KOMPAS_MODELS as readonly string[]).includes(file.ext.toLowerCase());
+  // У карточки свойств (модели КОМПАС, NX, SolidWorks, T-FLEX) числовых значений для подтверждения нет — счётчик «значений: 0» только сбивает
+  const noValues = isPropertiesOnly(file.ext);
   const counts = [
     file.chunks != null ? t("фрагментов: {n}", { n: file.chunks }) : null,
     readable && !noValues ? t("значений: {n}", { n: file.values_total }) : null,
@@ -249,6 +252,13 @@ export function FileRow({ file, canEdit, canDelete = canEdit, meta, open, onTogg
               className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[13px] font-medium text-accent-text transition-colors hover:bg-panel-3 focus-visible:outline-2 focus-visible:outline-accent">
               <ClipboardList aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />
               <span className="max-sm:sr-only">{t("Технический паспорт")}</span>
+            </button>
+          )}
+          {onStudio && readable && (
+            <button type="button" data-open-studio-sheet onClick={onStudio} title={t("Открыть в Студии")} aria-label={t("Открыть «{name}» в Студии", { name: file.name })}
+              className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[13px] font-medium text-accent-text transition-colors hover:bg-panel-3 focus-visible:outline-2 focus-visible:outline-accent">
+              <DraftingCompass aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />
+              <span className="max-sm:sr-only">{t("В Студии")}</span>
             </button>
           )}
           {actions}

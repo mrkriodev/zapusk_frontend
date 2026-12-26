@@ -18,14 +18,21 @@ export const OPTIONAL_DRAWINGS = [".cdw", ".spw", ".frw", ".dxf", ".dwg"] as con
  *  пока формата нет в ответе — остаётся подсказка про STEP (CLOSED). */
 export const KOMPAS_MODELS = [".m3d", ".a3d"] as const;
 
-export const OPTIONAL_ACCEPTED = [...OPTIONAL_DRAWINGS, ...KOMPAS_MODELS] as const;
+/** Родные файлы NX, SolidWorks и T-FLEX: читаются свойства и картинка (если она есть в файле), без геометрии и размеров.
+ *  Включаются сервером по одному; пока формата нет в ответе — подсказка про STEP и PDF (CLOSED). */
+export const CAD_FILES = [".prt", ".sldprt", ".sldasm", ".slddrw", ".grb"] as const;
+
+/** Форматы, у которых есть только карточка свойств: числовых значений для подтверждения и переноса нет */
+export const isPropertiesOnly = (ext: string) => ([...KOMPAS_MODELS, ...CAD_FILES] as readonly string[]).includes(ext.toLowerCase());
+
+export const OPTIONAL_ACCEPTED = [...OPTIONAL_DRAWINGS, ...KOMPAS_MODELS, ...CAD_FILES] as const;
 
 export const ACCEPTED = [...BASE_ACCEPTED, ...OPTIONAL_ACCEPTED] as const;
 
 export type CadSystem = "kompas" | "tflex" | "solidworks" | "nx" | "inventor" | "nanocad" | "catia";
 
 /** Закрытые форматы САПР: прочитать их без самой САПР нельзя, просим сохранить в STEP (модель) и PDF (чертёж).
- *  .frw, .m3d и .a3d — закрытые, пока сервер не включил их чтение (тогда он в списке принятых и подсказки нет) */
+ *  .frw, .m3d, .a3d и CAD_FILES — закрытые, пока сервер не включил их чтение (тогда он в списке принятых и подсказки нет) */
 const CLOSED: Record<string, CadSystem> = {
   ".m3d": "kompas", ".a3d": "kompas", ".frw": "kompas",
   ".grb": "tflex", ".grs": "tflex",

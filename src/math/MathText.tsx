@@ -1,5 +1,6 @@
 import { createContext, Suspense, useContext, useMemo, type ElementType, type ReactNode } from "react";
 import { lazyChunk } from "../utils/lazyChunk";
+import { hasMath, plainText, splitMath } from "./mathParse";
 
 /**
  * Текст ядра знаний с формулами LaTeX. Если в тексте нет даже возможных разделителей ($, \(, \[, \begin) —
@@ -33,8 +34,11 @@ type Props = { text: string | null | undefined; as?: ElementType; className?: st
 
 export default function MathText({ text, as: Tag = "p", className, id }: Props) {
   const scope = useContext(ScopeContext);
-  const plain = <Tag className={className} id={id}>{text}</Tag>;
-  if (!text || !MAYBE_MATH.test(text)) return plain;
+  if (!text || !MAYBE_MATH.test(text)) return <Tag className={className} id={id}>{text}</Tag>;
+  // Разбор лёгкий и без зависимостей: без формул («\$7», «$5 и $10») KaTeX не грузим, а «\$» показываем знаком доллара
+  const segments = splitMath(text);
+  const plain = <Tag className={className} id={id}>{plainText(segments)}</Tag>;
+  if (!hasMath(segments)) return plain;
   return (
     <Suspense fallback={plain}>
       <MathRich text={text} as={Tag} className={className} id={id} scope={scope} />

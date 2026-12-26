@@ -30,13 +30,15 @@ def doc(fid, model, errors=()):
             "text_chunks": [], "model3d": {"density": None, "density_unit": None, "composition": [], "composition_truncated": False, **model}}
 
 
+LONG = "ТЕСТ.01.024-" + "0123456789" * 9  # без пробелов: переносится внутри ячейки
 PART, ASM, BARE = "f-part", "f-asm", "f-bare"
 DOCS = {
     # код есть в errors — фраза не должна задвоиться
     PART: doc(PART, {"designation": "ТЕСТ.01.001", "name": "Втулка опорная", "mass_kg": 0.00042, "material": "Сталь 45 ГОСТ 1050-2013", "is_assembly": False},
               [{"code": "geometry_not_read", "message": "geometry"}]),
     ASM: doc(ASM, {"designation": "ТЕСТ.01.000 СБ", "name": "Узел опорный", "mass_kg": 12.3456, "material": None, "is_assembly": True, "composition_truncated": True,
-                   "composition": [{"designation": f"ТЕСТ.01.{i:03}", "name": f"Деталь опытная {i}", "quantity": i, "mass_kg": 0.5 * i if i != 2 else None} for i in range(1, 25)]}),
+                   "composition": [{"designation": f"ТЕСТ.01.{i:03}", "name": f"Деталь опытная {i}", "quantity": i, "mass_kg": 0.5 * i if i != 2 else None} for i in range(1, 24)]
+                   + [{"designation": LONG, "name": "Прокладка уплотнительная " * 8, "quantity": 2, "mass_kg": 0.1}]}),
     BARE: doc(BARE, {"designation": None, "name": None, "mass_kg": None, "material": None, "is_assembly": False}),
 }
 
@@ -107,8 +109,16 @@ def run_card(p, lang, theme, width):
     expect(row.locator("[data-doc-warning='geometry_not_read']")).to_have_text(PHRASE[lang])
     expect(row.locator("[data-model-composition] tbody tr")).to_have_count(24)
     expect(row.locator("[data-model-composition] tbody tr").nth(1).locator("td").last).to_have_text("—")
+    last = row.locator("[data-model-composition] tbody tr").last
+    expect(last).to_contain_text(LONG)
+    box = row.locator("[data-model-composition] [role='region']")
+    extra = box.evaluate("e => e.scrollWidth - e.clientWidth")  # на 390 таблица и с короткими строками чуть шире и прокручивается сама
+    assert extra <= (0 if width >= 640 else 120), f"длинное обозначение растянуло таблицу состава на {extra} px"
     expect(row.locator("[data-composition-truncated]")).to_be_visible()
-    expect(row.locator("[data-model-picture='failed']")).to_be_visible()
+    failed = row.locator("[data-model-picture='failed']")
+    expect(failed).to_be_visible()
+    if width < 640:
+        assert failed.bounding_box()["height"] < 60, "плашка ошибки картинки занимает пустое место"
     expect(row.locator("[data-file-thumbnail]")).to_have_count(0)
     no_overflow(page)
     row.scroll_into_view_if_needed()
@@ -117,7 +127,7 @@ def run_card(p, lang, theme, width):
     row = card(page, BARE)
     expect(row.locator("[data-model-picture]")).to_have_count(0)
     if lang == "ru":
-        expect(row.locator("[data-kompas-model]")).to_contain_text("Свойства модели в файле не заполнены")
+        expect(row.locator("[data-kompas-model]")).to_contain_text("Свойства в файле не заполнены")
     assert mock.thumbs.count(PART) == 1 and BARE not in mock.thumbs, mock.thumbs
     browser.close()
     print("ok card", lang, width, theme, flush=True)
@@ -144,12 +154,34 @@ def run_upload(p, enabled):
     print("ok upload", enabled, flush=True)
 
 
+def run_many(p):
+    """60 файлов с картинками: грузятся только строки у экрана, показанные картинки не отзываются"""
+    mock = KompasMock()
+    mock.files = [{**mock.files[0], "id": f"f-many-{i}", "name": f"Втулка {i}.m3d"} for i in range(60)]
+    browser, page = open_page(p, mock, "ru", "light", 1440)
+    rows = page.locator("[data-file]")
+    expect(rows).to_have_count(60)
+    expect(rows.first.locator("[data-file-thumbnail]")).to_be_visible()
+    page.wait_for_timeout(300)
+    assert len(mock.thumbs) < 30, f"миниатюры грузятся не лениво: {len(mock.thumbs)}"
+    broken = """() => Promise.all([...document.querySelectorAll('[data-file-thumbnail]')].map(
+        (i) => fetch(i.src).then(() => false, () => true))).then((r) => r.filter(Boolean).length)"""
+    for i in [*range(0, 60, 5), 59, 30, 0]:
+        rows.nth(i).scroll_into_view_if_needed()
+        expect(rows.nth(i).locator("[data-file-thumbnail]")).to_be_visible()
+        assert page.evaluate(broken) == 0, f"у строки {i} отозвана показанная картинка"
+    assert len(set(mock.thumbs)) == 60, len(set(mock.thumbs))
+    browser.close()
+    print("ok many", flush=True)
+
+
 if __name__ == "__main__":
     with sync_playwright() as p:
         run_card(p, "ru", "light", 1440)
         run_card(p, "ru", "dark", 390)
         run_card(p, "en", "dark", 1440)
         run_card(p, "zh", "light", 390)
+        run_many(p)
         run_upload(p, True)
         run_upload(p, False)
     print("OK site_user_files_kompas3d")
