@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Download, ImageIcon, Loader2, X } from "lucide-react";
 import { t } from "../i18n/i18n";
 import type { UserFile } from "../types/apiTypes/UserFilesTypes";
-import { canDownload, downloadUserFile, useImageUrl } from "./fileBlob";
+import { canDownload, downloadUserFile, useImageUrl, useNearScreen } from "./fileBlob";
 import { formatSize } from "./texts";
 import { fileErrorText } from "./fileErrors";
 import { trapTab } from "./focusTrap";
@@ -11,12 +11,13 @@ import type { UploadError } from "../api/repository/UserFilesApi";
 
 /** Миниатюра картинки 40×40 вместо значка формата; пока грузится или не вышло — значок */
 export function FileThumb({ file, onOpen }: { file: UserFile; onOpen?: () => void }) {
-  const { url } = useImageUrl(file);
+  const [ref, near] = useNearScreen();
+  const { url } = useImageUrl(file, near);
   const box = "flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-panel-2 text-ink-2";
   const inner = url ? <img src={url} alt="" className="h-full w-full object-cover" /> : <ImageIcon aria-hidden="true" className="h-5 w-5" strokeWidth={1.6} />;
-  if (!onOpen) return <span data-thumb className={box}>{inner}</span>;
+  if (!onOpen) return <span ref={ref} data-thumb className={box}>{inner}</span>;
   return (
-    <button type="button" data-thumb data-open-preview onClick={onOpen} aria-label={t("Посмотреть «{name}»", { name: file.name })}
+    <button ref={ref} type="button" data-thumb data-open-preview onClick={onOpen} aria-label={t("Посмотреть «{name}»", { name: file.name })}
       className={`${box} transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-accent`}>{inner}</button>
   );
 }
