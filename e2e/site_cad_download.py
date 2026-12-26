@@ -8,8 +8,12 @@
    нажатия не шлют второй запрос; в окне 3D кнопка того же файла тоже занята; после ответа — один файл, кнопка прежняя.
 2. Медленная отдача с Content-Length: процент и полоска хода; без Content-Length — мегабайты. Снимки 1440 и 390.
 3. Обрыв на середине: «Связь прервалась, файл не скачан.» и «Повторить»; повтор скачивает файл.
-4. Ответы 404 и 403: понятный текст, кнопка снова доступна.
+4. Ответы 404, 403 plan_required и прочий 403: свой текст, кнопка снова доступна.
 5. en и zh: «Preparing file…» → «Downloading… 50%», «正在准备文件…» → «正在下载… 50%».
+6. Сжатый ответ: после Content-Length (или сразу при видимом Content-Encoding) — мегабайты, файл целый.
+   (Playwright не распаковывает подменённые ответы, поэтому сжатие моделирует поток в fetch: длина сжатая, байты — распакованные.)
+7. 401 с токеном: выход и окно входа. 8. 403 legal_reaccept_required: окно согласий.
+9. Смена аккаунта посреди скачивания: старый запрос не сохраняет файл и не затирает новое скачивание.
 """
 import json
 import os
@@ -54,7 +58,9 @@ SLOW_FETCH = """
       },
     });
     const headers = { 'Content-Type': 'model/stl', 'Content-Disposition': 'attachment; filename="engine_v3.stl"' };
-    if (cfg.length) headers['Content-Length'] = String(cfg.size * cfg.chunks);
+    // length: true — точная длина; число — длина сжатого тела (как при Content-Encoding: gzip, байтов придёт больше)
+    if (cfg.length) headers['Content-Length'] = String(cfg.length === true ? cfg.size * cfg.chunks : cfg.length);
+    if (cfg.encoding) headers['Content-Encoding'] = cfg.encoding;
     return new Response(stream, { status: 200, headers });
   };
 })();
@@ -65,8 +71,10 @@ class HoldMock(PlanMock):
     """первый download?format=… держится до release() — как сервер, который долго не отвечает;
     остальные (например, загрузка модели в окно 3D) отдаются сразу"""
 
-    def __init__(self, user, status=200):
+    def __init__(self, user, status=200, code="not_found"):
         super().__init__(user)
+        self.code = code
+        self.login_user = user
         self.hold = False
         self.held = []
         self.status = status
@@ -74,14 +82,19 @@ class HoldMock(PlanMock):
 
     def handle(self, route):
         url = route.request.url
+        if re.search(r"/auth/login$", url) and route.request.method == "POST":
+            return self.handle_login(route)
         if re.search(r"/cad/\d+/download\?format=(stl|step|3mf)", url):
             self.downloads += 1
             if self.status != 200:
-                return self.err(route, self.status, "not_found", "stl file not found")
+                return self.err(route, self.status, self.code, "download refused")
             if self.hold and not self.held:
                 self.held.append(route)
                 return None
         return super().handle(route)
+
+    def handle_login(self, route):
+        return self.ok(route, {"token": "site-token-2", "expires_at": "2099-01-01T00:00:00Z", "user": self.login_user, "claimed_conversations": 0})
 
     def release(self):
         held, self.held = self.held, []
@@ -202,19 +215,27 @@ def main():
         expect(btn).to_have_text("Скачать STL")
         expect(btn).not_to_have_attribute("aria-busy", "true")
         card(page).screenshot(path=str(OUT / "cad_download_error_1440_light.png"))
-        page.evaluate("() => { window.__dl = { size: 524288, chunks: 4, delay: 20, length: true }; }")
+        page.evaluate("() => { window.__dl = { size: 524288, chunks: 4, delay: 20, pauseAt: 2, length: true }; }")
+        # «Повторить» с клавиатуры: кнопка «Повторить» исчезает, фокус — на кнопке скачивания
+        alert.get_by_role("button", name="Повторить").focus()
+        page.keyboard.press("Enter")
+        expect(btn).to_have_text("Скачиваем… 50 %", timeout=10000)
+        expect(btn).to_be_focused()
         with page.expect_download() as d:
-            alert.get_by_role("button", name="Повторить").click()
+            page.evaluate("() => { window.__dlGo = true; }")
         assert Path(d.value.path()).stat().st_size == 4 * 524288
+        expect(btn).to_be_focused()
         expect(alert).to_have_count(0)
         assert page.evaluate("() => window.__dlCalls") == 2
         assert not errors, errors
         page.context.close()
-        print("OK 3: обрыв — «Связь прервалась», «Повторить» скачивает файл")
+        print("OK 3: обрыв — «Связь прервалась», «Повторить» скачивает файл, фокус остаётся на кнопке")
 
         # 4. 404 и 403 — понятный текст, кнопка снова доступна
-        for status, text in ((404, "Файла этой версии нет на сервере."), (403, "Скачивание недоступно на тарифе FREE")):
-            mock = HoldMock(PRO, status=status)
+        for status, code, text in ((404, "not_found", "Файла этой версии нет на сервере."),
+                                   (403, "plan_required", "Скачивание недоступно на тарифе FREE"),
+                                   (403, "forbidden", "Нет доступа к этому файлу.")):
+            mock = HoldMock(PRO, status=status, code=code)
             page, errors = new_page(browser, mock)
             btn = stl_button(page)
             btn.click()
@@ -223,7 +244,7 @@ def main():
             expect(btn).not_to_have_attribute("aria-busy", "true")
             assert not errors, errors
             page.context.close()
-        print("OK 4: 404 и 403 — понятный текст")
+        print("OK 4: 404, 403 plan_required и прочий 403 — свой текст")
 
         # 5. en и zh
         for lang, idle, busy in (("en", "Download STL", "Preparing file…"), ("zh", None, "正在准备文件…")):
@@ -247,6 +268,91 @@ def main():
             assert not errors, errors
             page.context.close()
         print("OK 5: en и zh")
+
+        # 6. Сжатый ответ (Content-Encoding: gzip): Content-Length — длина сжатого тела, распакованных байтов больше.
+        #    После Content-Length (или сразу, если заголовок кодировки виден) — мегабайты, без застревания на 99 %
+        MB = 1048576
+        for encoding in (None, "gzip"):
+            page, errors = new_page(browser, HoldMock(PRO), slow=True)
+            cfg = {"size": MB, "chunks": 6, "delay": 30, "pauseAt": 3, "length": MB}
+            if encoding:
+                cfg["encoding"] = encoding
+            page.evaluate(f"() => {{ window.__dl = {json.dumps(cfg)}; }}")
+            btn = stl_button(page)
+            btn.click()
+            expect(btn).to_have_text("Скачиваем… 3 МБ", timeout=10000)
+            expect(btn.locator("[data-download-bar]")).to_have_count(0)
+            with page.expect_download() as d:
+                page.evaluate("() => { window.__dlGo = true; }")
+            assert Path(d.value.path()).stat().st_size == 6 * MB
+            expect(btn).to_have_text("Скачать STL")
+            expect(card(page).get_by_role("alert")).to_have_count(0)
+            assert not errors, errors
+            page.context.close()
+        print("OK 6: сжатый ответ — мегабайты после Content-Length, без застревания на 99 %")
+
+        # 7. 401 с токеном: выход из аккаунта и окно входа (как у остальных запросов), без текста на кнопке
+        mock = HoldMock(PRO, status=401, code="auth_expired")
+        page, errors = new_page(browser, mock)
+        stl_button(page).click()
+        expect(page.locator("[aria-labelledby=auth-title]")).to_be_visible(timeout=10000)
+        page.wait_for_function("() => !localStorage.getItem('zapusk.authToken')", timeout=10000)
+        expect(page.locator("[data-download-error]")).to_have_count(0)
+        assert not errors, errors
+        page.context.close()
+        print("OK 7: 401 — выход и окно входа")
+
+        # 8. 403 legal_reaccept_required: окно повторного принятия документов, тарифного текста нет
+        mock = HoldMock(PRO, status=403, code="legal_reaccept_required")
+        page, errors = new_page(browser, mock)
+        btn = stl_button(page)
+        btn.click()
+        expect(page.get_by_test_id("legal-reaccept").get_by_role("dialog")).to_be_visible(timeout=10000)
+        expect(page.locator("[data-download-error]")).to_have_count(0)
+        expect(page.get_by_text("Скачивание недоступно на тарифе FREE")).to_have_count(0)
+        assert not errors, errors
+        page.context.close()
+        print("OK 8: 403 legal_reaccept_required — окно согласий")
+
+        # 9. Смена аккаунта посреди скачивания: старый запрос (поток не прерывается) не сохраняет файл и не затирает
+        #    состояние нового скачивания того же файла
+        mock = HoldMock(PRO)
+        page, errors = new_page(browser, mock, slow=True)
+        page.evaluate("() => { window.__dl = { size: 524288, chunks: 4, delay: 30, pauseAt: 2, length: true }; }")
+        downloads = []
+        page.on("download", lambda d: downloads.append(d))
+        btn = stl_button(page)
+        btn.click()
+        expect(btn).to_have_text("Скачиваем… 50 %", timeout=10000)
+        out = page.get_by_role("button", name="Выйти", exact=True)
+        out.scroll_into_view_if_needed()
+        out.click()
+        page.wait_for_function("() => !localStorage.getItem('zapusk.authToken')", timeout=10000)
+        # гостю на /profile окно входа открывается само; входим снова тем же пользователем
+        auth = page.get_by_role("dialog").filter(has=page.locator("#auth-title"))
+        expect(auth.locator("#auth-password")).to_be_visible(timeout=10000)
+        page.wait_for_timeout(500)
+        if auth.get_by_text("Уже есть аккаунт?").count():  # окно гостя открывается на регистрации
+            auth.get_by_role("button", name="Войти", exact=True).last.click()
+        expect(auth.get_by_text("Уже есть аккаунт?")).to_have_count(0)
+        auth.locator("#auth-email").fill(PRO["email"])
+        auth.locator("#auth-password").fill("secret-pass-1")
+        expect(auth.locator("#auth-email")).to_have_value(PRO["email"])
+        auth.locator("#auth-password").press("Enter")
+        page.wait_for_function("() => !!localStorage.getItem('zapusk.authToken')", timeout=10000)
+        btn = stl_button(page)
+        expect(btn).to_have_text("Скачать STL", timeout=15000)
+        btn.click()
+        expect(btn).to_have_text("Скачиваем… 50 %", timeout=10000)
+        page.evaluate("() => { window.__dlGo = true; }")
+        expect(btn).to_have_text("Скачать STL", timeout=10000)
+        page.wait_for_timeout(800)
+        assert len(downloads) == 1, len(downloads)
+        assert page.evaluate("() => window.__dlCalls") == 2
+        expect(page.locator("[data-download-error]")).to_have_count(0)
+        assert not errors, errors
+        page.context.close()
+        print("OK 9: смена аккаунта — старый запрос не сохраняет файл и не трогает новое скачивание")
 
         browser.close()
     print("OK site_cad_download")

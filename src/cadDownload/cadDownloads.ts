@@ -1,13 +1,16 @@
 import { useSyncExternalStore } from "react";
 import { API_BASE_URL } from "../api/baseApi";
 import { authHeaders } from "../api/authHeaders";
-import { onAccountChange } from "../auth/authStore";
+import { authStore, getAuthToken, onAccountChange } from "../auth/authStore";
+import { baseApi } from "../api/baseApi";
+import { store } from "../store/store";
 import { getLocale, t } from "../i18n/i18n";
 import type { CadDownloadFormat } from "../types/apiTypes/CadTypes";
 
 // Скачивание файлов модели (STL, STEP, 3MF, параметры) с ходом загрузки и защитой от второго нажатия.
 // Файл приходит по fetch с заголовками входа и целиком собирается в Blob — сохранить его браузер может только
-// в конце, поэтому до этого кнопка сама показывает «Готовим файл…», а с первых байтов — «Скачиваем…» и процент (если сервер прислал Content-Length).
+// в конце, поэтому до этого кнопка сама показывает «Готовим файл…», а с первых байтов — «Скачиваем…» и процент
+// (по Content-Length) или мегабайты.
 // Состояние общее для всех кнопок одного файла (диалог, список версий, окно 3D, «Мои объекты»): второй клик
 // там или здесь не начинает вторую загрузку.
 
@@ -42,14 +45,24 @@ export const isCadDownloadBusy = (key: string) => {
   return p === "preparing" || p === "loading";
 };
 
-/** Текст отказа: по коду ответа сервера, обрыв связи — отдельно */
-function errorText(status: number | null): string {
+/** Текст отказа: по коду ответа сервера (и detail.code для 403), обрыв связи — отдельно */
+function errorText(status: number | null, code: string | null): string {
   if (status === null) return t("Связь прервалась, файл не скачан.");
   if (status === 401) return t("Войдите снова, чтобы скачать файл.");
-  if (status === 403) return t("Скачивание недоступно на тарифе FREE");
+  // plan_required (feature=download) — тариф не скачивает; другие 403 — просто нет доступа
+  if (status === 403) return code && /^plan_/.test(code) ? t("Скачивание недоступно на тарифе FREE") : t("Нет доступа к этому файлу.");
   if (status === 404) return t("Файла этой версии нет на сервере.");
   if (status === 409) return t("Не удалось подготовить файл.");
   return t("Не удалось скачать файл.");
+}
+
+async function detailCode(res: Response): Promise<string | null> {
+  try {
+    const code = ((await res.json()) as { detail?: { code?: unknown } } | null)?.detail?.code;
+    return typeof code === "string" ? code : null;
+  } catch {
+    return null;
+  }
 }
 
 function fileNameOf(res: Response, fallback: string): string {
@@ -83,32 +96,44 @@ export async function startCadDownload(target: CadTarget): Promise<void> {
   aborts.set(key, ctrl);
   set(key, { phase: "preparing" });
   let status: number | null = null;
+  let code: string | null = null;
+  // Состояние меняет только своё скачивание: после смены аккаунта (abort) или нового запуска того же файла — нет
+  const current = () => aborts.get(key) === ctrl;
+  const sentToken = getAuthToken();
   try {
     const url = `${API_BASE_URL}/conversations/${encodeURIComponent(target.conversationId)}/cad/${target.version}/download?format=${encodeURIComponent(target.format)}`;
     const res = await fetch(url, { headers: await authHeaders(), signal: ctrl.signal });
     if (!res.ok) {
       status = res.status;
+      code = await detailCode(res);
       throw new Error(`http_${res.status}`);
     }
+    // Размер для хода — Content-Length. При сжатом ответе (Content-Encoding: gzip) это длина сжатого тела, а читаем мы
+    // распакованные байты: если заголовок кодировки виден — сразу мегабайты; получили больше Content-Length — тоже.
+    const encoding = res.headers.get("content-encoding");
     const length = Number(res.headers.get("content-length"));
-    const total = Number.isFinite(length) && length > 0 ? length : null;
+    let total = !(encoding && encoding !== "identity") && Number.isFinite(length) && length > 0 ? length : null;
     let blob: Blob;
     if (res.body) {
       const reader = res.body.getReader();
       const chunks: Uint8Array[] = [];
       let loaded = 0;
       let shown = -1;
-      set(key, { phase: "loading", loaded: 0, total });
+      if (current()) set(key, { phase: "loading", loaded: 0, total });
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
         chunks.push(value);
         loaded += value.byteLength;
+        if (total && loaded > total) {
+          total = null;
+          shown = -1;
+        }
         // Обновляем не на каждый кусок: по проценту или по полмегабайта, если размер неизвестен
         const mark = total ? Math.floor((loaded / total) * 100) : Math.floor(loaded / 524_288);
         if (mark !== shown) {
           shown = mark;
-          set(key, { phase: "loading", loaded, total });
+          if (current()) set(key, { phase: "loading", loaded, total });
         }
       }
       if (total && loaded < total) throw new Error("short_body");
@@ -116,15 +141,29 @@ export async function startCadDownload(target: CadTarget): Promise<void> {
     } else {
       blob = await res.blob();
     }
+    if (!current()) return;
     save(blob, fileNameOf(res, target.fileName ?? `model_v${target.version}.${target.format === "model_params" ? "json" : target.format}`));
     set(key, IDLE);
   } catch (e) {
-    // Отмена (выход из аккаунта) — без сообщения
-    if (ctrl.signal.aborted) set(key, IDLE);
-    else {
-      if (status === null && !(e instanceof TypeError) && !(e instanceof Error && e.message === "short_body")) status = 0;
-      set(key, { phase: "error", message: errorText(status) });
+    // Отмена (выход из аккаунта, смена пользователя) — без сообщения; состояние уже сброшено
+    if (!current() || ctrl.signal.aborted) return;
+    // Как в baseQuery: токен истёк или отозван (и не сменился за время запроса) — выходим и просим войти снова.
+    // Выход сам сбрасывает скачивания (onAccountChange), сообщения на кнопке не будет — будет окно входа.
+    if (status === 401 && sentToken && getAuthToken() === sentToken) {
+      set(key, IDLE);
+      authStore.signOut();
+      authStore.openDialog("login");
+      store.dispatch(baseApi.util.resetApiState());
+      return;
     }
+    // Legal v2: устарели принятые редакции документов — окно повторного принятия, как у остальных запросов
+    if (status === 403 && sentToken && code === "legal_reaccept_required") {
+      set(key, IDLE);
+      authStore.requireReaccept();
+      return;
+    }
+    if (status === null && !(e instanceof TypeError) && !(e instanceof Error && e.message === "short_body")) status = 0;
+    set(key, { phase: "error", message: errorText(status, code) });
   } finally {
     if (aborts.get(key) === ctrl) aborts.delete(key);
   }
