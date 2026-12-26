@@ -1,5 +1,6 @@
 import { API_BASE_URL } from "../api/baseApi";
 import { authHeaders } from "../api/authHeaders";
+import { createBodySink, expectedLength } from "./bodySink";
 import { isMeshOnly, previewMeshPath, studioMeshPath } from "../studio/access";
 
 // Загрузка STL модели объекта для просмотра на платформе.
@@ -34,19 +35,15 @@ async function fetchBody(url: string, init: RequestInit, onResponse?: (r: Respon
     if (!response.ok) throw new Error(`STL ${response.status}`);
     const reader = response.body?.getReader();
     if (!reader) return await response.arrayBuffer();
-    const chunks: Uint8Array[] = [];
-    let size = 0;
+    // Куски пишутся сразу в общий буфер: в памяти одна копия тела, как у arrayBuffer() (bodySink.ts)
+    const sink = createBodySink(expectedLength(response.headers));
     for (;;) {
       touch();
       const { done, value } = await reader.read();
       if (done) break;
-      chunks.push(value);
-      size += value.byteLength;
+      sink.write(value);
     }
-    const out = new Uint8Array(size);
-    let offset = 0;
-    for (const c of chunks) { out.set(c, offset); offset += c.byteLength; }
-    return out.buffer;
+    return sink.finish();
   } catch (e) {
     throw controller.signal.aborted ? new Error("STL stalled") : e;
   } finally {
