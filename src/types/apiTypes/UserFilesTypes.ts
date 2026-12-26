@@ -108,8 +108,10 @@ export interface UserFileFormat {
   /** Предел для цветных картинок; для чёрно-белых и серых — max_pixels_bw */
   max_pixels?: number | null;
   max_pixels_bw?: number | null;
-  /** Сколько страниц распознаётся, не предел приёма */
   max_pages?: number | null;
+  /** Сколько страниц принимается и сколько первых распознаётся */
+  accept_max_pages?: number | null;
+  ocr_max_pages?: number | null;
   kind?: string | null;
   max_bytes?: number | null;
   /** Только при enabled:false — тот же текст, что POST /user-files отдаёт при отказе */
