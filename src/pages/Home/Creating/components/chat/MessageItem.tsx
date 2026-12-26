@@ -8,6 +8,8 @@ import ParamLabel from "../../../../../glossary/ParamLabel";
 import SourceBadge from "../../../../../userFiles/SourceBadge";
 import MathText, { MathScope } from "../../../../../math/MathText";
 import { localizeReply } from "../../../../../glossary/capabilityLabels";
+import CadDownloadButton from "../../../../../cadDownload/CadDownloadButton";
+import type { CadTarget } from "../../../../../cadDownload/cadDownloads";
 import ErrorMessage from "./ErrorMessage";
 import { noEvidenceSourcesNote } from "../../../../../utils/noEvidenceNote";
 import { CITE_TARGET, citationAnchor, sourceAuthors, sourceName } from "../../../../../knowledge/sourceInfo";
@@ -33,8 +35,8 @@ const ClarifyChips = lazyChunk(() => import("./ClarifyChips"));
 
 type MessageItemProps = {
   message: Message;
-  onDownloadCadFile?: (message: Message) => void;
-  isDownloading?: boolean;
+  /** Файл модели этого ответа (STL версии); null — версия не найдена, кнопки нет */
+  cadDownload?: CadTarget | null;
   knowledge?: { status: DialogChatOut["knowledge_status"]; sources: KnowledgeSource[]; retry?: boolean };
   clarify?: ClarifyParams;
   /** T185/T186: повторить последний вопрос в Ядро знаний; undefined — кнопки нет */
@@ -51,8 +53,7 @@ const knowledgeNotes: Partial<Record<DialogChatOut["knowledge_status"], string>>
 
 export default function MessageItem({
     message,
-    onDownloadCadFile,
-    isDownloading = false,
+    cadDownload,
     knowledge,
     clarify,
     onRetryKnowledge,
@@ -107,16 +108,14 @@ export default function MessageItem({
         {isUser && message.has_model_params && (
             <p className="mt-1.5 text-xs text-muted">{t("Прикреплён FEM-чертёж")}</p>
         )}
-        {hasFile && onDownloadCadFile && (
-            <button
-                type="button"
-                onClick={() => onDownloadCadFile?.(message)}
-                disabled={isDownloading}
-                className="mt-3 inline-flex items-center gap-2 rounded-full bg-accent-strong px-4 py-2 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active disabled:cursor-not-allowed disabled:opacity-60"
-            >
-                <Download className="h-4 w-4" />
-                {isDownloading ? t("Скачивание...") : t("Скачать модель")}
-            </button>
+        {hasFile && cadDownload && (
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                <CadDownloadButton target={cadDownload} testId="message-cad-download"
+                    className="inline-flex items-center gap-2 rounded-full bg-accent-strong px-4 py-2 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active disabled:cursor-not-allowed disabled:opacity-60">
+                    <Download className="h-4 w-4" />
+                    {t("Скачать модель")}
+                </CadDownloadButton>
+            </div>
         )}
         {clarify && clarify.items.length > 0 && (clarify.onPick
             ? <Suspense fallback={<ClarifyStatic clarify={clarify} />}><ClarifyChips clarify={clarify} /></Suspense>

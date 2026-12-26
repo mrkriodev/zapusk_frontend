@@ -15,8 +15,8 @@ export type StudioViewerProps = {
   version: number;
   title: string;
   onClose: () => void;
-  /** Скачать файл версии; не задан — кнопок нет. На FREE (T118) кнопки скрыты в любом случае. */
-  onDownload?: (format: StudioFormat) => void;
+  /** Кнопки скачивания файлов версии; на FREE (T118) скрыты в любом случае */
+  canDownload?: boolean;
 };
 
 /** Пока конвертер приёма строит сетку (409 mesh_not_ready), спрашиваем снова раз в 5 с. */
@@ -27,7 +27,7 @@ const MESH_RETRY_MS = 5000;
  * 3MF (T122) читается three.js 3MFLoader из отдельного чанка. STEP (T123) — по облегчённой сетке той же версии:
  * у элементов ядра она из STL, у загруженного STEP — от конвертера приёма (12.9). На FREE — всегда облегчённая сетка.
  */
-export default function StudioViewer({ conversationId, version, title, onClose, onDownload }: StudioViewerProps) {
+export default function StudioViewer({ conversationId, version, title, onClose, canDownload = false }: StudioViewerProps) {
   const access = useStudioAccess();
   const { data, isLoading } = useGetCadVersionsQuery(conversationId);
   const cad = data?.items.find((item) => item.version === version);
@@ -74,7 +74,7 @@ export default function StudioViewer({ conversationId, version, title, onClose, 
       : t("Облегчённая сетка · версия модели v{version}", { version })
     : t("{format} · версия модели v{version}", { format: FORMAT_NAME[format], version });
   const downloads: StlViewerDownload[] =
-    onDownload && access.canDownload ? formats.map((f) => ({ label: t("Скачать {format}", { format: FORMAT_NAME[f] }), onClick: () => onDownload(f) })) : [];
+    canDownload && access.canDownload ? formats.map((f) => ({ label: t("Скачать {format}", { format: FORMAT_NAME[f] }), target: { conversationId, version, format: f, fileName: `${title}_v${version}.${f}` } })) : [];
   const chip = "pointer-events-auto rounded-full px-3 py-1 text-xs font-medium transition-colors";
   const showChips = !access.lightweight && formats.length > 1;
 

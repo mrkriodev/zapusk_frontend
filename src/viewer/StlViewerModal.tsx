@@ -7,8 +7,11 @@ import StudioPanel from "./studio/StudioPanel";
 import type { StudioModel } from "./studio/types";
 import { clearToolState, useToolState } from "./studio/toolState";
 import { getLocale, t } from "../i18n/i18n";
+import CadDownloadButton from "../cadDownload/CadDownloadButton";
+import type { CadTarget } from "../cadDownload/cadDownloads";
 
-export type StlViewerDownload = { label: string; onClick: () => void };
+/** Кнопка скачивания: target — файл версии через общую очередь (ход, защита от второго нажатия), иначе onClick */
+export type StlViewerDownload = { label: string; onClick?: () => void; target?: CadTarget };
 
 export type StlViewerProps = {
   conversationId: string;
@@ -44,6 +47,7 @@ export default function StlViewerModal({ conversationId, version, title, onClose
   const close = useCallback(() => { clearToolState(model); onClose(); }, [model, onClose]);
   const active = tools.find((tool) => tool.id === toolId) ?? null;
   const buttons = downloads ?? (onDownload ? [{ label: t("Скачать STL"), onClick: onDownload }] : []);
+  const download = "flex h-9 items-center gap-1.5 rounded-full bg-accent-strong px-4 text-[13px] font-medium text-white transition-colors";
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -136,8 +140,14 @@ export default function StlViewerModal({ conversationId, version, title, onClose
             <Grid3x3 className="h-4 w-4" strokeWidth={1.8} />
             {t("Каркас")}
           </button>
-          {buttons.map((button) => (
-            <button key={button.label} type="button" onClick={button.onClick} className="flex h-9 items-center gap-1.5 rounded-full bg-accent-strong px-4 text-[13px] font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active">
+          {buttons.map((button) => button.target ? (
+            <CadDownloadButton key={button.label} target={button.target} errorClassName="order-last basis-full justify-end text-xs"
+              className={`${download} enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active`}>
+              <Download className="h-4 w-4" />
+              {button.label}
+            </CadDownloadButton>
+          ) : (
+            <button key={button.label} type="button" onClick={button.onClick} className={`${download} enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active`}>
               <Download className="h-4 w-4" />
               {button.label}
             </button>
