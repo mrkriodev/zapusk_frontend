@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { AlertTriangle, Check, Info, Loader2, Pencil, ScanLine, Undo2, X } from "lucide-react";
+import { Link } from "react-router-dom";
+import { AlertTriangle, Check, Info, Loader2, Lock, Pencil, ScanLine, Undo2, X } from "lucide-react";
 import { useConfirmUserFileValuesMutation, useGetUserFileDocumentQuery, useGetUserFilePassportQuery } from "../../api/repository/UserFilesApi";
 import { getLang, t } from "../../i18n/i18n";
 import type { ConfirmValuesRequest, PartPassport, PassportItem, UserFile } from "../../types/apiTypes/UserFilesTypes";
@@ -13,6 +14,8 @@ import { METHOD_TEXT, STATUS_TEXT, STATUS_TONE, apiError } from "../../userFiles
 import SheetView from "../../userFiles/passport/SheetView";
 import { KompasThumbnail, SpecTable } from "./KompasViews";
 import { KOMPAS_EXTS, fileExt, framed } from "./studioSheetsFlag";
+import { useSheetWrite } from "./sheetWrite";
+import { useAuth } from "../../auth/authStore";
 
 type Props = { file: UserFile; canEdit: boolean; onClose: () => void; onReread?: () => void; switcher: ReactNode };
 type Send = (v: ConfirmValuesRequest["values"][number]) => Promise<void>;
@@ -25,6 +28,8 @@ const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isCo
  * карточка выбранного значения (номинал, допуск, посадка, источник, уверенность) с «Подтвердить» и «Исправить»
  * через POST /user-files/{id}/values, фильтр «только неподтверждённые», значения без рамки — отдельным списком.
  * КОМПАС: у .cdw/.frw листа нет — миниатюра из файла, у .spw — таблица спецификации из GET /document.
+ * Запись (подтвердить, исправить, снять) — только на платных тарифах (sheetWrite.ts): на FREE и у гостя вместо кнопок
+ * строка «Доступно на платных тарифах», пока тариф не известен — ни кнопок, ни строки.
  * Клавиатура: J/K или ↓/↑ в списке — следующее и предыдущее значение, на листе — + − 0 и стрелки, Esc — закрыть.
  */
 export default function StudioSheetMode({ file, canEdit, onClose, onReread, switcher }: Props) {
@@ -33,6 +38,8 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
   const passport = useGetUserFilePassportQuery(file.id);
   const doc = useGetUserFileDocumentQuery(file.id, { skip: ext !== ".spw" });
   const [confirm, confirmState] = useConfirmUserFileValuesMutation();
+  const write = useSheetWrite();
+  const canWrite = canEdit && write === "paid";
   const [selected, setSelected] = useState<string | null>(null);
   const [sheetN, setSheetN] = useState<number | null>(null);
   const [onlyTodo, setOnlyTodo] = useState(false);
@@ -105,6 +112,7 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
   };
 
   const send: Send = async (values) => {
+    if (!canWrite) return;
     setError(null);
     try {
       await confirm({ id: file.id, values: [values] }).unwrap();
@@ -183,7 +191,7 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
                   {t("Только неподтверждённые")}
                 </label>
               </div>
-              <ValueCard item={current} canEdit={canEdit} busy={confirmState.isLoading} editing={editing}
+              <ValueCard item={current} canEdit={canWrite} planNote={canEdit && write === "free"} busy={confirmState.isLoading} editing={editing}
                 onEdit={() => setEditing(true)} onCancel={() => setEditing(false)} onSend={send} />
               {error && <p role="alert" data-studio-save-error className="px-4 pt-2 text-sm text-danger">{error}</p>}
               <div ref={list} onKeyDown={onListKey} className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-6" data-studio-list>
@@ -265,8 +273,8 @@ function tolerance(item: PassportItem): string | null {
   return parts.map((v) => `${v < 0 ? "−" : "+"}${f(v)}`).join(" / ");
 }
 
-function ValueCard({ item, canEdit, busy, editing, onEdit, onCancel, onSend }: {
-  item: PassportItem | null; canEdit: boolean; busy: boolean; editing: boolean; onEdit: () => void; onCancel: () => void; onSend: Send;
+function ValueCard({ item, canEdit, planNote, busy, editing, onEdit, onCancel, onSend }: {
+  item: PassportItem | null; canEdit: boolean; planNote: boolean; busy: boolean; editing: boolean; onEdit: () => void; onCancel: () => void; onSend: Send;
 }) {
   if (!item) {
     return <p data-value-card="empty" className="border-b border-line px-4 py-3 text-xs text-muted">{t("Выберите рамку на листе или значение в списке")}</p>;
@@ -295,7 +303,8 @@ function ValueCard({ item, canEdit, busy, editing, onEdit, onCancel, onSend }: {
         ))}
       </dl>
       {!item.source.bbox && <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-muted"><ScanLine aria-hidden="true" className="h-3 w-3" />{t("Рамки на листе нет")}</p>}
-      {editing ? (
+      {planNote && <PlanNote />}
+      {editing && canEdit ? (
         <EditForm item={item} busy={busy} onCancel={onCancel} onSend={onSend} />
       ) : canEdit && (
         <div className="mt-2 flex flex-wrap gap-1">
@@ -321,3 +330,16 @@ function ValueCard({ item, canEdit, busy, editing, onEdit, onCancel, onSend }: {
   );
 }
 
+
+/** FREE и гость: вместо «Подтвердить» и «Исправить» — ссылка на тарифы */
+function PlanNote() {
+  const { token } = useAuth();
+  return (
+    <p data-card-plan className="mt-2 flex items-center gap-1.5 text-xs text-muted">
+      <Lock aria-hidden="true" className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
+      <Link to={token ? "/account/plan" : "/pricing"} className="font-medium text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-accent">
+        {t("Доступно на платных тарифах")}
+      </Link>
+    </p>
+  );
+}

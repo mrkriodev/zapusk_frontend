@@ -22,6 +22,9 @@ GET /thumbnail, таблица «Спецификация» с последни�
   J. en и zh — без кириллицы, кроме содержимого файла.
   L. Ссылка ?project=…&file=…&studio=1|3d|sheet открывает файл в Студии; параметр studio убирается из адреса.
   M. «3D» — по признаку сервера has_preview_mesh: false прячет кнопку у STL, true даёт её файлу .grb.
+  N. Тариф (как в src/studio/access.ts: studio.lightweight_only из /users/me, иначе plan): FREE видит лист, рамки и карточку,
+     вместо «Подтвердить»/«Исправить» — «Доступно на платных тарифах» со ссылкой, записи нет; платный — кнопки есть;
+     пока /users/me не ответил — ни кнопок, ни строки. Паспорт в «Моих файлах» на FREE по-прежнему подтверждает (site_part_passport).
   K. Только чтение (viewer): кнопок подтверждения нет, лист и карточка есть (как у паспорта; так же FREE).
 Скриншоты: 1440 и 1024 светлая и тёмная, 390 светлая и тёмная; КОМПАС и спецификация — 1440 светлая.
 """
@@ -37,6 +40,7 @@ from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).parent))
 import site_part_passport as pp  # noqa: E402
+from site_mock_api import USER  # noqa: E402
 from site_user_files import F_NOTE, F_STL, PROJECT, context, ufile  # noqa: E402
 
 BASE = os.environ.get("SITE_E2E_URL_STUDIO_SHEETS", "http://localhost:4179").rstrip("/")
@@ -89,8 +93,11 @@ def spw_doc(sections=True):
 
 
 class StudioMock(pp.PassportMock):
-    def __init__(self, role="owner", sections=True, drawing=True):
+    def __init__(self, role="owner", sections=True, drawing=True, plan="PRO", studio=None):
         super().__init__(role=role)
+        self.me = {**USER, "plan": plan, **({"studio": studio} if studio else {})}
+        self.hold_me = False
+        self.held = []
         if drawing:
             base = copy.deepcopy(DRAWING)
             base["groups"]["identification"][0]["confidence"] = 0.95
@@ -114,6 +121,11 @@ class StudioMock(pp.PassportMock):
     def handle(self, route):
         req = route.request
         path = re.sub(r"^/api", "", urlparse(req.url).path)
+        if path == "/users/me" and req.headers.get("authorization", "").startswith("Bearer "):
+            if self.hold_me:
+                self.held.append(route)
+                return None
+            return self.ok(route, self.me)
         if path == f"/user-files/{F_DXF}/sheets/1":
             return route.fulfill(status=200, content_type="image/svg+xml", body=self.sheet_svg, headers={"Cache-Control": "private, no-store"})
         if path == f"/user-files/{F_CDW}/thumbnail":
@@ -496,6 +508,79 @@ def run_mesh_flag(p):
     browser.close()
 
 
+WRITE_BUTTONS = "[data-card-confirm], [data-card-edit], [data-card-remove]"
+
+
+def open_dia(page):
+    open_studio(page, F_DXF)
+    expect(win(page).locator("[data-sheet-viewport] img")).to_be_visible()
+    page.locator(f"[data-box='{pp.dia_id()}']").dispatch_event("click")
+    card = win(page).locator(f"[data-value-card='{pp.dia_id()}']")
+    expect(card).to_be_visible()
+    return card
+
+
+def run_free(p, theme, width, lang="ru"):
+    """N: FREE — только просмотр"""
+    mock = StudioMock(plan="FREE")
+    browser, ctx = context(p, lang, theme, width)
+    page = ctx.new_page()
+    mock.install(page)
+    page.goto(f"{BASE}/account/knowledge")
+    card = open_dia(page)
+    note = card.locator("[data-card-plan] a")
+    expect(note).to_have_text({"ru": "Доступно на платных тарифах", "en": "Available on paid plans", "zh": "付费套餐可用"}[lang])
+    expect(note).to_have_attribute("href", "/account/plan")
+    expect(win(page).locator(WRITE_BUTTONS)).to_have_count(0)
+    expect(win(page).locator("[data-card-field]").first).to_be_visible()
+    # J/K и клавиатура листа работают, записи нет
+    win(page).locator("[data-studio-list]").focus()
+    page.keyboard.press("j")
+    expect(win(page).locator("[data-card-plan]")).to_be_visible()
+    assert not mock.passport_posts, mock.passport_posts
+    if lang == "ru":
+        no_overflow(page)
+        page.locator(f"[data-box='{pp.dia_id()}']").dispatch_event("click")
+        shot(page, f"13_free_{theme}_{width}")
+    browser.close()
+
+
+def run_plan_source(p):
+    """N: решает studio.lightweight_only, как в access.ts; без него — plan"""
+    for plan, studio, paid in (("PRO", {"lightweight_only": True, "can_download": False}, False),
+                               ("FREE", {"lightweight_only": False, "can_download": True}, True), ("MIN", None, True), (None, None, False)):
+        mock = StudioMock(plan=plan, studio=studio)
+        browser, ctx = context(p, "ru", "light", 1440)
+        page = ctx.new_page()
+        mock.install(page)
+        page.goto(f"{BASE}/account/knowledge")
+        card = open_dia(page)
+        expect(card.locator("[data-card-confirm]")).to_have_count(1 if paid else 0)
+        expect(card.locator("[data-card-plan]")).to_have_count(0 if paid else 1)
+        browser.close()
+
+
+def run_plan_loading(p):
+    """N: тариф ещё не загружен — ни кнопок записи, ни строки о тарифе; ответ пришёл — кнопки"""
+    mock = StudioMock(plan="PRO")
+    mock.hold_me = True
+    browser, ctx = context(p, "ru", "light", 1440)
+    page = ctx.new_page()
+    mock.install(page)
+    page.goto(f"{BASE}/account/knowledge")
+    card = open_dia(page)
+    page.wait_for_timeout(500)
+    assert mock.held, "нет запроса /users/me"
+    expect(win(page).locator(WRITE_BUTTONS)).to_have_count(0)
+    expect(win(page).locator("[data-card-plan]")).to_have_count(0)
+    mock.hold_me = False
+    for r in mock.held:
+        r.fulfill(status=200, content_type="application/json", body=json.dumps(mock.me, ensure_ascii=False))
+    expect(card.locator("[data-card-confirm]")).to_be_visible()
+    expect(win(page).locator("[data-card-plan]")).to_have_count(0)
+    browser.close()
+
+
 if __name__ == "__main__":
     with sync_playwright() as p:
         run_main(p, "light", 1440, True)
@@ -517,4 +602,10 @@ if __name__ == "__main__":
         run_link(p)
         run_fit_wide(p)
         run_mesh_flag(p)
+        run_free(p, "light", 1440)
+        run_free(p, "dark", 390)
+        run_free(p, "light", 1440, "en")
+        run_free(p, "light", 1440, "zh")
+        run_plan_source(p)
+        run_plan_loading(p)
     print("site_studio_sheets: ok", OUT)
