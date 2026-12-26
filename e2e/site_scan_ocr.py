@@ -93,6 +93,9 @@ def run(p, theme, width, lang):
         expect(row).to_contain_text(MARK[lang])
         expect(row).to_have_attribute("data-level", "atypical")
         expect(row.locator("[data-low]")).to_have_count(0)  # уверенность 90 % — не «низкая», причина в пометке
+        # счёт «сверить с чертежом» — отдельно от «С низкой уверенностью»
+        expect(card.locator("[data-check-count]")).to_have_attribute("data-check-count", "1")
+        expect(card.locator("[data-check-count]")).to_contain_text({"ru": "Нужно сверить с чертежом: 1", "en": "To check against the drawing: 1", "zh": "需对照图纸核对：1"}[lang])
         # остальные поля основной надписи — без пометки
         expect(card.locator("[data-field-key='title_block/name']")).not_to_contain_text(MARK[lang])
         if lang != "ru":
