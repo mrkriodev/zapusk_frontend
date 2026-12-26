@@ -136,6 +136,7 @@ site_user_files.py 64
 site_user_files_cad.py 8
 site_user_files_formats.py 38
 site_user_files_kompas3d.py 14
+site_user_files_labels.py 5
 site_user_files_project_delete.py 20
 site_user_files_race.py 14
 site_user_files_reread.py 16
