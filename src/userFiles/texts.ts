@@ -98,6 +98,8 @@ const INFO_CODES = new Set([
   "persons_hidden",
   // расчётный файл: Abaqus и Nastran единиц не хранят
   "units_not_in_file",
+  // расчётный файл: длинная таблица передана не целиком; в .vtu несколько частей Piece
+  "table_truncated", "pieces",
   // скан: обозначение прочитано без дообученной модели — сверить с чертежом (поле «Обозначение» помечено, docItems)
   "scan_ocr_check_designation",
 ]);

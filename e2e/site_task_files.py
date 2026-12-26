@@ -344,6 +344,7 @@ def main():
         expect(section(page).locator("[data-task-files-count]")).to_have_text("2")
         expect(section(page).locator("[data-task-file]")).to_have_count(2)
         expect(trow(page, "f-note").locator("[data-task-file-meta]")).to_contain_text("прикрепил(а) @kpetrova")
+        trow(page, "f-img").scroll_into_view_if_needed()  # миниатюра грузится, когда строка у экрана
         expect(trow(page, "f-img").locator("[data-thumb] img")).to_have_count(1, timeout=10000)
         expect(trow(page, "f-note").locator("[data-thumb]")).to_have_count(0)
         expect(trow(page, "f-note").locator("[data-download]")).to_have_attribute("aria-label", "Скачать «Расчётная записка РД-1.docx»")
@@ -463,6 +464,7 @@ def main():
         expect(spf.row(page, "f-head").locator("[data-file-tasks]")).to_have_count(0)
         expect(spf.row(page, "f-img").locator("[data-stored-only]")).to_have_text("Вложение")
         expect(spf.row(page, "f-img").locator("[data-open-card]")).to_have_count(0)
+        spf.row(page, "f-img").scroll_into_view_if_needed()
         expect(spf.row(page, "f-img").locator("[data-thumb] img")).to_have_count(1, timeout=10000)
         expect(page.locator("[data-file] [data-download]")).to_have_count(5)
         expect(page.locator("[data-files-toolbar]")).to_contain_text("хранятся без чтения")
@@ -580,6 +582,7 @@ def main():
                 mock = TaskFilesMock("owner")
                 page, errors = sp.new_page(browser, mock, width, height, dark)
                 open_card(page)
+                trow(page, "f-img").scroll_into_view_if_needed()  # миниатюра грузится, когда строка у экрана
                 expect(trow(page, "f-img").locator("[data-thumb] img")).to_have_count(1, timeout=10000)
                 section(page).locator("[data-action=attach-file]").click()
                 section(page).scroll_into_view_if_needed()
@@ -600,6 +603,7 @@ def main():
                 page.keyboard.press("Escape")
                 page.keyboard.press("Escape")
                 spf.open_files(page)
+                spf.row(page, "f-img").scroll_into_view_if_needed()
                 expect(spf.row(page, "f-img").locator("[data-thumb] img")).to_have_count(1, timeout=10000)
                 spf.shot(page, f"task_files_project_tab_{tag}")
                 spt.open_tasks(page)
@@ -620,6 +624,7 @@ def main():
                 open_card(page)
                 expect(section(page).locator("h3")).to_contain_text(title)
                 expect(section(page).locator("[data-action=attach-file]")).to_have_text(attach)
+                trow(page, "f-img").scroll_into_view_if_needed()  # миниатюра грузится, когда строка у экрана
                 expect(trow(page, "f-img").locator("[data-thumb] img")).to_have_count(1, timeout=10000)
                 section(page).scroll_into_view_if_needed()
                 shot_card(page, f"task_files_{width}_{'dark' if dark else 'light'}_{lang}")
@@ -807,6 +812,7 @@ def main():
             failed = []
             page.on("requestfailed", lambda r: failed.append(r.url) if r.method == "POST" and r.url.endswith("/user-files") else None)
             open_card(page)
+            trow(page, "f-img").scroll_into_view_if_needed()
             expect(trow(page, "f-img").locator("[data-thumb] img")).to_be_visible(timeout=10000)
             with page.expect_file_chooser() as fc:
                 section(page).locator("[data-action=upload-task-file]").click()
