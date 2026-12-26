@@ -39,7 +39,8 @@ const studioSheets: DictPart = {
     "Кол.": "Qty",
     "Примечание": "Note",
     "Раздел": "Section",
-    "Доступно на платных тарифах": "Available on paid plans",
+    "Подтверждать и исправлять значения можно на {link}": "Confirming and correcting values is available on {link}",
+    "платных тарифах": "paid plans",
     // Пара «.cdw + PDF»
     "Этот PDF больше не подходит к чертежу: обозначение или число листов не совпадает": "This PDF no longer matches the drawing: the designation or the number of sheets differs",
     "Пара с PDF на сервере пока не включена": "Pairing with a PDF is not enabled on the server yet",
@@ -96,7 +97,8 @@ const studioSheets: DictPart = {
     "Кол.": "数量",
     "Примечание": "备注",
     "Раздел": "分类",
-    "Доступно на платных тарифах": "付费套餐可用",
+    "Подтверждать и исправлять значения можно на {link}": "{link}可确认和修改数值",
+    "платных тарифах": "付费套餐",
     // Пара «.cdw + PDF»
     "Этот PDF больше не подходит к чертежу: обозначение или число листов не совпадает": "该 PDF 已不再与图纸匹配：图号或图纸页数不一致",
     "Пара с PDF на сервере пока не включена": "服务器尚未启用与 PDF 配对",

@@ -30,7 +30,7 @@ const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isCo
  * через POST /user-files/{id}/values, фильтр «только неподтверждённые», значения без рамки — отдельным списком.
  * КОМПАС: у .cdw/.frw листа нет — миниатюра из файла, у .spw — таблица спецификации из GET /document.
  * Запись (подтвердить, исправить, снять) — только на платных тарифах (sheetWrite.ts): на FREE и у гостя вместо кнопок
- * строка «Доступно на платных тарифах», пока тариф не известен — ни кнопок, ни строки.
+ * строка «Подтверждать и исправлять значения можно на платных тарифах», пока тариф не известен — ни кнопок, ни строки.
  * Пара «.cdw + PDF» (флаг сервера): лист и рамки из PDF, значения из .cdw, подпись «Лист из PDF», выбор и разрыв пары.
  * Клавиатура: J/K или ↓/↑ в списке — следующее и предыдущее значение, на листе — + − 0 и стрелки, Esc — закрыть.
  */
@@ -343,15 +343,21 @@ function ValueCard({ item, canEdit, planNote, busy, editing, onEdit, onCancel, o
 }
 
 
-/** FREE и гость: вместо «Подтвердить» и «Исправить» — ссылка на тарифы */
+/** FREE и гость: вместо «Подтвердить» и «Исправить» — что именно доступно на платных тарифах, со ссылкой на тарифы */
 function PlanNote() {
   const { token } = useAuth();
+  // Порядок слов в переводах разный: ссылка подставляется на место {link}
+  const [before, after = ""] = t("Подтверждать и исправлять значения можно на {link}").split("{link}");
   return (
-    <p data-card-plan className="mt-2 flex items-center gap-1.5 text-xs text-muted">
-      <Lock aria-hidden="true" className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
-      <Link to={token ? "/account/plan" : "/pricing"} className="font-medium text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-accent">
-        {t("Доступно на платных тарифах")}
-      </Link>
+    <p data-card-plan className="mt-2 flex items-start gap-1.5 text-xs text-muted">
+      <Lock aria-hidden="true" className="mt-px h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
+      <span>
+        {before}
+        <Link to={token ? "/account/plan" : "/pricing"} className="font-medium text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-accent">
+          {t("платных тарифах")}
+        </Link>
+        {after}
+      </span>
     </p>
   );
 }
