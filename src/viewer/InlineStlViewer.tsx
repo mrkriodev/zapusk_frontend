@@ -2,6 +2,8 @@ import { useRef } from "react";
 import { Grid3x3, Loader2, RotateCcw } from "lucide-react";
 import { authHeaders } from "../api/authHeaders";
 import { getLocale, t } from "../i18n/i18n";
+import { smoothNormals } from "./smoothNormals";
+import { parseStl } from "./stlScene";
 import { useStlViewer } from "./useStlViewer";
 
 type Props = { url: string; label: string; note?: string; fallbackImage?: string | null };
@@ -14,10 +16,16 @@ async function fetchUrl(url: string) {
   return res.arrayBuffer();
 }
 
+function parsePreview(data: ArrayBuffer) {
+  const model = parseStl(data);
+  smoothNormals(model.geometry);
+  return model;
+}
+
 /** 3D-просмотр в карточке Моделплейса: облегчённая сетка по ссылке, без скачивания. */
 export default function InlineStlViewer({ url, label, note, fallbackImage }: Props) {
   const mountRef = useRef<HTMLDivElement>(null);
-  const { status, info, wire, setWire, reset, retry } = useStlViewer(mountRef, () => fetchUrl(url), url);
+  const { status, info, wire, setWire, reset, retry } = useStlViewer(mountRef, () => fetchUrl(url), url, { parse: parsePreview });
   const toolBase = "flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium ring-1 transition-colors disabled:opacity-50";
   const tool = `${toolBase} bg-card text-ink ring-line hover:bg-panel-3`;
   const toolOn = `${toolBase} bg-accent-soft text-accent-text ring-accent/40`;

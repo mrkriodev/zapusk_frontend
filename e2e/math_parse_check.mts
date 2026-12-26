@@ -3,7 +3,7 @@
  * Запуск: npx jiti e2e/math_parse_check.mts
  */
 import katex from "katex";
-import { splitMath, type MathSegment } from "../src/math/mathParse";
+import { plainText, splitMath, type MathSegment } from "../src/math/mathParse";
 import { collectMacros, extractMacros } from "../src/math/texMacros";
 import { normalizeTex } from "../src/math/texNormalize";
 
@@ -15,6 +15,13 @@ function parse(name: string, input: string, expected: string) {
   const got = short(splitMath(input));
   if (got === expected) passed++;
   else { failed++; console.log(`FAIL parse ${name}\n  input:    ${JSON.stringify(input)}\n  expected: ${expected}\n  got:      ${got}`); }
+}
+
+/** Что видит читатель без KaTeX: текст без формул и подмена, пока грузится чанк (Д10: «\\$7» → «$7») */
+function plain(name: string, input: string, expected: string) {
+  const got = plainText(splitMath(input));
+  if (got === expected) passed++;
+  else { failed++; console.log(`FAIL plain ${name}\n  input:    ${JSON.stringify(input)}\n  expected: ${JSON.stringify(expected)}\n  got:      ${JSON.stringify(got)}`); }
 }
 
 function norm(name: string, input: string, expected: string) {
@@ -117,6 +124,12 @@ renders("align", "\\begin{align}a &= b \\\\ c &= d\\end{align}", true);
 renders("split в equation", "\\begin{equation}\\begin{split}a &= b\\\\ &= c\\end{split}\\end{equation}", true);
 renders("cases", "f(x) = \\begin{cases} 1 & x > 0 \\\\ 0 & x \\le 0 \\end{cases}");
 renders("eqnarray", "\\begin{eqnarray}a &=& b \\\\ c &\\le& d\\end{eqnarray}", true);
+plain("\\$ без формул", "стоит \\$7 в месяц", "стоит $7 в месяц");
+plain("\\$ и $ без формул", "от \\$5 до $10", "от $5 до $10");
+plain("\\$ рядом с формулой", "цена \\$7, а $x^2$ — формула", "цена $7, а $x^2$ — формула");
+plain("\\$ внутри формулы не трогаем", "$a\\$b$ и \\$3", "$a\\$b$ и $3");
+plain("\\$ в коде не трогаем", "`echo \\$HOME` и \\$2", "`echo \\$HOME` и $2");
+plain("прочие команды как есть", "путь C:\\new \\$1", "путь C:\\new $1");
 renders("rm и it", "{\\rm Re} = {\\it u} L / \\nu");
 renders("boldsymbol", "\\bm{\\sigma} = \\boldsymbol{\\varepsilon}");
 renders("siunitx", "p = \\SI{5}{\\mega\\pascal}");

@@ -1,5 +1,5 @@
 import { type ClipboardEvent, type ElementType } from "react";
-import { splitMath, type MathSegment } from "./mathParse";
+import { plainText, splitMath, type MathSegment } from "./mathParse";
 import { renderTex } from "./katexRender";
 
 /** Ленивая часть MathText: разбор, KaTeX и копирование исходного LaTeX */
@@ -93,7 +93,7 @@ type RichProps = { text: string; as: ElementType; className?: string; id?: strin
 
 export default function MathRich({ text, as: Tag, className, id, scope }: RichProps) {
   const segments = splitMath(text);
-  if (!segments.some((seg) => seg.type === "math")) return <Tag className={className} id={id}>{text}</Tag>;
+  if (!segments.some((seg) => seg.type === "math")) return <Tag className={className} id={id}>{plainText(segments)}</Tag>;
   return (
     <Tag className={className} id={id} onCopy={copyAsTex} data-has-math="">
       {/* Текст и код `…` — как есть, React их экранирует */}
