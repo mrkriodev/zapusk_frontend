@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from playwright.sync_api import expect  # noqa: E402
 from site_mock_api import USER, SiteMock, ago  # noqa: E402
-from ui_common import BASE, STL, calls, check_layout, focus_inside, known_defect, run, ui_page  # noqa: E402
+from ui_common import BASE, STL, calls, check_layout, focus_inside, run, ui_page  # noqa: E402
 
 # Необязательные ручки: без них экран работает как со старым сервером
 OPTIONAL = (r"^/trial", r"^/capabilities", r"^/credits", r"^/plans", r"^/billing", r"^/consents", r"^/users/me/", r"^/params/glossary", r"^/conversations/[^/]+/cad/\d+/preview-mesh")
@@ -203,11 +203,9 @@ def object_delete_keyboard(browser):
         page.get_by_role("button", name="Удалить объект «Крыльчатка ТНА»").click()
         dialog = page.get_by_role("alertdialog")
         expect(dialog).to_be_visible()
-        with known_defect("Д3", "фокус не переходит в окно удаления", "фокус вне окна"):
-            focus_inside(page, dialog)
-        with known_defect("Д4", "Escape не закрывает окно удаления", "expected to have count '0'"):
-            page.keyboard.press("Escape")
-            expect(dialog).to_have_count(0, timeout=1500)
+        focus_inside(page, dialog)
+        page.keyboard.press("Escape")
+        expect(dialog).to_have_count(0)
 
 
 def publish(browser):
@@ -367,8 +365,8 @@ def purchase_cancel_error(browser):
     with account(browser, mock) as page:
         page.goto(BASE + "/account/purchases")
         page.get_by_role("button", name="Отменить запрос").click()
-        with known_defect("Д5", "отказ сервера при отмене запроса не показывается", "expected to be visible"):
-            expect(page.locator("main").get_by_role("alert")).to_be_visible(timeout=1500)
+        expect(page.locator("main").get_by_role("alert")).to_contain_text("Не удалось отменить запрос")
+        expect(page.get_by_role("button", name="Повторить")).to_be_enabled()
 
 
 def layout(browser):

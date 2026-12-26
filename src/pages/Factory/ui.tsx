@@ -1,7 +1,8 @@
-import { useEffect, useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
 import { t } from "../../i18n/i18n";
 import SelectBox from "../../components/SelectBox";
+import { useDialogFocus } from "../../components/useDialogFocus";
 
 /* Общие элементы Фабрики в стиле сайта: скруглённые поля, кнопки-пилюли, карточки panel + ring */
 
@@ -149,20 +150,19 @@ export function Notice({ tone = "info", title, children, actions }: { tone?: "in
 export function Dialog({ title, onClose, children, footer, wide, labelId }: { title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; labelId?: string }) {
   const autoId = useId();
   const id = labelId ?? autoId;
+  const ref = useRef<HTMLDivElement>(null);
+  useDialogFocus(ref, onClose);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
-      window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
     };
-  }, [onClose]);
+  }, []);
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4">
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-labelledby={id} className={`relative flex max-h-[92dvh] w-full flex-col rounded-t-3xl bg-card shadow-[0_24px_64px_rgb(0_0_0/0.22)] sm:max-h-[calc(100dvh-2rem)] sm:rounded-3xl ${wide ? "sm:max-w-3xl" : "sm:max-w-lg"}`}>
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={id} className={`relative flex focus:outline-none max-h-[92dvh] w-full flex-col rounded-t-3xl bg-card shadow-[0_24px_64px_rgb(0_0_0/0.22)] sm:max-h-[calc(100dvh-2rem)] sm:rounded-3xl ${wide ? "sm:max-w-3xl" : "sm:max-w-lg"}`}>
         <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
           <h2 id={id} className="min-w-0 text-lg font-medium tracking-tight text-ink">{title}</h2>
           <button type="button" onClick={onClose} aria-label={t("Закрыть")} className="-mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-panel-2 hover:text-ink">

@@ -6,6 +6,7 @@ import { getLang, t } from "../i18n/i18n";
 import type { Gate } from "./gate";
 import type { DialogChatOut } from "../types/apiTypes/DialogTypes";
 import { useAccess, type PlanFeature } from "./trial";
+import { useDialogFocus } from "../components/useDialogFocus";
 
 // T132. Ленивый чанк пробного режима и тарифа FREE: экран-ограничение, сообщение «История перенесена»,
 // счётчик гостя и плашка тарифа в Лаборатории, кнопки-CTA вместо запуска и платных функций.
@@ -81,25 +82,20 @@ function GateActions({ gate, onClose }: { gate: Gate; onClose?: () => void }) {
   );
 }
 
+const closeGate = () => authStore.showGate(null);
+
 function GateDialog({ gate }: { gate: Gate }) {
   const ref = useRef<HTMLDivElement>(null);
   const copy = gateCopy(gate);
+  // Фокус — на первое действие, а не на крестик; ловушка Tab, Escape и возврат фокуса — общие для окон
   useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
     ref.current?.querySelector<HTMLElement>("a, button:not([data-close])")?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") authStore.showGate(null);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      previous?.focus?.();
-    };
   }, []);
+  useDialogFocus(ref, closeGate);
   return (
     <div className="fixed inset-0 z-[65] flex items-end justify-center sm:items-center sm:p-4" data-testid={`gate-${gate.code}`}>
       <div className="absolute inset-0 bg-black/40" onClick={() => authStore.showGate(null)} />
-      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="gate-title" aria-describedby="gate-text"
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="gate-title" aria-describedby="gate-text"
         className="relative w-full max-w-md rounded-t-2xl bg-card px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6 text-ink shadow-[0_24px_64px_rgb(0_0_0/0.22)] ring-1 ring-line/70 sm:rounded-2xl sm:pb-6">
         <button type="button" data-close onClick={() => authStore.showGate(null)} aria-label={t("Закрыть")} className="absolute right-3 top-3 rounded-lg p-1.5 text-ink-2 hover:bg-panel-2">
           <X className="h-5 w-5" strokeWidth={1.7} />

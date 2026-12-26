@@ -43,14 +43,8 @@ ROUTES = {
 }
 
 NO_H1, NAMELESS = "нет заголовка h1", "элементы без имени"
-# Известные дефекты из docs/spec_notes/ui_tests_tz_note.md: маршрут → [(код, признак в тексте ошибки, когда проявляется)]
-KNOWN = {
-    **dict.fromkeys(["/profile", "/studio", "/projects/:id", "/projects/:id/tasks/:taskId", "/projects/:id/assemblies/:assemblyId"],
-                    [("Д6", NO_H1, lambda user, width: not user)]),
-    "/factory/join": [("Д6", NO_H1, lambda user, width: user), ("Д1", NAMELESS, lambda user, width: user and width < 640)],
-    **dict.fromkeys(["/knowledge", "/statistics", "/modelplace"], [("Д7", NAMELESS, lambda user, width: width < 640)]),
-    "/factory/vendor": [("Д2", NAMELESS, lambda user, width: user)],
-}
+# Известные дефекты из docs/spec_notes/ui_tests_tz_note.md: маршрут → [(код, признак в тексте ошибки, lambda user, width: когда проявляется)]
+KNOWN: dict = {}
 
 
 class RoutesMock:

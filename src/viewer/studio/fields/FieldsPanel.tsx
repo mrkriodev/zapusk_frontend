@@ -67,7 +67,7 @@ export default function FieldsPanel(props: StudioToolProps) {
         {t("Поля температуры, напряжений и перемещений появятся здесь, когда будут получены из расчёта. Можно загрузить свой файл полей.")}
       </p>
       <div className="flex flex-wrap gap-2">
-        <input ref={fileRef} type="file" accept=".json,application/json" className="sr-only" data-testid="fields-file" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ""; }} />
+        <input ref={fileRef} type="file" accept=".json,application/json" className="sr-only" tabIndex={-1} aria-label={t("Загрузить поля (JSON)")} data-testid="fields-file" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ""; }} />
         <button type="button" onClick={() => fileRef.current?.click()} className={btn}>
           <FileUp className="h-4 w-4" strokeWidth={1.8} />
           {t("Загрузить поля (JSON)")}
@@ -340,7 +340,7 @@ function FieldsView({ viewer, model, initial, initialFileName }: StudioToolProps
       </label>
 
       <div className="flex flex-wrap gap-2 border-t border-line pt-3">
-        <input ref={fileRef} type="file" accept=".json,application/json" className="sr-only" data-testid="fields-file" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ""; }} />
+        <input ref={fileRef} type="file" accept=".json,application/json" className="sr-only" tabIndex={-1} aria-label={t("Загрузить поля (JSON)")} data-testid="fields-file" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ""; }} />
         <button type="button" onClick={() => fileRef.current?.click()} className="flex h-9 items-center gap-1.5 rounded-full bg-card px-3 text-[13px] font-medium ring-1 ring-line hover:bg-panel-3">
           <FileUp className="h-4 w-4" strokeWidth={1.8} />
           {t("Загрузить поля (JSON)")}

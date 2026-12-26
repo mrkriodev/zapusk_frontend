@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, type ReactNode } from "react";
 import { Box, Download, Grid3x3, Loader2, RotateCcw, X } from "lucide-react";
 import { fetchStl } from "./stlSource";
 import { useStlViewer, type StlViewerOptions } from "./useStlViewer";
@@ -9,6 +9,7 @@ import { clearToolState, useToolState } from "./studio/toolState";
 import { getLocale, t } from "../i18n/i18n";
 import CadDownloadButton from "../cadDownload/CadDownloadButton";
 import type { CadTarget } from "../cadDownload/cadDownloads";
+import { useDialogFocus } from "../components/useDialogFocus";
 
 /** Кнопка скачивания: target — файл версии через общую очередь (ход, защита от второго нажатия), иначе onClick */
 export type StlViewerDownload = { label: string; onClick?: () => void; target?: CadTarget };
@@ -49,15 +50,9 @@ export default function StlViewerModal({ conversationId, version, title, onClose
   const buttons = downloads ?? (onDownload ? [{ label: t("Скачать STL"), onClick: onDownload }] : []);
   const download = "flex h-9 items-center gap-1.5 rounded-full bg-accent-strong px-4 text-[13px] font-medium text-white transition-colors";
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      if (toolId) setToolId(null);
-      else close();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [close, setToolId, toolId]);
+  // Escape сначала выключает инструмент, потом закрывает окно
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, () => (toolId ? setToolId(null) : close()));
 
   const toolBase = "flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium ring-1 transition-colors disabled:opacity-50";
   const tool = `${toolBase} bg-card text-ink ring-line hover:bg-panel-3`;
@@ -69,7 +64,7 @@ export default function StlViewerModal({ conversationId, version, title, onClose
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center p-2 sm:p-6">
       <div className="absolute inset-0 bg-black/45" onClick={close} />
-      <div role="dialog" aria-modal="true" aria-labelledby="stl-viewer-title" className="relative flex h-full max-h-[860px] w-full max-w-6xl flex-col overflow-hidden rounded-3xl bg-card shadow-[0_24px_64px_rgb(0_0_0/0.25)]">
+      <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="stl-viewer-title" className="relative focus:outline-none flex h-full max-h-[860px] w-full max-w-6xl flex-col overflow-hidden rounded-3xl bg-card shadow-[0_24px_64px_rgb(0_0_0/0.25)]">
         <div className="flex items-center gap-3 border-b border-line px-4 py-3 sm:px-5">
           <div className="min-w-0 flex-1">
             <h2 id="stl-viewer-title" className="truncate text-[15px] font-medium text-ink sm:text-base" title={title}>{title}</h2>

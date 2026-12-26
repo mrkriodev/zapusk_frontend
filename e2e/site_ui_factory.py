@@ -9,7 +9,7 @@ from datetime import date, timedelta
 from playwright.sync_api import expect
 from selectbox_pick import pick
 from site_factory_mock import ACC, ALL, BIK, CATALOG, CORR, INN, INN_IP, OGRN, FactoryMock, make_org
-from ui_common import BASE, STL, calls, check_layout, known_defect, run, ui_page
+from ui_common import BASE, STL, calls, check_layout, run, ui_page
 
 PDF = {"name": "document.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 test"}
 CAP = {"id": "cap-0", "process_code": "slm", "tech_class": "A", "materials": ["in718"], "envelope_mm": {"x": 250, "y": 250, "z": 300}, "lead_time_days": 20,
@@ -477,15 +477,12 @@ def step_names(browser):
         page.goto(BASE + "/factory/join?org=org-1&step=1")
         nav = page.get_by_role("navigation", name="Шаги заявки")
         expect(nav.get_by_role("button")).to_have_count(6)
-        with known_defect("Д1", "кнопки шагов заявки на телефоне без имени", "expected to be visible"):
-            expect(nav.get_by_role("button", name="Реквизиты")).to_be_visible(timeout=1500)
+        expect(nav.get_by_role("button", name="Реквизиты")).to_be_visible()  # Д1 исправлен в #359
         page.goto(BASE + "/factory/join?org=org-1&step=3")
         field = page.locator("input[type=file]")
         expect(field).to_have_count(1)
-        with known_defect("Д2", "поле выбора файла получает фокус с клавиатуры, но не имеет имени", "нет своей подписи"):
-            # accessible name не годится: новые Chromium сами называют поле «Choose File»
-            own = field.evaluate("(e) => (e.getAttribute('aria-label') || [...(e.labels || [])].map((l) => l.innerText).join(' ')).trim()")
-            assert own, "нет своей подписи: ни label, ни aria-label"
+        expect(field).to_have_accessible_name(re.compile(r"\S"))  # Д2 исправлен в #359
+        expect(field).to_have_attribute("tabindex", "-1")  # и Tab его пропускает: загрузка — через видимую кнопку
 
 
 def layout(browser):
@@ -499,7 +496,7 @@ def layout(browser):
                 page.goto(BASE + path)
                 expect(page.get_by_role("main").locator("section, h1").first).to_be_visible()
                 page.wait_for_load_state("networkidle")
-                check_layout(page, (path, width, lang), skip="w-full items-center gap-2 rounded-xl px-1 py-1|id=\"upload-org")  # дефекты Д1 и Д2
+                check_layout(page, (path, width, lang))
                 if lang == "en":
                     text = page.get_by_role("main").inner_text()
                     left = [s for s in re.findall(r"[А-Яа-яЁё][А-Яа-яЁё ]{3,}", text) if not re.search("^ООО|Очень|Общество|Пример|Тест|Завод|Смирнов|наименование|огранич|Алексей|ул$|Банк|Правила для", s)]

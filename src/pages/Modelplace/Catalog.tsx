@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { useDialogFocus } from "../../components/useDialogFocus";
 import { HERO_BELOW_HEADER, PAGE_HERO_TOP, PAGE_SEARCH_WIDTH } from "../../components/pageLayout";
 import { ChevronLeft, ChevronRight, Flame, Gift, Plus, Search, ServerOff, SlidersHorizontal, Store, X } from "lucide-react";
 import Layout from "../../components/Layout";
@@ -169,7 +170,7 @@ export default function Catalog() {
   const anyQuery = activeFilters > 0 || !!v.q;
 
   const placeCta = (
-    <Link to="/profile" className="flex shrink-0 items-center gap-1.5 rounded-full bg-accent-strong px-3.5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-accent-strong-hover active:bg-accent-strong-active">
+    <Link to="/profile" aria-label={t("Разместить модель")} title={t("Разместить модель")} className="flex shrink-0 items-center gap-1.5 rounded-full bg-accent-strong px-3.5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-accent-strong-hover active:bg-accent-strong-active">
       <Plus className="h-4 w-4" strokeWidth={1.8} />
       <span className="hidden sm:inline">{t("Разместить модель")}</span>
     </Link>
@@ -298,22 +299,33 @@ export default function Catalog() {
       </main>
 
       {filtersOpen && (
-        <div className="fixed inset-0 z-[60] xl:hidden">
-          <div className="absolute inset-0 bg-black/35" onClick={() => setFiltersOpen(false)} />
-          <div role="dialog" aria-modal="true" aria-labelledby="filters-title" className="thin-scroll absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-card p-5 shadow-[0_-12px_40px_rgb(0_0_0/0.18)]">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 id="filters-title" className="text-lg font-medium text-ink">{t("Фильтры")}</h2>
-              <button type="button" onClick={() => setFiltersOpen(false)} aria-label={t("Закрыть")} className="flex h-8 w-8 items-center justify-center rounded-full bg-ink-2 text-surface hover:bg-ink">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <Filters v={v} set={set} facets={data?.facets} labels={data?.facet_labels} />
-            <button type="button" onClick={() => setFiltersOpen(false)} className="mt-5 w-full rounded-full bg-accent-strong py-3 text-sm font-medium text-white enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active">
-              {data ? t("Показать {n}", { n: total }) : t("Показать")}
+        <FiltersSheet onClose={() => setFiltersOpen(false)}>
+          <div className="mb-4 flex items-center justify-between">
+            <h2 id="filters-title" className="text-lg font-medium text-ink">{t("Фильтры")}</h2>
+            <button type="button" onClick={() => setFiltersOpen(false)} aria-label={t("Закрыть")} className="flex h-8 w-8 items-center justify-center rounded-full bg-ink-2 text-surface hover:bg-ink">
+              <X className="h-4 w-4" />
             </button>
           </div>
-        </div>
+          <Filters v={v} set={set} facets={data?.facets} labels={data?.facet_labels} />
+          <button type="button" onClick={() => setFiltersOpen(false)} className="mt-5 w-full rounded-full bg-accent-strong py-3 text-sm font-medium text-white enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active">
+            {data ? t("Показать {n}", { n: total }) : t("Показать")}
+          </button>
+        </FiltersSheet>
       )}
     </Layout>
+  );
+}
+
+/** Фильтры на телефоне и планшете — окно снизу: фокус внутри, Escape закрывает, фокус возвращается на кнопку «Фильтры» */
+function FiltersSheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useDialogFocus(ref, onClose);
+  return (
+    <div className="fixed inset-0 z-[60] xl:hidden">
+      <div className="absolute inset-0 bg-black/35" onClick={onClose} />
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="filters-title" className="thin-scroll absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-card p-5 shadow-[0_-12px_40px_rgb(0_0_0/0.18)] focus:outline-none">
+        {children}
+      </div>
+    </div>
   );
 }

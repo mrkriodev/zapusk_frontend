@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { ListPlus, X } from "lucide-react";
 import { flatPages, isLabObject, useGetProjectMembersQuery, useGetProjectObjectsInfiniteQuery, type Project } from "../../../api/repository/ProjectsApi";
 import { useCreateTaskMutation, useGetMilestonesQuery, type Task } from "../../../api/repository/ProjectTasksApi";
@@ -8,6 +8,7 @@ import { field, label, primary, secondary } from "../../../projects/styles";
 import SelectBox from "../../../components/SelectBox";
 import { t } from "../../../i18n/i18n";
 import { ObjectsPicker } from "./TaskBits";
+import { useDialogFocus } from "../../../components/useDialogFocus";
 
 /** Новая задача (P4.2): owner и architect — с ответственным, сроком и этапом; engineer — только себе, без срока и этапа */
 export default function TaskForm({ project, milestoneId, onClose, onCreated }: { project: Project; milestoneId?: string; onClose: () => void; onCreated: (task: Task) => void }) {
@@ -24,11 +25,8 @@ export default function TaskForm({ project, milestoneId, onClose, onCreated }: {
   const [objectIds, setObjectIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !isLoading) onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [isLoading, onClose]);
+  const dialogRef = useRef<HTMLFormElement>(null);
+  useDialogFocus(dialogRef, onClose, !isLoading);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -52,7 +50,7 @@ export default function TaskForm({ project, milestoneId, onClose, onCreated }: {
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div className="absolute inset-0 bg-black/35" onClick={isLoading ? undefined : onClose} />
-      <form noValidate onSubmit={(e) => void submit(e)} role="dialog" aria-modal="true" aria-labelledby="task-new-title" data-testid="task-form"
+      <form noValidate onSubmit={(e) => void submit(e)} ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="task-new-title" data-testid="task-form"
         className="relative flex max-h-[90vh] w-full flex-col rounded-t-3xl bg-card p-5 shadow-[0_24px_64px_rgb(0_0_0/0.18)] sm:max-w-lg sm:rounded-3xl sm:p-6">
         <div className="mb-4 flex items-start gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-soft"><ListPlus className="h-5 w-5 text-accent-text" strokeWidth={1.8} /></span>
