@@ -14,7 +14,11 @@ import type { CadDownloadFormat } from "../types/apiTypes/CadTypes";
 // Состояние общее для всех кнопок одного файла (диалог, список версий, окно 3D, «Мои объекты»): второй клик
 // там или здесь не начинает вторую загрузку.
 
-export type CadTarget = { conversationId: string; version: number; format: CadDownloadFormat; fileName?: string };
+export type CadTarget = {
+  conversationId: string; version: number; format: CadDownloadFormat; fileName?: string;
+  /** Другой файл той же версии (путь от API_BASE_URL, напр. вариант серии); без него — …/cad/{version}/download?format= */
+  path?: string;
+};
 
 export type CadDownloadState =
   | { phase: "idle" }
@@ -27,7 +31,7 @@ const states = new Map<string, CadDownloadState>();
 const aborts = new Map<string, AbortController>();
 const listeners = new Set<() => void>();
 
-export const cadKey = (x: CadTarget) => `${x.conversationId}:${x.version}:${x.format}`;
+export const cadKey = (x: CadTarget) => x.path ?? `${x.conversationId}:${x.version}:${x.format}`;
 
 const set = (key: string, next: CadDownloadState) => {
   if (next.phase === "idle") states.delete(key);
@@ -101,7 +105,8 @@ export async function startCadDownload(target: CadTarget): Promise<void> {
   const current = () => aborts.get(key) === ctrl;
   const sentToken = getAuthToken();
   try {
-    const url = `${API_BASE_URL}/conversations/${encodeURIComponent(target.conversationId)}/cad/${target.version}/download?format=${encodeURIComponent(target.format)}`;
+    const url = target.path ? `${API_BASE_URL}${target.path}`
+      : `${API_BASE_URL}/conversations/${encodeURIComponent(target.conversationId)}/cad/${target.version}/download?format=${encodeURIComponent(target.format)}`;
     const res = await fetch(url, { headers: await authHeaders(), signal: ctrl.signal });
     if (!res.ok) {
       status = res.status;

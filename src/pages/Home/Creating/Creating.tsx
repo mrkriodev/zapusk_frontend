@@ -894,7 +894,7 @@ export default function Creating() {
               </Suspense>
             ) : lastAssistantMessage?.id === event.message.id && !lastAssistantMessage.content.trim() ? null
               : attachments.enabled && isReadingStub(event.message, timeline[index - 1]) ? null : (
-              <MessageItem key={event.key} message={lastAssistantMessage?.id === event.message.id ? lastAssistantMessage : event.message} knowledge={dialog.knowledge[event.message.id]} clarify={event.message.id === lastAssistantId ? clarifyWithActions : undefined} onRetryKnowledge={event.message.id === lastAssistantId ? () => void handleSpecClarify(KNOWLEDGE_RETRY) : undefined} retryDisabled={isInputBusy || dialog.busy} onFixParams={openSpecToFix} cadDownload={studio.canDownload ? messageCadTarget(event.message) : undefined} />
+              <MessageItem key={event.key} message={lastAssistantMessage?.id === event.message.id ? lastAssistantMessage : event.message} knowledge={dialog.knowledge[event.message.id]} clarify={event.message.id === lastAssistantId ? clarifyWithActions : undefined} onRetryKnowledge={event.message.id === lastAssistantId ? () => void handleSpecClarify(KNOWLEDGE_RETRY) : undefined} retryDisabled={isInputBusy || dialog.busy} onFixParams={openSpecToFix} cadDownload={studio.canDownload ? messageCadTarget(event.message) : undefined} canDownload={studio.canDownload} onSend={event.message.id === lastAssistantId ? handleSpecClarify : undefined} />
             ))}
             </MathScope>
             {confirmCard && (
