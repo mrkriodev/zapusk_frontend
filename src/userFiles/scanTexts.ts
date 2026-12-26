@@ -1,5 +1,4 @@
 import { getLang, t } from "../i18n/i18n";
-import { errorText } from "./texts";
 
 // Замечания распознавания сканов (no_text_layer, scan_ocr_*): отдельный модуль, чтобы тексты не попадали в главный чанк
 
@@ -19,9 +18,8 @@ const SCAN_TEXTS: Record<string, string> = {
 /** Сообщение сервера про недоступность — служебное, показываем всегда текст сайта */
 const ALWAYS_OWN = new Set(["scan_ocr_unavailable"]);
 
-/** Текст замечания скана (no_text_layer, scan_ocr_*) (и в предупреждениях, и в примечаниях) или null — тогда общий errorText/noteText */
+/** Текст замечания скана (no_text_layer, scan_ocr_*) или null — тогда общий errorText/noteText (scan_ocr_check_designation — примечание, текст в INFO_TEXTS) */
 export function scanRemark(code: string, message?: string | null): string | null {
-  if (code === "scan_ocr_check_designation") return errorText(code, message);
   const own = SCAN_TEXTS[code];
   return own && (ALWAYS_OWN.has(code) || getLang() !== "ru" || !message) ? t(own) : null;
 }

@@ -3,9 +3,10 @@
     VITE_USER_FILES_ENABLED=1 npx vite build --outDir dist-user-files && npx vite preview --outDir dist-user-files --port 4174 &
     SITE_E2E_URL_USER_FILES=http://localhost:4174 BASE=http://localhost:4174 python3 e2e/site_scan_ocr.py [OUT_DIR]
 
-Сценарий (1440 светлая: ru, en, zh; 390 тёмная: ru, en): скан чертежа S01.pdf (status=partial), сервер отдаёт пять замечаний,
-scan_ocr_check_designation — последним. В чате видны первые три (limit=3): «проверьте обозначение» — первым, выше no_text_layer;
-у поля «Обозначение» — своя пометка про похожие буквы. На ru у остальных scan_ocr_* — подробное сообщение сервера,
+Сценарий (1440 светлая: ru, en, zh; 390 тёмная: ru, en): скан чертежа S01.pdf (status=partial). Предупреждения: no_text_layer
+и три scan_ocr_*; примечания: три информационных и scan_ocr_check_designation (информационное, у сервера последним).
+В чате видны первые три каждого списка (limit=3): «сверьте обозначение» — первым серым примечанием, не выпадает;
+у поля «Обозначение» — своя пометка. На ru у остальных scan_ocr_* — подробное сообщение сервера,
 на en/zh — перевод сайта без русского текста (и у no_text_layer).
 
 SCAN_OCR_BEFORE=1 — только снимки экрана (для сравнения «до»), без проверок.
@@ -27,14 +28,14 @@ NO_TEXT = ("Нет текстового слоя (страницы: 1): это �
            "введите вручную или выгрузите из CAD векторный PDF.")
 UNSURE = "Страница 1: со скана не прочитаны уверенно графы: масса — введите их вручную (рукописное и неразборчивое не угадываем)."
 CHECK = {
-    "ru": "Проверьте обозначение: похожие буквы в коде организации (А/Л, И/Н, О/С…) могли перепутаться при чтении скана",
-    "en": "Check the designation: similar-looking letters in the organization code",
-    "zh": "请核对代号",
+    "ru": "Прочитано без дообученной модели: сверьте обозначение с чертежом · с. 1",
+    "en": "Read without the fine-tuned model: check the designation against the drawing",
+    "zh": "未使用微调模型读取：请对照图纸核对代号",
 }
 MARK = {
-    "ru": "Сверьте со сканом: похожие буквы (А/Л, И/Н, О/С…) могли перепутаться",
-    "en": "Compare with the scan: similar-looking letters",
-    "zh": "请对照扫描件核对",
+    "ru": "Прочитано без дообученной модели — сверьте с чертежом",
+    "en": "Read without the fine-tuned model: check it against the drawing",
+    "zh": "未使用微调模型读取：请对照图纸核对",
 }
 UNSURE_TEXT = {"ru": UNSURE, "en": "Some title block cells on the scan were not read reliably", "zh": "扫描件上部分标题栏栏目未能可靠识别"}
 
@@ -48,7 +49,10 @@ scan["errors"] = [
     {"code": "scan_ocr_pages_limit", "message": "Страниц-сканов 4, распознаны первые 3; страницы 4–4 не распознавались (лимит 3).",
      "ref": {"page": 4}},
     {"code": "scan_ocr_timeout", "message": "Страница 3: распознавание не уложилось в 20 с.", "ref": {"page": 3}},
-    {"code": "scan_ocr_check_designation", "message": "Страница 1: проверьте обозначение — прочитано без дообученной модели.",
+    {"code": "persons_hidden", "message": "Фамилии (2) не выданы"},
+    {"code": "units_guess", "message": "Единицы чертежа не указаны, приняты миллиметры."},
+    {"code": "dwg_converted", "message": "Файл прочитан после преобразования."},
+    {"code": "scan_ocr_check_designation", "message": "Прочитано без дообученной модели: сверьте обозначение с чертежом.",
      "ref": {"page": 1}},
 ]
 attach.DOCS[SCAN] = scan
@@ -73,13 +77,17 @@ def run(p, theme, width, lang):
     page.wait_for_timeout(250)
     page.screenshot(path=str(OUT / f"{'before' if BEFORE else 'after'}_scan_ocr_{width}_{theme}_{lang}.png"))
     if not BEFORE:
+        # примечания: лимит чата прежний (3), «сверьте обозначение» — первым, хотя у сервера последнее из четырёх
+        notes = card.locator("[data-doc-notes] li")
+        expect(notes).to_have_count(3)
+        expect(notes.nth(0)).to_have_attribute("data-doc-note", "scan_ocr_check_designation")
+        expect(notes.nth(0)).to_contain_text(CHECK[lang])
+        expect(card.locator("[data-doc-warning='scan_ocr_check_designation']")).to_have_count(0)  # не оранжевым
         warns = card.locator("[data-doc-warnings] li")
-        expect(warns).to_have_count(3)  # лимит чата прежний
-        expect(warns.nth(0)).to_have_attribute("data-doc-warning", "scan_ocr_check_designation")
-        expect(warns.nth(0)).to_contain_text(CHECK[lang])
-        expect(warns.nth(1)).to_have_attribute("data-doc-warning", "no_text_layer")
-        expect(warns.nth(2)).to_have_attribute("data-doc-warning", "scan_ocr_unsure")
-        expect(warns.nth(2)).to_contain_text(UNSURE_TEXT[lang])
+        expect(warns).to_have_count(3)
+        expect(warns.nth(0)).to_have_attribute("data-doc-warning", "no_text_layer")
+        expect(warns.nth(1)).to_have_attribute("data-doc-warning", "scan_ocr_unsure")
+        expect(warns.nth(1)).to_contain_text(UNSURE_TEXT[lang])
         row = card.locator("[data-field-key='title_block/designation']")
         expect(row).to_contain_text("АБВГ.301122.004")
         expect(row).to_contain_text(MARK[lang])
@@ -91,9 +99,9 @@ def run(p, theme, width, lang):
             # на en/zh — без русских сообщений сервера, включая no_text_layer
             expect(card.locator("[data-doc-warnings]")).not_to_contain_text("Страница")
             expect(card.locator("[data-doc-warnings]")).not_to_contain_text("Нет текстового слоя")
-            expect(warns.nth(1)).to_contain_text({"en": "No text layer", "zh": "无文本层"}[lang])
+            expect(warns.nth(0)).to_contain_text({"en": "No text layer", "zh": "无文本层"}[lang])
         else:
-            expect(warns.nth(1)).to_contain_text(NO_TEXT)
+            expect(warns.nth(0)).to_contain_text(NO_TEXT)
         if width < 600:
             attach.no_overflow(page)
     assert not errors, errors

@@ -65,7 +65,7 @@ export function collect(doc: EngineeringDocument, label: (key: string | null, ra
     });
   });
   const tb = doc.title_block;
-  // Замечание scan_ocr_check_designation: обозначение прочитано со скана, похожие буквы могли перепутаться
+  // Примечание scan_ocr_check_designation: обозначение со скана прочитано без дообученной модели — сверить с чертежом
   const checkDesignation = doc.errors.some((e) => e.code === "scan_ocr_check_designation");
   if (tb) {
     for (const [field, name] of TITLE_FIELDS) {
@@ -76,7 +76,7 @@ export function collect(doc: EngineeringDocument, label: (key: string | null, ra
         id: `title_block/${field}`, key: field === "material" ? "material" : null, label: t(name), raw: null,
         display: field === "mass_kg" ? fmt(value, t("кг")) : String(value), unit: null, si: null, ref: tb.ref,
         confidence: tb.confidence, needsConfirm: check || need(tb), folded: false,
-        check: check ? t("Сверьте со сканом: похожие буквы (А/Л, И/Н, О/С…) могли перепутаться") : null,
+        check: check ? t("Прочитано без дообученной модели — сверьте с чертежом") : null,
       });
     }
   }
