@@ -32,12 +32,13 @@ function useSeriesWatch(action: SeriesAction | undefined, chatId: string) {
   }, [action, status, chatId, dispatch]);
 }
 
-export default function SeriesActions({ links, canDownload, latest, chatId, select }: {
-  links: string[]; canDownload: boolean; latest: boolean; chatId: string; select?: SeriesSelect;
+/** select — только у последнего ответа: «Выбрать» есть лишь у актуальной серии, и лишь её итог ждёт лента */
+export default function SeriesActions({ links, canDownload, chatId, select }: {
+  links: string[]; canDownload: boolean; chatId: string; select?: SeriesSelect;
 }) {
   const [open, setOpen] = useState<SeriesAction | null>(null);
   const actions = useMemo(() => seriesActions(links), [links]);
-  useSeriesWatch(latest ? actions.find((a) => a.kind === "series") ?? actions[0] : undefined, chatId);
+  useSeriesWatch(select ? actions.find((a) => a.kind === "series") ?? actions[0] : undefined, chatId);
   if (!actions.length) return null;
   return (
     <>
@@ -52,7 +53,7 @@ export default function SeriesActions({ links, canDownload, latest, chatId, sele
       </div>
       {open && (
         <Suspense fallback={null}>
-          <DesignSeriesModal action={open} canDownload={canDownload} onClose={() => setOpen(null)} select={latest ? select : undefined} />
+          <DesignSeriesModal action={open} canDownload={canDownload} onClose={() => setOpen(null)} select={select} />
         </Suspense>
       )}
     </>
