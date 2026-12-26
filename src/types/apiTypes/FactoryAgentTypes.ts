@@ -185,6 +185,8 @@ export type AgentFact = {
   value: Record<string, unknown>;
   unit?: string | null;
   source: FactSourceRef;
+  /** Почему source=null: source_deleted | passport | manual | not_recorded (сервер после #431) */
+  source_note?: { code: string; label?: string } | null;
   /** template | passport | human | model | history */
   extracted_by?: string | null;
   capability_id?: string | null;

@@ -2,14 +2,14 @@ import { useMemo, useState } from "react";
 import { AlertTriangle, Check, FileText, Pencil, X } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { t } from "../../../i18n/i18n";
-import { errorDetail } from "../../../api/repository/FactoryApi";
+import { errorDetail, useGetFactoryCatalogQuery } from "../../../api/repository/FactoryApi";
 import { useConfirmFabFactMutation, useGetFabFactsQuery, useRejectFabFactMutation } from "../../../api/repository/FactoryAgentApi";
 import type { Org } from "../../../types/apiTypes/FactoryTypes";
 import type { Agent, AgentFact, FactType } from "../../../types/apiTypes/FactoryAgentTypes";
 import { fmtDate } from "../util";
 import { Btn, Chip, Dialog, Notice, Panel, Pill, Select, TextArea, TextInput } from "../ui";
 import { FACT_STATUS, FACT_TYPE, FACT_TYPES_UI, agentCan, agentErrorText, canConfirmFact } from "./agent";
-import { editLabel, editableFields, factDetails, factTitle, fieldText, setPath } from "./factValue";
+import { editLabel, editableFields, factDetails, factTitle, fieldText, setFactCatalog, setPath } from "./factValue";
 
 type Filter = "active" | "pending" | "conflicts" | "expired" | "rejected";
 const FILTERS: { id: Filter; label: string }[] = [
@@ -143,7 +143,7 @@ function FactRow({ org, agent, f }: { org: Org; agent: Agent; f: AgentFact }) {
               ? t("Паспорт возможностей")
               : f.source
                 ? <>{f.source.title}{f.source.page ? `, ${t("стр. {n}", { n: String(f.source.page) })}` : ""}{f.source.row ? `, ${t("строка {n}", { n: String(f.source.row) })}` : ""}</>
-                : f.extracted_by === "human" ? t("Добавлен вручную") : t("Источник не указан")}
+                : sourceNote(f)}
             {f.extracted_by === "template" && <> · {t("из шаблона")}</>}
             {f.extracted_by === "model" && <> · {t("нашёл агент")}</>}
             {f.valid_until && <> · <span className={f.status === "expired" ? "text-danger" : ""}>{t("действует до {date}", { date: fmtDate(f.valid_until) })}</span></>}
@@ -188,6 +188,21 @@ function FactRow({ org, agent, f }: { org: Org; agent: Agent; f: AgentFact }) {
   );
 }
 
+const SOURCE_NOTE: Record<string, string> = {
+  source_deleted: "Источник удалён",
+  passport: "Паспорт возможностей",
+  manual: "Добавлен вручную",
+  not_recorded: "Источник не указан",
+};
+
+/** Подпись, когда у факта нет источника: код сервера, иначе — по способу извлечения */
+function sourceNote(f: AgentFact): string {
+  const n = f.source_note;
+  if (n?.code && SOURCE_NOTE[n.code]) return t(SOURCE_NOTE[n.code]);
+  if (n?.label) return t(n.label);
+  return f.extracted_by === "human" ? t("Добавлен вручную") : t("Источник не указан");
+}
+
 export default function Facts({ org, agent }: { org: Org; agent: Agent }) {
   const [params, setParams] = useSearchParams();
   const flt = (FILTERS.find((x) => x.id === params.get("filter"))?.id ?? "active") as Filter;
@@ -201,6 +216,8 @@ export default function Facts({ org, agent }: { org: Org; agent: Agent }) {
     setParams(next, { replace: true });
   };
   const { data: facts, isLoading, error } = useGetFabFactsQuery({ org: org.id });
+  const { data: catalog } = useGetFactoryCatalogQuery();
+  setFactCatalog(catalog); // до разметки списка: подписи кодов процессов и материалов
   const seeRates = agentCan(agent, org.my_role, "view_rates");
   const types = FACT_TYPES_UI.filter((x) => x !== "rate" || seeRates);
   const all = facts ?? [];

@@ -118,7 +118,7 @@ export default function FactoryAgents() {
                       <div className="text-xs text-muted">{fmtBytes(it.storage_bytes)}</div>
                     </td>
                     <td className={td}>
-                      <Counts parts={[[it.sources.active ?? 0, "активн."], [(it.sources.processing ?? 0) + (it.sources.queued ?? 0), "в работе", "text-accent"], [it.sources.failed ?? 0, "ошибок", "text-danger"], [it.sources.needs_ocr ?? 0, "без текста", "text-warning"]]} />
+                      <Counts parts={[[it.sources.active ?? 0, "активн."], [(it.sources.processing ?? 0) + (it.sources.queued ?? 0), "в работе", "text-accent"], [it.sources.failed ?? 0, "с ошибкой", "text-danger"], [it.sources.needs_ocr ?? 0, "без текста", "text-warning"]]} />
                     </td>
                     <td className={td}>
                       <Counts parts={[[(it.facts.confirmed ?? 0) + (it.facts.passport ?? 0), "подтв."], [it.facts.proposed ?? 0, "ждут", "text-warning"], [it.facts.expired ?? 0, "истекли", "text-danger"]]} />

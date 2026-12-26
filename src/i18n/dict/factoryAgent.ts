@@ -337,6 +337,7 @@ const factoryAgent: DictPart = {
     "Ограничение": "Constraint",
     "Ставка": "Rate",
     "Истёк срок: {what}": "Expired: {what}",
+    "Источник удалён": "Source deleted",
   },
   zh: {
     "Обзор": "概览",
@@ -673,6 +674,7 @@ const factoryAgent: DictPart = {
     "Ограничение": "限制",
     "Ставка": "费率",
     "Истёк срок: {what}": "已过期：{what}",
+    "Источник удалён": "来源已删除",
   },
 };
 

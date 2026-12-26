@@ -1,5 +1,17 @@
 import { getLocale, t } from "../../../i18n/i18n";
 import type { AgentFact } from "../../../types/apiTypes/FactoryAgentTypes";
+import type { FactoryCatalog } from "../../../types/apiTypes/FactoryTypes";
+import { cname } from "../factory";
+
+/** Названия процессов, материалов и операций из справочника Фабрики (код → подпись на языке интерфейса) */
+let CATALOG: Record<string, string> = {};
+export function setFactCatalog(c: FactoryCatalog | undefined): void {
+  if (!c) return;
+  const m: Record<string, string> = {};
+  for (const x of [...c.processes, ...c.materials, ...(c.inspection ?? []), ...(c.post_processing ?? [])]) m[x.code] = cname(x, x.code);
+  CATALOG = m;
+}
+const named = (code: string): string | undefined => CATALOG[code];
 
 /* Человеческий вид значения факта: «Камера 250 × 250 × 300 мм · 1 лазер · слой 30–60 мкм» */
 
@@ -94,13 +106,14 @@ export function fieldText(key: string, v: unknown): string {
   if (key === "amount_kop" && isNum(v)) return rub(v);
   if (key === "param" && typeof v === "string") return t(PARAM[v] ?? v);
   if (key === "kind" && typeof v === "string") return t(RATE_KIND[v] ?? v);
-  if (key === "code" && typeof v === "string") return t(CODE[v] ?? v);
-  if ((key === "process" || key === "process_code") && typeof v === "string") return CODE[v] ? t(CODE[v]) : v.toUpperCase();
+  if (key === "code" && typeof v === "string") return CODE[v] ? t(CODE[v]) : named(v) ?? v;
+  if ((key === "process" || key === "process_code") && typeof v === "string") return named(v) ?? (CODE[v] ? t(CODE[v]) : v.toUpperCase());
+  if (key === "material_code" && typeof v === "string") return named(v) ?? v;
   if (key === "own" && typeof v === "boolean") return v ? t("да") : t("нет, у партнёра");
   if (key === "valid_until" || key === "free_from") return typeof v === "string" ? new Date(v).toLocaleDateString(getLocale()) : String(v);
   if (Array.isArray(v)) {
     if (key === "layer_um" && v.length === 2 && v.every(isNum)) return `${n(v[0])}–${n(v[1])} ${t("мкм")}`;
-    return v.map((x) => (typeof x === "string" ? t(CODE[x] ?? x) : isNum(x) ? n(x) : String(x))).join(", ");
+    return v.map((x) => (typeof x === "string" ? (CODE[x] ? t(CODE[x]) : named(x) ?? x) : isNum(x) ? n(x) : String(x))).join(", ");
   }
   if (typeof v === "boolean") return v ? t("да") : t("нет");
   if (isNum(v)) {
@@ -118,7 +131,7 @@ export function factTitle(f: AgentFact): string {
   const v = f.value;
   switch (f.fact_type) {
     case "machine": return String(v.model ?? t("Машина"));
-    case "material": return [v.grade ?? v.material_code, v.supplier].filter(Boolean).join(" · ") || t("Материал");
+    case "material": return [v.grade ?? (typeof v.material_code === "string" ? named(v.material_code) ?? v.material_code : undefined), v.supplier].filter(Boolean).join(" · ") || t("Материал");
     case "constraint": {
       const op = typeof v.op === "string" ? ` ${v.op} ` : " ";
       const unit = typeof v.unit === "string" ? ` ${t(UNIT_SUFFIX[v.unit] ?? v.unit)}` : "";
@@ -146,7 +159,9 @@ const IN_TITLE: Record<string, string[]> = {
 };
 
 export function factDetails(f: AgentFact): [string, string][] {
-  const skip = new Set([...(IN_TITLE[f.fact_type] ?? []), "machine_id", "currency"]);
+  const skip = new Set([...(IN_TITLE[f.fact_type] ?? []), "machine_id", "currency", "scope"]);
+  // Без марки материал уже в заголовке
+  if (f.fact_type === "material" && !f.value.grade) skip.add("material_code");
   const out: [string, string][] = [];
   for (const [k, v] of Object.entries(f.value)) {
     if (skip.has(k) || v === null || v === undefined) continue;
@@ -155,7 +170,8 @@ export function factDetails(f: AgentFact): [string, string][] {
   const scope = f.value.scope as Record<string, unknown> | undefined;
   if (scope && typeof scope === "object") {
     if (scope.machine_id && typeof scope.machine_label === "string") out.unshift([t("Машина"), scope.machine_label]);
-    if (scope.material_code) out.unshift([t("Материал"), String(scope.material_code)]);
+    if (scope.material_code) out.unshift([t("Материал"), fieldText("material_code", scope.material_code)]);
+    if (scope.process_code) out.unshift([t("Технология"), fieldText("process_code", scope.process_code)]);
   }
   return out;
 }
