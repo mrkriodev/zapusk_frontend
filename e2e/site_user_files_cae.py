@@ -20,33 +20,47 @@ CAE = [".inp", ".bdf", ".dat", ".vtu"]
 UNITS = {"ru": "Единицы в файле не указаны", "en": "The file does not specify units", "zh": "文件中未注明单位"}
 KIND = {"ru": "Расчётная модель", "en": "Analysis model", "zh": "计算模型"}
 NODES = {"ru": "Узлов", "en": "Nodes", "zh": "节点数"}
-MORE = {"ru": "Ещё строк: 5", "en": "5 more rows", "zh": "还有 5 行"}
-LIMIT = "Прочитаны первые 1000 строк, остальное пропущено"
+TETS = {"ru": "Элементы C3D10", "en": "C3D10 elements", "zh": "C3D10 单元"}
+FIELD = {"ru": "Поле T (узлы): min", "en": "Field T (nodes): min", "zh": "场 T（节点）：min"}
+MORE = {"ru": "Ещё строк: 325", "en": "325 more rows", "zh": "还有 325 行"}  # всего 345, на экране 20, в ответе сервера 200
+CUT = {"ru": "первые 200 строк из 345", "en": "the first 200 of 345 rows", "zh": "345 行中的前 200 行"}
+SAME = {"ru": "И ещё таких же: 3", "en": "3 more of the same", "zh": "另有 3 条同类提示"}
+PIECES = {"ru": "Частей Piece в файле: 3", "en": "Piece blocks in the file: 3", "zh": "Piece 数量：3"}
+LIMIT = "Прочитаны первые 1000 строк: дальше файл не разбирался"
 
 
-def param(i, label, value):
+def param(i, label, value, raw=None):
     return {"value_id": f"params/{i}", "key": None, "label_raw": label, "value": value, "unit": None, "ref": {"block": f"строка {i + 1}"},
-            "confidence": 0.95, "needs_confirm": False, "card": "main"}
+            "confidence": 1.0, "needs_confirm": False, "card": "folded", **({"value_raw": raw} if raw else {})}
 
 
 def table(kind, title, header, rows):
     return {"kind": kind, "title": title, "header": header, "rows": rows, "units": [None] * len(header), "ref": {"block": "строка 9"}}
 
 
-def doc(fid, params, tables, errors, status="ok"):
-    return {"schema": "zapusk.doc/1", "file_id": fid, "kind": "mesh", "reader": {"name": "cae", "version": "1"}, "status": status, "errors": errors,
+def doc(fid, reader, params, tables, errors, status="ok"):
+    return {"schema": "zapusk.doc/1", "file_id": fid, "kind": "mesh", "reader": {"name": reader, "version": "1"}, "status": status, "errors": errors,
             "title_block": None, "geometry": None, "dimensions": [], "params": params, "tables": tables, "formulas": [], "text_chunks": []}
 
 
 NO_UNITS = {"code": "units_not_in_file", "message": "units"}
+CUT_NOTE = {"code": "table_truncated", "message": "Таблица «Материалы»: в документе первые 200 строк из 345"}
+MANY = {"code": "table_truncated", "message": "И ещё 3 таких же примечаний"}
+RAW_X = "по узлам: X от 0 до 120.5; единицы в файле не указаны"
+# Форма ответа сервера: первые два значения — формат и программа, «Материалы» — строка на свойство, строк не больше 200
 DOCS = {
-    "f-inp": ("Балка.inp", doc("f-inp", [param(i, *x) for i, x in enumerate([
-        ("Программа", "Abaqus"), ("Узлов", 12345), ("Элементов", 6789), ("Элементов C3D10", 6789), ("Материалов", 25), ("Шагов расчёта", 1), ("Размер по X", 120.5)])],
-        [table("materials", "Материалы", ["Имя", "E", "ν"], [[f"MAT-{i}", 210000 + i, 0.3] for i in range(25)]),
-         table("other", "Нагрузки и закрепления", ["Тип", "Набор"], [["CLOAD", "НАБОР-ТЕСТ-" + "Д" * 60]])],
-        [NO_UNITS])),
-    "f-part": ("Плита.bdf", doc("f-part", [param(0, "Узлов", 10)], [], [{"code": "limit_lines", "message": LIMIT}, NO_UNITS], "partial")),
-    "f-none": ("Пустой.vtu", doc("f-none", [], [], [])),
+    "f-inp": ("Балка.inp", doc("f-inp", "cae-inp", [param(i, *x) for i, x in enumerate([
+        ("Формат", "Abaqus/CalculiX input (.inp)"), ("Программа", "Abaqus / CalculiX"), ("Узлов", 12345.0), ("Элементов", 6789.0), ("Элементы C3D10", 6789.0),
+        ("Материалов", 100.0), ("Шагов расчёта", 1.0), ("Размер по X", 120.5, RAW_X)])],
+        [table("materials", "Материалы", ["Материал", "Свойство", "Значения", "Точек", "Строка"],
+               [[f"MAT-{i // 2}", "ELASTIC: E" if i % 2 == 0 else "ELASTIC: ν", "190000 … 210000 (T 20 … 400)" if i % 2 == 0 else "0.3", 3, 11 + i] for i in range(200)]),
+         table("other", "Нагрузки и закрепления", ["Тип", "Шаг", "Цель", "Значения", "Карт", "Строка"], [["*CLOAD", "Шаг 1", "НАБОР-ТЕСТ-" + "Д" * 60, "2 = -100", 1, 900]])],
+        [NO_UNITS, CUT_NOTE, MANY])),
+    "f-part": ("Плита.bdf", doc("f-part", "cae-nastran", [param(0, "Узлов", 10.0)], [], [{"code": "limit_lines", "message": LIMIT}, NO_UNITS], "partial")),
+    "f-vtu": ("Поле.vtu", doc("f-vtu", "cae-vtu", [param(0, "Узлов", 30.0), param(1, "Поле T (узлы): min", 20.0)],
+        [table("other", "Поля", ["Поле", "Где", "Компонент", "min … max", "|v| min … max"], [["T", "узлы", 1, "20 … 400", None]])],
+        [NO_UNITS, {"code": "pieces", "message": "Частей Piece: 3; узлы и ячейки — сумма по частям"}, {"code": "array_bad", "message": "Массив S: нет offset"}], "partial")),
+    "f-none": ("Пустой.vtu", doc("f-none", "cae-vtu", [], [], [])),
 }
 
 
@@ -79,14 +93,19 @@ def run_cards(p, lang, theme, width):
     expect(row.locator("[data-kind-mesh]")).to_have_count(1)
     expect(row.locator("[data-counts]")).to_contain_text(KIND[lang])
     expect(row.get_by_role("heading", level=3)).to_contain_text(KIND[lang])
-    expect(row.locator("[data-cae-param]")).to_have_count(7)
-    text = row.locator("[data-cae-param]").nth(1).inner_text()
+    expect(row.locator("[data-cae-param]")).to_have_count(8)
+    text = row.locator("[data-cae-param]").nth(2).inner_text()
     assert NODES[lang] in text and re.sub(r"\D", "", text) == "12345", text
     expect(row.locator("[data-doc-note='units_not_in_file']")).to_have_text(UNITS[lang])
     expect(row.locator("[data-doc-warning]")).to_have_count(0)
+    expect(row.locator("[data-doc-note='table_truncated']").first).to_contain_text(CUT[lang])
+    expect(row.locator("[data-doc-note='table_truncated']").nth(1)).to_have_text(SAME[lang])
+    expect(row.locator("[data-cae-param]").nth(4)).to_contain_text(TETS[lang])
+    expect(row.locator("[data-cae-param]").nth(7)).to_have_attribute("title", re.compile("^" + re.escape(RAW_X)))
     tables = row.locator("[data-doc-table]")
     expect(tables).to_have_count(2)
     expect(tables.first.locator("tbody tr")).to_have_count(20)
+    expect(tables.first.locator("figcaption")).to_contain_text("345")
     expect(row.locator("[data-rows-more]")).to_have_text([MORE[lang]])
     expect(row.locator("[data-to-lab], [data-confirm], [data-open-passport], [data-geometry], [data-extras-toggle]")).to_have_count(0)
     no_overflow(page)
@@ -94,6 +113,14 @@ def run_cards(p, lang, theme, width):
     row = card(page, "f-part")
     expect(row.locator("[data-doc-warning='limit_lines']")).to_contain_text(LIMIT)  # текст сервера, не код
     expect(row.locator("[data-doc-note='units_not_in_file']")).to_have_text(UNITS[lang])
+    row = card(page, "f-vtu")
+    expect(row.locator("[data-cae-param]").nth(1)).to_contain_text(FIELD[lang])
+    expect(row.locator("[data-doc-note='pieces']")).to_contain_text(PIECES[lang])
+    expect(row.locator("[data-doc-warning]")).to_have_count(1)
+    expect(row.locator("[data-doc-warning='array_bad']")).to_contain_text("Массив S")
+    if lang != "ru":
+        text = page.locator("[data-file='f-inp'] th, [data-file='f-vtu'] th").all_inner_texts()
+        assert not [x for x in text if re.search("[А-Яа-я]", x)], text
     expect(card(page, "f-none").locator("[data-cae-model] p")).to_be_visible()
     browser.close()
     print("ok cards", lang, width, theme, flush=True)

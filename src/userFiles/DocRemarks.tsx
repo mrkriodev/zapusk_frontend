@@ -1,5 +1,6 @@
 import { AlertTriangle, Info } from "lucide-react";
 import type { DocError, EngineeringDocument } from "../types/apiTypes/UserFilesTypes";
+import { caeNote } from "./caeLabels";
 import { refText } from "./refText";
 import { scanRemark } from "./scanTexts";
 import { errorText, noteText, splitDocErrors } from "./texts";
@@ -16,7 +17,7 @@ export function DocRemarks({ doc, limit }: { doc: Pick<EngineeringDocument, "sta
     ? [{ code: doc.geometry ? "mesh_only" : "geometry_not_read", message: "" }, ...doc.errors] : doc.errors;
   const { warnings, notes } = splitDocErrors({ status: doc.model3d ? "partial" : doc.status, errors });
   // Расчётный файл: сервер пишет точнее, что именно не вошло (лимит, файл INCLUDE, неизвестные карты)
-  const warnText = (err: DocError) => (doc.kind === "mesh" && err.message) || errorText(err.code, err.message);
+  const warnText = (err: DocError) => (doc.kind === "mesh" && (caeNote(err.code, err.message) ?? err.message)) || errorText(err.code, err.message);
   const cut = <T,>(list: T[]) => (limit ? list.slice(0, limit) : list);
   return (
     <>
@@ -35,7 +36,7 @@ export function DocRemarks({ doc, limit }: { doc: Pick<EngineeringDocument, "sta
           {cut(notes).map((err, i) => (
             <li key={i} className="flex items-start gap-1.5" data-doc-note={err.code}>
               <Info aria-hidden="true" className="mt-px h-3.5 w-3.5 shrink-0" />
-              <span className="min-w-0">{withRef(scanRemark(err.code, err.message) ?? noteText(err.code, err.message), err)}</span>
+              <span className="min-w-0">{withRef(scanRemark(err.code, err.message) ?? (doc.kind === "mesh" ? caeNote(err.code, err.message) : null) ?? noteText(err.code, err.message), err)}</span>
             </li>
           ))}
         </ul>
