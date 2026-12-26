@@ -11,7 +11,6 @@ export default function AuthImage({ path, alt, className, testId }: { path: stri
   useEffect(() => {
     const ctrl = new AbortController();
     let url: string | null = null;
-    setState({ path, url: null, failed: false });
     void (async () => {
       try {
         const res = await fetch(`${API_BASE_URL}${path}`, { headers: await authHeaders(), signal: ctrl.signal });
