@@ -111,22 +111,28 @@ export const HOLD_REASON: Record<string, string> = {
   check_failed: "сбой проверки",
 };
 
-/** Коды причин из diff ревизии autopublish_hold ({problems: [было, стало]}); любой другой вид — пустой список */
+/** Коды причин из diff ревизии autopublish_hold ({problems: [было, стало]}), без повторов; любой другой вид — пустой список */
 export function holdReasons(diff: UpdateRevision["diff"]): string[] {
   const v: unknown = diff?.problems;
   const list = Array.isArray(v) && v.length === 2 && (v[1] === null || Array.isArray(v[1])) ? v[1] : v;
-  return Array.isArray(list) ? list.filter((x): x is string => typeof x === "string" && x !== "") : [];
+  return Array.isArray(list) ? [...new Set(list.filter((x): x is string => typeof x === "string" && x !== ""))] : [];
 }
 
 export const holdLabel = (code: string) => HOLD_REASON[code] ?? code;
 
-/** Последняя задержка записи-черновика: ревизии идут от новых к старым; после публикации или архива — нет */
-export function lastHold(u: UpdateDetail): { at: string; reasons: string[] } | null {
+/** Свои агенты ленты (api/platform_updates_deploylog.py: OWN_AGENTS); правка кем-то другим — «чужая» */
+export const OWN_AGENTS = ["журнал выкаток", "автопубликация", "синхронизация ТЗ"];
+const foreign = (r: UpdateRevision) => !!r.actor || !r.actor_agent || !OWN_AGENTS.includes(r.actor_agent);
+
+/** Последняя задержка черновика: ревизии идут от новых к старым; после публикации или архива — нет.
+ *  edited — после задержки запись правил человек или чужой агент: автопубликация её больше не проверяет. */
+export function lastHold(u: UpdateDetail): { at: string; reasons: string[]; edited: boolean } | null {
   if (u.status !== "draft" && u.status !== "review") return null;
-  const r = u.revisions?.find((x) => x.action === "autopublish_hold");
-  if (!r) return null;
-  const reasons = holdReasons(r.diff);
-  return reasons.length ? { at: r.at, reasons } : null;
+  const revs = u.revisions ?? [];
+  const i = revs.findIndex((x) => x.action === "autopublish_hold");
+  if (i < 0) return null;
+  const reasons = holdReasons(revs[i].diff);
+  return reasons.length ? { at: revs[i].at, reasons, edited: revs.slice(0, i).some(foreign) } : null;
 }
 
 /** Подписи полей в истории правок и в ошибке update_incomplete (missing[]) */

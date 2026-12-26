@@ -222,10 +222,13 @@ export default function UpdateCard() {
       </div>
       {actionError && <div className="mb-4"><ErrorBox error={actionError} /></div>}
       {hold && (
-        <section role="note" data-testid="update-hold" className="mb-4 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-ink">
-          <div className="font-medium">Автопубликация оставила запись черновиком</div>
+        <section role="note" data-testid="update-hold" data-edited={hold.edited || undefined} className="mb-4 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-ink">
+          <div className="font-medium">{hold.edited ? "После задержки автопубликацией запись правили" : "Автопубликация оставила запись черновиком"}</div>
           <p className="mt-0.5 text-xs text-ink-2">
-            Проверка <span className="tabular">{fmtDateTime(hold.at)}</span>. Текст не менялся. Правленую человеком запись автопубликация больше не трогает: поправьте и опубликуйте вручную.
+            Задержано <span className="tabular">{fmtDateTime(hold.at)}</span>.{" "}
+            {hold.edited
+              ? "Причины ниже — на момент задержки, после правки они могли уйти. Автопубликация запись больше не проверяет: проверьте и опубликуйте вручную."
+              : "Текст не менялся. Если запись поправит человек, автопубликация её больше не тронет — опубликуйте вручную."}
           </p>
           <Reasons codes={hold.reasons} />
         </section>

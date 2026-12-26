@@ -7,8 +7,9 @@ BASE=http://localhost:4240 python3 admin/e2e/updates_hold_screens.py [OUT_DIR]
 (агент «автопубликация»), diff {problems: [null, [коды]]}. Коды #358 и f4ab565 (domain, mixed_script, surname,
 surnames_unset, check_failed) на prod может не быть — страница работает и со старыми, и с незнакомыми кодами.
 
-1. Черновик с задержкой: плашка над карточкой, причины словами и кодом; незнакомый код — как есть; в истории
-   «Задержано автопубликацией».
+1. Черновик с задержкой: плашка над карточкой, причины словами и кодом (повтор кода — один раз); незнакомый код —
+   как есть; в истории «Задержано автопубликацией».
+1а. После задержки запись правил человек или чужой агент — плашка «После задержки … запись правили», без «Текст не менялся».
 2. Сервер без #358: только старые коды; diff без problems или другого вида — плашки нет, в истории «Причина не указана».
 3. Опубликованная запись с прошлой задержкой — плашки нет, история на месте.
 4. Ошибок страницы нет; тёмная тема и 390 без горизонтальной прокрутки.
@@ -43,21 +44,26 @@ def state():
     st = initial_state(ME)
     ups = st["updates"]
     new = rec("u-h1", "Отчёт о прогоне: открывается сразу", "Отчёт о прогоне открывается сразу после расчёта.", BODY,
-              "improve", ["Лаборатория"], "users", "draft", "prod", "2026.12.26-1", None, author=None, agent="выкатки",
-              revisions=[hold("h12", ago(minutes=5), ["domain", "mixed_script", "surname", "no_media", "future_code"]),
+              "improve", ["Лаборатория"], "users", "draft", "prod", "2026.12.26-1", None, author=None, agent="журнал выкаток",
+              revisions=[hold("h12", ago(minutes=5), ["domain", "mixed_script", "surname", "no_media", "future_code", "domain"]),
                          hold("h11", ago(hours=1), ["surnames_unset"]),
-                         rev("h10", "create", ago(hours=1, minutes=5), actor=None, agent="выкатки")])
+                         rev("h10", "create", ago(hours=1, minutes=5), actor=None, agent="журнал выкаток")])
     old = rec("u-h2", "Сопло: подсказка по степени расширения", "Подсказка по степени расширения в карточке сопла.", BODY,
-              "fix", ["Лаборатория"], "users", "draft", "prod", "2026.12.20-1", None, author=None, agent="выкатки",
-              revisions=[hold("h22", ago(minutes=9), ["flag", "person"]), rev("h20", "create", ago(hours=2), actor=None, agent="выкатки")])
+              "fix", ["Лаборатория"], "users", "draft", "prod", "2026.12.20-1", None, author=None, agent="журнал выкаток",
+              revisions=[hold("h22", ago(minutes=9), ["flag", "person"]), rev("h20", "create", ago(hours=2), actor=None, agent="журнал выкаток")])
     odd = rec("u-h3", "Справочник: единицы давления", "Единицы давления в справочнике.", BODY,
-              "fix", ["Справочник"], "internal", "draft", "prod", None, None, author=None, agent="выкатки",
+              "fix", ["Справочник"], "internal", "draft", "prod", None, None, author=None, agent="журнал выкаток",
               revisions=[rev("h32", "autopublish_hold", ago(minutes=3), {"problems": "flag"}, actor=None, agent=AUTO),
                          hold("h31", ago(minutes=4), None)])
     pub = rec("u-h4", "Фабрика: статус заказа в списке", "Статус заказа виден прямо в списке.", BODY,
-              "fix", ["Фабрика"], "users", "published", "prod", "2026.12.25-2", ago(hours=1), author=None, agent="выкатки",
+              "fix", ["Фабрика"], "users", "published", "prod", "2026.12.25-2", ago(hours=1), author=None, agent="журнал выкаток",
               revisions=[rev("h42", "publish", ago(hours=1), actor=None, agent=AUTO), hold("h41", ago(hours=2), ["domain"])])
-    for u in (new, old, odd, pub):
+    # после задержки запись правил человек: автопубликация её больше не проверяет
+    edited = rec("u-h5", "Кредиты: история списаний", "История списаний кредитов в кабинете.", BODY,
+                 "fix", ["Тарифы"], "users", "draft", "prod", "2026.12.24-1", None, author=None, agent="журнал выкаток",
+                 revisions=[rev("h52", "edit", ago(minutes=2), {"summary": ["Старое", "История списаний кредитов в кабинете."]}),
+                            hold("h51", ago(minutes=30), ["domain"]), rev("h50", "create", ago(hours=1), actor=None, agent="журнал выкаток")])
+    for u in (new, old, odd, pub, edited):
         ups[u["id"]] = u
     return st
 
@@ -98,6 +104,10 @@ with sync_playwright() as p:
     note = page.get_by_test_id("update-hold")
     expect(note).to_be_visible(timeout=15000)
     expect(note).to_contain_text("Автопубликация оставила запись черновиком")
+    expect(note).to_contain_text("Задержано")
+    expect(note).to_contain_text("Если запись поправит человек")
+    expect(note).not_to_have_attribute("data-edited", "true")
+    expect(note.locator('[data-hold-reason="domain"]')).to_have_count(1)              # повтор кода — один раз
     for code, label in (("domain", "домен, кроме zapusk.io"), ("mixed_script", "смешанные алфавиты в слове"),
                         ("surname", "запрещённая фамилия"), ("no_media", "нет картинки")):
         expect(note.locator(f'[data-hold-reason="{code}"]')).to_contain_text(label)
@@ -122,6 +132,16 @@ with sync_playwright() as p:
     expect(note).to_have_count(0)
     expect(page.locator('[data-revision="autopublish_hold"]')).to_have_count(2)
     expect(page.locator('[data-revision="autopublish_hold"]').first).to_contain_text("Причина не указана")
+
+    # 2а. После задержки запись правил человек — плашка говорит об этом
+    page.goto(BASE + "/updates/u-h5")
+    expect(note).to_be_visible(timeout=15000)
+    expect(note).to_have_attribute("data-edited", "true")
+    expect(note).to_contain_text("После задержки автопубликацией запись правили")
+    expect(note).to_contain_text("проверьте и опубликуйте вручную")
+    expect(note).not_to_contain_text("Текст не менялся")
+    expect(note.locator('[data-hold-reason="domain"]')).to_be_visible()
+    shot(page, "hold_card_edited_light", full=False)
 
     # 3. Опубликованная запись: плашки нет, прошлая задержка в истории
     page.goto(BASE + "/updates/u-h4")
