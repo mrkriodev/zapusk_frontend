@@ -9,7 +9,7 @@
   headings — Д6: h1 у гостя на /profile и /studio, у вошедшего на /factory/join; гость на /projects/:id, задаче
              и сборке — если задан SITE_E2E_URL_PROJECTS (сборка с VITE_PROJECTS_ENABLED=1);
   plus     — Д7: кнопка с плюсом в шапке /knowledge, /statistics и /modelplace на 390 называется;
-  windows  — Д3, Д4, Д8, Д9 и остальные окна, которые открываются на моке: фокус переходит в окно, Tab и Shift+Tab
+  windows  — Д3, Д4, Д8, Д9, Д12 и остальные окна, которые открываются на моке: фокус переходит в окно, Tab и Shift+Tab
              не уходят из окна, Escape закрывает, фокус возвращается на кнопку, открывшую окно. Таблица —
              в OUT/windows_{MODE}.md; в режиме after все четыре пункта обязательны.
 Режим before — снимки окна удаления и ошибки отмены (1440 светлая, 390 тёмная) и таблица окон без проверок — для сравнения до/после.
@@ -54,6 +54,13 @@ class Mock(ModelplaceMock):
             if self.fail_cancel > 0:
                 self.fail_cancel -= 1
                 return route.fulfill(status=500, content_type="application/json", body=json.dumps({"detail": "Internal Server Error"}))
+        m = re.search(r"/api/conversations/([^/?]+)/cad(?:\?|$)", url)
+        if m and route.request.method == "GET":  # Д12: одна версия модели — для «Отчёт CAD» из списка «Сгенерированные модели»
+            cid = m.group(1)
+            item = {"id": f"cad-{cid}-1", "conversation_id": cid, "message_id": f"m-{cid}-1", "version": 1, "base_version": None,
+                    "params": {"thrust_N": 2000}, "physics": None, "generation_report": {"requested_params": {}, "applied_params": {}},
+                    "files": {}, "formats": ["stl"], "source": "kernel", "created_at": iso(NOW), "compare": None}
+            return route.fulfill(status=200, content_type="application/json", body=json.dumps({"items": [item], "current_version": 1}))
         return super().route_any(route)
 
 
@@ -218,6 +225,7 @@ def no_requests(mock):
 WINDOWS = [
     ("Удалить объект? (Д3, Д4)", "/profile", 1440, False, None, lambda p: p.get_by_role("button", name=f"Удалить объект «{TITLE}»"), "Удалить объект?"),
     ("Удалить чат?", "/lab", 1440, False, None, lambda p: p.locator("li[title^='Кронштейн маховика']").first.get_by_label("Удалить чат"), "Удалить чат?"),
+    ("Отчёт CAD (Д12)", "/lab", 1440, False, None, lambda p: p.locator("li[title^='Кронштейн маховика']").first.get_by_label("Показать сгенерированные модели"), None),
     ("Новый объект", "/lab", 1440, False, None, lambda p: p.get_by_role("button", name="Новый объект").first, "Новый объект"),
     ("Разместить модель в Моделплейсе", "/profile", 1440, False, no_listing, lambda p: p.get_by_role("button", name=f"Разместить «{TITLE}» в Моделплейсе"), None),
     ("Просмотр 3D", "/profile", 1440, False, None, lambda p: p.get_by_role("button", name="Просмотр 3D").first, None),
@@ -243,10 +251,17 @@ def measure(browser, row):
     btn = opener(page)
     expect(btn).to_be_attached(timeout=20_000)
     page.wait_for_timeout(300)
-    if title.startswith("Удалить чат"):
+    if title.startswith("Удалить чат") or title.startswith("Отчёт CAD"):
         page.locator("li[title^='Кронштейн маховика']").first.hover()  # кнопка видна при наведении
     btn.focus()
     page.keyboard.press("Enter")
+    if title.startswith("Отчёт CAD"):
+        # Окно открывается из списка моделей: список закрывается, фокус после отчёта — на кнопке списка в строке чата
+        report = page.get_by_role("button", name="Отчёт", exact=True)
+        expect(report).to_be_visible(timeout=10_000)
+        report.focus()
+        page.keyboard.press("Enter")
+        expect(page.locator("dialog[open]")).to_be_visible(timeout=10_000)
     page.wait_for_function("() => [...document.querySelectorAll('[role=dialog],[role=alertdialog],dialog[open]')].some(x => x.getClientRects().length)", timeout=10_000)
     page.wait_for_timeout(400)
     r = {"focus": page.evaluate(INSIDE)["inside"]}
