@@ -40,6 +40,7 @@ const stack: HTMLElement[] = [];
 /** Предыдущий элемент с фокусом: если поле окна взяло фокус через autoFocus раньше эффекта, вернуться надо на кнопку */
 let focused: Element | null = null;
 let before: Element | null = null;
+const MODAL = '[aria-modal="true"],[role="dialog"],[role="alertdialog"],dialog[open]';
 if (typeof document !== "undefined") {
   document.addEventListener("focusin", (e) => {
     if (e.target === focused) return;
@@ -73,6 +74,9 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, onClose: (() 
 
     const onKey = (e: KeyboardEvent) => {
       if (stack[stack.length - 1] !== root || e.defaultPrevented) return;
+      // Фокус в другом окне поверх этого (окно без хука, например просмотр файла) — клавиши его, не наши
+      const target = e.target instanceof Element ? e.target : null;
+      if (target && !root.contains(target) && target.closest(MODAL)) return;
       if (e.key === "Escape") {
         if (!close.current || !allowed.current) return;
         e.preventDefault();
