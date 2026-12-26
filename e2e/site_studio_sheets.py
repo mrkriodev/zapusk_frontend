@@ -269,6 +269,7 @@ def run_main(p, theme, width, full):
     expect(win(page).locator(f"[data-value-card='{d20}']")).to_have_attribute("data-card-status", "corrected")
     expect(page.locator(f"[data-box='{d20}']")).to_have_attribute("data-box-status", "corrected")
     expect(page.locator(f"[data-box='{pp.dia_id()}']")).to_have_attribute("data-box-status", "confirmed")
+    win(page).locator("[data-zoom-fit]").click()
     shot(page, f"05_confirmed_corrected_{tag}")
     # Tab по кругу внутри окна
     for _ in range(60):
@@ -351,6 +352,9 @@ def run_kompas(p, theme, width):
     # обозначение не переносится — в одну строку, таблица прокручивается вбок
     cell = spec.locator("td", has_text="АБВГ.300000.001").first
     assert cell.evaluate("e => e.getClientRects().length === 1 && e.scrollHeight < 28"), "обозначение перенесено"
+    # заголовок раздела виден и при узкой таблице (прилипает к левому краю)
+    head = spec.locator("tbody[data-spec-section='Детали'] th span")
+    assert head.evaluate("e => { const r = e.getBoundingClientRect(), p = e.closest('[role=region]').getBoundingClientRect(); return r.left >= p.left && r.right <= p.right; }"), "раздел обрезан"
     expect(spec.locator("thead th")).to_have_count(7)
     expect(spec).not_to_contain_text("Раздел")
     no_overflow(page)

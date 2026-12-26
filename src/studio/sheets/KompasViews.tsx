@@ -90,7 +90,7 @@ export function SpecTable({ doc, loading, failed }: { doc: EngineeringDocument |
             <tbody key={bi} data-spec-section={b.section ?? ""}>
               {b.section && (
                 <tr className="border-t border-line bg-panel">
-                  <th scope="colgroup" colSpan={cols.length} className="px-2 py-1 text-center text-xs font-medium text-ink">{b.section}</th>
+                  <th scope="colgroup" colSpan={cols.length} className="px-2 py-1 text-left text-xs font-medium text-ink"><span className="sticky left-2">{b.section}</span></th>
                 </tr>
               )}
               {b.rows.map((row, r) => (
