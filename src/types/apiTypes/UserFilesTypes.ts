@@ -6,7 +6,7 @@
 export type UserFileStatus = "queued" | "reading" | "ready" | "partial" | "error";
 
 /** image и text — вложения без чтения (JPG, PNG, TXT; project_files.md, §5) */
-export type DocKind = "model3d" | "drawing" | "note" | "table" | "fields" | "image" | "text";
+export type DocKind = "model3d" | "drawing" | "note" | "table" | "fields" | "image" | "text" | "mesh";
 
 export interface UserFile {
   id: string;

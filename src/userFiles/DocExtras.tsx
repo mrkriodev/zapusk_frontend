@@ -32,9 +32,9 @@ function cell(v: DocTable["rows"][number][number], lang: ReturnType<typeof getLa
   return READER_LABELS.has(text) ? t(text) : text;
 }
 
-function TableView({ table }: { table: DocTable }) {
+export function TableView({ table, limit }: { table: DocTable; limit?: number }) {
   const lang = getLang();
-  const rows = table.rows.slice(0, ROWS);
+  const rows = table.rows.slice(0, limit ?? ROWS);
   const unitCol = table.header.indexOf("Ед.");
   return (
     <figure className="mt-2" data-doc-table={table.title ?? ""}>
@@ -58,7 +58,8 @@ function TableView({ table }: { table: DocTable }) {
           </tbody>
         </table>
       </div>
-      {table.rows.length > ROWS && <p className="mt-1 text-xs text-muted">{t("Показаны первые {n} строк из {total}", { n: ROWS, total: table.rows.length })}</p>}
+      {limit != null && table.rows.length > limit && <p data-rows-more className="mt-1 text-xs text-muted">{t("Ещё строк: {n}", { n: table.rows.length - limit })}</p>}
+      {limit == null && table.rows.length > ROWS && <p className="mt-1 text-xs text-muted">{t("Показаны первые {n} строк из {total}", { n: ROWS, total: table.rows.length })}</p>}
     </figure>
   );
 }

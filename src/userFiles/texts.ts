@@ -19,6 +19,7 @@ const ERRORS: Record<string, string> = {
   invalid_extension: "Этот формат не читается",
   signature_mismatch: "Содержимое файла не совпадает с его расширением",
   iges_unsupported: "Сжатый или двоичный IGES не читается. Сохраните IGES в текстовом виде или пришлите STEP",
+  xml_dtd_not_allowed: "Файл VTU с объявлением DTD не принимается. Сохраните его заново без DTD",
   macro_not_allowed: "Файлы с макросами не принимаются",
   feature_disabled: "Загрузка файлов пока выключена на сервере",
   forbidden: "Нет прав на загрузку в этот проект",
@@ -92,6 +93,8 @@ const INFO_CODES = new Set([
   "macros_ignored", "embedded_objects_ignored", "hidden_ignored", "dwg_converted", "units_guess",
   // фрагмент КОМПАС .frw: фамилии с инициалами скрыты намеренно — это примечание, а не потеря данных
   "persons_hidden",
+  // расчётный файл: Abaqus и Nastran единиц не хранят
+  "units_not_in_file",
   // скан: обозначение прочитано без дообученной модели — сверить с чертежом (поле «Обозначение» помечено, docItems)
   "scan_ocr_check_designation",
 ]);
@@ -100,6 +103,7 @@ const INFO_TEXTS: Record<string, string> = {
   macro_ignored: "Макросы не выполнялись",
   formula_computed: "Формулы пересчитаны",
   hidden_sheet: "В файле есть скрытый лист",
+  units_not_in_file: "Единицы в файле не указаны",
   persons_hidden: "Фамилии из файла не показываются",
   scan_ocr_check_designation: "Прочитано без дообученной модели: сверьте обозначение с чертежом",
 };

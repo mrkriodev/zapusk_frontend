@@ -10,11 +10,13 @@ const GEOMETRY_CODES = ["geometry_not_read", "mesh_only"];
 const withRef = (text: string, err: DocError) => (err.ref && refText(err.ref) ? `${text} · ${refText(err.ref)}` : text);
 
 /** Замечания читателя в карточке «Как я понял»: предупреждения оранжевым, информационные — серым примечанием. */
-export function DocRemarks({ doc, limit }: { doc: Pick<EngineeringDocument, "status" | "errors" | "model3d" | "geometry">; limit?: number }) {
+export function DocRemarks({ doc, limit }: { doc: Pick<EngineeringDocument, "status" | "errors" | "model3d" | "geometry"> & { kind?: string }; limit?: number }) {
   // Родной файл САПР: про геометрию говорим всегда, даже если сервер не продублировал код в errors
   const errors = doc.model3d && !doc.errors.some((e) => GEOMETRY_CODES.includes(e.code))
     ? [{ code: doc.geometry ? "mesh_only" : "geometry_not_read", message: "" }, ...doc.errors] : doc.errors;
   const { warnings, notes } = splitDocErrors({ status: doc.model3d ? "partial" : doc.status, errors });
+  // Расчётный файл: сервер пишет точнее, что именно не вошло (лимит, файл INCLUDE, неизвестные карты)
+  const warnText = (err: DocError) => (doc.kind === "mesh" && err.message) || errorText(err.code, err.message);
   const cut = <T,>(list: T[]) => (limit ? list.slice(0, limit) : list);
   return (
     <>
@@ -23,7 +25,7 @@ export function DocRemarks({ doc, limit }: { doc: Pick<EngineeringDocument, "sta
           {cut(warnings).map((err, i) => (
             <li key={i} className="flex items-start gap-1.5" data-doc-warning={err.code}>
               <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-              <span className="min-w-0">{withRef(scanRemark(err.code, err.message) ?? errorText(err.code, err.message), err)}</span>
+              <span className="min-w-0">{withRef(scanRemark(err.code, err.message) ?? warnText(err), err)}</span>
             </li>
           ))}
         </ul>

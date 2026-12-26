@@ -14,6 +14,7 @@ import { collect, httpStatus, type DocItem } from "../userFiles/docItems";
 import { FoldedValues } from "../userFiles/FoldedValues";
 import { refText } from "../userFiles/refText";
 import { DocRemarks } from "../userFiles/DocRemarks";
+import { CaeModelCard } from "../userFiles/CaeModelCard";
 import { KompasModelCard } from "../userFiles/KompasModelCard";
 import { formatSize, percent, toLabErrorText } from "../userFiles/texts";
 import { attachErrorText, isActive, phaseBar, phaseLabel, type AttachPhase } from "./progress";
@@ -157,7 +158,7 @@ function Understood({ fileId, projectId, conversationId, ext, name, draftRevisio
   };
 
   const kindLabel: Record<string, string> = {
-    model3d: "3D-модель", drawing: "Чертёж", note: "Записка", table: "Таблица", fields: "Поля расчёта",
+    model3d: "3D-модель", drawing: "Чертёж", note: "Записка", table: "Таблица", fields: "Поля расчёта", mesh: "Расчётная модель",
   };
   const row = (item: DocItem) => {
     const lowNow = item.needsConfirm && !picked[item.id];
@@ -194,7 +195,7 @@ function Understood({ fileId, projectId, conversationId, ext, name, draftRevisio
       </p>
       <DocRemarks doc={data} limit={3} />
       <GeometrySummary doc={data} />
-      {data.model3d ? <KompasModelCard model={data.model3d} /> : items.length === 0 ? (
+      {data.model3d ? <KompasModelCard model={data.model3d} /> : data.kind === "mesh" ? <CaeModelCard doc={data} /> : items.length === 0 ? (
         <p className="mt-3 text-sm text-muted">{t("Числовых значений в файле не нашлось. Спросите о нём в чате — отвечу по тексту файла.")}</p>
       ) : (
         main.length > 0 && <ul className="mt-3 grid grid-cols-1 gap-1 sm:grid-cols-2 sm:gap-x-2">{shown.map(row)}</ul>
