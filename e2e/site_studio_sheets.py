@@ -245,16 +245,17 @@ def run_main(p, theme, width, full):
     rows = win(page).locator("[data-row]")
     ids = [rows.nth(i).get_attribute("data-row") for i in range(rows.count())]
     at = ids.index(pp.mass_id())
+    # Выбор и фокус меняются после отрисовки — ждём их через expect, а не читаем сразу (на Playwright 1.65 читалось раньше)
+    card = win(page).locator("[data-value-card]")
     page.keyboard.press("j")
-    assert selected(page) == ids[at + 1], (selected(page), ids)
+    expect(card).to_have_attribute("data-value-card", ids[at + 1])
     page.keyboard.press("ArrowDown")
-    assert selected(page) == ids[at + 2], (selected(page), ids)
+    expect(card).to_have_attribute("data-value-card", ids[at + 2])
     page.keyboard.press("k")
-    assert selected(page) == ids[at + 1], (selected(page), ids)
+    expect(card).to_have_attribute("data-value-card", ids[at + 1])
     page.keyboard.press("ArrowUp")
-    assert selected(page) == ids[at], (selected(page), ids)
-    focused = page.evaluate("document.activeElement.getAttribute('data-row')")
-    assert focused == ids[at], focused
+    expect(card).to_have_attribute("data-value-card", ids[at])
+    expect(win(page).locator(f"[data-row='{ids[at]}']")).to_be_focused()
     # D: лист с клавиатуры
     win(page).locator("[data-zoom-fit]").click()
     vp = win(page).locator("[data-sheet-viewport]")
