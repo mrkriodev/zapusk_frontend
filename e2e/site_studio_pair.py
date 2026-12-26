@@ -175,8 +175,10 @@ def run_choose(p, png, theme, width):
     expect(win(page).locator("[data-kompas-thumb]")).to_have_count(0)
     expect(win(page).locator("[data-sheet-viewport] img")).to_be_visible()
     assert mock.sheet_png_gets == 1, mock.sheet_png_gets
-    framed_n = sum(1 for g, items in mock.docs[F_CDW]["groups"].items() for i in items if i["source"].get("bbox"))
-    expect(page.locator("[data-box]")).to_have_count(framed_n)
+    framed = [i["source"]["bbox"] for items in mock.docs[F_CDW]["groups"].values() for i in items if i["source"].get("bbox")]
+    framed_n = len(framed)
+    # графы основной надписи с общей рамкой штампа — одна рамка на листе (как у DXF)
+    expect(page.locator("[data-box]")).to_have_count(len({tuple(b) for b in framed}))
     off = win(page).locator("[data-value-list='off-sheet']")
     expect(off).to_contain_text("взято из .cdw")
     expect(off.locator("[data-row]")).to_have_count(15 - framed_n)
