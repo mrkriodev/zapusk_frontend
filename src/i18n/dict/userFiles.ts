@@ -4,9 +4,10 @@ import type { DictPart } from ".";
 const userFiles: DictPart = {
   en: {
     // 3D-модели КОМПАС (.m3d, .a3d): карточка со свойствами
+    "Приближённая сетка, для расчётов нужен STEP": "Approximate mesh; a STEP file is needed for calculations",
     "Свойства прочитаны, геометрия не читается; для 3D-просмотра и расчётов нужен STEP": "Properties were read, geometry cannot be read; a STEP file is needed for the 3D view and calculations",
     "Модели КОМПАС-3D, только свойства и картинка: {list}": "KOMPAS-3D models, properties and picture only: {list}",
-    "NX, SolidWorks, T-FLEX, только свойства и картинка: {list}": "NX, SolidWorks, T-FLEX, properties and picture only: {list}",
+    "NX, SolidWorks, T-FLEX, для расчётов нужен STEP: {list}": "NX, SolidWorks, T-FLEX, STEP is needed for calculations: {list}",
     "Картинка из файла «{name}»": "Picture from “{name}”",
     "Картинка сохранена в самом файле": "The picture is stored in the file itself",
     "Не удалось загрузить картинку из файла": "Could not load the picture from the file",
@@ -241,9 +242,10 @@ const userFiles: DictPart = {
   },
   zh: {
     // 3D-модели КОМПАС (.m3d, .a3d): карточка со свойствами
+    "Приближённая сетка, для расчётов нужен STEP": "近似网格，计算需要 STEP 文件",
     "Свойства прочитаны, геометрия не читается; для 3D-просмотра и расчётов нужен STEP": "已读取属性，无法读取几何；三维查看和计算需要 STEP 文件",
     "Модели КОМПАС-3D, только свойства и картинка: {list}": "KOMPAS-3D 模型，仅属性和图片：{list}",
-    "NX, SolidWorks, T-FLEX, только свойства и картинка: {list}": "NX、SolidWorks、T-FLEX，仅属性和图片：{list}",
+    "NX, SolidWorks, T-FLEX, для расчётов нужен STEP: {list}": "NX、SolidWorks、T-FLEX，计算需要 STEP 文件：{list}",
     "Картинка из файла «{name}»": "来自“{name}”的图片",
     "Картинка сохранена в самом файле": "图片保存在文件中",
     "Не удалось загрузить картинку из файла": "无法加载文件中的图片",
