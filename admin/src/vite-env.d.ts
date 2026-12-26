@@ -2,4 +2,6 @@
 
 interface ImportMetaEnv {
   readonly VITE_API_URL?: string
+  /** T47 1г-1: «1» — показать «Агенты фабрикантов» */
+  readonly VITE_FACTORY_AGENT_ENABLED?: string
 }
