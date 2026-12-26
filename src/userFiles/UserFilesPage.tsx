@@ -61,7 +61,7 @@ export default function UserFilesPage() {
   const projects = useGetProjectsQuery(undefined, { skip: guest });
   // T177: CDW/SPW/DXF/DWG принимаем, только если сервер включил формат; без ответа — подсказка, как раньше
   const limits = useUploadLimits(guest);
-  const { enabledOptional, maxBytes, scans, scanMaxPages } = limits;
+  const { enabledOptional, maxBytes, scans, attachable, scanReadPages } = limits;
   const [scanAs, setScanAs] = useState<"drawing" | "photo">("drawing");
   const [createProject] = useCreateProjectMutation();
   const [projectId, setProjectId] = useState<string | null>(null);
@@ -199,7 +199,7 @@ export default function UserFilesPage() {
     return creating.current;
   }, [activeId, createProject, projects, gone]);
 
-  const { uploads, hints, addFiles, hideUpload, hideHint, busy: uploading } = useFileUploads({ limits, resolveProject: ensureProject, imagesAsAttachment: scanAs === "photo" });
+  const { uploads, hints, addFiles, hideUpload, hideHint, busy: uploading } = useFileUploads({ limits, resolveProject: ensureProject, imagesAsAttachment: scanAs === "photo" && attachable.size > 0 });
 
   const onDrop = (event: DragEvent) => {
     event.preventDefault();
@@ -295,9 +295,9 @@ export default function UserFilesPage() {
                   <>
                     <p className="text-xs text-muted" data-scan-images>
                       {t("Сканы и фото чертежей: {list}", { list: SCAN_IMAGES.filter((ext) => scans.has(ext) && ext !== ".jpeg" && ext !== ".tiff").map((ext) => (ext === ".tif" ? "TIFF" : ext.slice(1).toUpperCase())).join(", ") })}
-                      {scanMaxPages ? `; ${t("в TIFF до {n} страниц", { n: scanMaxPages })}` : ""}
+                      {scanReadPages ? `; ${t("в TIFF распознаются первые {n} стр.", { n: scanReadPages })}` : ""}
                     </p>
-                    <fieldset data-scan-as className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[13px] text-ink-2">
+                    {attachable.size > 0 && <fieldset data-scan-as className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[13px] text-ink-2">
                       <legend className="sr-only">{t("Что делать с картинками")}</legend>
                       <span aria-hidden="true" className="text-muted">{t("Картинки:")}</span>
                       {(["drawing", "photo"] as const).map((v) => (
@@ -306,7 +306,7 @@ export default function UserFilesPage() {
                           {v === "drawing" ? t("прочитать как чертёж") : t("просто фото")}
                         </label>
                       ))}
-                    </fieldset>
+                    </fieldset>}
                   </>
                 )}
                 <button type="button" disabled={!projectsReady} onClick={() => inputRef.current?.click()}
