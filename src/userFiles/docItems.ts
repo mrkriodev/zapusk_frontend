@@ -51,6 +51,8 @@ const enumDisplay = (key: string | null, value: number | string | boolean) =>
 /** Все значения документа с value_id: params, dimensions, основная надпись, geometry.values */
 export function collect(doc: EngineeringDocument, label: (key: string | null, raw: string) => string): DocItem[] {
   const items: DocItem[] = [];
+  // Свойства 3D-модели КОМПАС показывает своя карточка (KompasModelCard): в расчёт их не переносим
+  if (doc.model3d) return items;
   const need = (v: { needs_confirm?: boolean; confidence: number }) => v.needs_confirm ?? v.confidence < CONFIDENCE_CONFIRM;
   doc.params.forEach((p, i) => items.push({
     id: p.value_id ?? `params/${i}`, key: p.key, label: label(p.key, p.label_raw), raw: p.label_raw,
