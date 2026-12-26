@@ -37,12 +37,20 @@ function Tile({ label, value, hint, children, warn }: { label: string; value: Re
   );
 }
 
+/** Виды фактов в единственном числе — как их пишет сервер в «Истёк срок: …» */
+const EXPIRED_WHAT = ["Машина", "Материал", "Ограничение", "Допуск", "Постобработка", "Контроль", "Ставка", "Срок"];
+
 function missingText(m: MissingItem, proc: (code: string) => string) {
   let base: string;
   if (m.code === "passport_conflict") {
     // Текст сервера: «Расхождение с паспортом: envelope_mm.z» — поле переводим подписью
     const field = (m.text ?? "").split(":").slice(1).join(":").trim();
     base = t("Расхождение с паспортом: {field}", { field: field ? editLabel(field.split(".")) : "—" });
+  } else if (m.code === "expired") {
+    // Текст сервера: «Истёк срок: материал» — вид факта переводим подписью
+    const what = (m.text ?? "").split(":").slice(1).join(":").trim().toLowerCase();
+    const one = EXPIRED_WHAT.find((x) => x.toLowerCase() === what);
+    base = one ? t("Истёк срок: {what}", { what: t(one).toLowerCase() }) : t(m.text ?? "Истёк срок");
   } else if (MISSING_TEXT[m.code]) {
     base = t(MISSING_TEXT[m.code]);
   } else {

@@ -1,12 +1,14 @@
-"""Агент фабриканта 1г-1 (T47): сайт и админка на моках API агента поверх настоящего стенда :8092.
+"""Агент фабриканта 1г-1 (T47): сайт и админка на мок-API в формах сервера (dev, factory_agent*.py).
 
-Организация, пользователи и паспорт — со стенда (feature/factory-1a), ответы /factory/orgs/{org}/agent/** и
-/admin/factory/agents/** подменяются через page.route, пока нет бэкенда 1г-1.
+Стенд не нужен: все запросы к API перехватываются через page.route. Формы ответов — как в
+drafts/factory-agent-1g1-api-shapes.json: проценты в metrics, freshness внутри metrics, storage{}, {items,total}
+для списков, job.stages и result.errors, ожидание хранилища поиска (queued + error_code).
 
-Сайт: VITE_API_URL=http://localhost:8092/v1 npx vite build --outDir /tmp/fa_site; npx vite preview --outDir /tmp/fa_site --port 4188
-Админка: VITE_API_URL=/api npx vite build -c admin/vite.config.ts --outDir /tmp/fa_admin;
-         ADMIN_API_PROXY=http://localhost:8092 npx vite preview -c admin/vite.config.ts --outDir /tmp/fa_admin --port 4189
-python3 e2e/factory_agent_mock.py [OUT_DIR]
+Сайт (база API по умолчанию — https://zapusk.io/api, её и перехватываем):
+    VITE_FACTORY_AGENT_ENABLED=1 npx vite build --outDir /tmp/fa/site && npx vite preview --outDir /tmp/fa/site --port 4188
+Админка:
+    VITE_FACTORY_AGENT_ENABLED=1 npx vite build -c admin/vite.config.ts --outDir /tmp/fa/admin && npx vite preview -c admin/vite.config.ts --outDir /tmp/fa/admin --port 4189
+    python3 e2e/factory_agent_mock.py [OUT_DIR]
 """
 import json
 import os
@@ -14,32 +16,25 @@ import re
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
-import requests
 from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "admin" / "e2e"))
 from ideas2_screens_helpers import ARGS, no_clip  # noqa: E402
+from mock_api import ME as ADMIN_ROOT, install_mocks  # noqa: E402
 
-API = os.environ.get("FACTORY_API", "http://localhost:8092/v1")
 SITE = os.environ.get("FACTORY_SITE", "http://localhost:4188")
 ADMIN = os.environ.get("FACTORY_ADMIN", "http://localhost:4189")
-STAND = json.load(open(os.environ.get("FACTORY_STAND", "/tmp/zk_fab_stand_out/stand.json")))
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "/home/user/workspace/dev-manager/drafts/factory-agent/mock")
 OUT.mkdir(parents=True, exist_ok=True)
-ORG = STAND["orgs"]["approved"]["id"]
+ORG = "1d282ad7-a682-48f7-bf80-ada029d7db72"
 DESK = {"viewport": {"width": 1440, "height": 950}}
 PHONE = {"viewport": {"width": 390, "height": 844}, "is_mobile": True, "has_touch": True, "device_scale_factor": 2}
 ERRORS = []
 
 NOW = datetime.now(timezone.utc)
 iso = lambda d=0, h=0: (NOW + timedelta(days=d, hours=h)).isoformat()
-
-
-def get(path, token):
-    r = requests.get(API + path, headers={"Authorization": f"Bearer {token}"}, timeout=30)
-    r.raise_for_status()
-    return r.json()
 
 
 def shot(page, name, full=True, max_h=5200):
@@ -52,98 +47,232 @@ def shot(page, name, full=True, max_h=5200):
         page.set_viewport_size({"width": size["width"], "height": min(max(h + 32, size["height"]), max_h)})
         page.wait_for_timeout(500)
     no_clip(page)
+    overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+    assert overflow <= 1, f"{name}: горизонтальная прокрутка {overflow}px"
     page.screenshot(path=str(OUT / f"{name}.png"))
     if full:
         page.set_viewport_size(size)
     print("saved", OUT / f"{name}.png")
 
 
-# ---------- Моки сайта ----------
-AGENT = {
-    "org_id": ORG, "id": "ag-1", "status": "learning", "enabled": True, "mode": "assist", "kb_version": 7,
-    "metrics": {"completeness": 0.68, "coverage": 0.54, "coverage_basis": "synthetic", "hit_at_k": 0.82, "mrr": 0.71},
-    "freshness": {"expired_certificates": 1, "expired_rates": 0, "expiring_14d": 2, "last_change_at": iso(-0, -3)},
-    "completeness_by_capability": [
-        {"capability_id": "cap-1", "process_code": "slm", "tech_class": "metal_additive", "completeness": 0.74},
-        {"capability_id": "cap-2", "process_code": "cnc_milling", "tech_class": "subtractive", "completeness": 0.41},
-    ],
-    "missing": [
-        {"code": "no_machine_rate", "severity": "required", "target": "template", "template": "rates", "machine": "EP-M250"},
-        {"code": "no_min_wall", "severity": "required", "target": "template", "template": "constraints", "machine": "EP-M250"},
-        {"code": "facts_pending", "severity": "required", "target": "facts", "count": 4},
-        {"code": "passport_conflict", "severity": "required", "target": "facts", "field": "machines.as_built_tolerance_mm"},
-        {"code": "cert_expired", "severity": "recommended", "target": "sources", "material": "Ti-6Al-4V"},
-        {"code": "no_inspection", "severity": "recommended", "target": "passport", "capability_id": "cap-1"},
-    ],
-    "counts": {"sources": {"active": 3, "processing": 1, "failed": 1, "needs_ocr": 1}, "facts": {"passport": 18, "confirmed": 26, "proposed": 4, "expired": 1, "rejected": 2}, "chunks": 1240, "facts_pending": 4, "conflicts": 1},
-    "storage_bytes": 192_937_984, "quota_bytes": 1_073_741_824, "enabled_at": iso(-12), "updated_at": iso(0, -1),
+# ---------- Пользователи и организация сайта ----------
+USERS = {
+    "owner": {"id": "u-own", "email": "owner@additiv-ural.test", "name": "Ольга Белова"},
+    "technologist": {"id": "u-tech", "email": "tech@additiv-ural.test", "name": "Сергей Литвинов"},
+    "manager": {"id": "u-man", "email": "sales@additiv-ural.test", "name": "Марина Котова"},
 }
-JOB_LIVE = {
-    "id": "job-live-1", "kind": "fab_ingest", "source_id": "src-2", "stage": "embed", "status": "running", "progress": 58,
-    "stage_progress": {"parse": {"done": 42, "total": 42}, "chunk": {"done": 186, "total": 186}, "embed": {"done": 7, "total": 12}},
-    "created_at": iso(0, -0.1), "started_at": iso(0, -0.1),
+for u in USERS.values():
+    u.update({"created_at": iso(-60), "last_login_at": iso(0, -2), "plan": "PRO"})
+
+
+def org_for(role):
+    return {
+        "id": ORG, "kind": "manufacturer", "status": "approved", "status_label": "Проверена", "status_reason": None,
+        "legal_name": "Общество с ограниченной ответственностью «Аддитив-Урал»", "short_name": "ООО «Аддитив-Урал»",
+        "country": "RU", "region": "Свердловская область", "city": "Екатеринбург", "inn": "6671234567", "ogrn": "1196658001234", "kpp": "667101001",
+        "legal_address": "г. Екатеринбург, ул. Монтажников, 4", "site": None, "phone": None, "email": None,
+        "bank_details": None, "certificates": [], "rules": {"accepted_version": "2026-11", "accepted_at": iso(-40), "current_version": "2026-11", "current_accepted": True},
+        "submitted_at": iso(-45), "due_at": None, "verified_at": iso(-40), "created_at": iso(-50), "updated_at": iso(-1),
+        "agent": None, "my_role": role, "available_actions": [], "missing": [], "files": [], "members": [], "invites": [], "capabilities_count": 2,
+    }
+
+
+NAMED = lambda code, name, en: {"code": code, "name": name, "name_en": en}
+CATALOG = {
+    "processes": [{**NAMED("slm", "SLM — селективное лазерное сплавление", "SLM — selective laser melting"), "tech_class": "metal_additive", "wave": 1, "quote_mode": "auto", "enabled": True},
+                  {**NAMED("cnc_milling", "Фрезерование с ЧПУ", "CNC milling"), "tech_class": "subtractive", "wave": 1, "quote_mode": "auto", "enabled": True}],
+    "materials": [], "tech_classes": [], "inspection": [], "post_processing": [], "package_levels": [], "org_file_kinds": [],
 }
+
+# ---------- Агент: формы сервера ----------
+PERMS = {
+    "owner": ["upload", "upload_rates", "confirm_facts", "confirm_rates", "view_rates", "settings", "stop", "purge", "consent", "journal", "probes"],
+    "technologist": ["upload", "confirm_facts", "probes"],
+    "manager": ["upload_rates", "confirm_rates", "view_rates", "stop", "journal"],
+}
+TEMPLATES = [{"name": n, "title": f"Шаблон «{t}»", "url": f"/v1/factory/orgs/{ORG}/agent/templates/{n}.xlsx", "kind": f"template_{n}"}
+             for n, t in (("machines", "Машины"), ("rates", "Ставки"), ("constraints", "Ограничения"))]
+
+
+def agent_for(role):
+    return {
+        "org_id": ORG, "agent_id": "7a76f7d5-deb0-4bd6-8341-f5abb54598ba", "status": "learning", "status_label": "Обучается",
+        "enabled": True, "mode": "assist", "mode_label": "Подсказка менеджеру", "auto_available": False, "kb_version": 7,
+        "settings": {"enabled": True, "mode": "assist", "always_receive_rfq": False},
+        "metrics": {
+            "completeness": 68.0, "coverage": 54.0, "coverage_basis": "synthetic", "synthetic_orders": 12, "hit_at_k": 0.82, "mrr": 0.71, "eval_top_k": 5,
+            "freshness": {"expired": 1, "expired_certificates": 1, "expired_rates": 0, "expiring_14d": 2, "last_change_at": iso(0, -3)},
+            "assess_accept_rate": None, "price_edit_pct": None, "conflicts": 1, "computed_at": iso(0, -1),
+        },
+        "missing": [
+            {"code": "passport_conflict", "capability_id": None, "process_code": None, "text": "Расхождение с паспортом: machines.as_built_tolerance_mm", "weight": 0, "where": "facts", "template": None, "fact_id": "f-3"},
+            {"code": "tolerance", "capability_id": "cap-1", "process_code": "slm", "text": "Точность без мехобработки", "weight": 2, "where": "template", "template": "machines"},
+            {"code": "rates", "capability_id": "cap-2", "process_code": "cnc_milling", "text": "Ставки: машино-час или ₽ за см³", "weight": 2, "where": "template", "template": "rates"},
+            {"code": "expired", "capability_id": None, "process_code": None, "text": "Истёк срок: материал", "weight": 0, "where": "facts", "template": None, "fact_id": "f-8"},
+            {"code": "build_rate", "capability_id": "cap-1", "process_code": "slm", "text": "Производительность, см³/ч", "weight": 1, "where": "template", "template": "machines"},
+            {"code": "post_processing", "capability_id": "cap-1", "process_code": "slm", "text": "Постобработка", "weight": 1, "where": "passport", "template": None},
+        ],
+        "counts": {"sources": {"active": 4, "processing": 1, "queued": 1, "failed": 2, "needs_ocr": 1},
+                   "facts": {"passport": 18, "confirmed": 26, "proposed": 5 if role != "technologist" else 4, "expired": 1, "rejected": 1},
+                   "chunks": 1240, "facts_pending": 4 if role != "technologist" else 3},
+        "storage": {"bytes": 192_937_984, "quota_bytes": 1_073_741_824},
+        "jobs_active": 2, "note_source_id": "src-note", "data_purge_due_at": None, "purged_at": None,
+        "my_role": role, "my_permissions": PERMS[role], "available_actions": [], "templates": TEMPLATES,
+    }
+
+
+STAGE_CODES = [("upload", "Загрузка"), ("parse", "Разбор"), ("chunk", "Нарезка"), ("embed", "Эмбеддинги"), ("index", "Индексация"), ("facts", "Факты"), ("evaluate", "Оценка")]
+
+
+def stages(cur, state_cur="running"):
+    i = [c for c, _ in STAGE_CODES].index(cur) if cur in [c for c, _ in STAGE_CODES] else len(STAGE_CODES)
+    return [{"code": c, "label": l, "state": "done" if k < i else state_cur if k == i else "pending"} for k, (c, l) in enumerate(STAGE_CODES)]
+
+
+def job(id, source_id, status, stage, progress, error_code=None, error=None, errors=None, attempts=1, kind="fab_ingest", can_retry=False, state_cur=None):
+    return {
+        "id": id, "kind": kind, "kind_label": "Обработка источника", "status": status, "status_label": status, "stage": stage, "stage_label": stage,
+        "progress": progress, "stage_progress": {}, "stages": stages(stage, state_cur or ("failed" if status == "failed" else "running" if status == "running" else "pending")),
+        "message": None, "error_code": error_code, "error": error, "source_id": source_id, "attempts": attempts,
+        "result": {"errors": errors} if errors else {}, "created_at": iso(0, -0.2), "started_at": iso(0, -0.2), "finished_at": None if status in ("queued", "running") else iso(0, -0.1),
+        "can_retry": can_retry,
+    }
+
+
+JOBS = {
+    "job-live": job("job-live", "src-2", "running", "embed", 58),
+    "job-f1": job("job-f1", "src-4", "failed", "parse", 5, "parse_error", "Не удалось разобрать DOCX", can_retry=True, attempts=3),
+    "job-f7": job("job-f7", "src-7", "failed", "parse", 5, "template_empty", "В шаблоне нет строк без ошибок", errors=[
+        {"row": 3, "message": "Параметр ограничения: min_wall_mm, min_hole_mm, max_overhang_deg, max_aspect, max_mass_kg"},
+        {"row": 5, "message": "Укажите значение"}], can_retry=True),
+    "job-w8": job("job-w8", "src-8", "queued", "index", 62, "qdrant_unavailable", "Хранилище поиска недоступно", attempts=2, state_cur="pending"),
+    "job-ok1": {**job("job-ok1", "src-1", "done", "done", 100, errors=[{"row": 6, "message": "Укажите модель машины"}]), "stages": stages("done")},
+}
+
+
+def src(id, kind, title, file_name, size, status, consent="none", job_id=None, **kw):
+    base = {
+        "id": id, "kind": kind, "kind_label": kind, "title": title, "file_name": file_name, "file_ext": file_name.rsplit(".", 1)[-1], "file_size": size,
+        "version": 1, "replaces_id": None, "org_file_id": None, "rights_basis": "own", "status": status, "status_message": None,
+        "chunks_total": 0, "facts_total": 0, "pages": None, "share_consent": consent, "share_consent_version": None, "share_consent_at": None,
+        "uploaded_by": {"user_id": "u-own", "name": "Ольга Белова"}, "created_at": iso(-2), "activated_at": None, "removed_at": None,
+        "job": JOBS.get(job_id), "file_url": f"/v1/factory/orgs/{ORG}/agent/sources/{id}/file",
+        "can_replace": status in ("active", "failed", "needs_ocr", "disabled"), "can_delete": status not in ("queued", "processing"), "can_retry": status == "failed",
+    }
+    base.update(kw)
+    return base
+
+
 SOURCES = [
-    {"id": "src-1", "kind": "template_machines", "title": "Машины — шаблон", "file_name": "machines.xlsx", "file_size": 48_200, "version": 2, "rights_basis": "own", "status": "active", "chunks_total": 0, "facts_total": 14, "share_consent": "none", "uploaded_by": {"user_id": "u1", "name": "Ольга Белова"}, "created_at": iso(-2)},
-    {"id": "src-2", "kind": "machine_passport", "title": "Паспорт EP-M250 (Eplus3D)", "file_name": "EP-M250_passport_ru.pdf", "file_size": 7_340_032, "version": 1, "rights_basis": "vendor_internal", "status": "processing", "chunks_total": 0, "facts_total": 0, "pages": 42, "share_consent": "none", "uploaded_by": {"user_id": "u2", "name": "Сергей Литвинов"}, "created_at": iso(0, -0.1), "job": JOB_LIVE},
-    {"id": "src-3", "kind": "certificate", "title": "Сертификат Ti-6Al-4V, партия 2311", "file_name": "cert_ti64_2311.pdf", "file_size": 1_210_000, "version": 1, "rights_basis": "vendor_internal", "status": "active", "chunks_total": 38, "facts_total": 5, "facts_pending": 3, "pages": 4, "share_consent": "aggregates", "uploaded_by": {"user_id": "u2", "name": "Сергей Литвинов"}, "created_at": iso(-5)},
-    {"id": "src-4", "kind": "prices", "title": "Прайс на услуги 2026", "file_name": "price_2026.docx", "file_size": 96_000, "version": 1, "rights_basis": "own", "status": "failed", "chunks_total": 0, "facts_total": 0, "share_consent": "none", "uploaded_by": {"user_id": "u1", "name": "Ольга Белова"}, "created_at": iso(-1), "job": {"id": "job-f1", "kind": "fab_ingest", "stage": "facts", "status": "failed", "progress": 80, "error_code": "ollama_timeout", "created_at": iso(-1)}},
-    {"id": "src-5", "kind": "tech_card", "title": "Техкарта: режимы печати, скан", "file_name": "techcard_scan.pdf", "file_size": 22_400_000, "version": 1, "rights_basis": "own", "status": "needs_ocr", "chunks_total": 0, "facts_total": 0, "pages": 12, "share_consent": "none", "uploaded_by": {"user_id": "u2", "name": "Сергей Литвинов"}, "created_at": iso(-3)},
-    {"id": "src-6", "kind": "constraints", "title": "Ограничения по конструкции для SLM", "file_name": "slm_design_rules.pdf", "file_size": 2_050_000, "version": 3, "rights_basis": "own", "status": "active", "chunks_total": 212, "facts_total": 11, "pages": 18, "share_consent": "none", "uploaded_by": {"user_id": "u1", "name": "Ольга Белова"}, "created_at": iso(-9)},
+    src("src-1", "template_machines", "Машины — шаблон", "machines.xlsx", 48_200, "active", job_id="job-ok1", version=2, facts_total=14),
+    src("src-2", "machine_passport", "Паспорт EP-M250 (Eplus3D)", "EP-M250_passport_ru.pdf", 7_340_032, "processing", job_id="job-live", rights_basis="vendor_internal", pages=42, uploaded_by={"user_id": "u-tech", "name": "Сергей Литвинов"}),
+    src("src-8", "tech_card", "Техкарта: режимы печати Ti-6Al-4V", "techcard_ti64.docx", 310_000, "queued", job_id="job-w8", uploaded_by={"user_id": "u-tech", "name": "Сергей Литвинов"}),
+    src("src-3", "certificate", "Сертификат Ti-6Al-4V, партия 2311", "cert_ti64_2311.pdf", 1_210_000, "active", consent="aggregates", rights_basis="vendor_internal", chunks_total=38, facts_total=5, facts_pending=3, pages=4, created_at=iso(-5)),
+    src("src-4", "prices", "Прайс на услуги 2026", "price_2026.docx", 96_000, "failed", job_id="job-f1", created_at=iso(-1)),
+    src("src-7", "template_constraints", "Ограничения — шаблон", "constraints.xlsx", 21_000, "failed", job_id="job-f7"),
+    src("src-5", "tech_card", "Техкарта: режимы печати, скан", "techcard_scan.pdf", 22_400_000, "needs_ocr", pages=12, created_at=iso(-3)),
+    src("src-6", "constraints", "Ограничения по конструкции для SLM", "slm_design_rules.pdf", 2_050_000, "active", version=3, chunks_total=212, facts_total=11, pages=18, created_at=iso(-9)),
+    src("src-note", "note", "О производстве", "note.txt", 180, "active", file_url=None, can_replace=False),
 ]
+NOTE_TEXT = "Работаем с титаном и жаропрочными никелевыми сплавами. Срочные заказы принимаем с наценкой 30 %. Партии больше 50 штук — по согласованию загрузки машин."
+RATE_KINDS = {"prices", "template_rates"}
+
+
+def fact(id, fact_type, key, status, value, source=None, extracted_by="model", **kw):
+    base = {"id": id, "fact_type": fact_type, "fact_type_label": fact_type, "key": key, "status": status, "status_label": status, "value": value, "unit": None,
+            "source": source, "extracted_by": extracted_by, "capability_id": None, "passport_verified": None, "machine_id": None, "valid_until": None,
+            "conflict": None, "confirmed_by": None, "confirmed_at": None, "rejected_reason": None, "supersedes_id": None, "kb_version": 7,
+            "created_at": iso(-5), "updated_at": iso(-5), "editable": status in ("proposed", "confirmed", "expired")}
+    base.update(kw)
+    return base
+
+
+S3 = {"id": "src-3", "title": "Сертификат Ti-6Al-4V, партия 2311", "page": 1, "row": None}
+S6 = lambda page: {"id": "src-6", "title": "Ограничения по конструкции для SLM", "page": page, "row": None}
 FACTS = [
-    {"id": "f-1", "fact_type": "material", "key": "material:ti64", "status": "proposed", "value": {"grade": "Ti-6Al-4V ELI", "supplier": "ВИЛС", "material_code": "ti64", "cert_no": "2311-07", "valid_until": iso(170)}, "source": {"id": "src-3", "title": "Сертификат Ti-6Al-4V, партия 2311", "page": 1}, "extracted_by": "llm", "valid_until": iso(170), "created_at": iso(-5)},
-    {"id": "f-2", "fact_type": "constraint", "key": "constraint:min_wall", "status": "proposed", "value": {"param": "min_wall_mm", "op": "≥", "value": 0.4, "unit": "mm", "scope": {"machine_id": "m1", "machine_label": "EP-M250", "material_code": "ti64"}}, "source": {"id": "src-6", "title": "Ограничения по конструкции для SLM", "page": 6}, "extracted_by": "llm", "valid_until": None, "created_at": iso(-9)},
-    {"id": "f-3", "fact_type": "machine", "key": "machine:m1", "status": "proposed", "value": {"model": "EP-M250", "as_built_tolerance_mm": 0.05, "layer_um": [20, 60], "build_rate_cm3_h": 18}, "source": {"id": "src-6", "title": "Ограничения по конструкции для SLM", "page": 2}, "extracted_by": "llm", "valid_until": None, "conflict": {"with": "passport", "field": "machines.as_built_tolerance_mm", "passport": 0.1, "fact": 0.05}, "created_at": iso(-9)},
-    {"id": "f-4", "fact_type": "rate", "key": "rate:machine_hour", "status": "proposed", "value": {"kind": "machine_hour", "amount_kop": 450000, "unit": "ч", "currency": "RUB"}, "source": {"id": "src-6", "title": "Прайс на услуги 2026", "page": 1}, "extracted_by": "llm", "valid_until": iso(90), "created_at": iso(-1)},
-    {"id": "f-5", "fact_type": "machine", "key": "machine:m1:passport", "status": "passport", "value": {"model": "EP-M250", "envelope_mm": {"x": 262, "y": 262, "z": 350}, "lasers": 1, "layer_um": [20, 60], "as_built_tolerance_mm": 0.1}, "source": None, "extracted_by": "passport", "valid_until": None, "created_at": iso(-30)},
-    {"id": "f-6", "fact_type": "rate", "key": "rate:per_cm3", "status": "confirmed", "value": {"kind": "per_cm3", "amount_kop": 9500, "unit": "см³", "currency": "RUB"}, "source": {"id": "src-1", "title": "Ставки — шаблон", "page": None}, "extracted_by": "template", "valid_until": iso(120), "confirmed_by": {"user_id": "u1", "name": "Ольга Белова"}, "confirmed_at": iso(-2), "created_at": iso(-2)},
-    {"id": "f-7", "fact_type": "post_processing", "key": "post:heat", "status": "confirmed", "value": {"code": "heat_treatment", "own": True, "lead_days": 2}, "source": {"id": "src-1", "title": "Машины — шаблон"}, "extracted_by": "template", "valid_until": None, "confirmed_by": {"user_id": "u1", "name": "Ольга Белова"}, "created_at": iso(-2)},
-    {"id": "f-8", "fact_type": "material", "key": "material:in718", "status": "expired", "value": {"grade": "Inconel 718", "supplier": "Полема", "material_code": "in718"}, "source": {"id": "src-3", "title": "Сертификат IN718, партия 0921", "page": 1}, "extracted_by": "llm", "valid_until": iso(-14), "created_at": iso(-200)},
-    {"id": "f-9", "fact_type": "inspection", "key": "insp:ct", "status": "rejected", "value": {"code": "ct", "own": False, "partner": "ЦКП «Томография»"}, "source": {"id": "src-6", "title": "Ограничения по конструкции для SLM", "page": 17}, "extracted_by": "llm", "valid_until": None, "created_at": iso(-9)},
+    fact("f-1", "material", "material:ti64", "proposed", {"grade": "Ti-6Al-4V ELI", "supplier": "ВИЛС", "material_code": "ti64", "cert_no": "2311-07"}, S3, valid_until=iso(170)),
+    fact("f-2", "constraint", "constraint:min_wall", "proposed", {"param": "min_wall_mm", "op": "≥", "value": 0.4, "unit": "mm", "scope": {"machine_id": "m1", "machine_label": "EP-M250", "material_code": "ti64"}}, S6(6)),
+    fact("f-3", "machine", "machine:m1", "proposed", {"model": "EP-M250", "as_built_tolerance_mm": 0.05, "layer_um": [20, 60], "build_rate_cm3_h": 18}, S6(2),
+         conflict={"with": "passport", "field": "machines.as_built_tolerance_mm", "passport": 0.1, "fact": 0.05, "used": 0.1}),
+    fact("f-4", "rate", "rate:machine_hour", "proposed", {"kind": "machine_hour", "amount_kop": 450000, "unit": "ч", "currency": "RUB"}, {"id": "src-4", "title": "Прайс на услуги 2026", "page": 1, "row": None}, valid_until=iso(90)),
+    fact("f-5", "machine", "machine:m1:passport", "passport", {"model": "EP-M250", "envelope_mm": {"x": 262, "y": 262, "z": 350}, "lasers": 1, "layer_um": [20, 60], "as_built_tolerance_mm": 0.1}, None, "passport", editable=False, created_at=iso(-30)),
+    fact("f-6", "rate", "rate:per_cm3", "confirmed", {"kind": "per_cm3", "amount_kop": 9500, "unit": "см³", "currency": "RUB"}, {"id": "src-r", "title": "Ставки — шаблон", "page": None, "row": 4}, "template",
+         valid_until=iso(120), confirmed_by={"user_id": "u-own", "name": "Ольга Белова"}, confirmed_at=iso(-2)),
+    fact("f-7", "post_processing", "post:heat", "confirmed", {"code": "heat_treatment", "own": True, "lead_days": 2}, {"id": "src-1", "title": "Машины — шаблон", "page": None, "row": 9}, "template", confirmed_by={"user_id": "u-own", "name": "Ольга Белова"}),
+    fact("f-8", "material", "material:in718", "expired", {"grade": "Inconel 718", "supplier": "Полема", "material_code": "in718"}, {"id": "src-3", "title": "Сертификат IN718, партия 0921", "page": 1, "row": None}, valid_until=iso(-14), created_at=iso(-200)),
+    fact("f-9", "inspection", "insp:ct", "rejected", {"code": "ct", "own": False, "partner": "ЦКП «Томография»"}, S6(17), rejected_reason="Томографию больше не заказываем, договор с ЦКП закрыт."),
+    fact("f-10", "lead_time", "lead_time:slm", "proposed", {"process": "slm", "base_days": 10, "queue_days": 3}, None, "model"),
 ]
 
 
-def site_routes(page, role):
+def site_handler(role):
+    deleted = set()
+
+    def ok(route, data, status=200):
+        return route.fulfill(status=status, content_type="application/json", body=json.dumps(data, ensure_ascii=False))
+
     def handle(route):
         req = route.request
-        path = re.sub(r"^.*/agent", "", req.url.split("?")[0])
-        if req.method == "GET" and path == "":
-            a = dict(AGENT)
-            if role == "technologist":
-                a["counts"] = {**AGENT["counts"], "facts": {**AGENT["counts"]["facts"], "proposed": 3}}
-            return route.fulfill(json=a)
-        if req.method == "GET" and path == "/sources":
-            return route.fulfill(json=SOURCES)
-        if req.method == "GET" and path.startswith("/jobs/"):
-            return route.fulfill(json=JOB_LIVE)
-        if req.method == "GET" and path == "/facts":
-            facts = FACTS if role in ("owner", "manager") else [f for f in FACTS if f["fact_type"] != "rate"]
-            if role == "manager":
-                facts = [f for f in facts if f["fact_type"] == "rate" or f["status"] != "proposed"]
-            return route.fulfill(json=facts)
-        if req.method == "PUT" and path == "/settings":
+        url = urlparse(req.url)
+        path = re.sub(r"^/api", "", url.path)
+        q = parse_qs(url.query)
+        if path == "/users/me":
+            return ok(route, USERS[role])
+        if path == "/factory/catalog":
+            return ok(route, CATALOG)
+        if path == "/factory/my/orgs":
+            return ok(route, {"items": [{"id": ORG, "short_name": "ООО «Аддитив-Урал»", "legal_name": org_for(role)["legal_name"], "status": "approved", "my_role": role}]})
+        if path == f"/factory/orgs/{ORG}":
+            return ok(route, org_for(role))
+        m = re.fullmatch(rf"/factory/orgs/{ORG}/agent(.*)", path)
+        if not m:
+            if "notifications" in path:
+                return ok(route, {"items": [], "unread": 0})
+            return ok(route, {"items": [], "total": 0})
+        sub = m.group(1)
+        if req.method == "GET" and sub == "":
+            return ok(route, agent_for(role))
+        if req.method == "GET" and sub == "/sources":
+            items = [s for s in SOURCES if s["id"] not in deleted and (role != "technologist" or s["kind"] not in RATE_KINDS)]
+            return ok(route, {"items": items, "total": len(items)})
+        if req.method == "GET" and sub == "/note":
+            return ok(route, {"text": NOTE_TEXT, "source": next(s for s in SOURCES if s["kind"] == "note")})
+        mj = re.fullmatch(r"/jobs/([^/]+)", sub)
+        if req.method == "GET" and mj:
+            jid = mj.group(1)
+            if jid.startswith("job-del"):
+                return ok(route, {**job(jid, None, "running", "index", 40, kind="fab_disable"), "kind_label": "Удаление источника"})
+            return ok(route, JOBS.get(jid) or JOBS["job-live"]) if jid in JOBS else ok(route, {"detail": {"code": "job_not_found"}}, 404)
+        if req.method == "GET" and sub == "/facts":
+            facts = FACTS if PERMS[role].count("view_rates") else [f for f in FACTS if f["fact_type"] != "rate"]
+            return ok(route, {"items": facts, "total": len(facts)})
+        md = re.fullmatch(r"/sources/([^/]+)", sub)
+        if req.method == "DELETE" and md:
+            return ok(route, {"job": {**job("job-del-" + md.group(1), md.group(1), "queued", "index", 0, kind="fab_disable")}, "source": None}, 202)
+        if req.method == "PUT" and sub == "/settings":
             body = req.post_data_json or {}
-            if not body.get("password"):
-                return route.fulfill(status=403, json={"detail": {"code": "password_required", "message": "password required"}})
-            return route.fulfill(json={**AGENT, "enabled": body.get("enabled", True)})
-        return route.fulfill(json={"ok": True})
+            if body.get("password") != "secret-123":
+                return ok(route, {"detail": {"code": "password_invalid", "message": "Неверный пароль"}}, 403)
+            return ok(route, {**agent_for(role), "enabled": body.get("enabled", True)})
+        if req.method == "PUT" and sub == "/note":
+            return ok(route, {"source": None, "job": None}, 202)
+        if req.method == "POST" and sub == "/sources":
+            return ok(route, {"detail": {"code": "duplicate", "message": "Этот файл уже загружен"}}, 409)
+        return ok(route, {"ok": True})
 
-    page.route("**/v1/factory/orgs/*/agent**", handle)
+    return handle
 
 
 def site_ctx(browser, who="owner", theme="light", lang="ru", opts=DESK):
-    u = STAND["users"][who]
-    me = get("/users/me", u["token"])
-    ctx = browser.new_context(locale="ru-RU", timezone_id="Europe/Moscow", **opts)
+    ctx = browser.new_context(locale="ru-RU", timezone_id="Europe/Moscow", service_workers="block", **opts)
     ctx.add_init_script(
         "localStorage.setItem('zapusk.theme',%s);localStorage.setItem('zapusk.lang',%s);"
-        "localStorage.setItem('zapusk.authToken',%s);localStorage.setItem('zapusk.authUser',JSON.stringify(%s));"
-        % (json.dumps(theme), json.dumps(lang), json.dumps(u["token"]), json.dumps(me, ensure_ascii=False))
+        "localStorage.setItem('zapusk.authToken','site-token');localStorage.setItem('zapusk.authUser',JSON.stringify(%s));"
+        % (json.dumps(theme), json.dumps(lang), json.dumps(USERS[who], ensure_ascii=False))
     )
     page = ctx.new_page()
     page.on("pageerror", lambda e: ERRORS.append(f"site {who}: {e}"))
-    site_routes(page, who)
+    page.route(re.compile(r"^https://zapusk\.io/api/.*"), site_handler(who))
     return ctx, page
 
 
@@ -152,74 +281,82 @@ def agent_url(sec=None, **extra):
     return SITE + "/factory/vendor/agent" + q
 
 
-# ---------- Моки админки ----------
-def list_item(i, name, inn, status, **kw):
-    base = {
-        "org_id": f"org-{i}", "org_name": name, "org_inn": inn, "org_status": "approved", "agent_id": f"ag-{i}", "status": status, "mode": "assist", "kb_version": 1,
-        "sources": {"active": 0}, "facts": {}, "chunks": 0, "completeness": None, "coverage": None, "hit_at_k": None, "mrr": None,
-        "jobs_queued": 0, "jobs_failed_24h": 0, "storage_bytes": 0, "quota_bytes": 1_073_741_824, "updated_at": iso(-1),
-    }
-    base.update(kw)
-    return base
+# ---------- Админка: формы GET /admin/factory/agents и карточки ----------
+def row(i, name, status, org_status="approved", agent=True, **kw):
+    a = {"id": f"ag-{i}", "status": status, "enabled": status not in ("off", "purged"), "mode": "assist", "kb_version": kw.pop("kb", 1),
+         "completeness": kw.pop("completeness", None), "coverage": kw.pop("coverage", None), "hit_at_k": kw.pop("hit", None), "mrr": kw.pop("mrr", None),
+         "assess_accept_rate": None, "price_edit_pct": None, "storage_bytes": kw.pop("storage", 0), "metrics_at": iso(0, -1), "purged_at": kw.pop("purged_at", None), "updated_at": iso(-1)}
+    return {"org": {"id": kw.pop("org_id", f"org-{i}"), "name": name, "status": org_status, "status_label": org_status, "data_purge_due_at": kw.pop("purge_due", None)},
+            "agent": a if agent else None, "sources": kw.pop("sources", {}), "facts": kw.pop("facts", {}), "chunks": kw.pop("chunks", 0),
+            "jobs": {"queued": kw.pop("queued", 0), "running": kw.pop("running", 0), "failed_24h": kw.pop("failed", 0)}}
 
 
 AGENTS = [
-    list_item(1, "ООО «Аддитив-Урал»", "6671234567", "learning", org_id=ORG, kb_version=7, sources={"active": 3, "processing": 1, "failed": 1, "needs_ocr": 1}, facts={"passport": 18, "confirmed": 26, "proposed": 4, "expired": 1}, chunks=1240, completeness=0.68, coverage=0.54, hit_at_k=0.82, mrr=0.71, jobs_queued=1, jobs_failed_24h=1, last_error_code="ollama_timeout", storage_bytes=192_937_984, updated_at=iso(0, -1)),
-    list_item(2, "АО «Северный литейный завод»", "2901004455", "ready", kb_version=12, sources={"active": 14}, facts={"passport": 31, "confirmed": 77, "proposed": 0}, chunks=5120, completeness=0.91, coverage=0.86, hit_at_k=0.9, mrr=0.8, storage_bytes=612_000_000),
-    list_item(3, "ООО «ТехноПрототип»", "7701987654", "off", sources={}, facts={"passport": 9}, completeness=0.32, coverage=0.18),
-    list_item(4, "ИП Корнеев Алексей Викторович", "526301234567", "stopped", org_status="closing", kb_version=3, sources={"active": 2, "disabled": 1}, facts={"passport": 6, "confirmed": 4}, chunks=180, completeness=0.44, coverage=0.3, hit_at_k=0.6, mrr=0.52, storage_bytes=24_000_000),
+    row(1, "ООО «Аддитив-Урал»", "learning", org_id=ORG, kb=7, sources={"active": 4, "processing": 1, "queued": 1, "failed": 2, "needs_ocr": 1}, facts={"passport": 18, "confirmed": 26, "proposed": 4, "expired": 1},
+        chunks=1240, completeness=68.0, coverage=54.0, hit=0.82, mrr=0.71, queued=1, running=1, failed=2, storage=192_937_984),
+    row(2, "АО «Северный литейный завод»", "ready", kb=12, sources={"active": 14}, facts={"passport": 31, "confirmed": 77}, chunks=5120, completeness=91.0, coverage=86.0, hit=0.9, mrr=0.8, storage=612_000_000),
+    row(3, "ООО «ТехноПрототип»", "off", facts={"passport": 9}, completeness=32.0, coverage=18.0),
+    row(4, "ИП Корнеев Алексей Викторович", "stopped", org_status="closing", purge_due=iso(21), kb=3, sources={"active": 2, "disabled": 1}, facts={"passport": 6, "confirmed": 4}, chunks=180,
+        completeness=44.0, coverage=30.0, hit=0.6, mrr=0.52, storage=24_000_000),
+    row(5, "ООО «Прецизионные системы»", "purged", org_status="closed", purged_at=iso(-3)),
 ]
-HEALTH = {
-    "ollama": {"ok": True, "latency_ms": 38, "models": ["qwen2.5:14b-instruct", "bge-m3"], "model_loaded": True, "checked_at": iso()},
-    "qdrant": {"ok": True, "latency_ms": 6, "collections": 4, "checked_at": iso()},
-    "worker": {"ok": False, "error_code": "worker_lost", "heartbeat_at": iso(0, -0.2), "queued": 3, "running": 0, "checked_at": iso()},
-    "totals": {"agents_active": 3, "jobs_failed_24h": 1, "storage_bytes": 828_937_984, "total_quota_bytes": 4_294_967_296},
-    "checked_at": iso(),
-}
+
+
+def ajob(id, kind, label, status, stage, progress, error_code=None, attempts=1, can_retry=False, h=-0.1):
+    return {"id": id, "kind": kind, "kind_label": label, "status": status, "stage": stage, "progress": progress, "error_code": error_code, "attempts": attempts,
+            "created_at": iso(0, h), "finished_at": None if status in ("queued", "running") else iso(0, h + 0.05), "can_retry": can_retry}
+
+
 CARD = {
-    "org": {"id": ORG, "legal_name": "Общество с ограниченной ответственностью «Аддитив-Урал»", "short_name": "ООО «Аддитив-Урал»", "inn": "6671234567", "status": "approved"},
-    "agent": {**AGENTS[0], "enabled": True, "enabled_at": iso(-12), "freshness": {"expired_certificates": 1, "expired_rates": 0, "last_change_at": iso(0, -3)}, "missing_count": 6, "llm_24h": {"calls": 214, "seconds": 1630.4, "errors": 3}, "assessments_7d": 0, "assessments_30d": 0},
-    "jobs": [
-        {"id": "a7c1e2d4-1111", "kind": "fab_ingest", "stage": "embed", "status": "running", "progress": 58, "attempts": 1, "created_at": iso(0, -0.1)},
-        {"id": "b3f9a0c2-2222", "kind": "fab_extract", "stage": "facts", "status": "failed", "progress": 80, "error_code": "ollama_timeout", "attempts": 2, "created_at": iso(-1)},
-        {"id": "c5d2e8f1-3333", "kind": "fab_ingest", "stage": "parse", "status": "failed", "progress": 10, "error_code": "no_text", "attempts": 1, "created_at": iso(-3)},
-        {"id": "d1a4b6c9-4444", "kind": "fab_eval", "stage": "done", "status": "done", "progress": 100, "attempts": 1, "created_at": iso(-2)},
-        {"id": "e8b7c3a2-5555", "kind": "fab_ingest", "stage": "done", "status": "done", "progress": 100, "attempts": 1, "created_at": iso(-2)},
-        {"id": "f2c6d9e4-6666", "kind": "fab_ingest", "stage": "queued", "status": "queued", "progress": 0, "attempts": 1, "created_at": iso(0, -0.05)},
+    **AGENTS[0],
+    "jobs_recent": [
+        ajob("a7c1e2d4-1111", "fab_ingest", "Обработка источника", "running", "embed", 58),
+        ajob("f2c6d9e4-6666", "fab_ingest", "Обработка источника", "queued", "index", 62, "qdrant_unavailable", attempts=2, h=-0.3),
+        ajob("b3f9a0c2-2222", "fab_ingest", "Обработка источника", "failed", "parse", 5, "parse_error", attempts=3, can_retry=True, h=-20),
+        ajob("c5d2e8f1-3333", "fab_ingest", "Обработка источника", "failed", "parse", 5, "template_empty", can_retry=True, h=-22),
+        ajob("d1a4b6c9-4444", "fab_eval", "Проверка поиска", "done", "done", 100, h=-30),
+        ajob("e8b7c3a2-5555", "fab_disable", "Удаление источника", "done", "done", 100, h=-31),
     ],
+    "actions": [
+        {"id": 12, "at": iso(0, -0.2), "action": "source_uploaded", "action_label": "Источник загружен", "mode": "assist", "result": None},
+        {"id": 11, "at": iso(0, -5), "action": "fact_confirmed", "action_label": "Факт подтверждён", "mode": "assist", "result": None},
+        {"id": 10, "at": iso(-1), "action": "note_saved", "action_label": "Текст «О производстве»", "mode": "assist", "result": None},
+        {"id": 9, "at": iso(-2), "action": "consent_changed", "action_label": "Согласие на передачу", "mode": "assist", "result": None},
+        {"id": 8, "at": iso(-12), "action": "enabled", "action_label": "Агент включён", "mode": "assist", "result": None},
+    ],
+    "health": {"worker": {"alive": True, "heartbeat_at": iso(0, -0.01)}, "ollama": None},
+}
+ADMIN_ROLES = {
+    "superadmin": ADMIN_ROOT,
+    "factory_manager": {"user_id": "u-fm", "email": "factory@zapusk.io", "name": "Дмитрий Карпов", "roles": ["factory_manager"], "is_bootstrap": False},
+    "technologist": {"user_id": "u-2001", "email": "techno@zapusk.io", "name": "Сергей Белов", "roles": ["technologist"], "is_bootstrap": False},
 }
 
 
-def admin_routes(page, roles_override=None, me=None):
-    def handle(route):
-        req = route.request
-        path = req.url.split("?")[0].split("/admin/factory/agents", 1)[1]
-        if path == "":
-            return route.fulfill(json={"items": AGENTS, "total": len(AGENTS), "page": 1, "per_page": 50})
-        if path == "/health":
-            return route.fulfill(json=HEALTH)
-        if req.method == "POST" and path.endswith("/retry"):
-            return route.fulfill(json={"ok": True})
-        return route.fulfill(json=CARD)
-
-    page.route("**/api/admin/factory/agents**", handle)
-    if roles_override:
-        page.route("**/api/admin/me", lambda r: r.fulfill(json={**me, "roles": roles_override}))
+def admin_handler(route):
+    req = route.request
+    path = urlparse(req.url).path.split("/admin/factory/agents", 1)[1]
+    ok = lambda d, s=200: route.fulfill(status=s, content_type="application/json", body=json.dumps(d, ensure_ascii=False))
+    if path == "":
+        return ok({"items": AGENTS, "total": len(AGENTS)})
+    if req.method == "POST" and path.endswith("/retry"):
+        return ok({"job_id": "b3f9a0c2-2222", "kind": "fab_ingest", "status": "queued"}, 202)
+    if req.method == "POST" and path.endswith("/purge"):
+        return ok({"job_id": "p-1", "kind": "fab_purge", "status": "queued"}, 202)
+    return ok(CARD)
 
 
-def admin_ctx(browser, who="factory_manager", theme="light", opts=DESK, roles=None):
-    a = STAND["admins"][who]
-    me = get("/admin/me", a["token"])
-    if roles:
-        me = {**me, "roles": roles}
-    ctx = browser.new_context(locale="ru-RU", timezone_id="Europe/Moscow", **opts)
+def admin_ctx(browser, who="factory_manager", theme="light", opts=DESK):
+    me = ADMIN_ROLES[who]
+    ctx = browser.new_context(locale="ru-RU", timezone_id="Europe/Moscow", service_workers="block", **opts)
     ctx.add_init_script(
-        "localStorage.setItem('zapusk.theme',%s);sessionStorage.setItem('zapusk.admin.token',%s);sessionStorage.setItem('zapusk.admin.me',JSON.stringify(%s));"
-        % (json.dumps(theme), json.dumps(a["token"]), json.dumps(me, ensure_ascii=False))
+        "localStorage.setItem('zapusk.theme',%s);sessionStorage.setItem('zapusk.admin.token','admin-token');sessionStorage.setItem('zapusk.admin.me',JSON.stringify(%s));"
+        % (json.dumps(theme), json.dumps(me, ensure_ascii=False))
     )
     page = ctx.new_page()
     page.on("pageerror", lambda e: ERRORS.append(f"admin {who}: {e}"))
-    admin_routes(page, roles, me)
+    install_mocks(page, os.devnull, me=me)
+    page.route("**/api/admin/factory/agents**", admin_handler)
     return ctx, page
 
 
@@ -250,6 +387,8 @@ with sync_playwright() as p:
     shot(page, "s01_overview")
     page.goto(agent_url("sources"))
     expect(page.get_by_text("Паспорт EP-M250 (Eplus3D)")).to_be_visible()
+    expect(page.get_by_text("Ждёт хранилище поиска").first).to_be_visible()
+    expect(page.get_by_text("Строка 3").first).to_be_visible()
     page.wait_for_timeout(2500)  # опрос задания каждые 2 с
     shot(page, "s02_sources_live_stage")
     with page.expect_file_chooser() as fc:
@@ -261,9 +400,12 @@ with sync_playwright() as p:
     page.get_by_role("button", name=re.compile("Удалить")).first.click()
     expect(page.get_by_role("dialog")).to_be_visible()
     shot(page, "s04_delete_confirm", full=False)
-    page.keyboard.press("Escape")
+    page.get_by_role("dialog").get_by_role("button", name="Удалить").click()
+    expect(page.get_by_text("Удаляется из ядра…")).to_be_visible()
+    shot(page, "s04b_deleting", full=False)
     page.goto(agent_url("facts", filter="pending"))
     expect(page.get_by_text("Ti-6Al-4V ELI · ВИЛС")).to_be_visible()
+    expect(page.get_by_text("Источник не указан").first).to_be_visible()
     shot(page, "s05_facts_pending_conflict")
     page.get_by_role("button", name="Исправить").first.click()
     expect(page.get_by_role("dialog")).to_be_visible()
@@ -276,6 +418,9 @@ with sync_playwright() as p:
     page.goto(agent_url("facts"))
     page.wait_for_load_state("networkidle")
     shot(page, "s08_facts_active")
+    page.goto(agent_url("facts", filter="rejected"))
+    expect(page.get_by_text("договор с ЦКП закрыт", exact=False)).to_be_visible()
+    shot(page, "s08b_facts_rejected")
     page.goto(agent_url("settings"))
     expect(page.get_by_text("Режим работы")).to_be_visible()
     shot(page, "s09_settings")
@@ -283,6 +428,14 @@ with sync_playwright() as p:
     expect(page.get_by_role("dialog")).to_be_visible()
     page.wait_for_timeout(300)
     shot(page, "s10_settings_off_confirm", full=False)
+    page.get_by_label("Пароль от аккаунта").fill("wrong")
+    page.get_by_role("dialog").get_by_role("button", name="Выключить").click()
+    expect(page.get_by_text("Пароль не подошёл.")).to_be_visible()
+    shot(page, "s10b_settings_bad_password", full=False)
+    page.keyboard.press("Escape")
+    # ссылка из уведомления: ?tab=sources
+    page.goto(SITE + f"/factory/vendor/agent?org={ORG}&tab=sources")
+    expect(page.get_by_text("О производстве").first).to_be_visible()
     ctx.close()
 
     # ---------- Сайт: роли, тема, телефон, языки ----------
@@ -320,11 +473,20 @@ with sync_playwright() as p:
     expect(page.get_by_text("ООО «Аддитив-Урал»").first).to_be_visible()
     shot(page, "a01_agents_list")
     page.get_by_text("ООО «Аддитив-Урал»").first.click()
-    expect(page.get_by_text("Задания обработчика")).to_be_visible()
+    expect(page.get_by_role("heading", name="Задания обработчика")).to_be_visible()
     shot(page, "a02_agent_card")
+    expect(page.get_by_text("Ждёт хранилище поиска").first).to_be_visible()
+    expect(page.get_by_text("Журнал действий агента")).to_be_visible()
     page.get_by_role("button", name="Повторить").first.click()
     expect(page.get_by_role("status")).to_be_visible()
     shot(page, "a03_agent_retry", full=False)
+    ctx.close()
+
+    ctx, page = admin_ctx(browser, who="superadmin")
+    page.goto(ADMIN + f"/factory/agents/{ORG}")
+    page.get_by_role("button", name="Удалить данные").click()
+    expect(page.get_by_role("dialog")).to_be_visible()
+    shot(page, "a03b_purge_reason", full=False)
     ctx.close()
 
     ctx, page = admin_ctx(browser, theme="dark")
@@ -332,7 +494,7 @@ with sync_playwright() as p:
     expect(page.get_by_text("ООО «Аддитив-Урал»").first).to_be_visible()
     shot(page, "a04_agents_dark")
     page.goto(ADMIN + f"/factory/agents/{ORG}")
-    expect(page.get_by_text("Задания обработчика")).to_be_visible()
+    expect(page.get_by_role("heading", name="Задания обработчика")).to_be_visible()
     shot(page, "a05_card_dark")
     ctx.close()
 
@@ -341,14 +503,14 @@ with sync_playwright() as p:
     expect(page.get_by_text("ООО «Аддитив-Урал»").first).to_be_visible()
     shot(page, "a06_agents_phone")
     page.goto(ADMIN + f"/factory/agents/{ORG}")
-    expect(page.get_by_text("Задания обработчика")).to_be_visible()
+    expect(page.get_by_role("heading", name="Задания обработчика")).to_be_visible()
     shot(page, "a07_card_phone")
     ctx.close()
 
-    ctx, page = admin_ctx(browser, who="technologist", roles=["core_engineer"])
+    ctx, page = admin_ctx(browser, who="technologist")
     page.goto(ADMIN + "/factory/agents")
-    expect(page.get_by_text("Ollama").first).to_be_visible()
-    shot(page, "a08_core_engineer_health")
+    expect(page.get_by_text("ООО «Аддитив-Урал»").first).to_be_visible()
+    shot(page, "a08_technologist_list")
     ctx.close()
 
     ctx, page = admin_ctx(browser)

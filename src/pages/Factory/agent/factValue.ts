@@ -95,6 +95,7 @@ export function fieldText(key: string, v: unknown): string {
   if (key === "param" && typeof v === "string") return t(PARAM[v] ?? v);
   if (key === "kind" && typeof v === "string") return t(RATE_KIND[v] ?? v);
   if (key === "code" && typeof v === "string") return t(CODE[v] ?? v);
+  if ((key === "process" || key === "process_code") && typeof v === "string") return CODE[v] ? t(CODE[v]) : v.toUpperCase();
   if (key === "own" && typeof v === "boolean") return v ? t("да") : t("нет, у партнёра");
   if (key === "valid_until" || key === "free_from") return typeof v === "string" ? new Date(v).toLocaleDateString(getLocale()) : String(v);
   if (Array.isArray(v)) {
@@ -123,11 +124,11 @@ export function factTitle(f: AgentFact): string {
       const unit = typeof v.unit === "string" ? ` ${t(UNIT_SUFFIX[v.unit] ?? v.unit)}` : "";
       return `${t(PARAM[String(v.param)] ?? String(v.param ?? ""))}${op}${isNum(v.value) ? n(v.value) : (v.value ?? "")}${unit}`;
     }
-    case "tolerance": return `${t("Допуск")} · ${t(CODE[String(v.process)] ?? String(v.process ?? ""))}`;
+    case "tolerance": return `${t("Допуск")} · ${fieldText("process", v.process)}`;
     case "post_processing":
     case "inspection": return t(CODE[String(v.code)] ?? String(v.code ?? ""));
     case "rate": return `${t(RATE_KIND[String(v.kind)] ?? String(v.kind ?? ""))}${isNum(v.amount_kop) ? ` — ${rub(v.amount_kop)}${typeof v.unit === "string" ? ` / ${t(v.unit)}` : ""}` : ""}`;
-    case "lead_time": return `${t("Срок")} · ${t(CODE[String(v.process)] ?? String(v.process ?? ""))}`;
+    case "lead_time": return `${t("Срок")} · ${fieldText("process", v.process)}`;
     default: return f.key;
   }
 }
@@ -140,6 +141,8 @@ const IN_TITLE: Record<string, string[]> = {
   rate: ["kind", "amount_kop", "unit", "currency"],
   post_processing: ["code"],
   inspection: ["code"],
+  tolerance: ["process"],
+  lead_time: ["process"],
 };
 
 export function factDetails(f: AgentFact): [string, string][] {
