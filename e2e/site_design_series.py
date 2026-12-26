@@ -222,7 +222,7 @@ def run(p, theme, width, lang):
     expect(modal.locator("[data-candidate='2'] [data-cad-download]")).to_have_count(0)
     with page.expect_download() as dl:
         step.click()
-    assert dl.value.suggested_filename == "assembly.step", dl.value.suggested_filename
+    assert dl.value.suggested_filename == "variant_1_v3.step", dl.value.suggested_filename
     steps = [x for x in mock.series_log if x[1].endswith("/candidates/c-1/files/step")]
     assert len(steps) == 1, steps
     expect(step).to_have_attribute("data-download-state", "idle")

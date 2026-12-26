@@ -79,7 +79,7 @@ export default function MessageItem({
     const selectedNote = selectedOnly ? noEvidenceSourcesNote(message.content) : null
     const hasFile = Boolean(message.cad_state_id)
     // Ссылки API (/v1/…) в ответе: серия вариантов — кнопками под текстом, остальные — подписью без адреса
-    const parsed = useMemo(() => (isUser ? { text: message.content, actions: [] } : seriesLinks(message.content)), [isUser, message.content])
+    const parsed = useMemo(() => (isUser ? { text: message.content, links: [] } : seriesLinks(message.content)), [isUser, message.content])
 
     // «Повторить» (T185) уходит на сервер текстом и хранится как сообщение пользователя —
     // в ленте это служебная отметка на языке сайта, а не пузырь со словом «Повторить»
@@ -116,9 +116,9 @@ export default function MessageItem({
         ) : (
             <MathText text={localizeReply(parsed.text)} className="whitespace-pre-wrap text-[15px] leading-relaxed" />
         )}
-        {parsed.actions.length > 0 && (
+        {parsed.links.length > 0 && (
             <Suspense fallback={null}>
-                <SeriesActions actions={parsed.actions} canDownload={canDownload} latest={latest} chatId={message.conversation_id} />
+                <SeriesActions links={parsed.links} canDownload={canDownload} latest={latest} chatId={message.conversation_id} />
             </Suspense>
         )}
         {isUser && message.has_model_params && (

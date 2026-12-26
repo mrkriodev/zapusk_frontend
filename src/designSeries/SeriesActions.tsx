@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch } from "react-redux";
 import { skipToken } from "@reduxjs/toolkit/query";
 import { Layers } from "lucide-react";
@@ -7,7 +7,7 @@ import { lazyChunk } from "../utils/lazyChunk";
 import { baseApi } from "../api/baseApi";
 import type { AppDispatch } from "../store/store";
 import { useGetDesignSeriesQuery } from "./designSeriesApi";
-import type { SeriesAction } from "./seriesLinks";
+import { seriesActions, type SeriesAction } from "./seriesActions";
 
 const DesignSeriesModal = lazyChunk(() => import("./DesignSeriesModal"));
 
@@ -39,9 +39,11 @@ function useSeriesWatch(action: SeriesAction | undefined, chatId: string) {
   }, [action, status, chatId, dispatch]);
 }
 
-export default function SeriesActions({ actions, canDownload, latest, chatId }: { actions: SeriesAction[]; canDownload: boolean; latest: boolean; chatId: string }) {
+export default function SeriesActions({ links, canDownload, latest, chatId }: { links: string[]; canDownload: boolean; latest: boolean; chatId: string }) {
   const [open, setOpen] = useState<SeriesAction | null>(null);
+  const actions = useMemo(() => seriesActions(links), [links]);
   useSeriesWatch(latest ? actions.find((a) => a.kind === "series") ?? actions[0] : undefined, chatId);
+  if (!actions.length) return null;
   return (
     <>
       <div className="mt-3 flex flex-wrap gap-2">

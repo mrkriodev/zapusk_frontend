@@ -5,7 +5,7 @@ import CadDownloadButton from "../cadDownload/CadDownloadButton";
 import PlanDownloadNote from "../studio/PlanDownloadNote";
 import AuthImage from "./AuthImage";
 import { seriesPath, useGetDesignSeriesQuery, type DesignSeries, type SeriesCandidate } from "./designSeriesApi";
-import type { SeriesAction } from "./seriesLinks";
+import type { SeriesAction } from "./seriesActions";
 import { baseComponents, candidateName, firstReady, rejectReason, selectedNumber, seriesStatus, templateNote } from "./seriesText";
 
 // «Серия вариантов» из ответа чата: статус серии, сравнение, карточки вариантов (превью, причина отказа,

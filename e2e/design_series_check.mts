@@ -1,5 +1,9 @@
 // Ссылки серии вариантов в ответах чата и подписи экрана серии, без браузера: npx jiti e2e/design_series_check.mts
-import { seriesLinks } from "../src/designSeries/seriesLinks.ts";
+import { seriesLinks as links } from "../src/designSeries/seriesLinks.ts";
+import { seriesActions } from "../src/designSeries/seriesActions.ts";
+
+// как в ленте: текст из основного чанка, действия — из чанка кнопок
+const seriesLinks = (text: string) => { const r = links(text); return { text: r.text, actions: seriesActions(r.links) }; };
 import { candidateName, rejectReason, templateNote } from "../src/designSeries/seriesText.ts";
 
 const eq = (got: unknown, want: unknown, what: string) => {
@@ -36,6 +40,7 @@ eq(seriesLinks(`[Серия](${URL}) и ещё [Подробности](${URL}/)
 // 4. Другие /v1/-ссылки — подпись без адреса; обычные ссылки и текст без ссылок — как есть
 eq(seriesLinks("См. [файл](/v1/conversations/x/files/7) выше.").text, "См. файл выше.", "чужая /v1/");
 eq(seriesLinks(`[Сравнить](/v1/conversations/${C}/cad/3/design-series/not-a-uuid/comparison)`), { text: "Сравнить", actions: [] }, "неверный id");
+eq(seriesLinks(`[Серия](/v1/conversations/x/cad/3/design-series/${S})`), { text: "Серия", actions: [] }, "неверный id диалога");
 eq(seriesLinks("Без ссылок.\n\nВторой абзац."), { text: "Без ссылок.\n\nВторой абзац.", actions: [] }, "без ссылок");
 eq(seriesLinks("[сайт](https://zapusk.io)").text, "[сайт](https://zapusk.io)", "внешняя ссылка не трогается");
 
