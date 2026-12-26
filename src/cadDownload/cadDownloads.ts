@@ -10,7 +10,7 @@ import type { CadDownloadFormat } from "../types/apiTypes/CadTypes";
 // Скачивание файлов модели (STL, STEP, 3MF, параметры) с ходом загрузки и защитой от второго нажатия.
 // Файл приходит по fetch с заголовками входа и целиком собирается в Blob — сохранить его браузер может только
 // в конце, поэтому до этого кнопка сама показывает «Готовим файл…», а с первых байтов — «Скачиваем…» и процент
-// (по Content-Length) или мегабайты.
+// (по X-File-Size или Content-Length) или мегабайты.
 // Состояние общее для всех кнопок одного файла (диалог, список версий, окно 3D, «Мои объекты»): второй клик
 // там или здесь не начинает вторую загрузку.
 
@@ -108,11 +108,12 @@ export async function startCadDownload(target: CadTarget): Promise<void> {
       code = await detailCode(res);
       throw new Error(`http_${res.status}`);
     }
-    // Размер для хода — Content-Length. При сжатом ответе (Content-Encoding: gzip) это длина сжатого тела, а читаем мы
-    // распакованные байты: если заголовок кодировки виден — сразу мегабайты; получили больше Content-Length — тоже.
+    // Размер для хода. X-File-Size — размер файла после распаковки: при сжатой отдаче STEP (Content-Encoding: gzip)
+    // Content-Length — длина сжатого тела, а читаем мы распакованные байты. Без X-File-Size — Content-Length, но если
+    // видна кодировка сжатия или получено больше Content-Length — размер неизвестен, показываем мегабайты.
     const encoding = res.headers.get("content-encoding");
-    const length = Number(res.headers.get("content-length"));
-    let total = !(encoding && encoding !== "identity") && Number.isFinite(length) && length > 0 ? length : null;
+    const length = positive(res.headers.get("content-length"));
+    let total = positive(res.headers.get("x-file-size")) ?? (encoding && encoding !== "identity" ? null : length);
     let blob: Blob;
     if (res.body) {
       const reader = res.body.getReader();
@@ -167,6 +168,11 @@ export async function startCadDownload(target: CadTarget): Promise<void> {
   } finally {
     if (aborts.get(key) === ctrl) aborts.delete(key);
   }
+}
+
+function positive(header: string | null): number | null {
+  const n = Number(header);
+  return header && Number.isFinite(n) && n > 0 ? n : null;
 }
 
 export const dismissCadDownloadError = (key: string) => {
