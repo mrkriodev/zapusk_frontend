@@ -312,6 +312,7 @@ def run_kompas(p, theme, width):
     expect(spec).to_be_visible()
     expect(spec.locator("tbody[data-spec-section='Детали'] tr")).to_have_count(3)  # заголовок + 2 строки
     expect(spec.locator("tbody[data-spec-section='Стандартные изделия'] tr")).to_have_count(2)
+    expect(win(page).locator("[data-value-card]")).to_have_count(0)  # значений нет — без подсказки «выберите рамку»
     expect(spec.locator("thead th")).to_have_count(7)
     expect(spec).not_to_contain_text("Раздел")
     no_overflow(page)

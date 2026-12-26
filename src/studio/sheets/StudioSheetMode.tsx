@@ -180,8 +180,8 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
                   {t("Только неподтверждённые")}
                 </label>
               </div>
-              <ValueCard item={current} canEdit={canEdit} busy={confirmState.isLoading} editing={editing}
-                onEdit={() => setEditing(true)} onCancel={() => setEditing(false)} onSend={send} />
+              {data.counts.total > 0 && <ValueCard item={current} canEdit={canEdit} busy={confirmState.isLoading} editing={editing}
+                onEdit={() => setEditing(true)} onCancel={() => setEditing(false)} onSend={send} />}
               {error && <p role="alert" data-studio-save-error className="px-4 pt-2 text-sm text-danger">{error}</p>}
               <div ref={list} onKeyDown={onListKey} className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-6" data-studio-list>
                 {data.counts.total === 0 && <p className="mt-4 text-sm text-muted">{t("В файле не нашлось значений для паспорта")}</p>}
