@@ -9,7 +9,7 @@
 2. Сервер прислал studio.lightweight_only=true (решение сервера главнее флага сборки): кнопок скачивания нет,
    вместо них «На тарифе FREE — только просмотр», миниатюры и окно 3D — по /preview-mesh, к download ни одного запроса.
 3. Сборка с VITE_STUDIO_FREE_LIMIT=1: FREE и гость — как в п. 2; PRO — как раньше.
-4. Без флага, гость, сервер с STUDIO_FREE_ENFORCE: download → 403, окно 3D берёт облегчённую сетку, скачивание — понятная ошибка.
+4. Без флага, FREE со старыми данными профиля (гостю профиль закрыт, T180), сервер с STUDIO_FREE_ENFORCE: download → 403, окно 3D берёт облегчённую сетку, скачивание — понятная ошибка.
 """
 import json
 import os
@@ -66,7 +66,7 @@ def check_full(page, mock):
     dlg = open_viewer(page)
     expect(dlg.get_by_role("button", name="Скачать STL")).to_be_visible()
     assert mock.paths("/download"), "окно 3D должно брать исходный STL"
-    assert not mock.paths("/preview-mesh"), mock.paths("/preview-mesh")
+    # миниатюры «Моих объектов» берут облегчённую сетку всегда (T175) — /preview-mesh здесь не ошибка
 
 
 def check_free(page, mock, shot_name=None):
@@ -129,10 +129,11 @@ with sync_playwright() as p:
         check_free(page, mock)
         page.context.close()
         print("OK 3: флаг сборки VITE_STUDIO_FREE_LIMIT=1")
-    # 4. Флаг сборки выключен, гость, на сервере ограничение включено: окно 3D берёт облегчённую сетку,
-    #    скачивание отвечает 403 — пишем «недоступно на FREE»
+    # 4. Флаг сборки выключен, FREE со старыми данными профиля (без studio), на сервере ограничение включено:
+    #    окно 3D после 403 берёт облегчённую сетку, скачивание отвечает 403 — пишем «недоступно на FREE».
+    #    (Гостю /profile показывает только «Зарегистрируйтесь или войдите», T180.)
     mock = PlanMock(FREE, deny_download=True)
-    page, errors = new_page(browser, BASE, mock, None)
+    page, errors = new_page(browser, BASE, mock, FREE)
     dlg = open_viewer(page)
     assert mock.paths("/preview-mesh"), "после 403 окно 3D должно взять облегчённую сетку"
     dlg.get_by_role("button", name="Закрыть").click()

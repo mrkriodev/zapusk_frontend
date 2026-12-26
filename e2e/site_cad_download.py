@@ -14,6 +14,7 @@
    (Playwright не распаковывает подменённые ответы, поэтому сжатие моделирует поток в fetch: длина сжатая, байты — распакованные.)
 7. 401 с токеном: выход и окно входа. 8. 403 legal_reaccept_required: окно согласий.
 9. Смена аккаунта посреди скачивания: старый запрос не сохраняет файл и не затирает новое скачивание.
+10. Сжатый STEP с X-File-Size: процент от размера после распаковки; тело короче — обрыв.
 """
 import json
 import os
@@ -30,6 +31,7 @@ from site_studio_mock import PlanMock  # noqa: E402
 BASE = os.environ.get("BASE", "http://localhost:4173")
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e/out")
 OUT.mkdir(parents=True, exist_ok=True)
+expect.set_options(timeout=10_000)  # медленная машина CI: ожидания по умолчанию 5 с мало
 ARGS = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
 TITLE = "Камера сгорания ЖРД 2 кН"
 PRO = {**USER, "plan": "PRO", "studio": {"lightweight_only": False, "can_download": True, "enforce": False}}
@@ -61,6 +63,7 @@ SLOW_FETCH = """
     // length: true — точная длина; число — длина сжатого тела (как при Content-Encoding: gzip, байтов придёт больше)
     if (cfg.length) headers['Content-Length'] = String(cfg.length === true ? cfg.size * cfg.chunks : cfg.length);
     if (cfg.encoding) headers['Content-Encoding'] = cfg.encoding;
+    if (cfg.fileSize) headers['X-File-Size'] = String(cfg.fileSize);
     return new Response(stream, { status: 200, headers });
   };
 })();
@@ -116,6 +119,7 @@ def new_page(browser, mock, width=1440, height=900, dark=False, lang="ru", slow=
     page.on("pageerror", lambda e: errors.append(str(e)))
     mock.install(page)
     page.goto(BASE + "/profile")
+    expect(page.locator("[data-cad-download=stl]").first).to_be_visible(timeout=30000)
     return page, errors
 
 
@@ -353,6 +357,34 @@ def main():
         assert not errors, errors
         page.context.close()
         print("OK 9: смена аккаунта — старый запрос не сохраняет файл и не трогает новое скачивание")
+
+        # 10. Сжатый STEP с X-File-Size (размер после распаковки): процент и полоска от него, а не от Content-Length;
+        #     тело короче X-File-Size — обрыв
+        for encoding in (None, "gzip"):
+            page, errors = new_page(browser, HoldMock(PRO), slow=True)
+            cfg = {"size": MB, "chunks": 6, "delay": 30, "pauseAt": 3, "length": MB, "fileSize": 6 * MB}
+            if encoding:
+                cfg["encoding"] = encoding
+            page.evaluate(f"() => {{ window.__dl = {json.dumps(cfg)}; }}")
+            btn = stl_button(page)
+            btn.click()
+            expect(btn).to_have_text("Скачиваем… 50 %", timeout=10000)
+            expect(btn.locator("[data-download-bar] > span")).to_have_attribute("style", re.compile(r"width: 50%"))
+            with page.expect_download() as d:
+                page.evaluate("() => { window.__dlGo = true; }")
+            assert Path(d.value.path()).stat().st_size == 6 * MB
+            expect(btn).to_have_text("Скачать STL")
+            expect(card(page).get_by_role("alert")).to_have_count(0)
+            assert not errors, errors
+            page.context.close()
+        page, errors = new_page(browser, HoldMock(PRO), slow=True)
+        page.evaluate(f"() => {{ window.__dl = {{ size: {MB}, chunks: 3, delay: 30, length: {MB}, fileSize: {6 * MB} }}; }}")
+        btn = stl_button(page)
+        btn.click()
+        expect(card(page).get_by_role("alert")).to_contain_text("Связь прервалась, файл не скачан.", timeout=10000)
+        assert not errors, errors
+        page.context.close()
+        print("OK 10: X-File-Size — процент от размера после распаковки, короткое тело — обрыв")
 
         browser.close()
     print("OK site_cad_download")
