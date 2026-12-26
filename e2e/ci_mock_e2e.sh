@@ -14,6 +14,7 @@ PREVIEW_BILL=
 PREVIEW_YM=
 PREVIEW_PROJ=
 PREVIEW_PP=
+PREVIEW_SS=
 # Вторая сборка с VITE_USER_FILES_ENABLED=1 (T146-F), если есть.
 if [ -d dist-user-files ]; then
   npx vite preview --outDir dist-user-files --port 4174 --strictPort --bypass-lock >/tmp/ci_preview_uf.log 2>&1 &
