@@ -175,7 +175,7 @@ def run_main(p, theme, width, full):
     page.locator(f"[data-box='{pp.dia_id()}']").dispatch_event("click")
     card = win(page).locator(f"[data-value-card='{pp.dia_id()}']")
     expect(card).to_be_visible()
-    expect(card.locator("[data-card-field='Номинал']")).to_have_text("⌀50 H7")
+    expect(card.locator("[data-card-field='Номинал']")).to_have_text(re.compile(r"^⌀50\sH7\s(мм|mm|毫米)$"))
     expect(card.locator("[data-card-field='Посадка']")).to_have_text("H7")
     expect(card.locator("[data-card-field='Источник']")).to_contain_text("объекты DXF")
     expect(card.locator("[data-card-field='Уверенность']")).to_have_text(re.compile(r"^\d+ %$"))
