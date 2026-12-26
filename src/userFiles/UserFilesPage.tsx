@@ -14,7 +14,7 @@ import {
   useCreateProjectMutation, useDeleteProjectMutation, useGetProjectsQuery, useGetUserFilesQuery, useRereadUserFileMutation,
 } from "../api/repository/UserFilesApi";
 import type { Project, UserFile } from "../types/apiTypes/UserFilesTypes";
-import { ACCEPTED, CLOSED_EXTENSIONS, KOMPAS_MODELS, OPTIONAL_DRAWINGS } from "./formats";
+import { ACCEPTED, CAD_FILES, CLOSED_EXTENSIONS, KOMPAS_MODELS, OPTIONAL_DRAWINGS } from "./formats";
 import ClosedFormatHint from "./ClosedFormatHint";
 import { DeleteFileModal, FileRow, UploadList } from "./fileParts";
 import { useFileUploads, useUploadLimits } from "./uploads";
@@ -273,6 +273,11 @@ export default function UserFilesPage() {
                 {KOMPAS_MODELS.some((ext) => enabledOptional.has(ext)) && (
                   <p className="text-xs text-muted" data-kompas-models>
                     {t("Модели КОМПАС-3D, только свойства и картинка: {list}", { list: KOMPAS_MODELS.filter((ext) => enabledOptional.has(ext)).map((ext) => ext.slice(1).toUpperCase()).join(", ") })}
+                  </p>
+                )}
+                {CAD_FILES.some((ext) => enabledOptional.has(ext)) && (
+                  <p className="text-xs text-muted" data-cad-files>
+                    {t("NX, SolidWorks, T-FLEX, только свойства и картинка: {list}", { list: CAD_FILES.filter((ext) => enabledOptional.has(ext)).map((ext) => ext.slice(1).toUpperCase()).join(", ") })}
                   </p>
                 )}
                 <button type="button" disabled={!projectsReady} onClick={() => inputRef.current?.click()}

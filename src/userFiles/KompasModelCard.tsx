@@ -8,17 +8,17 @@ const mass = (kg: number) => formatNumber(Number(kg.toPrecision(4)));
 
 function Picture({ file }: { file: UserFile }) {
   const { url, failed } = useThumbnailUrl(file);
-  // Фон всегда белый: картинка сохранена в КОМПАС на белом
+  // Фон всегда белый: САПР сохраняют картинку на белом
   return (
     <div data-model-picture={url ? "ready" : failed ? "failed" : "loading"} aria-busy={!url && !failed ? true : undefined}
       className={`flex h-44 w-full shrink-0 items-center justify-center overflow-hidden rounded-xl p-2 ring-1 ring-line sm:w-52 ${url ? "bg-white" : "bg-panel-2"}`}>
-      {url && <img src={url} alt={t("Картинка из файла «{name}»", { name: file.name })} title={t("Картинка из файла КОМПАС")} className="max-h-full max-w-full object-contain" />}
+      {url && <img src={url} alt={t("Картинка из файла «{name}»", { name: file.name })} title={t("Картинка сохранена в самом файле")} className="max-h-full max-w-full object-contain" />}
       {failed && <p role="status" className="text-center text-xs text-muted">{t("Не удалось загрузить картинку из файла")}</p>}
     </div>
   );
 }
 
-/** 3D-модель КОМПАС (.m3d, .a3d): свойства, картинка из файла и состав сборки. Только показ — в расчёт отсюда ничего не переносится. */
+/** Файл САПР без чтения геометрии (КОМПАС, NX, SolidWorks, T-FLEX): свойства, картинка из файла и состав сборки. Только показ — в расчёт отсюда ничего не переносится. */
 export function KompasModelCard({ model, file }: { model: DocModel3d; file?: UserFile }) {
   const rows: [string, string][] = [];
   if (model.designation) rows.push([t("Обозначение"), model.designation]);
@@ -26,7 +26,8 @@ export function KompasModelCard({ model, file }: { model: DocModel3d; file?: Use
   if (model.material) rows.push([t("Материал"), model.material]);
   if (model.mass_kg != null) rows.push([t("Масса"), `${mass(model.mass_kg)} ${t("кг")}`]);
   const empty = rows.length === 0;
-  rows.unshift([t("Тип модели"), model.is_assembly ? t("Сборка") : t("Деталь")]);
+  // Чертёж или файл T-FLEX: деталь это или сборка, из файла не узнать — строки нет
+  if (model.is_assembly != null) rows.unshift([t("Тип модели"), model.is_assembly ? t("Сборка") : t("Деталь")]);
   const parts = model.composition ?? [];
   return (
     <div data-kompas-model className="mt-3">
@@ -40,7 +41,7 @@ export function KompasModelCard({ model, file }: { model: DocModel3d; file?: Use
               </div>
             ))}
           </dl>
-          {empty && <p className="mt-2 text-sm text-muted">{t("Свойства модели в файле не заполнены")}</p>}
+          {empty && <p className="mt-2 text-sm text-muted">{t("Свойства в файле не заполнены")}</p>}
         </div>
       </div>
       {parts.length > 0 && (

@@ -133,6 +133,7 @@ site_t222_warnings.py 38
 site_task_files.py 91
 site_trial_free.py 43
 site_user_files.py 64
+site_user_files_cad.py 8
 site_user_files_formats.py 30
 site_user_files_kompas3d.py 8
 site_user_files_project_delete.py 20

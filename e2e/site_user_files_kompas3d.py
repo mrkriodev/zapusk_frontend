@@ -117,7 +117,7 @@ def run_card(p, lang, theme, width):
     row = card(page, BARE)
     expect(row.locator("[data-model-picture]")).to_have_count(0)
     if lang == "ru":
-        expect(row.locator("[data-kompas-model]")).to_contain_text("Свойства модели в файле не заполнены")
+        expect(row.locator("[data-kompas-model]")).to_contain_text("Свойства в файле не заполнены")
     assert mock.thumbs.count(PART) == 1 and BARE not in mock.thumbs, mock.thumbs
     browser.close()
     print("ok card", lang, width, theme, flush=True)
