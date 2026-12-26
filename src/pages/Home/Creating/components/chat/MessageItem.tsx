@@ -1,6 +1,6 @@
-import { Suspense, useId, useMemo, useState } from "react";
+import { Suspense, useId, useMemo } from "react";
 import { lazyChunk } from "../../../../../utils/lazyChunk";
-import { BookOpen, Download, Layers, RotateCcw } from "lucide-react";
+import { BookOpen, Download, RotateCcw } from "lucide-react";
 import { KNOWLEDGE_RETRY, type DialogChatOut, type KnowledgeSource } from "../../../../../types/apiTypes/DialogTypes";
 import type { Message } from "../../../../../types/apiTypes/MessageTypes";
 import { t } from "../../../../../i18n/i18n";
@@ -11,7 +11,7 @@ import { localizeReply } from "../../../../../glossary/capabilityLabels";
 import CadDownloadButton from "../../../../../cadDownload/CadDownloadButton";
 import type { CadTarget } from "../../../../../cadDownload/cadDownloads";
 import ErrorMessage from "./ErrorMessage";
-import { seriesLinks, type SeriesAction } from "../../../../../designSeries/seriesLinks";
+import { seriesLinks } from "../../../../../designSeries/seriesLinks";
 import { noEvidenceSourcesNote } from "../../../../../utils/noEvidenceNote";
 import { CITE_TARGET, citationAnchor, sourceAuthors, sourceName } from "../../../../../knowledge/sourceInfo";
 import { SourceExcerpt, SourceLinks, SourceOcrBadge } from "../../../../../knowledge/SourceParts";
@@ -33,8 +33,8 @@ export type ClarifyParams = {
 
 // Чипы с вариантами — отдельный чанк; пока он грузится, показываются те же чипы без списка
 const ClarifyChips = lazyChunk(() => import("./ClarifyChips"));
-// «Серия вариантов» по кнопке под ответом — отдельный чанк
-const DesignSeriesModal = lazyChunk(() => import("../../../../../designSeries/DesignSeriesModal"));
+// Кнопки серии вариантов под ответом и экран «Серия вариантов» — отдельный чанк
+const SeriesActions = lazyChunk(() => import("../../../../../designSeries/SeriesActions"));
 
 type MessageItemProps = {
   message: Message;
@@ -49,6 +49,8 @@ type MessageItemProps = {
   onFixParams?: () => void;
   /** Тариф позволяет скачивать файлы (STEP вариантов серии) */
   canDownload?: boolean;
+  /** Последний ответ ассистента: пока его серия строится, лента ждёт её итог */
+  latest?: boolean;
 };
 
 const knowledgeNotes: Partial<Record<DialogChatOut["knowledge_status"], string>> = {
@@ -65,6 +67,7 @@ export default function MessageItem({
     retryDisabled = false,
     onFixParams,
     canDownload = false,
+    latest = false,
 } : MessageItemProps){
 
     const isUser = message.role === "user"
@@ -77,7 +80,6 @@ export default function MessageItem({
     const hasFile = Boolean(message.cad_state_id)
     // Ссылки API (/v1/…) в ответе: серия вариантов — кнопками под текстом, остальные — подписью без адреса
     const parsed = useMemo(() => (isUser ? { text: message.content, actions: [] } : seriesLinks(message.content)), [isUser, message.content])
-    const [series, setSeries] = useState<SeriesAction | null>(null)
 
     // «Повторить» (T185) уходит на сервер текстом и хранится как сообщение пользователя —
     // в ленте это служебная отметка на языке сайта, а не пузырь со словом «Повторить»
@@ -115,19 +117,8 @@ export default function MessageItem({
             <MathText text={localizeReply(parsed.text)} className="whitespace-pre-wrap text-[15px] leading-relaxed" />
         )}
         {parsed.actions.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-2">
-                {parsed.actions.map((a) => (
-                    <button key={`${a.kind}:${a.seriesId}`} type="button" data-series-action={a.kind} onClick={() => setSeries(a)}
-                        className="inline-flex items-center gap-2 rounded-full bg-card px-4 py-1.5 text-sm text-ink ring-1 ring-line transition-colors hover:bg-panel focus-visible:outline-2 focus-visible:outline-accent">
-                        <Layers aria-hidden="true" className="h-4 w-4" strokeWidth={1.7} />
-                        {a.kind === "comparison" ? t("Сравнить варианты") : t("Открыть серию")}
-                    </button>
-                ))}
-            </div>
-        )}
-        {series && (
             <Suspense fallback={null}>
-                <DesignSeriesModal action={series} canDownload={canDownload} onClose={() => setSeries(null)} />
+                <SeriesActions actions={parsed.actions} canDownload={canDownload} latest={latest} chatId={message.conversation_id} />
             </Suspense>
         )}
         {isUser && message.has_model_params && (

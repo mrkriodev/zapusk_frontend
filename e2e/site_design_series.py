@@ -15,6 +15,7 @@
 5. «Сравнить варианты» — экран серии сразу у картинки сравнения.
 6. Серия другого пользователя или удалённая (404) — «Не найдено» без подробностей.
 7. FREE (studio.can_download=false): кнопки STEP нет, вместо неё — пометка тарифа.
+8. База готова, серия строится: экран серии и лента сами получают варианты и итог без перезагрузки; опрос затем стихает.
 """
 import json
 import os
@@ -101,11 +102,14 @@ BLOBS = """
 
 
 class SeriesMock(CardMock):
-    def __init__(self, can_download=True):
+    def __init__(self, can_download=True, live=False):
         super().__init__()
         self.can_download = can_download
         self.series_log = []
-        for mid, text in MESSAGES:
+        # live: база готова, серия ещё строится; на третьем чтении серии она завершается и сервер пишет итог
+        self.live = live
+        self.series_reads = 0
+        for mid, text in (MESSAGES[:1] if live else MESSAGES):
             self.messages.append({"id": mid, "conversation_id": CONV, "role": "assistant", "content": text,
                                   "cad_state_id": None, "has_model_params": False, "created_at": ago(minutes=4)})
 
@@ -122,6 +126,12 @@ class SeriesMock(CardMock):
                 return self.err(route, 401, "auth_required")
             rest = path[len(prefix):] if path.startswith(prefix) else ""
             if rest == SID:
+                self.series_reads += 1
+                if self.live and self.series_reads < 3:
+                    return self.ok(route, {**SERIES, "status": "running", "candidates": [], "comparison": None})
+                if self.live and self.series_reads == 3:
+                    self.messages.append({"id": "m-4", "conversation_id": CONV, "role": "assistant", "content": SUMMARY,
+                                          "cad_state_id": None, "has_model_params": False, "created_at": ago(minutes=0)})
                 return self.ok(route, SERIES)
             if rest == f"{SID}/comparison":
                 return route.fulfill(status=200, body=COMPARISON, headers={"Content-Type": "image/png"})
@@ -166,7 +176,7 @@ def run(p, theme, width, lang):
     expect(page.locator("#lab-chat-input")).to_be_visible(timeout=15000)
 
     # 1. Разметки и адресов API в ленте нет; кнопки под ответами
-    log = page.locator("main")
+    log = page.locator("body")
     expect(log).to_contain_text("Варианты для версии 3", timeout=15000)
     body = log.inner_text()
     assert "](" not in body and "/v1/" not in body, "в ленте осталась разметка или адрес API"
@@ -248,6 +258,40 @@ def run(p, theme, width, lang):
     browser.close()
 
 
+def run_live(p):
+    """База готова, серия строится: итог и варианты появляются без перезагрузки страницы"""
+    mock = SeriesMock(live=True)
+    browser, ctx = context(p, "light", 1440, "ru")
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    mock.install(page)
+    page.goto(BASE + f"/lab?conversation={CONV}")
+    expect(page.locator("#lab-chat-input")).to_be_visible(timeout=15000)
+    base = answer(page, "Варианты формы строятся.")
+    expect(base.locator("[data-series-action='series']")).to_have_count(1)
+    expect(page.locator("body")).not_to_contain_text("Варианты для версии 3")
+    loads = []
+    page.on("framenavigated", lambda f: loads.append(f.url) if f == page.main_frame else None)
+    # экран серии, открытый во время построения, тоже обновляется сам
+    base.locator("[data-series-action='series']").click()
+    modal = page.locator("[data-testid='series-modal']")
+    expect(modal.locator("[data-series-status]")).to_have_attribute("data-series-status", "running")
+    expect(modal.locator("[data-candidate]")).to_have_count(3, timeout=15000)
+    expect(modal.locator("[data-series-status]")).to_have_text("Готово вариантов: 2 из 3")
+    page.keyboard.press("Escape")
+    summary = answer(page, "Варианты для версии 3")
+    expect(summary).to_be_visible(timeout=15000)
+    expect(summary.locator("[data-series-action]")).to_have_count(2)
+    assert not loads, f"страница перезагружалась: {loads}"
+    reads = mock.series_reads
+    page.wait_for_timeout(7000)
+    assert mock.series_reads <= reads + 1, f"опрос серии не остановился: {reads} → {mock.series_reads}"
+    page.screenshot(path=str(OUT / "05_live_1440_light_ru.png"))
+    assert not errors, errors
+    browser.close()
+
+
 def run_free(p):
     """FREE: скачивания нет — пометка тарифа вместо кнопки STEP"""
     mock = SeriesMock(can_download=False)
@@ -274,6 +318,7 @@ def main():
                 run(p, theme, width, lang)
             print(f"ok {width} {theme}")
         run_free(p)
+        run_live(p)
     print("site_design_series: ok")
 
 
