@@ -11,8 +11,10 @@ import { passportUnit } from "./passport/passportUnits";
 const ROWS = 100;
 const CHUNKS = 20;
 
-function cell(v: DocTable["rows"][number][number], lang: ReturnType<typeof getLang>): string {
+function cell(v: DocTable["rows"][number][number], lang: ReturnType<typeof getLang>, unitCol: boolean): string {
   if (v == null || v === "") return "—";
+  // столбец «Ед.»: mm/deg читателя → «мм»/«°» на языке сайта
+  if (unitCol && typeof v === "string") return passportUnit(v, lang) || v;
   if (typeof v === "number") return dimNumber(v, lang);
   if (typeof v === "boolean") return v ? t("да") : t("нет");
   // подписи читателя («линейный», «совпадает с геометрией») — на языке сайта, текст файла — как есть
@@ -22,6 +24,7 @@ function cell(v: DocTable["rows"][number][number], lang: ReturnType<typeof getLa
 function TableView({ table }: { table: DocTable }) {
   const lang = getLang();
   const rows = table.rows.slice(0, ROWS);
+  const unitCol = table.header.indexOf("Ед.");
   return (
     <figure className="mt-2" data-doc-table={table.title ?? ""}>
       {table.title && <figcaption className="text-xs font-medium text-ink-2">{t(table.title)} · {t("строк: {n}", { n: table.rows.length })}</figcaption>}
@@ -38,7 +41,7 @@ function TableView({ table }: { table: DocTable }) {
           <tbody>
             {rows.map((row, r) => (
               <tr key={r} className="border-t border-line/70 text-ink">
-                {row.map((v, c) => <td key={c} className="px-2 py-1 align-top [overflow-wrap:anywhere]">{cell(v, lang)}</td>)}
+                {row.map((v, c) => <td key={c} className="px-2 py-1 align-top whitespace-nowrap">{cell(v, lang, c === unitCol)}</td>)}
               </tr>
             ))}
           </tbody>

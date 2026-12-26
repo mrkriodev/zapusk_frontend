@@ -45,7 +45,7 @@ export function tolText(d: Pick<DimFields, "tol_plus" | "tol_minus" | "unit">, l
   return [up, lo].filter((x): x is number => x != null && x !== 0).map((x) => signed(x, d.unit, lang)).join(" ");
 }
 
-/** «⌀8 H10 (+0,058) мм», «25 ±0,15 мм», «M12», «37°38′». withUnit=false — как на чертеже, без «мм» (паспорт). */
+/** «⌀8 H10 (+0,058) мм», «25 ±0,15 мм», «M12», «37°38′». withUnit=false — без единицы. */
 export function dimText(d: DimFields, lang: Lang, withUnit = true): string {
   const sign = d.prefix && SIGNS.has(d.prefix) ? d.prefix : "";
   const tol = tolText(d, lang);

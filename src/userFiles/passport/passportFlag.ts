@@ -30,18 +30,18 @@ export const GROUP_LABEL: Record<PassportGroup, string> = {
 /** Порог «Подтвердить уверенные»: значения с confidence ≥ 0,9 */
 export const SURE = 0.9;
 
-/** Значение для показа: размер — как на чертеже («⌀8 H10 (+0,058)», «37°38′») из полей пункта тем же dimText, что и
+/** Значение для показа: размер — как на чертеже, с единицей на языке сайта («⌀8 H10 (+0,058)», «37°38′») из полей пункта тем же dimText, что и
  *  «Как я понял» (value — с учётом исправления); нечисловое исправление — server shown; иначе value + единица */
 export function shownValue(item: PassportItem): string {
   const lang = getLang();
-  if (item.value_id.startsWith("dimensions/") && typeof item.value === "number") return dimText({ ...item, value: item.value }, lang, false);
+  if (item.value_id.startsWith("dimensions/") && typeof item.value === "number") return dimText({ ...item, value: item.value }, lang);
   return item.shown ? passportNumber(item.shown, lang) : valueText(item.value, item.unit);
 }
 
 /** «было: …» до исправления: размер — тем же видом, что на чертеже */
 export function extractedText(item: PassportItem): string {
   const { value, unit } = item.extracted;
-  if (item.value_id.startsWith("dimensions/") && typeof value === "number") return dimText({ ...item, value, unit }, getLang(), false);
+  if (item.value_id.startsWith("dimensions/") && typeof value === "number") return dimText({ ...item, value, unit }, getLang());
   return valueText(value, unit);
 }
 

@@ -156,6 +156,8 @@ def run(p, lang, theme, width):
     expect(table.locator("tbody tr")).to_have_count(2)
     expect(table.locator("thead")).to_contain_text({"ru": "Текст на чертеже", "en": "Text on the drawing", "zh": "图纸上的文字"}[lang])
     expect(table.locator("tbody")).to_contain_text({"ru": "диаметр", "en": "diameter", "zh": "直径"}[lang])
+    # столбец «Ед.» — на языке сайта
+    expect(table.locator("tbody tr").first.locator("td").nth(5)).to_have_text({"ru": "мм", "en": "mm", "zh": "毫米"}[lang])
     expect(card.locator("[data-doc-text]")).to_have_count(2)
     expect(card.locator("[data-doc-text]").first).to_contain_text("±IT14/2")
     table.scroll_into_view_if_needed()
@@ -164,10 +166,10 @@ def run(p, lang, theme, width):
     if width < 600:
         overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
         assert overflow <= 1, f"горизонтальная прокрутка: {overflow}px"
-    # паспорт: как на чертеже, без «мм»
+    # паспорт: тот же вид, что в карточке, с единицей
     pp.open_passport(page, F_FRW)
     for i in range(9):
-        want = CARD[lang][i].replace(" мм", "").replace(" mm", "").replace(" 毫米", "")
+        want = CARD[lang][i]
         got = text(pp.modal(page).locator(f"li[data-item='dimensions/{i}'] [data-item-value]"))
         assert got == want, f"паспорт {lang} dimensions/{i}: «{got}» != «{want}»"
     if lang in LABELS:
