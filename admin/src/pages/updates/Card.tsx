@@ -5,7 +5,7 @@ import { ApiError, api } from "../../api";
 import { useApi } from "../../useApi";
 import { useSession } from "../../session";
 import { fmtDateTime } from "../../format";
-import { ACTION, AUDIENCE, ENV, FIELD, KIND, MEDIA_ROLE, STATUS, canPublish, personLabel, rights, type UpdateDetail, type UpdateRevision } from "../../updates";
+import { ACTION, AUDIENCE, ENV, FIELD, KIND, MEDIA_ROLE, STATUS, canPublish, holdLabel, holdReasons, lastHold, personLabel, rights, type UpdateDetail, type UpdateRevision } from "../../updates";
 import Crumbs from "../../components/Crumbs";
 import { Button, Card, ConfirmModal, ErrorBox, Spinner } from "../../components/ui";
 import Markdown from "./Markdown";
@@ -84,8 +84,37 @@ function SyncProposal({ r }: { r: UpdateRevision }) {
   );
 }
 
+/** Причины задержки: подпись и код (код — для поиска в контракте ленты) */
+function Reasons({ codes }: { codes: string[] }) {
+  return (
+    <ul className="mt-1 flex flex-wrap gap-1.5 text-xs">
+      {codes.map((c) => (
+        <li key={c} data-hold-reason={c} className="rounded-lg bg-panel-2 px-2 py-0.5 text-ink-2">
+          {holdLabel(c)}{holdLabel(c) !== c && <span className="ml-1 font-mono text-muted">{c}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** autopublish_hold: автопубликация оставила запись черновиком; diff {problems: [null, коды]} */
+function HoldRevision({ r }: { r: UpdateRevision }) {
+  const codes = holdReasons(r.diff);
+  return (
+    <li data-revision="autopublish_hold" className="py-2.5 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
+        <span className="font-medium text-warning">{ACTION.autopublish_hold}</span>
+        <span className="text-muted">{r.actor_agent ? `агент ${r.actor_agent}` : personLabel(r.actor)}</span>
+        <span className="tabular text-xs text-muted">{fmtDateTime(r.at)}</span>
+      </div>
+      {codes.length > 0 ? <Reasons codes={codes} /> : <p className="mt-1 text-xs text-muted">Причина не указана</p>}
+    </li>
+  );
+}
+
 function Revision({ r }: { r: UpdateRevision }) {
   if (r.action === "spec_sync_conflict") return <SyncProposal r={r} />;
+  if (r.action === "autopublish_hold") return <HoldRevision r={r} />;
   const diff = r.diff ? Object.entries(r.diff) : [];
   return (
     <li className="py-2.5 first:pt-0 last:pb-0">
@@ -155,6 +184,7 @@ export default function UpdateCard() {
   const commits = u.links.filter((l) => l.kind === "commit");
   const deploys = u.links.filter((l) => l.kind === "deploy");
   const hasRefs = u.tz_refs.length + u.tasks.length + u.links.length > 0;
+  const hold = lastHold(u);
 
   return (
     <>
@@ -191,6 +221,18 @@ export default function UpdateCard() {
         )}
       </div>
       {actionError && <div className="mb-4"><ErrorBox error={actionError} /></div>}
+      {hold && (
+        <section role="note" data-testid="update-hold" data-edited={hold.edited || undefined} className="mb-4 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-ink">
+          <div className="font-medium">{hold.edited ? "После задержки автопубликацией запись правили" : "Автопубликация оставила запись черновиком"}</div>
+          <p className="mt-0.5 text-xs text-ink-2">
+            Задержано <span className="tabular">{fmtDateTime(hold.at)}</span>.{" "}
+            {hold.edited
+              ? "Причины ниже — на момент задержки, после правки они могли уйти. Автопубликация запись больше не проверяет: проверьте и опубликуйте вручную."
+              : "Текст не менялся. Если запись поправит человек, автопубликация её больше не тронет — опубликуйте вручную."}
+          </p>
+          <Reasons codes={hold.reasons} />
+        </section>
+      )}
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-4">
