@@ -1,0 +1,408 @@
+"""С1: режим «Лист» в Студии из «Моих файлов», на мок-API (контракт zapusk: GET /passport с read и has_thumbnail,
+GET /thumbnail, таблица «Спецификация» с последним столбцом «Раздел» — имена согласованы с бэкендом 26.12).
+
+    VITE_USER_FILES_ENABLED=1 VITE_PART_PASSPORT_ENABLED=1 VITE_STUDIO_SHEETS_ENABLED=1 npx vite build --outDir dist-part-passport
+    npx vite preview --outDir dist-part-passport --port 4178 &
+    python3 e2e/site_studio_sheets.py [OUT_DIR]
+
+Фикстуры — те же, что у «Технического паспорта» (e2e/fixtures/d2: настоящий ответ сервера для flange_gost.dxf).
+
+Сценарии:
+  A. Кнопка «В Студии» у DXF и STL, у записки DOCX — нет. DXF открывается на «Листе» без переключателя (3D у чертежа нет).
+  B. Рамка ⌀50 H7 → карточка: номинал, посадка, источник, уверенность; «Подтвердить» → POST /values {value_id}.
+     Карточка размера с допуском: «+0,1 / −0,2». «Исправить» массу → POST {value: 1.3, unit: "kg"}.
+  C. «Только неподтверждённые» прячет проверенные (кроме выбранного). J/K и ↓/↑ — следующее и предыдущее значение.
+  D. Лист с клавиатуры: фокус на листе, «+» — крупнее, «0» — весь лист. Tab не уходит из окна, Esc закрывает.
+  E. Значение без рамки — в списке «Без рамки на листе», карточка: «Рамки на листе нет».
+  F. Неполное чтение: status partial без read → «Прочитано не полностью»; read {15, 3} → «Прочитано 15, не разобрано 3».
+  G. .cdw с миниатюрой → картинка из /thumbnail и подпись; .frw без миниатюры → «Миниатюры в файле нет».
+     У КОМПАС всегда строка «сверьте с чертежом». Значения — одним списком «Значения из файла».
+  H. .spw → таблица спецификации по разделам («Детали», «Стандартные изделия»); старый ответ без «Раздела» — плоская.
+  I. STL → сразу 3D (облегчённая сетка из /preview-mesh), без переключателя.
+  J. en и zh — без кириллицы, кроме содержимого файла.
+  K. Только чтение (viewer): кнопок подтверждения нет, лист и карточка есть (как у паспорта; так же FREE).
+Скриншоты: 1440 и 1024 светлая и тёмная, 390 светлая и тёмная; КОМПАС и спецификация — 1440 светлая.
+"""
+import copy
+import os
+import re
+import struct
+import sys
+import zlib
+from pathlib import Path
+from urllib.parse import urlparse
+
+from playwright.sync_api import expect, sync_playwright
+
+sys.path.insert(0, str(Path(__file__).parent))
+import site_part_passport as pp  # noqa: E402
+from site_user_files import F_NOTE, F_STL, PROJECT, context, ufile  # noqa: E402
+
+BASE = os.environ.get("SITE_E2E_URL_PART_PASSPORT", "http://localhost:4178").rstrip("/")
+OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e/out/studio_sheets")
+OUT.mkdir(parents=True, exist_ok=True)
+STL = (Path(__file__).parent / "fixtures" / "test_chamber.stl").read_bytes()
+F_DXF = pp.F_DXF
+F_CDW, F_FRW, F_SPW = "f-cdw", "f-frw", "f-spw"
+FILE_TEXT = pp.FILE_TEXT + ["Корпус.cdw", "Эскиз.frw", "Сборка.spw", "АБВГ.300000.000", "Сборка", "Детали", "Стандартные изделия",
+                            "Корпус", "Крышка", "Винт М6×20 ГОСТ 11738-84", "АБВГ.300000.001", "АБВГ.300000.002", "Камера охлаждения.stl",
+                            "Расчётная записка ЖРД.docx", "Чертёж"]
+
+
+def png(w=120, h=80):
+    """Миниатюра из файла: серый PNG с рамкой (как превью КОМПАС)"""
+    rows = b"".join(b"\x00" + b"".join(b"\x30\x30\x30" if x in (0, w - 1) or y in (0, h - 1) else b"\xf4\xf4\xf4" for x in range(w)) for y in range(h))
+    chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)  # noqa: E731
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+
+
+THUMB = png()
+
+
+def kompas_passport(fid, ext, thumb):
+    """КОМПАС: листа нет (not_supported), значения без рамок, method kompas_reader"""
+    p = copy.deepcopy(pp.PASSPORT)
+    p["file_id"] = fid
+    p["version"]["source_format"] = ext.lstrip(".")
+    p["sheets"], p["sheets_hint"], p["sheets_reason"] = [], "not_supported", None
+    p["has_thumbnail"] = thumb
+    p["read"] = {"parsed": 15, "unparsed": 0, "reasons": []}
+    for items in p["groups"].values():
+        for i in items:
+            i["source"] = {"file_id": fid, "block": "Чертёж"}
+            i["method"] = "kompas_reader"
+    return p
+
+
+SPEC_HEADER = ["Формат", "Зона", "Поз.", "Обозначение", "Наименование", "Кол.", "Примечание"]
+SPEC_ROWS = [["A3", None, 1, "АБВГ.300000.001", "Корпус", 1, None, "Детали"],
+             ["A4", None, 2, "АБВГ.300000.002", "Крышка", 1, None, "Детали"],
+             [None, None, 3, None, "Винт М6×20 ГОСТ 11738-84", 4, None, "Стандартные изделия"]]
+
+
+def spw_doc(sections=True):
+    rows = [r if sections else r[:-1] for r in SPEC_ROWS]
+    header = SPEC_HEADER + (["Раздел"] if sections else [])
+    return {"schema": "zapusk.doc/1", "file_id": F_SPW, "kind": "drawing", "reader": {"name": "kompas-cleanroom", "version": "3"},
+            "status": "ok", "errors": [], "dimensions": [], "params": [], "formulas": [], "text_chunks": [],
+            "title_block": None, "geometry": None,
+            "tables": [{"title": "Спецификация", "header": header, "rows": rows, "units": [None] * len(header),
+                        "ref": {"block": "spec:0"}, "kind": "other"}]}
+
+
+class StudioMock(pp.PassportMock):
+    def __init__(self, role="owner", sections=True):
+        super().__init__(role=role)
+        self.files.insert(2, ufile(F_CDW, "Корпус.cdw", ".cdw", 210_000, "ready", "drawing", total=15, confirm=15, chunks=2))
+        self.files.insert(3, ufile(F_FRW, "Эскиз.frw", ".frw", 64_000, "ready", "drawing", total=15, confirm=15, chunks=1))
+        self.files.insert(4, ufile(F_SPW, "Сборка.spw", ".spw", 48_000, "ready", "drawing", total=0, confirm=0, chunks=1))
+        self.docs[F_CDW] = kompas_passport(F_CDW, ".cdw", True)
+        self.docs[F_FRW] = kompas_passport(F_FRW, ".frw", False)
+        spw = kompas_passport(F_SPW, ".spw", False)
+        spw["groups"] = {g: [] for g in spw["groups"]}
+        spw["part"] = {"designation": "АБВГ.300000.000", "name": "Сборка"}
+        self.docs[F_SPW] = spw
+        self.recount(F_SPW)
+        self.spw = spw_doc(sections)
+        self.thumb_gets = 0
+        self.mesh_gets = 0
+
+    def handle(self, route):
+        req = route.request
+        path = re.sub(r"^/api", "", urlparse(req.url).path)
+        if path == f"/user-files/{F_CDW}/thumbnail":
+            self.thumb_gets += 1
+            return route.fulfill(status=200, content_type="image/png", body=THUMB, headers={"Cache-Control": "private, no-store"})
+        if path == f"/user-files/{F_FRW}/thumbnail":
+            return self.err(route, 404, "thumbnail_missing")
+        if path == f"/user-files/{F_SPW}/document":
+            return self.ok(route, self.spw)
+        if path == f"/user-files/{F_STL}/preview-mesh":
+            self.mesh_gets += 1
+            return route.fulfill(status=200, content_type="model/stl", body=STL)
+        return super().handle(route)
+
+
+def win(page):
+    return page.locator("[data-studio-sheets]")
+
+
+def open_studio(page, fid):
+    page.locator(f"li[data-file='{fid}'] [data-open-studio-sheet]").click()
+
+
+def no_overflow(page):
+    overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+    assert overflow <= 1, f"горизонтальная прокрутка: {overflow}px"
+    clipped = page.evaluate("""() => [...document.querySelectorAll('[data-studio-sheets] p, [data-studio-sheets] span, [data-studio-sheets] h2, [data-studio-sheets] h3, [data-studio-sheets] button, [data-studio-sheets] dd')]
+        .filter(e => e.offsetParent && e.textContent.trim() && e.clientWidth > 1 && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible')
+        .map(e => e.textContent.trim().slice(0, 60))""")
+    assert not clipped, f"обрезанный текст: {clipped}"
+
+
+def shot(page, name):
+    page.wait_for_timeout(300)
+    page.screenshot(path=str(OUT / f"{name}.png"))
+
+
+def selected(page):
+    return win(page).locator("[data-value-card]").get_attribute("data-value-card")
+
+
+def run_main(p, theme, width, full):
+    mock = StudioMock()
+    browser, ctx = context(p, "ru", theme, width)
+    page = ctx.new_page()
+    mock.install(page)
+    tag = f"{theme}_{width}"
+    page.goto(f"{BASE}/account/knowledge")
+    # A
+    expect(page.locator(f"li[data-file='{F_DXF}'] [data-open-studio-sheet]")).to_be_visible()
+    expect(page.locator(f"li[data-file='{F_STL}'] [data-open-studio-sheet]")).to_have_count(1)
+    expect(page.locator(f"li[data-file='{F_NOTE}'] [data-open-studio-sheet]")).to_have_count(0)
+    open_studio(page, F_DXF)
+    expect(win(page).locator("[data-sheet-view] img")).to_be_visible()
+    expect(win(page).locator("[data-studio-modes]")).to_have_count(0)
+    expect(page.locator("[data-box]")).to_have_count(10)
+    expect(win(page).locator("[data-studio-part]")).to_have_text("АБВГ.123456.001 · Фланец")
+    expect(win(page).locator("[data-value-card='empty']")).to_be_visible()
+    expect(win(page).locator("[data-read-note]")).to_have_count(0)
+    expect(win(page).locator("[data-kompas-note]")).to_have_count(0)
+    page.wait_for_timeout(400)
+    no_overflow(page)
+    shot(page, f"01_sheet_{tag}")
+    # B: рамка → карточка
+    page.locator(f"[data-box='{pp.dia_id()}']").dispatch_event("click")
+    card = win(page).locator(f"[data-value-card='{pp.dia_id()}']")
+    expect(card).to_be_visible()
+    expect(card.locator("[data-card-field='Номинал']")).to_have_text("⌀50 H7")
+    expect(card.locator("[data-card-field='Посадка']")).to_have_text("H7")
+    expect(card.locator("[data-card-field='Источник']")).to_contain_text("объекты DXF")
+    expect(card.locator("[data-card-field='Уверенность']")).to_have_text(re.compile(r"^\d+ %$"))
+    expect(win(page).locator(f"[data-row='{pp.dia_id()}']")).to_have_attribute("aria-current", "true")
+    shot(page, f"02_card_{tag}")
+    if not full:
+        browser.close()
+        return
+    card.locator("[data-card-confirm]").click()
+    expect(card).to_have_attribute("data-card-status", "confirmed")
+    assert mock.passport_posts[-1] == {"values": [{"value_id": pp.dia_id()}]}, mock.passport_posts
+    expect(win(page).locator("[data-studio-counts]")).to_have_text("Подтверждено 1 из 15")
+    # допуск
+    tol = next(i["value_id"] for i in pp.PASSPORT["groups"]["dimensions"] if i.get("shown") == "30 +0,1 -0,2")
+    win(page).locator(f"[data-row='{tol}']").click()
+    expect(win(page).locator(f"[data-value-card='{tol}'] [data-card-field='Допуск']")).to_have_text("+0,1 / −0,2")
+    # исправить массу
+    win(page).locator(f"[data-row='{pp.mass_id()}']").click()
+    win(page).locator("[data-card-edit]").click()
+    expect(win(page).locator("[data-edit-value]")).to_have_value("1,25")
+    win(page).locator("[data-edit-value]").fill("1,3")
+    shot(page, f"03_edit_{tag}")
+    win(page).locator("[data-edit-save]").click()
+    expect(win(page).locator(f"[data-value-card='{pp.mass_id()}']")).to_have_attribute("data-card-status", "corrected")
+    assert mock.passport_posts[-1] == {"values": [{"value_id": pp.mass_id(), "value": 1.3, "unit": "kg"}]}, mock.passport_posts
+    # C: фильтр — выбранная масса остаётся, ⌀50 H7 (подтверждён) скрыт
+    win(page).locator("[data-only-todo]").check()
+    expect(win(page).locator(f"[data-row='{pp.dia_id()}']")).to_have_count(0)
+    expect(win(page).locator(f"[data-row='{pp.mass_id()}']")).to_have_count(1)
+    expect(win(page).locator("[data-row]")).to_have_count(14)
+    shot(page, f"04_only_todo_{tag}")
+    win(page).locator("[data-only-todo]").uncheck()
+    # J/K и стрелки по списку
+    win(page).locator(f"[data-row='{pp.mass_id()}']").focus()
+    rows = win(page).locator("[data-row]")
+    ids = [rows.nth(i).get_attribute("data-row") for i in range(rows.count())]
+    at = ids.index(pp.mass_id())
+    page.keyboard.press("j")
+    assert selected(page) == ids[at + 1], (selected(page), ids)
+    page.keyboard.press("ArrowDown")
+    assert selected(page) == ids[at + 2], (selected(page), ids)
+    page.keyboard.press("k")
+    assert selected(page) == ids[at + 1], (selected(page), ids)
+    page.keyboard.press("ArrowUp")
+    assert selected(page) == ids[at], (selected(page), ids)
+    focused = page.evaluate("document.activeElement.getAttribute('data-row')")
+    assert focused == ids[at], focused
+    # D: лист с клавиатуры
+    win(page).locator("[data-zoom-fit]").click()
+    vp = win(page).locator("[data-sheet-viewport]")
+    vp.focus()
+    before = page.locator(f"[data-box='{pp.dia_id()}']").bounding_box()
+    page.keyboard.press("+")
+    page.wait_for_timeout(100)
+    after = page.locator(f"[data-box='{pp.dia_id()}']").bounding_box()
+    assert after["width"] > before["width"] * 1.3, (before, after)
+    page.keyboard.press("ArrowLeft")
+    page.wait_for_timeout(100)
+    moved = page.locator(f"[data-box='{pp.dia_id()}']").bounding_box()
+    assert moved["x"] > after["x"] + 30, (after, moved)
+    page.keyboard.press("0")
+    page.wait_for_timeout(100)
+    back = page.locator(f"[data-box='{pp.dia_id()}']").bounding_box()
+    assert abs(back["width"] - before["width"]) < 1, (before, back)
+    # Tab по кругу внутри окна
+    for _ in range(60):
+        page.keyboard.press("Tab")
+        inside = page.evaluate("!!document.activeElement.closest('[data-studio-sheets]')")
+        assert inside, "фокус ушёл из окна Студии"
+    page.keyboard.press("Escape")
+    expect(win(page)).to_have_count(0)
+    browser.close()
+
+
+def run_unframed_partial(p, width):
+    """E + F: значение без рамки и неполное чтение"""
+    mock = StudioMock()
+    doc = mock.docs[F_DXF]
+    r5 = next(i for i in doc["groups"]["dimensions"] if i.get("shown") == "R5")
+    r5["source"] = {"file_id": F_DXF, "block": "Model/DIMENSION#9A"}
+    doc["status"] = "partial"
+    browser, ctx = context(p, "ru", "light", width)
+    page = ctx.new_page()
+    mock.install(page)
+    page.goto(f"{BASE}/account/knowledge")
+    open_studio(page, F_DXF)
+    off = win(page).locator("[data-value-list='off-sheet']")
+    expect(off.locator("[data-row]")).to_have_count(1)
+    expect(off).to_contain_text("Без рамки на листе")
+    expect(win(page).locator("[data-value-list='on-sheet'] [data-row]")).to_have_count(14)
+    off.locator("[data-row]").click()
+    expect(win(page).locator(f"[data-value-card='{r5['value_id']}']")).to_contain_text("Рамки на листе нет")
+    expect(win(page).locator("[data-read-note='partial']")).to_contain_text("Прочитано не полностью")
+    no_overflow(page)
+    shot(page, f"05_unframed_partial_light_{width}")
+    page.keyboard.press("Escape")
+    doc["read"] = {"parsed": 15, "unparsed": 3, "reasons": ["dims_unparsed"]}
+    page.reload()
+    open_studio(page, F_DXF)
+    expect(win(page).locator("[data-read-note='counts']")).to_contain_text("Прочитано 15, не разобрано 3")
+    browser.close()
+
+
+def run_kompas(p, theme, width):
+    """G + H: .cdw с миниатюрой, .frw без, .spw — спецификация"""
+    mock = StudioMock()
+    browser, ctx = context(p, "ru", theme, width)
+    page = ctx.new_page()
+    mock.install(page)
+    page.goto(f"{BASE}/account/knowledge")
+    tag = f"{theme}_{width}"
+    open_studio(page, F_CDW)
+    expect(win(page).locator("[data-kompas-thumb='ok'] img")).to_be_visible()
+    expect(win(page).locator("[data-kompas-thumb-caption]")).to_contain_text("Миниатюра, сохранённая в файле КОМПАС")
+    expect(win(page).locator("[data-kompas-note]")).to_contain_text("Сверьте с чертежом")
+    expect(win(page).locator("[data-value-list='off-sheet']")).to_contain_text("Значения из файла")
+    expect(win(page).locator("[data-value-list='on-sheet']")).to_have_count(0)
+    expect(win(page).locator("[data-row]")).to_have_count(15)
+    expect(page.locator("[data-box]")).to_have_count(0)
+    assert mock.thumb_gets == 1, mock.thumb_gets
+    win(page).locator(f"[data-row='{pp.dia_id()}']").click()
+    expect(win(page).locator(f"[data-value-card='{pp.dia_id()}'] [data-card-field='Источник']")).to_contain_text("чтение КОМПАС")
+    no_overflow(page)
+    shot(page, f"06_cdw_thumb_{tag}")
+    page.keyboard.press("Escape")
+    open_studio(page, F_FRW)
+    expect(win(page).locator("[data-kompas-thumb='missing']")).to_contain_text("Миниатюры в файле нет")
+    assert not [x for x in mock.paths if x == f"/user-files/{F_FRW}/thumbnail"], "без has_thumbnail /thumbnail не запрашиваем"
+    no_overflow(page)
+    shot(page, f"07_frw_no_thumb_{tag}")
+    page.keyboard.press("Escape")
+    open_studio(page, F_SPW)
+    spec = win(page).locator("[data-spec='sections']")
+    expect(spec).to_be_visible()
+    expect(spec.locator("tbody[data-spec-section='Детали'] tr")).to_have_count(3)  # заголовок + 2 строки
+    expect(spec.locator("tbody[data-spec-section='Стандартные изделия'] tr")).to_have_count(2)
+    expect(spec.locator("thead th")).to_have_count(7)
+    expect(spec).not_to_contain_text("Раздел")
+    no_overflow(page)
+    shot(page, f"08_spw_spec_{tag}")
+    browser.close()
+
+
+def run_spw_flat(p):
+    mock = StudioMock(sections=False)
+    browser, ctx = context(p, "ru", "light", 1440)
+    page = ctx.new_page()
+    mock.install(page)
+    page.goto(f"{BASE}/account/knowledge")
+    open_studio(page, F_SPW)
+    expect(win(page).locator("[data-spec='flat'] tbody tr")).to_have_count(3)
+    browser.close()
+
+
+def run_stl(p):
+    """I: STL — сразу 3D по облегчённой сетке"""
+    mock = StudioMock()
+    browser, ctx = context(p, "ru", "light", 1440)
+    page = ctx.new_page()
+    mock.install(page)
+    page.goto(f"{BASE}/account/knowledge")
+    open_studio(page, F_STL)
+    expect(page.locator("#stl-viewer-title")).to_have_text("Камера охлаждения.stl")
+    expect(win(page)).to_have_count(0)
+    expect(page.locator("[data-studio-modes]")).to_have_count(0)
+    page.wait_for_timeout(500)
+    assert mock.mesh_gets >= 1, mock.paths
+    shot(page, "09_stl_3d_light_1440")
+    browser.close()
+
+
+def run_lang(p, lang):
+    mock = StudioMock()
+    mock.docs[F_DXF]["read"] = {"parsed": 15, "unparsed": 3, "reasons": ["dims_unparsed"]}
+    browser, ctx = context(p, lang, "light", 1440)
+    page = ctx.new_page()
+    mock.install(page)
+    page.goto(f"{BASE}/account/knowledge")
+    for fid in (F_DXF, F_CDW, F_SPW):
+        open_studio(page, fid)
+        expect(win(page).locator("[data-studio-list]")).to_be_visible()
+        if fid == F_DXF:
+            page.locator(f"[data-box='{pp.dia_id()}']").dispatch_event("click")
+            expect(win(page).locator(f"[data-value-card='{pp.dia_id()}']")).to_be_visible()
+        if fid == F_SPW:
+            expect(win(page).locator("[data-spec] table")).to_be_visible()
+        text = win(page).inner_text().replace("ШТАМП_ГОСТ", "")
+        for s in sorted(FILE_TEXT, key=len, reverse=True):
+            text = text.replace(s, "")
+        left = sorted(set(re.findall(r"[А-Яа-яЁё][А-Яа-яЁё\s.,«»:-]*", text)))
+        assert not left, f"{lang} {fid}: кириллица {left}"
+        no_overflow(page)
+        shot(page, f"10_{fid}_{lang}")
+        page.keyboard.press("Escape")
+    browser.close()
+
+
+def run_viewer(p):
+    mock = StudioMock(role="viewer")
+    browser, ctx = context(p, "ru", "light", 1440)
+    page = ctx.new_page()
+    mock.install(page)
+    page.goto(f"{BASE}/account/knowledge")
+    page.locator("select").first.select_option(PROJECT["id"])
+    open_studio(page, F_DXF)
+    page.locator(f"[data-box='{pp.dia_id()}']").dispatch_event("click")
+    expect(win(page).locator(f"[data-value-card='{pp.dia_id()}']")).to_be_visible()
+    expect(win(page).locator("[data-card-confirm], [data-card-edit], [data-card-remove]")).to_have_count(0)
+    browser.close()
+
+
+if __name__ == "__main__":
+    with sync_playwright() as p:
+        run_main(p, "light", 1440, True)
+        run_main(p, "dark", 390, True)
+        run_main(p, "light", 1024, False)
+        if os.environ.get("FULL") == "1":  # остальные снимки — для ревью
+            run_main(p, "dark", 1440, False)
+            run_main(p, "dark", 1024, False)
+            run_main(p, "light", 390, False)
+            run_kompas(p, "dark", 1440)
+            run_kompas(p, "light", 390)
+        run_unframed_partial(p, 1440)
+        run_kompas(p, "light", 1440)
+        run_spw_flat(p)
+        run_stl(p)
+        run_lang(p, "en")
+        run_lang(p, "zh")
+        run_viewer(p)
+    print("site_studio_sheets: ok", OUT)
