@@ -23,10 +23,12 @@ import DeleteProjectModal from "./DeleteProjectModal";
 import { projectDeleteError, projectDeleteErrorText, useProjectDeleteSupported } from "./projectDelete";
 import { errorText, formatSize } from "./texts";
 import { hasPassport, PART_PASSPORT_ENABLED } from "./passport/passportFlag";
+import { STUDIO_SHEETS_ENABLED, studioModes } from "../studio/sheets/studioSheetsFlag";
 import SelectBox from "../components/SelectBox";
 
 // D2: экран паспорта — отдельный чанк, грузится по кнопке «Технический паспорт»
 const PartPassportModal = lazyChunk(() => import("./passport/PartPassportModal"));
+const StudioFileWindow = lazyChunk(() => import("../studio/sheets/StudioFileWindow"));
 
 function GuestState() {
   return (
@@ -126,6 +128,7 @@ export default function UserFilesPage() {
   }, [scrollTo, deepSearch, items]);
   const [deleting, setDeleting] = useState<UserFile | null>(null);
   const [passportFile, setPassportFile] = useState<UserFile | null>(null);
+  const [studioFile, setStudioFile] = useState<UserFile | null>(null);
   // Перечитывание (zapusk #103): 409 confirmed_values → окно подтверждения → повтор с force=true
   const [rereadFile, rereadState] = useRereadUserFileMutation();
   const [rereadAsk, setRereadAsk] = useState<{ file: UserFile; confirmed: number } | null>(null);
@@ -312,7 +315,8 @@ export default function UserFilesPage() {
                     onToggle={() => setOpenId((prev) => (prev === file.id ? null : file.id))} onDelete={() => setDeleting(file)}
                     onReread={isOwner && file.status !== "queued" && file.status !== "reading" ? () => void reread(file) : undefined}
                     rereading={rereadState.isLoading && rereadState.originalArgs?.id === file.id} rereadError={rereadErrors[file.id]}
-                    onPassport={PART_PASSPORT_ENABLED && hasPassport(file) ? () => setPassportFile(file) : undefined} />
+                    onPassport={PART_PASSPORT_ENABLED && hasPassport(file) ? () => setPassportFile(file) : undefined}
+                    onStudio={STUDIO_SHEETS_ENABLED && studioModes(file).length > 0 ? () => setStudioFile(file) : undefined} />
                 ))}
               </ul>
             )}
@@ -328,6 +332,12 @@ export default function UserFilesPage() {
         <Suspense fallback={null}>
           <PartPassportModal file={passportFile} canEdit={canEdit} onClose={() => setPassportFile(null)}
             onReread={isOwner && passportFile.status !== "queued" && passportFile.status !== "reading" ? () => void reread(passportFile) : undefined} />
+        </Suspense>
+      )}
+      {studioFile && (
+        <Suspense fallback={null}>
+          <StudioFileWindow file={studioFile} canEdit={canEdit} onClose={() => setStudioFile(null)}
+            onReread={isOwner && studioFile.status !== "queued" && studioFile.status !== "reading" ? () => void reread(studioFile) : undefined} />
         </Suspense>
       )}
       {deleting && <DeleteFileModal file={deleting} onCancel={() => setDeleting(null)} onDone={() => { if (openId === deleting.id) setOpenId(null); setDeleting(null); }} />}

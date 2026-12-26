@@ -374,6 +374,11 @@ export interface PartPassport {
   sheets_hint: SheetsHint | null;
   /** Причина из skipped.json (zapusk#296); старый сервер поля не присылает */
   sheets_reason?: SheetsReason | null;
+  /** Итог чтения: значений документа, найдено, но не разобрано (сумма errors[].count), коды errors без повторов;
+   *  старый сервер поля не присылает */
+  read?: { parsed: number; unparsed: number; reasons: string[] } | null;
+  /** .cdw/.frw/.spw: в файле есть миниатюра — GET /user-files/{id}/thumbnail (PNG) */
+  has_thumbnail?: boolean;
 }
 
 export type SheetsHint = "reread" | "not_built" | "failed" | "quota" | "not_supported";

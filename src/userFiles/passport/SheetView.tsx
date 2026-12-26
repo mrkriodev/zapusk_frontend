@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type WheelEvent } from "react";
 import { Loader2, Maximize2, ZoomIn, ZoomOut } from "lucide-react";
 import { fetchBinary } from "../../studio/formats";
 import { t } from "../../i18n/i18n";
@@ -17,7 +17,12 @@ type Props = {
   items: PassportItem[];
   selected: string | null;
   onSelect: (valueId: string) => void;
+  /** Слои наложения поверх рамок (С2: измерения, привязки) — в координатах листа, viewBox 0 0 width height */
+  overlay?: (sheet: PassportSheet, zoom: number) => ReactNode;
 };
+
+/** Шаг сдвига стрелками, px окна */
+const PAN_STEP = 60;
 
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 12;
@@ -26,9 +31,11 @@ const MAX_ZOOM = 12;
  * Лист чертежа (GET /user-files/{id}/sheets/{n}: SVG у DXF/DWG, PNG у PDF) и рамки значений поверх него.
  * Рамки — SVG с viewBox листа (width × height в его единицах), поэтому совпадают с картинкой при любом масштабе.
  * Масштаб — колесо или кнопки, сдвиг — перетаскивание; выбранная в списке рамка выводится в центр.
- * Родитель меняет key при смене листа — состояние (картинка, масштаб) начинается заново.
+ * С клавиатуры (фокус на листе): + и − — масштаб, 0 — весь лист, стрелки — сдвиг.
+ * Родитель меняет key при смене листа — состояние (картинка, масштаб) начинается заново. Состояние только своё
+ * (без id и общих хранилищ), поэтому два листа можно показать рядом.
  */
-export default function SheetView({ fileId, sheet, items, selected, onSelect }: Props) {
+export default function SheetView({ fileId, sheet, items, selected, onSelect, overlay }: Props) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [view, setView] = useState({ zoom: 1, x: 0, y: 0 });
@@ -115,6 +122,19 @@ export default function SheetView({ fileId, sheet, items, selected, onSelect }: 
     window.setTimeout(() => { drag.current = null; }, 0);
   };
 
+  const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    const pan: Record<string, [number, number]> = { ArrowLeft: [PAN_STEP, 0], ArrowRight: [-PAN_STEP, 0], ArrowUp: [0, PAN_STEP], ArrowDown: [0, -PAN_STEP] };
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === "+" || event.key === "=") zoomAt(1.4);
+    else if (event.key === "-" || event.key === "_") zoomAt(1 / 1.4);
+    else if (event.key === "0") setView({ zoom: 1, x: 0, y: 0 });
+    else if (pan[event.key]) {
+      const [dx, dy] = pan[event.key];
+      setView((prev) => ({ ...prev, x: prev.x + dx, y: prev.y + dy }));
+    } else return;
+    event.preventDefault();
+  };
+
   const onSheet = items.filter((i) => i.source.sheet_n === sheet.n && i.source.bbox);
   const boxes = sameBoxOnce(onSheet, selected);
   const stroke = Math.max(sheet.width, sheet.height) / 500;
@@ -123,7 +143,9 @@ export default function SheetView({ fileId, sheet, items, selected, onSelect }: 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col" data-sheet-view={sheet.n}>
       <div ref={box} onWheel={onWheel} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
-        className="relative min-h-[260px] flex-1 cursor-grab touch-none overflow-hidden rounded-2xl bg-white ring-1 ring-line active:cursor-grabbing">
+        tabIndex={0} onKeyDown={onKey} role="group" data-sheet-viewport aria-roledescription={t("лист чертежа")}
+        aria-label={t("Лист {n}: масштаб + и −, весь лист 0, сдвиг стрелками", { n: sheet.n })}
+        className="relative min-h-[260px] flex-1 cursor-grab touch-none overflow-hidden rounded-2xl bg-white ring-1 ring-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:cursor-grabbing">
         {failed ? (
           <p role="alert" className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-danger">{t("Не удалось загрузить лист")}</p>
         ) : !url ? (
@@ -154,6 +176,11 @@ export default function SheetView({ fileId, sheet, items, selected, onSelect }: 
                     strokeWidth={2 / view.zoom} strokeDasharray={`${6 / view.zoom} ${4 / view.zoom}`} vectorEffect="non-scaling-stroke" pointerEvents="none" />
                 )}
               </svg>
+              {overlay && (
+                <svg data-sheet-overlay viewBox={`0 0 ${sheet.width} ${sheet.height}`} preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full">
+                  {overlay(sheet, view.zoom)}
+                </svg>
+              )}
             </div>
           </div>
         )}
