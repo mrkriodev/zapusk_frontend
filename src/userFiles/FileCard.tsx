@@ -126,7 +126,7 @@ export default function FileCard({ file, canEdit }: Props) {
     const field: ConfirmCardField = {
       key: item.id, label: item.label, value: item.display, unit: item.unit, si_value: null, si_unit: null,
       display: item.display, source_text: null, origin: null, level: low ? "atypical" : "ok",
-      message: low ? t("Низкая уверенность чтения — проверьте по файлу и подтвердите") : null, glossary_key: item.key,
+      message: low ? item.check ?? t("Низкая уверенность чтения — проверьте по файлу и подтвердите") : null, glossary_key: item.key,
     };
     const where = refText(item.ref);
     const note = (

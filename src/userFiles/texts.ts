@@ -44,7 +44,13 @@ const ERRORS: Record<string, string> = {
   read_in_progress: "Файл уже читается — дождитесь окончания",
   file_missing: "Исходный файл не найден в хранилище — загрузите его заново",
   rate_limited: "Слишком много перечитываний за час. Попробуйте позже",
+  // распознавание скана: общий текст вместо сообщения сервера (остальные scan_ocr_* — scanTexts.ts)
+  scan_ocr_check_designation: "Проверьте обозначение: похожие буквы в коде организации (А/Л, И/Н, О/С…) могли перепутаться при чтении скана",
 };
+
+/** Замечания, которые важнее общих (no_text_layer и др.): идут первыми и не выпадают при лимите (чат — первые три) */
+const FIRST_CODES = ["scan_ocr_check_designation"];
+const rank = (code: string) => (FIRST_CODES.includes(code) ? 0 : 1);
 
 /** Причины пропуска значения при переносе в Лабораторию (skipped[].reason, _SKIP_TEXT бэкенда) */
 const SKIP_REASONS: Record<string, string> = {
@@ -106,7 +112,8 @@ export function isAlwaysWarning(code: string): boolean {
 export function splitDocErrors<T extends { code: string; message?: string | null }>(doc: { status?: string | null; errors: readonly T[] }): { warnings: T[]; notes: T[] } {
   const warnings: T[] = [];
   const notes: T[] = [];
-  for (const err of visibleDocErrors(doc.errors)) (!isAlwaysWarning(err.code) && (INFO_CODES.has(err.code) || doc.status === "ok") ? notes : warnings).push(err);
+  const ordered = [...visibleDocErrors(doc.errors)].sort((a, b) => rank(a.code) - rank(b.code));
+  for (const err of ordered) (!isAlwaysWarning(err.code) && (INFO_CODES.has(err.code) || doc.status === "ok") ? notes : warnings).push(err);
   return { warnings, notes };
 }
 

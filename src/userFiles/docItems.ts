@@ -21,6 +21,8 @@ export type DocItem = {
   ref: DocRef;
   confidence: number;
   needsConfirm: boolean;
+  /** Своя подсказка «проверьте» вместо общей про низкую уверенность (обозначение со скана) */
+  check?: string | null;
   /** T194: card=folded — не основная карточка, показывается по «Ещё N значений — проверьте» */
   folded: boolean;
 };
@@ -63,14 +65,18 @@ export function collect(doc: EngineeringDocument, label: (key: string | null, ra
     });
   });
   const tb = doc.title_block;
+  // Замечание scan_ocr_check_designation: обозначение прочитано со скана, похожие буквы могли перепутаться
+  const checkDesignation = doc.errors.some((e) => e.code === "scan_ocr_check_designation");
   if (tb) {
     for (const [field, name] of TITLE_FIELDS) {
       const value = tb[field];
       if (value == null || value === "") continue;
+      const check = field === "designation" && checkDesignation;
       items.push({
         id: `title_block/${field}`, key: field === "material" ? "material" : null, label: t(name), raw: null,
         display: field === "mass_kg" ? fmt(value, t("кг")) : String(value), unit: null, si: null, ref: tb.ref,
-        confidence: tb.confidence, needsConfirm: need(tb), folded: false,
+        confidence: tb.confidence, needsConfirm: check || need(tb), folded: false,
+        check: check ? t("Сверьте со сканом: похожие буквы (А/Л, И/Н, О/С…) могли перепутаться") : null,
       });
     }
   }

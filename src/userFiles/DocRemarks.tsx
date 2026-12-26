@@ -1,6 +1,7 @@
 import { AlertTriangle, Info } from "lucide-react";
 import type { DocError, EngineeringDocument } from "../types/apiTypes/UserFilesTypes";
 import { refText } from "./refText";
+import { scanRemark } from "./scanTexts";
 import { errorText, noteText, splitDocErrors } from "./texts";
 
 const withRef = (text: string, err: DocError) => (err.ref && refText(err.ref) ? `${text} · ${refText(err.ref)}` : text);
@@ -16,7 +17,7 @@ export function DocRemarks({ doc, limit }: { doc: Pick<EngineeringDocument, "sta
           {cut(warnings).map((err, i) => (
             <li key={i} className="flex items-start gap-1.5" data-doc-warning={err.code}>
               <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-              <span className="min-w-0">{withRef(errorText(err.code, err.message), err)}</span>
+              <span className="min-w-0">{withRef(scanRemark(err.code, err.message) ?? errorText(err.code, err.message), err)}</span>
             </li>
           ))}
         </ul>
@@ -26,7 +27,7 @@ export function DocRemarks({ doc, limit }: { doc: Pick<EngineeringDocument, "sta
           {cut(notes).map((err, i) => (
             <li key={i} className="flex items-start gap-1.5" data-doc-note={err.code}>
               <Info aria-hidden="true" className="mt-px h-3.5 w-3.5 shrink-0" />
-              <span className="min-w-0">{withRef(noteText(err.code, err.message), err)}</span>
+              <span className="min-w-0">{withRef(scanRemark(err.code, err.message) ?? noteText(err.code, err.message), err)}</span>
             </li>
           ))}
         </ul>
