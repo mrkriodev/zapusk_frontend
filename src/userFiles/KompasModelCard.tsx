@@ -11,7 +11,7 @@ function Picture({ file }: { file: UserFile }) {
   // Фон всегда белый: САПР сохраняют картинку на белом
   return (
     <div data-model-picture={url ? "ready" : failed ? "failed" : "loading"} aria-busy={!url && !failed ? true : undefined}
-      className={`flex h-44 w-full shrink-0 items-center justify-center overflow-hidden rounded-xl p-2 ring-1 ring-line sm:w-52 ${url ? "bg-white" : "bg-panel-2"}`}>
+      className={`flex w-full shrink-0 items-center justify-center overflow-hidden rounded-xl p-2 ring-1 ring-line sm:h-44 sm:w-52 ${failed ? "" : "h-44"} ${url ? "bg-white" : "bg-panel-2"}`}>
       {url && <img src={url} alt={t("Картинка из файла «{name}»", { name: file.name })} title={t("Картинка сохранена в самом файле")} className="max-h-full max-w-full object-contain" />}
       {failed && <p role="status" className="text-center text-xs text-muted">{t("Не удалось загрузить картинку из файла")}</p>}
     </div>

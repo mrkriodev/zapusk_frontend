@@ -6,7 +6,7 @@ import { t } from "../i18n/i18n";
 import { useDeleteUserFileMutation } from "../api/repository/UserFilesApi";
 import type { UserFile } from "../types/apiTypes/UserFilesTypes";
 import FileCard from "./FileCard";
-import { useThumbnailUrl } from "./fileBlob";
+import { useNearScreen, useThumbnailUrl } from "./fileBlob";
 import { isPropertiesOnly, KOMPAS_MODELS } from "./formats";
 import type { Upload } from "./uploads";
 import { trapTab } from "./focusTrap";
@@ -42,9 +42,10 @@ export function KindIcon({ file }: { file: UserFile }) {
 
 /** Значок строки: картинка из файла САПР, а пока её нет или она не загрузилась — значок формата */
 export function FileIcon({ file }: { file: UserFile }) {
-  const { url } = useThumbnailUrl(file);
+  const [ref, near] = useNearScreen();
+  const { url } = useThumbnailUrl(file, near);
   return (
-    <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-panel-2 text-ink-2">
+    <span ref={ref} className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-panel-2 text-ink-2">
       {url ? <img src={url} alt="" data-file-thumbnail className="h-full w-full bg-white object-contain" /> : <KindIcon file={file} />}
     </span>
   );
