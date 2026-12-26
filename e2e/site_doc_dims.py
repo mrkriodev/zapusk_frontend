@@ -11,7 +11,8 @@
      и «Ещё 2 значения — проверьте» (7 видимых + 2 свёрнутых).
   2. Карточка: «⌀16 мм», «R8 мм», «M12», «37°38′», «⌀8 H10 (+0,058) мм», «20 h6 (−0,013) мм», «25 ±0,15 мм»; свёрнутые
      «40 (−0,025 −0,05) мм» (без «+-»), «3 (+0,14) мм»; подписи «Диаметр», «Радиус», «Резьба», «Угол».
-  3. «Ещё в файле: таблиц: 1, фрагментов текста: 2» раскрывается: таблица «Размеры» с подписями столбцов на языке сайта и текст.
+  3. «Ещё в файле: таблиц: 3, фрагментов текста: 2» раскрывается: таблица «Размеры» с подписями столбцов на языке сайта и текст;
+     разряды только в столбцах размеров («12 500»), артикул 1234567 общей таблицы — как в файле, «Листы» — на языке сайта.
   4. Паспорт: те же размеры как на чертеже, без «мм»; «3 (+0,14)» не теряется.
   5. «Подтвердить» размер в паспорте → POST {value_id} без значения (отправка прежняя).
 """
@@ -65,10 +66,14 @@ def doc():
             d["card"] = "folded"
         dims.append(d)
     rows = [[1, "линейный", "25±0,15", None, 25, "mm", 0.15, -0.15, None, None, 25, "совпадает с геометрией", "flat@0x64"],
-            [2, "диаметр", "⌀16", "⌀", 16, "mm", None, None, None, None, 16, "совпадает с геометрией", "flat@0x65"]]
+            [2, "диаметр", "⌀16", "⌀", 16, "mm", None, None, None, None, 16, "совпадает с геометрией", "flat@0x65"],
+            [3, "линейный", "12500", None, 12500, "mm", None, None, None, None, 12500, "совпадает с геометрией", "flat@0x66"]]
+    # общие таблицы файла: число — как в файле (артикул без разрядов), подпись читателя «Листы» — на языке сайта
+    info = {"title": "Сведения о файле", "header": ["Поле", "Значение"], "rows": [["Листы", "Model, Лист1"]], "ref": {"block": "HEADER"}, "kind": "other"}
+    sheet = {"title": "Лист1", "header": ["Артикул", "Наименование"], "rows": [[1234567, "Болт М8"]], "ref": {"block": "Лист1"}, "kind": "other"}
     return {"schema": "zapusk.doc/1", "file_id": F_FRW, "kind": "drawing", "reader": {"name": "kompas-cleanroom", "version": "2"}, "status": "ok",
             "errors": [], "geometry": None, "title_block": None, "params": [], "dimensions": dims,
-            "tables": [{"title": "Размеры", "header": HEADER, "rows": rows, "units": [None] * len(HEADER), "ref": {"block": "flat@0x64"}, "kind": "other"}],
+            "tables": [{"title": "Размеры", "header": HEADER, "rows": rows, "units": [None] * len(HEADER), "ref": {"block": "flat@0x64"}, "kind": "other"}, info, sheet],
             "formulas": [], "text_chunks": [{"text": "1. Неуказанные предельные отклонения размеров H14, h14, ±IT14/2.", "ref": {"block": "flat@0x900"}},
                                             {"text": "2. Острые кромки притупить.", "ref": {"block": "flat@0x950"}}]}
 
@@ -153,7 +158,15 @@ def run(p, lang, theme, width):
     toggle.click()
     expect(toggle).to_have_attribute("aria-expanded", "true")
     table = card.locator("[data-doc-table='Размеры']")
-    expect(table.locator("tbody tr")).to_have_count(2)
+    expect(table.locator("tbody tr")).to_have_count(3)
+    # разряды — только в столбцах размеров: «Номинал» 12 500, «№» и артикул — как в файле
+    NB = "\u00a0"
+    big = {"ru": f"12{NB}500", "en": "12,500", "zh": "12,500"}[lang]
+    expect(table.locator("tbody tr").nth(2).locator("td").nth(4)).to_have_text(big)
+    expect(table.locator("tbody tr").nth(2).locator("td").nth(10)).to_have_text(big)
+    expect(table.locator("tbody tr").nth(2).locator("td").nth(2)).to_have_text("12500")
+    expect(card.locator("[data-doc-table='Лист1'] tbody td").first).to_have_text("1234567")
+    expect(card.locator("[data-doc-table='Сведения о файле'] tbody td").first).to_have_text({"ru": "Листы", "en": "Sheets", "zh": "图纸页"}[lang])
     expect(table.locator("thead")).to_contain_text({"ru": "Текст на чертеже", "en": "Text on the drawing", "zh": "图纸上的文字"}[lang])
     expect(table.locator("tbody")).to_contain_text({"ru": "диаметр", "en": "diameter", "zh": "直径"}[lang])
     # столбец «Ед.» — на языке сайта

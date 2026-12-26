@@ -9,16 +9,27 @@ import { passportUnit } from "./passport/passportUnits";
 // Только показ: в Лабораторию отсюда ничего не переносится.
 
 const ROWS = 100;
+// Подписи, которые пишет в таблицы сам читатель файла (user_files_readers: kompas FRW_KIND/FRW_CHECK, dxf _DIM_KIND)
+const READER_LABELS = new Set([
+  "линейный", "диаметр", "радиус", "угловой", "сферический диаметр", "сферический радиус", "резьба", "длина дуги",
+  "совпадает с геометрией", "совпадает с округлением до 0,1 мм", "не совпадает с геометрией", "текст вписан вручную", "геометрия не найдена",
+  "Листы", // dxf «Сведения о файле»
+]);
+// Столбцы размеров (kompas DIM_HEADER/FRW_DIM_HEADER, dxf и PMI «Размеры»): только в них числа с разрядами,
+// в остальных таблицах (xlsx, csv, слои и блоки DXF) число — как в файле: артикул 1234567 не станет «1 234 567»
+const DIM_COLS = new Set(["Номинал", "Верх. откл.", "Ниж. откл.", "По геометрии", "номинал", "верхнее", "нижнее"]);
 const CHUNKS = 20;
 
-function cell(v: DocTable["rows"][number][number], lang: ReturnType<typeof getLang>, unitCol: boolean): string {
+function cell(v: DocTable["rows"][number][number], lang: ReturnType<typeof getLang>, unitCol: boolean, dimCol: boolean): string {
   if (v == null || v === "") return "—";
   // столбец «Ед.»: mm/deg читателя → «мм»/«°» на языке сайта
   if (unitCol && typeof v === "string") return passportUnit(v, lang) || v;
-  if (typeof v === "number") return dimNumber(v, lang);
+  if (typeof v === "number") return dimNumber(v, lang, dimCol);
   if (typeof v === "boolean") return v ? t("да") : t("нет");
-  // подписи читателя («линейный», «совпадает с геометрией») — на языке сайта, текст файла — как есть
-  return t(String(v));
+  // подписи читателя («линейный», «совпадает с геометрией») — на языке сайта; текст файла — как есть,
+  // даже если совпал с ключом словаря сайта
+  const text = String(v);
+  return READER_LABELS.has(text) ? t(text) : text;
 }
 
 function TableView({ table }: { table: DocTable }) {
@@ -41,7 +52,7 @@ function TableView({ table }: { table: DocTable }) {
           <tbody>
             {rows.map((row, r) => (
               <tr key={r} className="border-t border-line/70 text-ink">
-                {row.map((v, c) => <td key={c} className="px-2 py-1 align-top whitespace-nowrap">{cell(v, lang, c === unitCol)}</td>)}
+                {row.map((v, c) => <td key={c} className="px-2 py-1 align-top whitespace-nowrap">{cell(v, lang, c === unitCol, DIM_COLS.has(table.header[c]))}</td>)}
               </tr>
             ))}
           </tbody>
