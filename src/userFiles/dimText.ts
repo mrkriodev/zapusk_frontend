@@ -18,10 +18,12 @@ export type DimFields = {
 const SIGNS = new Set(["⌀", "R", "M", "S⌀", "SR"]);
 const MINUS = "\u2212";
 
-/** Число с десятичным знаком языка: 0,058 (ru) / 0.058 (en, zh); до 6 знаков после запятой, без хвостовых нулей */
+/** Число с десятичным знаком языка: 0,058 (ru) / 0.058 (en, zh); до 6 знаков после запятой, без хвостовых нулей.
+ *  Разряды целой части — от пяти цифр: «1500» как на чертеже, «12 500» (ru, неразрывный пробел) / «12,500» (en, zh) */
 export function dimNumber(v: number, lang: Lang): string {
-  const text = String(Number(Math.abs(v).toFixed(6)));
-  return (v < 0 ? MINUS : "") + (lang === "ru" ? text.replace(".", ",") : text);
+  const [int, frac] = String(Number(Math.abs(v).toFixed(6))).split(".");
+  const grouped = int.length > 4 ? int.replace(/\B(?=(\d{3})+$)/g, lang === "ru" ? "\u00a0" : ",") : int;
+  return (v < 0 ? MINUS : "") + grouped + (frac ? (lang === "ru" ? "," : ".") + frac : "");
 }
 
 /** Угол в градусах → 37°38′ (секунды — только если они есть: 12°30′15″) */

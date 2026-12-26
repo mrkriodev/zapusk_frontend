@@ -1,5 +1,5 @@
 // Размеры строкой (src/userFiles/dimText.ts) — таблица случаев, без браузера: npx jiti e2e/dim_text_check.mts
-import { angleText, dimLabel, dimText, tolText } from "../src/userFiles/dimText.ts";
+import { angleText, dimLabel, dimNumber, dimText, tolText } from "../src/userFiles/dimText.ts";
 
 const eq = (got: string, want: string, what: string) => { if (got !== want) throw new Error(`${what}: «${got}» != «${want}»`); };
 const M = "\u2212";
@@ -33,6 +33,9 @@ const CASES: [D, string, string, string, string][] = [
   // дробные номиналы и длинные хвосты
   [{ value: 2.5, unit: "mm" }, `2,5${NB}мм`, "2,5", `2.5${NB}mm`, `2.5${NB}毫米`],
   [{ value: 1500, unit: "mm" }, `1500${NB}мм`, "1500", `1500${NB}mm`, `1500${NB}毫米`],
+  // разряды — от пяти цифр (как у formatNumber): 12 500 / 12,500
+  [{ value: 12500, unit: "mm" }, `12${NB}500${NB}мм`, `12${NB}500`, `12,500${NB}mm`, `12,500${NB}毫米`],
+  [{ value: 1234567.25, unit: "mm" }, `1${NB}234${NB}567,25${NB}мм`, `1${NB}234${NB}567,25`, `1,234,567.25${NB}mm`, `1,234,567.25${NB}毫米`],
   [{ value: 0.1 + 0.2, unit: "mm" }, `0,3${NB}мм`, "0,3", `0.3${NB}mm`, `0.3${NB}毫米`],
   // углы: градусы и минуты, без «deg»
   [{ value: 37.633333, unit: "deg" }, "37°38′", "37°38′", "37°38′", "37°38′"],
@@ -48,6 +51,8 @@ for (const [d, ru, drawing, en, zh] of CASES) {
   eq(dimText(d, "zh"), zh, `${what} zh`);
 }
 
+eq(dimNumber(-25000.5, "ru"), `${M}25${NB}000,5`, "отрицательное с разрядами");
+eq(dimNumber(0.000001, "en"), "0.000001", "малое число");
 eq(angleText(0.25), "0°15′", "0,25°");
 eq(angleText(-10.5), `${M}10°30′`, "−10,5°");
 eq(angleText(59.99999), "60°", "59,99999° → 60°");

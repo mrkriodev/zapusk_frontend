@@ -9,6 +9,11 @@ import { passportUnit } from "./passport/passportUnits";
 // Только показ: в Лабораторию отсюда ничего не переносится.
 
 const ROWS = 100;
+// Подписи, которые пишет в таблицы сам читатель файла (user_files_readers: kompas FRW_KIND/FRW_CHECK, dxf _DIM_KIND)
+const READER_LABELS = new Set([
+  "линейный", "диаметр", "радиус", "угловой", "сферический диаметр", "сферический радиус", "резьба", "длина дуги",
+  "совпадает с геометрией", "совпадает с округлением до 0,1 мм", "не совпадает с геометрией", "текст вписан вручную", "геометрия не найдена",
+]);
 const CHUNKS = 20;
 
 function cell(v: DocTable["rows"][number][number], lang: ReturnType<typeof getLang>, unitCol: boolean): string {
@@ -17,8 +22,10 @@ function cell(v: DocTable["rows"][number][number], lang: ReturnType<typeof getLa
   if (unitCol && typeof v === "string") return passportUnit(v, lang) || v;
   if (typeof v === "number") return dimNumber(v, lang);
   if (typeof v === "boolean") return v ? t("да") : t("нет");
-  // подписи читателя («линейный», «совпадает с геометрией») — на языке сайта, текст файла — как есть
-  return t(String(v));
+  // подписи читателя («линейный», «совпадает с геометрией») — на языке сайта; текст файла — как есть,
+  // даже если совпал с ключом словаря сайта
+  const text = String(v);
+  return READER_LABELS.has(text) ? t(text) : text;
 }
 
 function TableView({ table }: { table: DocTable }) {
