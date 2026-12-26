@@ -3,6 +3,7 @@ import { propellantLabel } from "../pages/Home/Creating/components/chat/clarifyO
 import { getLang, t } from "../i18n/i18n";
 import { dimLabel, dimText } from "./dimText";
 import type { DocRef, EngineeringDocument } from "../types/apiTypes/UserFilesTypes";
+import { toleranceLabel } from "./toleranceLabel";
 import { CONFIDENCE_CONFIRM, formatNumber } from "./texts";
 
 // Значения документа zapusk.doc/1 строками карточки «Как я понял»: общие для «Моих файлов» (FileCard) и чата (T184)
@@ -40,7 +41,7 @@ const TITLE_FIELDS = [
 
 const GEOM_LABEL: Record<string, string> = {
   volume_mm3: "Объём", area_mm2: "Площадь поверхности", mass_kg: "Масса", min_wall_mm: "Минимальная стенка",
-  overhang_area_mm2: "Площадь нависаний",
+  overhang_area_mm2: "Площадь нависаний", size_x_mm: "Габарит X", size_y_mm: "Габарит Y", size_z_mm: "Габарит Z",
 };
 
 /** Перечисления Лаборатории с подписью из её словаря (T151): fuel/oxidizer — Kerosene → «керосин» */
@@ -52,11 +53,16 @@ const enumDisplay = (key: string | null, value: number | string | boolean) =>
 export function collect(doc: EngineeringDocument, label: (key: string | null, raw: string) => string): DocItem[] {
   const items: DocItem[] = [];
   const need = (v: { needs_confirm?: boolean; confidence: number }) => v.needs_confirm ?? v.confidence < CONFIDENCE_CONFIRM;
-  doc.params.forEach((p, i) => items.push({
-    id: p.value_id ?? `params/${i}`, key: p.key, label: label(p.key, p.label_raw), raw: p.label_raw,
-    display: enumDisplay(p.key, p.value) ?? fmt(p.value, p.unit), unit: p.unit,
-    code: enumDisplay(p.key, p.value) != null ? String(p.value) : null, valueRaw: p.value_raw ?? null, si: p.si_value ?? null, ref: p.ref, confidence: p.confidence, needsConfirm: need(p), folded: p.card === "folded",
-  }));
+  doc.params.forEach((p, i) => {
+    const tolerance = toleranceLabel(p.tolerance_kind, p.label_raw);
+    items.push({
+      // подпись допуска отличается от файла только заглавной буквой — исходную под строкой не повторяем
+      id: p.value_id ?? `params/${i}`, key: p.key, label: tolerance ?? label(p.key, p.label_raw),
+      raw: tolerance?.toLowerCase() === p.label_raw.toLowerCase() ? null : p.label_raw,
+      display: enumDisplay(p.key, p.value) ?? fmt(p.value, p.unit), unit: p.unit,
+      code: enumDisplay(p.key, p.value) != null ? String(p.value) : null, valueRaw: p.value_raw ?? null, si: p.si_value ?? null, ref: p.ref, confidence: p.confidence, needsConfirm: need(p), folded: p.card === "folded",
+    });
+  });
   doc.dimensions.forEach((d, i) => {
     items.push({
       // как на чертеже: ⌀8 H10 (+0,058) мм, R8 мм, M12, 37°38′ (dimText — общий с паспортом)

@@ -171,6 +171,8 @@ export interface DocParam extends ServerValue {
   /** Ключ словаря Лаборатории (thrust_N, Pc_MPa, fuel, oxidizer, OF_ratio…) или null */
   key: string | null;
   label_raw: string;
+  /** Вид допуска формы или расположения (Flatness, Position…); null — не определён, нет поля — старый ответ */
+  tolerance_kind?: string | null;
   value: number | string | boolean;
   /** Исходный текст файла, если value приведено к значению Лаборатории («O2 жидкий» при value LOX), zapusk #100 */
   value_raw?: string | null;
