@@ -16,7 +16,7 @@ export const fileExt = (file: Pick<UserFile, "ext">) => (file.ext.startsWith("."
 
 /** «3D» — по признаку сервера has_preview_mesh (так же откроются .grb из T-FLEX); старый ответ без признака — по расширению */
 export const hasPreviewMesh = (file: UserFile) =>
-  file.has_preview_mesh ?? (file.status === "ready" && (MODEL_EXTS.has(fileExt(file)) || file.kind === "model3d"));
+  file.has_preview_mesh ?? ((file.status === "ready" || file.status === "partial") && (MODEL_EXTS.has(fileExt(file)) || file.kind === "model3d"));
 
 /** Доступные режимы: «3D» — у файлов с сеткой просмотра, «Лист» — у чертежей; показываем только доступное */
 export function studioModes(file: UserFile): StudioMode[] {
