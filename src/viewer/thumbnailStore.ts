@@ -51,6 +51,14 @@ async function slot<T>(job: () => Promise<T>): Promise<T> {
   }
 }
 
+// Зависшая загрузка или отрисовка не держит очередь: через минуту место освобождается, карточка — с заглушкой
+const THUMB_TIMEOUT_MS = 60000;
+function withTimeout<T>(job: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("thumbnail timeout")), ms); });
+  return Promise.race([job, limit]).finally(() => clearTimeout(timer));
+}
+
 export const THUMB_W = 480;
 export const THUMB_H = 300;
 
@@ -64,11 +72,11 @@ export function getThumbnail(conversationId: string, version: number, mesh = fal
   const job = (async () => {
     let blob = await idbGet(key);
     if (!blob) {
-      blob = await slot(async () => {
+      blob = await slot(() => withTimeout((async () => {
         const data = await (mesh ? fetchThumbMesh : fetchStl)(conversationId, version);
         const { renderThumbnail } = await import("./stlScene");
         return renderThumbnail(data, THUMB_W, THUMB_H);
-      });
+      })(), THUMB_TIMEOUT_MS));
       void idbPut(key, blob);
     }
     const url = URL.createObjectURL(blob);

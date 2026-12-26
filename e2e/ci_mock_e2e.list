@@ -26,6 +26,7 @@ site_studio_dimensions.py
 site_studio_fields.py
 site_studio_props_material.py
 site_studio_compare.py
+site_studio_hang.py
 site_knowledge_layout.py
 site_knowledge_refresh.py
 site_chat_actions_390.py

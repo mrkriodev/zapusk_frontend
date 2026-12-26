@@ -7,7 +7,9 @@ import { t } from "../i18n/i18n";
 /** mesh — по облегчённой сетке (там, где версия неизвестна заранее и может быть из PicoGK, T175) */
 type Props = { conversationId: string; version: number | null; title: string; mesh?: boolean };
 
-/** Внешний вид модели на карточке объекта. Пока миниатюры нет — значок куба. */
+const RETRY_MS = [2000, 6000];
+
+/** Внешний вид модели на карточке объекта. Пока миниатюра строится — пульсирующий куб, не построилась — «Превью недоступно». */
 export default function ModelThumbnail({ conversationId, version, title, mesh = false }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
@@ -26,11 +28,21 @@ export default function ModelThumbnail({ conversationId, version, title, mesh = 
   useEffect(() => {
     if (!visible || version == null) return;
     let alive = true;
-    getThumbnail(conversationId, version, mesh)
-      .then((url) => alive && setState({ key, url }))
-      .catch(() => alive && setState({ key, failed: true }));
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Сбой бывает разовым (сеть, файл ещё пишется, потерян WebGL-контекст): две повторные попытки, потом заглушка
+    const attempt = (n: number) => {
+      getThumbnail(conversationId, version, mesh)
+        .then((url) => alive && setState({ key, url }))
+        .catch(() => {
+          if (!alive) return;
+          if (n < RETRY_MS.length) timer = setTimeout(() => attempt(n + 1), RETRY_MS[n]);
+          else setState({ key, failed: true });
+        });
+    };
+    attempt(0);
     return () => {
       alive = false;
+      clearTimeout(timer);
     };
   }, [visible, conversationId, version, key, mesh]);
 
@@ -38,11 +50,12 @@ export default function ModelThumbnail({ conversationId, version, title, mesh = 
   const loading = version != null && !current;
 
   return (
-    <div ref={ref} className="relative flex h-full w-full items-center justify-center">
+    <div ref={ref} data-thumb={current?.url ? "ready" : current?.failed ? "failed" : loading ? "loading" : "none"} className="relative flex h-full w-full items-center justify-center">
       {current?.url ? (
         <img src={current.url} alt={title} className="h-full w-full object-contain p-2 transition-transform duration-300 group-hover:scale-105" draggable={false} />
-      ) : mesh && current?.failed ? (
-        // Облегчённая сетка не пришла (5xx, обрыв сети): полный STL не качаем — заглушка
+      ) : current?.failed ? (
+        // Сетка не пришла или картинка не построилась и после повторов: заглушка с надписью, а не «пустой» куб.
+        // У облегчённой сетки (5xx, обрыв сети) полный STL не качаем
         <div role="img" aria-label={t("Превью недоступно")} className="flex flex-col items-center gap-2 text-subtle">
           <Box className="h-12 w-12" strokeWidth={1.2} />
           <span className="text-xs">{t("Превью недоступно")}</span>

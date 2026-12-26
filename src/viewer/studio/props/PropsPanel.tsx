@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { AlertTriangle, CheckCircle2, ExternalLink, Loader2 } from "lucide-react";
 import { getLang, getLocale, t } from "../../../i18n/i18n";
 import type { StudioToolProps, ViewerContext } from "../types";
-import { useGetMaterialsQuery, type Material } from "./materialsApi";
+import { MATERIALS_TIMEOUT_MS, useGetMaterialsQuery, type Material } from "./materialsApi";
 import { meshProps, type MeshProps } from "./meshProps";
 import { matchMaterial, useObjectMaterial } from "./objectMaterial";
 import SelectBox from "../../../components/SelectBox";
@@ -25,6 +25,15 @@ function readStored(conversationId: string): string | null {
 }
 function store(conversationId: string, code: string) {
   try { localStorage.setItem(storageKey(conversationId), code); } catch { /* недоступен */ }
+}
+
+/** Причина, по которой справочник не пришёл: предел ожидания, нет связи или ответ сервера */
+function materialsErrorText(error: unknown) {
+  const status = (error as { status?: unknown } | undefined)?.status;
+  if (status === "TIMEOUT_ERROR") return t("Справочник материалов не ответил за {sec} с.", { sec: MATERIALS_TIMEOUT_MS / 1000 });
+  if (status === "FETCH_ERROR") return t("Нет связи с сервером, справочник материалов не загружен.");
+  if (typeof status === "number") return t("Справочник материалов недоступен (ошибка {code}).", { code: status });
+  return t("Справочник материалов недоступен.");
 }
 
 const materialName = (m: Material) => `${m.name} — ${m.condition}, ${m.code}`;
@@ -184,7 +193,8 @@ export default function PropsPanel({ viewer, model }: StudioToolProps) {
         )}
         {materials.isError && (
           <div className="rounded-lg bg-danger-soft px-3 py-2 text-xs text-ink" role="alert">
-            {t("Справочник материалов недоступен. Можно указать свою плотность.")}{" "}
+            <span data-props-materials-error>{materialsErrorText(materials.error)}</span>{" "}
+            {t("Можно указать свою плотность.")}{" "}
             <button type="button" onClick={() => void materials.refetch()} className="font-medium text-accent-text hover:underline">{t("Повторить")}</button>
           </div>
         )}

@@ -21,11 +21,14 @@ export type MaterialsResponse = {
   items: Material[];
 };
 
+/** Предел ожидания справочника: без него зависший запрос держит «Загружаем справочник…» бесконечно */
+export const MATERIALS_TIMEOUT_MS = 15000;
+
 // Эндпоинт подключается вместе с ленивым чанком «Свойств» и в основной чанк не попадает
 const materialsApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     getMaterials: build.query<MaterialsResponse, string>({
-      query: (lang) => ({ url: "/materials", params: { lang } }),
+      query: (lang) => ({ url: "/materials", params: { lang }, timeout: MATERIALS_TIMEOUT_MS }),
       keepUnusedDataFor: 3600,
     }),
   }),

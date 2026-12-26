@@ -80,6 +80,11 @@ export function renderThumbnail(data: ArrayBuffer, width: number, height: number
   const { geometry } = parseStl(data);
   const colors = readColors();
   const { scene, material } = buildScene(geometry, colors);
+  // Браузер мог отобрать WebGL-контекст (много контекстов, сон вкладки): потерянный пересоздаём, иначе картинка пустая
+  if (thumbRenderer?.getContext().isContextLost()) {
+    thumbRenderer.dispose();
+    thumbRenderer = null;
+  }
   if (!thumbRenderer) {
     thumbRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     thumbRenderer.outputColorSpace = THREE.SRGBColorSpace;
