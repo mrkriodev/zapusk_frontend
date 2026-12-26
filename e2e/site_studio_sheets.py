@@ -20,6 +20,8 @@ GET /thumbnail, таблица «Спецификация» с последни�
   H. .spw → таблица спецификации по разделам («Детали», «Стандартные изделия»); старый ответ без «Раздела» — плоская.
   I. STL → сразу 3D (облегчённая сетка из /preview-mesh), без переключателя.
   J. en и zh — без кириллицы, кроме содержимого файла.
+  L. Ссылка ?project=…&file=…&studio=1|3d|sheet открывает файл в Студии; параметр studio убирается из адреса.
+  M. «3D» — по признаку сервера has_preview_mesh: false прячет кнопку у STL, true даёт её файлу .grb.
   K. Только чтение (viewer): кнопок подтверждения нет, лист и карточка есть (как у паспорта; так же FREE).
 Скриншоты: 1440 и 1024 светлая и тёмная, 390 светлая и тёмная; КОМПАС и спецификация — 1440 светлая.
 """
@@ -44,7 +46,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 STL = (Path(__file__).parent / "fixtures" / "test_chamber.stl").read_bytes()
 F_DXF = pp.F_DXF
 F_CDW, F_FRW, F_SPW = "f-cdw", "f-frw", "f-spw"
-FILE_TEXT = pp.FILE_TEXT + ["Корпус.cdw", "Эскиз.frw", "Сборка.spw", "АБВГ.300000.000", "Сборка", "Детали", "Стандартные изделия",
+FILE_TEXT = pp.FILE_TEXT + ["Деталь.grb", "Корпус.cdw", "Эскиз.frw", "Сборка.spw", "АБВГ.300000.000", "Сборка", "Детали", "Стандартные изделия",
                             "Корпус", "Крышка", "Винт М6×20 ГОСТ 11738-84", "АБВГ.300000.001", "АБВГ.300000.002", "Камера охлаждения.stl",
                             "Расчётная записка ЖРД.docx", "Чертёж"]
 
@@ -388,6 +390,49 @@ def run_viewer(p):
     browser.close()
 
 
+def run_link(p):
+    """L: ссылка «открыть в Студии»"""
+    mock = StudioMock()
+    browser, ctx = context(p, "ru", "light", 1440)
+    page = ctx.new_page()
+    mock.install(page)
+    page.goto(f"{BASE}/account/knowledge?project={PROJECT['id']}&file={F_STL}&studio=1")
+    expect(page.locator("#stl-viewer-title")).to_have_text("Камера охлаждения.stl")
+    expect(page).not_to_have_url(re.compile(r"studio="))
+    page.keyboard.press("Escape")
+    expect(page.locator("#stl-viewer-title")).to_have_count(0)
+    page.goto(f"{BASE}/account/knowledge?project={PROJECT['id']}&file={F_DXF}&studio=sheet")
+    expect(win(page).locator("[data-studio-list]")).to_be_visible()
+    expect(page).not_to_have_url(re.compile(r"studio="))
+    page.keyboard.press("Escape")
+    expect(win(page)).to_have_count(0)
+    # файла с таким режимом нет — Студия не открывается, файл просто раскрыт
+    page.goto(f"{BASE}/account/knowledge?project={PROJECT['id']}&file={F_NOTE}&studio=1")
+    expect(page.locator(f"li[data-file='{F_NOTE}']")).to_be_visible()
+    page.wait_for_timeout(300)
+    expect(win(page)).to_have_count(0)
+    expect(page.locator("#stl-viewer-title")).to_have_count(0)
+    browser.close()
+
+
+def run_mesh_flag(p):
+    """M: кнопка «3D» по has_preview_mesh, а не по расширению"""
+    mock = StudioMock()
+    for f in mock.files:
+        if f["id"] == F_STL:
+            f["has_preview_mesh"] = False
+    grb = ufile("f-grb", "Деталь.grb", ".grb", 320_000, "ready", "model3d", total=0, confirm=0, chunks=0)
+    grb["has_preview_mesh"] = True
+    mock.files.insert(1, grb)
+    browser, ctx = context(p, "ru", "light", 1440)
+    page = ctx.new_page()
+    mock.install(page)
+    page.goto(f"{BASE}/account/knowledge")
+    expect(page.locator("li[data-file='f-grb'] [data-open-studio-sheet]")).to_be_visible()
+    expect(page.locator(f"li[data-file='{F_STL}'] [data-open-studio-sheet]")).to_have_count(0)
+    browser.close()
+
+
 if __name__ == "__main__":
     with sync_playwright() as p:
         run_main(p, "light", 1440, True)
@@ -406,4 +451,6 @@ if __name__ == "__main__":
         run_lang(p, "en")
         run_lang(p, "zh")
         run_viewer(p)
+        run_link(p)
+        run_mesh_flag(p)
     print("site_studio_sheets: ok", OUT)

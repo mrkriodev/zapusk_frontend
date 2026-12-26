@@ -9,15 +9,15 @@ import { lazyChunk } from "../../utils/lazyChunk";
 // 3D (three.js) — своим чанком: режим «Лист» его не грузит
 const UserFileStudio = lazyChunk(() => import("../../chatFiles/UserFileStudio"));
 
-type Props = { file: UserFile; canEdit: boolean; onClose: () => void; onReread?: () => void };
+type Props = { file: UserFile; canEdit: boolean; onClose: () => void; onReread?: () => void; mode?: StudioMode };
 
 /**
  * Файл пользователя в Студии (С1): переключатель «3D | Лист» — только когда доступны оба режима.
  * Чертёж открывается на «Листе», модель — на «3D» (облегчённая сетка, UserFileStudio).
  */
-export default function StudioFileWindow({ file, canEdit, onClose, onReread }: Props) {
+export default function StudioFileWindow({ file, canEdit, onClose, onReread, mode: start }: Props) {
   const modes = studioModes(file);
-  const [mode, setMode] = useState<StudioMode>(defaultMode(file));
+  const [mode, setMode] = useState<StudioMode>(start && studioModes(file).includes(start) ? start : defaultMode(file));
   const switcher = modes.length > 1 ? <ModeSwitch mode={mode} onMode={setMode} /> : null;
   if (mode === "3d") {
     return (
