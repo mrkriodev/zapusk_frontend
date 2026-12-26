@@ -250,13 +250,14 @@ export interface Model3dPart {
   mass_kg: number | null;
 }
 
-/** Свойства 3D-модели КОМПАС (.m3d, .a3d): геометрия не читается */
+/** Свойства файла САПР (.m3d, .a3d, .prt, .sldprt, .sldasm, .slddrw, .grb): геометрия не читается */
 export interface DocModel3d {
   designation: string | null;
   name: string | null;
   mass_kg: number | null;
   material: string | null;
-  is_assembly: boolean;
+  /** null — из файла не узнать (чертёж, T-FLEX) */
+  is_assembly: boolean | null;
   composition: Model3dPart[];
   /** Состав длиннее, чем отдал сервер */
   composition_truncated?: boolean;
