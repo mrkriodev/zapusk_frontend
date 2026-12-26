@@ -103,9 +103,12 @@ export interface UserFileFormat {
   stored_only?: boolean;
   /** Картинка читается как скан чертежа (JPG, PNG, TIFF) */
   scan?: boolean;
+  /** Читаемую картинку можно сохранить и вложением (as_attachment=1); нет признака — нельзя */
+  attachment_allowed?: boolean;
   /** Предел для цветных картинок; для чёрно-белых и серых — max_pixels_bw */
   max_pixels?: number | null;
   max_pixels_bw?: number | null;
+  /** Сколько страниц распознаётся, не предел приёма */
   max_pages?: number | null;
   kind?: string | null;
   max_bytes?: number | null;

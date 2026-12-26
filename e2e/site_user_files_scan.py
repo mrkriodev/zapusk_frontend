@@ -20,7 +20,7 @@ IMAGES = [".jpg", ".jpeg", ".png", ".tif", ".tiff"]
 W, H = 2000, 1400
 CELLS = {"designation": ("ТЕСТ.000001.001", [1200, 1000, 1900, 1080]), "name": ("Втулка учебная", [1200, 1100, 1600, 1200]), "mass_kg": (0.42, [1650, 1100, 1900, 1200])}
 CHECK = {"ru": "Распознано со скана — проверьте", "en": "Recognised from a scan — please check", "zh": "由扫描件识别，请核对"}
-SCANS = {"ru": "JPG, PNG, TIFF; в TIFF до 100 страниц", "en": "JPG, PNG, TIFF; up to 100 pages per TIFF", "zh": "JPG、PNG、TIFF"}
+SCANS = {"ru": "JPG, PNG, TIFF; в TIFF распознаются первые 20 стр.", "en": "JPG, PNG, TIFF; only the first 20 pages of a TIFF are recognised", "zh": "JPG、PNG、TIFF"}
 LOW = "Разрешение страницы 1 около 90 dpi"
 
 
@@ -56,9 +56,9 @@ def sheet_png(p):
 
 
 class ScanMock(FilesMock):
-    def __init__(self, png, scan=True, passport=True):
+    def __init__(self, png, scan=True, passport=True, attach=True):
         super().__init__()
-        self.png, self.scan, self.passport = png, scan, passport
+        self.png, self.scan, self.passport, self.attach = png, scan, passport, attach
         self.sheets = 0
         self.forms = []
         self.files = [ufile("f-tif", "Втулка.tif", ".tif", 900_000, "partial", "drawing", total=3, confirm=3, chunks=1),
@@ -73,7 +73,7 @@ class ScanMock(FilesMock):
             for e in IMAGES:
                 tif = e.startswith(".tif")
                 items.append({"ext": e, "enabled": self.scan or not tif, "stored_only": not self.scan, "max_bytes": 10 ** 8,
-                              **({"scan": True, "max_pixels": 150_000_000, "max_pages": 100 if tif else 1} if self.scan else {})})
+                              **({"scan": True, "max_pixels": 150_000_000, "max_pages": 20 if tif else 1, "attachment_allowed": self.attach and not tif} if self.scan else {})})
             return self.ok(route, {"items": items, "enabled": [i["ext"] for i in items if i["enabled"]], "max_bytes": 10 ** 8})
         if path == "/user-files" and req.method == "POST":
             body = (req.post_data_buffer or b"").decode("utf-8", "replace")
@@ -168,6 +168,19 @@ def run_upload(p, png):
     print("ok upload", flush=True)
 
 
+def run_no_attachment(p, png):
+    """Вложения-картинки сервер не хранит: «просто фото» не предлагается, картинка уходит на чтение"""
+    mock = ScanMock(png, attach=False)
+    browser, page = open_page(p, mock, "ru", "light", 1440)
+    expect(page.locator("[data-scan-images]")).to_be_visible()
+    expect(page.locator("[data-scan-as]")).to_have_count(0)
+    drop(page, ["Стенд.jpg"])
+    wait_forms(page, mock, 1)
+    assert mock.forms == [("Стенд.jpg", False)], mock.forms
+    browser.close()
+    print("ok no attachment", flush=True)
+
+
 def run_off(p, png):
     """Чтение выключено: картинки не принимаются, про TIFF — подсказка, выбора нет"""
     mock = ScanMock(png, scan=False)
@@ -219,6 +232,7 @@ if __name__ == "__main__":
         run_card(p, image, "zh", "light", 390)
         run_no_passport(p, image)
         run_upload(p, image)
+        run_no_attachment(p, image)
         run_off(p, image)
         run_rejected(p, image)
     print("OK site_user_files_scan")

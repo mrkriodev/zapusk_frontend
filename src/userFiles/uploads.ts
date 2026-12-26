@@ -31,9 +31,9 @@ export type Hint = { uid: string; name: string; cad: CadSystem; drawing: boolean
 function limitsFrom(data: UserFileFormats | undefined) {
   const items = data?.items ?? [];
   const enabledOptional = new Set([...readableExts(items)].filter((ext) => (OPTIONAL_ACCEPTED as readonly string[]).includes(ext)));
-  // Картинки, которые сервер умеет читать как чертёж, и предел страниц TIFF
+  // Картинки, которые сервер умеет читать как чертёж, и сколько страниц TIFF он распознаёт (принимает больше)
   const scans = new Set([...enabledOptional].filter(isScanImage));
-  const scanMaxPages = items.find((f) => f.scan === true && isTiff(f.ext?.toLowerCase()))?.max_pages ?? null;
+  const scanReadPages = items.find((f) => f.scan === true && isTiff(f.ext?.toLowerCase()))?.max_pages ?? null;
   const positive = (n: number | null | undefined) => (typeof n === "number" && n > 0 ? n : undefined);
   const maxBytes = positive(data?.max_bytes) ?? MAX_FILE_BYTES;
   const limitFor = (name: string) => {
@@ -44,9 +44,10 @@ function limitsFrom(data: UserFileFormats | undefined) {
   const list = (data?.enabled ?? items.filter((f) => f.enabled).map((f) => f.ext)).map((ext) => ext.toLowerCase());
   const serverAccepted = list.length ? list : null;
   // Вложения без чтения (JPG, PNG, TXT; project_files.md, §5): хранятся и скачиваются, значения из них не извлекаются
-  // JPG и PNG из файлов проекта и задач тоже уходят вложением, даже если сервер умеет читать их как чертёж; TIFF только читается
-  const storedOnly = items.filter((f) => f.enabled && (f.stored_only || (f.scan && !isTiff(f.ext.toLowerCase())))).map((f) => f.ext.toLowerCase());
-  return { enabledOptional, maxBytes, limitFor, serverAccepted, storedOnly, scans, scanMaxPages };
+  // Картинку, которую сервер умеет читать, можно сохранить и вложением — только если он сам это сообщил; TIFF только читается
+  const attachable = new Set(items.filter((f) => f.enabled && f.scan && f.attachment_allowed === true && !isTiff(f.ext.toLowerCase())).map((f) => f.ext.toLowerCase()));
+  const storedOnly = items.filter((f) => f.enabled && (f.stored_only || attachable.has(f.ext.toLowerCase()))).map((f) => f.ext.toLowerCase());
+  return { enabledOptional, maxBytes, limitFor, serverAccepted, storedOnly, scans, attachable, scanReadPages };
 }
 
 export function useUploadLimits(skip: boolean) {
@@ -170,7 +171,7 @@ export function useFileUploads({ limits, resolveProject, onUploaded, byServerLis
       current = await limitsWhenReady(dispatch);
       if (!alive.current) return;
     }
-    const { enabledOptional, limitFor, scans } = current;
+    const { enabledOptional, limitFor, attachable } = current;
     const serverList = byServerList ? current.serverAccepted : null;
     const accepted: { file: File; uid: string }[] = [];
     for (const { file, uid } of files) {
@@ -206,7 +207,7 @@ export function useFileUploads({ limits, resolveProject, onUploaded, byServerLis
       const release = await takeSlot();
       try {
         if (!alive.current || cancelled.has(uid)) return;
-        const handle = uploadUserFile(file, { projectId: pid, taskId, asAttachment: imagesAsAttachment && scans.has(extOf(file.name)) && !isTiff(extOf(file.name)) }, (loaded, total) => {
+        const handle = uploadUserFile(file, { projectId: pid, taskId, asAttachment: imagesAsAttachment && attachable.has(extOf(file.name)) }, (loaded, total) => {
           const sent = Math.min(loaded, total);
           patch(uid, { loaded: sent, phase: total > 0 && sent >= total ? "checking" : "sending" });
         });
