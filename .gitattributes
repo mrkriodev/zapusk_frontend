@@ -1,2 +1,3 @@
 # Список e2e-сценариев CI дописывают параллельные PR — склеивать строки обеих сторон без конфликта
 e2e/ci_mock_e2e.list merge=union
+e2e/ci_mock_e2e.times merge=union
