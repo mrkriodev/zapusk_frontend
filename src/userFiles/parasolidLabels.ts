@@ -18,7 +18,7 @@ export function parasolidRows(source: Model3dSource): [string, string][] {
   if (source.schema_name) rows.push([t("Схема Parasolid"), source.schema_name]);
   if (source.date) rows.push([t("Дата в файле"), dateText(source.date)]);
   else if (source.date_raw) rows.push([t("Дата в файле"), source.date_raw]);
-  rows.push([t("Единицы"), t("метры")]);
+  if (source.units === "m") rows.push([t("Единицы"), t("метры")]);
   return rows;
 }
 

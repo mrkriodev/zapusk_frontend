@@ -271,7 +271,7 @@ export interface Model3dSource {
   /** YYYY-MM-DD; null — дату не разобрали, тогда она как в файле лежит в date_raw */
   date: string | null;
   date_raw: string | null;
-  units: "m";
+  units: "m" | null;
 }
 
 export interface DocModel3d {
