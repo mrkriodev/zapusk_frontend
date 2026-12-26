@@ -15,6 +15,7 @@ import {
   AGENT_FILE_ACCEPT, AGENT_MAX_MB, CONSENT_VERSION, RIGHTS_BASIS, SHARE_CONSENT, SOURCE_KIND, SOURCE_STATUS, STAGES, TEMPLATES, UPLOAD_KINDS,
   agentCan, agentErrorText, bytes, canUploadKind, num,
 } from "./agent";
+import { rowErrorText } from "./rowError";
 import { Meter } from "./Overview";
 
 const LIVE = ["queued", "processing"];
@@ -76,7 +77,7 @@ function RowErrors({ job }: { job?: AgentJob | null }) {
   return (
     <ul className="mt-1.5 space-y-0.5 rounded-xl bg-danger-soft/60 px-3 py-2 text-xs text-ink-2">
       {shown.map((e, i) => (
-        <li key={i} className="[overflow-wrap:anywhere]">{e.row != null ? <span className="font-medium text-danger">{t("Строка {n}", { n: String(e.row) })}: </span> : null}{t(e.message)}</li>
+        <li key={i} className="[overflow-wrap:anywhere]">{e.row != null ? <span className="font-medium text-danger">{t("Строка {n}", { n: String(e.row) })}: </span> : null}{rowErrorText(e.message)}</li>
       ))}
       {errs.length > shown.length && <li className="text-muted">{t("и ещё {n}", { n: String(errs.length - shown.length) })}</li>}
     </ul>
