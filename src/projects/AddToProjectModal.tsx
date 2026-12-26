@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, FolderKanban, FolderPlus, Plus } from "lucide-react";
 import { useAddProjectObjectMutation, flatPages, useListWorkProjectsInfiniteQuery, type Project } from "../api/repository/ProjectsApi";
@@ -7,6 +7,7 @@ import { can, errorText, roleLabel } from "./roles";
 import { primary } from "./styles";
 import { MorePages } from "./ProjectBits";
 import { t } from "../i18n/i18n";
+import { useDialogFocus } from "../components/useDialogFocus";
 
 /** «В проект» на карточке объекта (9.6.3). Кнопка есть только в «Моих объектах» — там объекты, автор которых я (9.3: включает
  *  объект только автор). В списке — проекты, где моя роль позволяет включать объекты (owner, architect, engineer), не в архиве. */
@@ -19,11 +20,8 @@ export default function AddToProjectModal({ object, onClose }: { object: Pick<Co
   const [done, setDone] = useState<Project | null>(null);
   const title = object.title?.trim() || t("Без названия");
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !isLoading) onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [isLoading, onClose]);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, onClose, !isLoading);
 
   const projects = flatPages(all.data).filter((p) => p.kind !== "chat" && can(p.my_role, p.status === "archived").addObjects);
   const loading = all.isLoading;
@@ -43,7 +41,7 @@ export default function AddToProjectModal({ object, onClose }: { object: Pick<Co
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div className="absolute inset-0 bg-black/35" onClick={isLoading ? undefined : onClose} />
-      <div role="dialog" aria-modal="true" aria-labelledby="to-project-title" data-testid="to-project-modal" className="relative flex max-h-[85vh] w-full flex-col rounded-t-3xl bg-card p-5 shadow-[0_24px_64px_rgb(0_0_0/0.18)] sm:max-w-md sm:rounded-3xl sm:p-6">
+      <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="to-project-title" data-testid="to-project-modal" className="relative flex max-h-[85vh] w-full flex-col rounded-t-3xl bg-card p-5 shadow-[0_24px_64px_rgb(0_0_0/0.18)] sm:max-w-md sm:rounded-3xl sm:p-6">
         <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-full bg-accent-soft">
           <FolderPlus className="h-5 w-5 text-accent-text" strokeWidth={1.8} />
         </div>

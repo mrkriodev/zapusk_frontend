@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from "react";
+import { useRef, Suspense, useState } from "react";
 import { Hand, Trash2, X } from "lucide-react";
 import { flatPages, isLabObject, useGetProjectMembersQuery, useGetProjectObjectsInfiniteQuery, type Project } from "../../../api/repository/ProjectsApi";
 import { TASK_STATUSES, useDeleteTaskMutation, useGetMilestonesQuery, useGetTaskQuery, useUpdateTaskMutation, type Task, type TaskPatch } from "../../../api/repository/ProjectTasksApi";
@@ -10,6 +10,7 @@ import { t } from "../../../i18n/i18n";
 import { AssigneeLabel, DueLabel, ObjectsPicker, StatusBadge } from "./TaskBits";
 import { lazyChunk } from "../../../utils/lazyChunk";
 import { USER_FILES_ENABLED } from "../../../userFiles/formats";
+import { useDialogFocus } from "../../../components/useDialogFocus";
 
 // Файлы задачи — отдельный чанк; только у сервера с файлами задач (files_count в задаче, project_files.md): без него карточка прежняя
 const TaskFiles = lazyChunk(() => import("./TaskFiles"));
@@ -191,15 +192,12 @@ function mergeObjects(list: { object_id: string; title: string | null }[], own: 
 /** Карточка задачи (P4.2): открывается по /projects/:id/tasks/:tid — туда же ведут уведомления collab.task.* */
 export default function TaskCard({ project, taskId, myHandle, onClose }: { project: Project; taskId: string; myHandle?: string | null; onClose: () => void }) {
   const { data: task, error, isLoading } = useGetTaskQuery({ projectId: project.id, taskId });
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, onClose);
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div className="absolute inset-0 bg-black/35" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-labelledby="task-card-title" data-testid="task-card" data-task={task?.id}
+      <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="task-card-title" data-testid="task-card" data-task={task?.id}
         className="relative flex max-h-[92vh] w-full flex-col rounded-t-3xl bg-card p-5 shadow-[0_24px_64px_rgb(0_0_0/0.18)] sm:max-w-xl sm:rounded-3xl sm:p-6">
         <div className="mb-3 flex items-start gap-3">
           <h2 id="task-card-title" className="min-w-0 flex-1 text-lg font-medium tracking-tight text-ink [overflow-wrap:anywhere]">

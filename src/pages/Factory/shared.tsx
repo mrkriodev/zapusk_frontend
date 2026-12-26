@@ -178,7 +178,7 @@ export function DocumentsBlock({ org, compact }: { org: Org; compact?: boolean }
             !compact && <div className="hidden sm:block" />
           )}
           <div>
-            <input ref={input} type="file" accept={FILE_ACCEPT} className="sr-only" id={`upload-${org.id}`} onChange={(e) => pick(e.target.files?.[0])} />
+            <input ref={input} type="file" accept={FILE_ACCEPT} className="sr-only" tabIndex={-1} aria-label={t("Загрузить файл")} id={`upload-${org.id}`} onChange={(e) => pick(e.target.files?.[0])} />
             <Btn variant="primary" disabled={isLoading} onClick={() => input.current?.click()} className="w-full sm:w-auto">
               <Upload className="h-4 w-4" />
               {isLoading ? t("Загружаем…") : t("Загрузить файл")}
