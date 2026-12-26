@@ -37,7 +37,7 @@ async function idbPut(key: string, blob: Blob) {
   d.transaction(STORE, "readwrite").objectStore(STORE).put(blob, key);
 }
 
-// Не больше двух миниатюр строятся одновременно
+// Не больше двух миниатюр строятся (и качаются) одновременно
 let active = 0;
 const queue: (() => void)[] = [];
 async function slot<T>(job: () => Promise<T>): Promise<T> {
@@ -64,6 +64,7 @@ export function getThumbnail(conversationId: string, version: number, mesh = fal
   const job = (async () => {
     let blob = await idbGet(key);
     if (!blob) {
+      // Место в очереди держится до настоящего конца загрузки: успех, ошибка или отмена по отсутствию хода (stlSource)
       blob = await slot(async () => {
         const data = await (mesh ? fetchThumbMesh : fetchStl)(conversationId, version);
         const { renderThumbnail } = await import("./stlScene");
