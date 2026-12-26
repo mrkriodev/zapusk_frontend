@@ -160,12 +160,12 @@ function Understood({ fileId, projectId, conversationId, ext, name, draftRevisio
     const field: ConfirmCardField = {
       key: item.id, label: item.label, value: item.display, unit: item.unit, si_value: null, si_unit: null,
       display: item.display, source_text: null, origin: null, level: item.needsConfirm ? "atypical" : "ok",
-      message: lowNow ? t("Низкая уверенность — проверьте по файлу") : null, glossary_key: item.key,
+      message: lowNow ? item.check ?? t("Низкая уверенность — проверьте по файлу") : null, glossary_key: item.key,
     };
     const where = refText(item.ref);
     return (
       <ConfirmRow key={item.id} field={field}
-        note={<span data-ref>{where ? `${where} · ` : ""}<span data-confidence={item.confidence}>{t("уверенность {p}", { p: percent(item.confidence) })}</span>{item.needsConfirm ? <> · <span data-low className="font-medium text-warning">{t("низкая")}</span></> : null}</span>}>
+        note={<span data-ref>{where ? `${where} · ` : ""}<span data-confidence={item.confidence}>{t("уверенность {p}", { p: percent(item.confidence) })}</span>{item.needsConfirm && !item.check ? <> · <span data-low className="font-medium text-warning">{t("низкая")}</span></> : null}</span>}>
         <label className="mt-1 flex cursor-pointer items-center gap-2 text-xs text-ink-2">
           <input type="checkbox" data-value={item.id} checked={Boolean(picked[item.id])} disabled={toLabState.isLoading}
             onChange={(event) => setOverrides((prev) => ({ ...prev, [item.id]: event.target.checked }))}

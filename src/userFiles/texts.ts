@@ -46,6 +46,10 @@ const ERRORS: Record<string, string> = {
   rate_limited: "Слишком много перечитываний за час. Попробуйте позже",
 };
 
+/** Замечания, которые важнее остальных в своём списке: идут первыми и не выпадают при лимите (чат — первые три) */
+const FIRST_CODES = ["scan_ocr_check_designation"];
+const rank = (code: string) => (FIRST_CODES.includes(code) ? 0 : 1);
+
 /** Причины пропуска значения при переносе в Лабораторию (skipped[].reason, _SKIP_TEXT бэкенда) */
 const SKIP_REASONS: Record<string, string> = {
   no_key: "нет поля Лаборатории",
@@ -85,6 +89,8 @@ const INFO_CODES = new Set([
   "macros_ignored", "embedded_objects_ignored", "hidden_ignored", "dwg_converted", "units_guess",
   // фрагмент КОМПАС .frw: фамилии с инициалами скрыты намеренно — это примечание, а не потеря данных
   "persons_hidden",
+  // скан: обозначение прочитано без дообученной модели — сверить с чертежом (поле «Обозначение» помечено, docItems)
+  "scan_ocr_check_designation",
 ]);
 /** Тексты примечаний по коду; для остальных — сообщение сервера */
 const INFO_TEXTS: Record<string, string> = {
@@ -92,6 +98,7 @@ const INFO_TEXTS: Record<string, string> = {
   formula_computed: "Формулы пересчитаны",
   hidden_sheet: "В файле есть скрытый лист",
   persons_hidden: "Фамилии из файла не показываются",
+  scan_ocr_check_designation: "Прочитано без дообученной модели: сверьте обозначение с чертежом",
 };
 
 /** Коды, которые всегда предупреждение, даже при status=ok: часть данных файла не выдана (усечение, лимиты) */
@@ -106,7 +113,8 @@ export function isAlwaysWarning(code: string): boolean {
 export function splitDocErrors<T extends { code: string; message?: string | null }>(doc: { status?: string | null; errors: readonly T[] }): { warnings: T[]; notes: T[] } {
   const warnings: T[] = [];
   const notes: T[] = [];
-  for (const err of visibleDocErrors(doc.errors)) (!isAlwaysWarning(err.code) && (INFO_CODES.has(err.code) || doc.status === "ok") ? notes : warnings).push(err);
+  const ordered = [...visibleDocErrors(doc.errors)].sort((a, b) => rank(a.code) - rank(b.code));
+  for (const err of ordered) (!isAlwaysWarning(err.code) && (INFO_CODES.has(err.code) || doc.status === "ok") ? notes : warnings).push(err);
   return { warnings, notes };
 }
 
