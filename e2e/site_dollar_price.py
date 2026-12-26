@@ -1,7 +1,7 @@
 """Д10 и Д11 из проверки покрытия — на мок-API, без сервера.
 
     npm run build && npx vite preview --port 4173 &
-    BASE=http://localhost:4173 python3 e2e/site_dollar_price.py [OUT_DIR] [before|after]
+    BASE=http://localhost:4173 python3 e2e/site_dollar_price.py [OUT_DIR] [before|after] [dollar|price]
 
   dollar — Д10: /knowledge, ответ ядра со «\\$» без формул показывает «$7», а не «\\$7»; рядом с настоящей формулой
            «\\$» тоже знак доллара, формула рисуется KaTeX, «\\$» внутри формулы остаётся частью формулы (390, тёмная);
@@ -25,11 +25,21 @@ from site_modelplace_mock import ModelplaceMock  # noqa: E402
 BASE = os.environ.get("BASE", "http://localhost:4173").rstrip("/")
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e/out/dollar_price")
 MODE = sys.argv[2] if len(sys.argv) > 2 else "after"
+ONLY = sys.argv[3] if len(sys.argv) > 3 else ""  # dollar или price — один сценарий
 OUT.mkdir(parents=True, exist_ok=True)
 expect.set_options(timeout=10_000)
 
 ANSWER = ("Подписка стоит \\$7 в месяц, годовая — \\$70.\n"
           "Если считать по формуле $p = \\$7 \\cdot n$, то за \\$3 скидки выйдет меньше.")
+
+
+class Mock(ModelplaceMock):
+    """Превью карточек проверке не нужны — 404, карточки показывают заглушку."""
+
+    def route_any(self, route):
+        if re.search(r"/modelplace/listings/[^/]+/preview\.(png|stl)", route.request.url):
+            return self.err(route, 404, "no_preview")
+        return super().route_any(route)
 
 
 def new_page(browser, width, theme):
@@ -42,7 +52,7 @@ def new_page(browser, width, theme):
     page = ctx.new_page()
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
-    mock = ModelplaceMock(stl_path="/tmp/test_chamber.stl")
+    mock = Mock(stl_path="/tmp/test_chamber.stl")
     mock.install(page)
     return page
 
@@ -67,8 +77,8 @@ def dollar(browser):
     page = new_page(browser, 390, "dark")
     msg = ask(page, ANSWER)
     expect(msg).to_be_visible()
-    page.wait_for_timeout(500)
-    msg.scroll_into_view_if_needed()
+    page.wait_for_timeout(800)  # ленивый чанк формул успевает подмениться — абзац перерисован
+    msg.first.scroll_into_view_if_needed()
     page.screenshot(path=str(OUT / f"knowledge_dollar_390_dark_{MODE}.png"))
     if MODE == "after":
         text = msg.inner_text()
@@ -145,9 +155,10 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
         try:
-            dollar(browser)
-            print("ok   dollar")
-            for width in (1440, 390):
+            if ONLY in ("", "dollar"):
+                dollar(browser)
+                print("ok   dollar")
+            for width in ((1440, 390) if ONLY in ("", "price") else ()):
                 price(browser, width)
                 print(f"ok   price {width}")
         finally:
