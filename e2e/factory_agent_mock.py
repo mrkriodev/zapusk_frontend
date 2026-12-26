@@ -114,7 +114,7 @@ def agent_for(role):
         ],
         "counts": {"sources": {"active": 4, "processing": 1, "queued": 1, "failed": 2, "needs_ocr": 1},
                    "facts": {"passport": 18, "confirmed": 26, "proposed": 5 if role != "technologist" else 4, "expired": 1, "rejected": 1},
-                   "chunks": 1240, "facts_pending": 4 if role != "technologist" else 3},
+                   "chunks": 1240, "facts_pending": 5 if role != "technologist" else 4},
         "storage": {"bytes": 192_937_984, "quota_bytes": 1_073_741_824},
         "jobs_active": 2, "note_source_id": "src-note", "data_purge_due_at": None, "purged_at": None,
         "my_role": role, "my_permissions": PERMS[role], "available_actions": [], "templates": TEMPLATES,
