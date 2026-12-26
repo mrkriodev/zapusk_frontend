@@ -62,13 +62,28 @@ function Filters({ v, set, facets, labels }: { v: Record<Key, string>; set: (p: 
   const technologies = Object.keys(facets?.technology ?? {});
   const [pmin, setPmin] = useState(v.price_min);
   const [pmax, setPmax] = useState(v.price_max);
-  // Цена из адреса (сброс фильтров, «назад») заменяет введённую
-  const [seen, setSeen] = useState(`${v.price_min}|${v.price_max}`);
-  if (seen !== `${v.price_min}|${v.price_max}`) {
-    setSeen(`${v.price_min}|${v.price_max}`);
-    setPmin(v.price_min);
-    setPmax(v.price_max);
+  // Цена из адреса (сброс фильтров, «назад», ссылка) заменяет введённую — но только в том поле, чьё значение
+  // в адресе изменилось, и только если это не то число, которое поле само туда записало: уход фокуса с «от»
+  // меняет адрес, и запоздавшая перерисовка не должна стирать то, что уже набрано в «до» (Д11)
+  const [seenMin, setSeenMin] = useState(v.price_min);
+  const [seenMax, setSeenMax] = useState(v.price_max);
+  const [sentMin, setSentMin] = useState<string | null>(null);
+  const [sentMax, setSentMax] = useState<string | null>(null);
+  if (seenMin !== v.price_min) {
+    setSeenMin(v.price_min);
+    if (v.price_min !== sentMin) setPmin(v.price_min);
+    setSentMin(null);
   }
+  if (seenMax !== v.price_max) {
+    setSeenMax(v.price_max);
+    if (v.price_max !== sentMax) setPmax(v.price_max);
+    setSentMax(null);
+  }
+  const applyPrice = (patch: { price_min?: string; price_max?: string }) => {
+    if (patch.price_min !== undefined && patch.price_min !== v.price_min) setSentMin(patch.price_min);
+    if (patch.price_max !== undefined && patch.price_max !== v.price_max) setSentMax(patch.price_max);
+    set({ ...patch, page: "" });
+  };
   const priceHint = facets?.price && facets.price.max != null ? t("от {min} до {max} ₽", { min: (facets.price.min ?? 0).toLocaleString(getLocale()), max: facets.price.max.toLocaleString(getLocale()) }) : null;
 
   return (
@@ -110,12 +125,12 @@ function Filters({ v, set, facets, labels }: { v: Record<Key, string>; set: (p: 
           className="flex items-center gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            set({ price_min: pmin, price_max: pmax, page: "" });
+            applyPrice({ price_min: pmin, price_max: pmax });
           }}
         >
-          <input aria-label={t("Цена от")} inputMode="numeric" placeholder={t("от")} value={pmin} onChange={(e) => setPmin(e.target.value.replace(/[^\d]/g, ""))} onBlur={() => set({ price_min: pmin, page: "" })} className={`${input} min-w-0`} />
+          <input aria-label={t("Цена от")} inputMode="numeric" placeholder={t("от")} value={pmin} onChange={(e) => setPmin(e.target.value.replace(/[^\d]/g, ""))} onBlur={() => applyPrice({ price_min: pmin })} className={`${input} min-w-0`} />
           <span className="text-muted">—</span>
-          <input aria-label={t("Цена до")} inputMode="numeric" placeholder={t("до")} value={pmax} onChange={(e) => setPmax(e.target.value.replace(/[^\d]/g, ""))} onBlur={() => set({ price_max: pmax, page: "" })} className={`${input} min-w-0`} />
+          <input aria-label={t("Цена до")} inputMode="numeric" placeholder={t("до")} value={pmax} onChange={(e) => setPmax(e.target.value.replace(/[^\d]/g, ""))} onBlur={() => applyPrice({ price_max: pmax })} className={`${input} min-w-0`} />
           <button type="submit" className="sr-only">{t("Применить")}</button>
         </form>
         {priceHint && <p className="mt-1.5 text-xs text-muted">{priceHint}</p>}

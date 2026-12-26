@@ -4,15 +4,16 @@ import { refText } from "./refText";
 import { scanRemark } from "./scanTexts";
 import { errorText, noteText, splitDocErrors } from "./texts";
 
-const GEOMETRY_NOT_READ = "geometry_not_read";
+/** Что прочитано из родного файла САПР: только свойства или ещё и приближённая сетка (T-FLEX) */
+const GEOMETRY_CODES = ["geometry_not_read", "mesh_only"];
 
 const withRef = (text: string, err: DocError) => (err.ref && refText(err.ref) ? `${text} · ${refText(err.ref)}` : text);
 
 /** Замечания читателя в карточке «Как я понял»: предупреждения оранжевым, информационные — серым примечанием. */
-export function DocRemarks({ doc, limit }: { doc: Pick<EngineeringDocument, "status" | "errors" | "model3d">; limit?: number }) {
-  // Модель КОМПАС: про непрочитанную геометрию говорим всегда, даже если сервер не продублировал код в errors
-  const errors = doc.model3d && !doc.errors.some((e) => e.code === GEOMETRY_NOT_READ)
-    ? [{ code: GEOMETRY_NOT_READ, message: "" }, ...doc.errors] : doc.errors;
+export function DocRemarks({ doc, limit }: { doc: Pick<EngineeringDocument, "status" | "errors" | "model3d" | "geometry">; limit?: number }) {
+  // Родной файл САПР: про геометрию говорим всегда, даже если сервер не продублировал код в errors
+  const errors = doc.model3d && !doc.errors.some((e) => GEOMETRY_CODES.includes(e.code))
+    ? [{ code: doc.geometry ? "mesh_only" : "geometry_not_read", message: "" }, ...doc.errors] : doc.errors;
   const { warnings, notes } = splitDocErrors({ status: doc.model3d ? "partial" : doc.status, errors });
   const cut = <T,>(list: T[]) => (limit ? list.slice(0, limit) : list);
   return (

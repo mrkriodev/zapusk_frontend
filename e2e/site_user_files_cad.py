@@ -24,6 +24,19 @@ ROWS = {
     "f-tflex": ("Плита.grb", False, doc("f-tflex", {**NONE, "name": "Плита опытная", "mass_kg": 0.12, "is_assembly": None})),
 }
 
+MESH = {"ru": "Приближённая сетка, для расчётов нужен STEP", "en": "Approximate mesh; a STEP file is needed for calculations", "zh": "近似网格，计算需要 STEP 文件"}
+SIZES = {"ru": ("80 × 40 × 37 мм", "44 539 мм³", "Объём"), "en": ("80 × 40 × 37 mm", "44,539 mm³", "Volume"), "zh": ("80 × 40 × 37", "44,539", "体积")}
+
+
+def mesh_doc(fid, closed, coded):
+    """T-FLEX с сеткой: геометрия и свойства вместе; coded=False — сервер не прислал код, пометка всё равно есть"""
+    d = doc(fid, {**NONE, "name": "Опора опытная", "mass_kg": 0.35, "is_assembly": None}, [{"code": "mesh_only", "message": "mesh"}] if coded else [])
+    return {**d, "geometry": {"bbox_mm": [80, 40, 37], "volume_mm3": 44539.3 if closed else None, "area_mm2": None, "watertight": closed, "mass_kg": 0.35, "values": {}}}
+
+
+ROWS["f-mesh"] = ("Опора.grb", False, mesh_doc("f-mesh", True, True))
+ROWS["f-open"] = ("Призма.grb", False, mesh_doc("f-open", False, False))
+
 
 class CadMock(FilesMock):
     def __init__(self, enabled):
@@ -52,7 +65,16 @@ def run_cards(p, lang, theme, width):
     expect(page.locator("[data-kompas-models], [data-optional-formats]")).to_have_count(0)
     for fid, (_, thumb, d) in ROWS.items():
         row = card(page, fid)
-        expect(row.locator("[data-doc-warning='geometry_not_read']")).to_have_text(PHRASE[lang])
+        mesh = d["geometry"] is not None
+        expect(row.locator("[data-doc-warning]")).to_have_text([MESH[lang] if mesh else PHRASE[lang]])
+        geometry = row.locator("[data-geometry]")
+        expect(geometry).to_have_count(int(mesh))
+        if mesh:
+            size, volume, name = SIZES[lang]
+            text = geometry.inner_text().replace("\u00a0", " ").replace("\u202f", " ")
+            assert size in text, text
+            assert (volume in text) == (name in text) == bool(d["geometry"]["volume_mm3"]), text
+            assert "0,35" not in text and "0.35" not in text, f"масса показана дважды: {text}"
         expect(row.locator("[data-model-picture='ready'] img")).to_have_count(int(thumb))
         for value in (d["model3d"]["designation"], d["model3d"]["name"], d["model3d"]["material"]):
             if value:

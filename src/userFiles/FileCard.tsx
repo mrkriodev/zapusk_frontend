@@ -27,7 +27,8 @@ export function GeometrySummary({ doc }: { doc: EngineeringDocument }) {
   if (g.bbox_mm?.length === 3) rows.push([t("Габариты"), `${g.bbox_mm.map((v) => formatNumber(Math.round(v * 10) / 10)).join(" × ")} ${t("мм")}`]);
   if (g.volume_mm3 != null) rows.push([t("Объём"), `${formatNumber(Math.round(g.volume_mm3))} ${t("мм³")}`]);
   if (g.area_mm2 != null) rows.push([t("Площадь поверхности"), `${formatNumber(Math.round(g.area_mm2))} ${t("мм²")}`]);
-  if (g.mass_kg != null) rows.push([t("Масса"), `${formatNumber(Math.round(g.mass_kg * 1000) / 1000)} ${t("кг")}${g.material_code ? ` (${g.material_code})` : ""}`]);
+  // У родного файла САПР масса — в его свойствах ниже, второй раз не показываем
+  if (g.mass_kg != null && doc.model3d?.mass_kg == null) rows.push([t("Масса"), `${formatNumber(Math.round(g.mass_kg * 1000) / 1000)} ${t("кг")}${g.material_code ? ` (${g.material_code})` : ""}`]);
   if (g.watertight != null) rows.push([t("Замкнутая сетка"), g.watertight ? t("да") : t("нет")]);
   if (g.min_wall_mm != null) rows.push([t("Минимальная стенка"), `${formatNumber(g.min_wall_mm)} ${t("мм")}`]);
   if (g.overhang_area_mm2 != null) rows.push([t("Нависания > {angle}° по оси {axis}", { angle: g.overhang_angle_deg ?? 45, axis: g.build_axis ?? "Z" }), `${formatNumber(Math.round(g.overhang_area_mm2))} ${t("мм²")}`]);
