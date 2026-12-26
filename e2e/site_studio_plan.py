@@ -5,10 +5,12 @@
     python3 e2e/site_studio_plan.py [OUT_DIR]                   # BASE=http://localhost:4173 FLAG_BASE=http://localhost:4174
 
 Сценарии:
-1. Флаг выключен, тариф FREE: всё как раньше — «Скачать STL», модель берётся из download?format=stl.
+1. Флаг выключен, тариф FREE: всё как раньше — «Скачать STL», окно 3D берёт download?format=stl; миниатюры — по
+   /preview-mesh (T175), но после открытия окна 3D запросов к /preview-mesh не прибавляется.
 2. Сервер прислал studio.lightweight_only=true (решение сервера главнее флага сборки): кнопок скачивания нет,
    вместо них «На тарифе FREE — только просмотр», миниатюры и окно 3D — по /preview-mesh, к download ни одного запроса.
-3. Сборка с VITE_STUDIO_FREE_LIMIT=1: FREE и гость — как в п. 2; PRO — как раньше.
+3. Сборка с VITE_STUDIO_FREE_LIMIT=1: FREE — как в п. 2; PRO — как раньше; гостю профиль закрыт (T180) —
+   «Зарегистрируйтесь или войдите», моделей и запросов download нет.
 4. Без флага, FREE со старыми данными профиля (гостю профиль закрыт, T180), сервер с STUDIO_FREE_ENFORCE: download → 403, окно 3D берёт облегчённую сетку, скачивание — понятная ошибка.
 """
 import json
@@ -63,10 +65,29 @@ def check_full(page, mock):
     expect(c).to_be_visible(timeout=15000)
     expect(c.get_by_role("button", name="Скачать STL")).to_be_visible()
     expect(page.get_by_test_id("plan-download-note")).to_have_count(0)
+    # миниатюры «Моих объектов» берут облегчённую сетку всегда (T175); окно 3D к ней обращаться не должно
+    chamber = lambda: [u for u in mock.paths("/preview-mesh") if "/c-chamber/" in u]  # noqa: E731
+    for _ in range(75):  # миниатюра открываемой модели запрошена
+        if chamber():
+            break
+        page.wait_for_timeout(200)
+    meshes = len(chamber())
+    assert meshes, "миниатюра должна взять облегчённую сетку"
     dlg = open_viewer(page)
     expect(dlg.get_by_role("button", name="Скачать STL")).to_be_visible()
+    page.wait_for_timeout(600)
     assert mock.paths("/download"), "окно 3D должно брать исходный STL"
-    # миниатюры «Моих объектов» берут облегчённую сетку всегда (T175) — /preview-mesh здесь не ошибка
+    assert len(chamber()) == meshes, chamber()
+
+
+def check_guest(page, mock):
+    """T180: гостю /profile закрыт — экран «Зарегистрируйтесь или войдите», моделей и скачиваний нет"""
+    expect(page.get_by_test_id("profile-guest")).to_be_visible(timeout=15000)
+    expect(page.get_by_test_id("profile-guest")).to_contain_text("Зарегистрируйтесь или войдите")
+    expect(card(page)).to_have_count(0)
+    expect(page.locator("[data-cad-download]")).to_have_count(0)
+    page.wait_for_timeout(600)
+    assert not mock.paths("/download"), mock.paths("/download")
 
 
 def check_free(page, mock, shot_name=None):
@@ -113,7 +134,7 @@ with sync_playwright() as p:
             page.context.close()
     print("OK 2: studio.lightweight_only от сервера")
 
-    # 3. Сборка с флагом: FREE и гость — облегчённая сетка; PRO — как раньше
+    # 3. Сборка с флагом: FREE — облегчённая сетка; PRO — как раньше; гость — экран входа (T180)
     if FLAG_BASE:
         mock = PlanMock(FREE)
         page, errors = new_page(browser, FLAG_BASE, mock, FREE)
@@ -126,7 +147,8 @@ with sync_playwright() as p:
         page.context.close()
         mock = PlanMock(FREE)
         page, errors = new_page(browser, FLAG_BASE, mock, None)
-        check_free(page, mock)
+        check_guest(page, mock)
+        assert not errors, errors
         page.context.close()
         print("OK 3: флаг сборки VITE_STUDIO_FREE_LIMIT=1")
     # 4. Флаг сборки выключен, FREE со старыми данными профиля (без studio), на сервере ограничение включено:
