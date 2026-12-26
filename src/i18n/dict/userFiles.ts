@@ -5,6 +5,7 @@ const userFiles: DictPart = {
   en: {
     // Дубль файла и удаление общего файла (project_files.md, §3, USER_FILES_DEDUP)
     "Такой файл уже есть": "This file already exists",
+    "Такой файл уже есть — «{name}»": "This file already exists — “{name}”",
     "«{upload}» совпадает с файлом «{name}» в этом проекте (загружен {date}). Новый файл не сохранён.": "“{upload}” matches the file “{name}” in this project (uploaded {date}). The new file was not saved.",
     "У найденного файла другой материал": "The existing file has a different material",
     "Чтобы считать с материалом {material}, сохраните копию.": "To use the material {material}, save a copy.",
@@ -282,6 +283,7 @@ const userFiles: DictPart = {
   zh: {
     // Дубль файла и удаление общего файла (project_files.md, §3, USER_FILES_DEDUP)
     "Такой файл уже есть": "该文件已存在",
+    "Такой файл уже есть — «{name}»": "该文件已存在：“{name}”",
     "«{upload}» совпадает с файлом «{name}» в этом проекте (загружен {date}). Новый файл не сохранён.": "“{upload}”与本项目中的文件“{name}”相同（上传于 {date}）。新文件未保存。",
     "У найденного файла другой материал": "已有文件的材料不同",
     "Чтобы считать с материалом {material}, сохраните копию.": "如需使用材料 {material}，请保存副本。",

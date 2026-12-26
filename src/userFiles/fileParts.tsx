@@ -96,7 +96,7 @@ export function UploadList({ uploads, onHide, className = "mt-3 space-y-2", note
                 style={{ width: phase === "queued" ? "0%" : phase === "checking" ? "100%" : `${pct}%` }} />
             </div>
           ) : u.state === "duplicate" ? (
-            <p data-upload-duplicate className="mt-1 text-xs text-muted">{t("Такой файл уже есть")}{u.duplicate ? ` — «${u.duplicate.name}»` : ""}</p>
+            <p data-upload-duplicate className="mt-1 text-xs text-muted">{u.duplicate ? t("Такой файл уже есть — «{name}»", { name: u.duplicate.name }) : t("Такой файл уже есть")}</p>
           ) : <p role="alert" className="mt-1 text-xs text-danger">{u.error}</p>}
         </li>
       );
@@ -197,7 +197,7 @@ export function DeleteFileModal({ file, title, text, onCancel, onDone }: { file:
         </p>
         {inUse && <FileInUseNote inUse={inUse} />}
         {error && <p role="alert" data-delete-error className="-mt-3 mb-4 text-sm text-danger">{error}</p>}
-        <div className="flex gap-2">
+        <div className={inUse ? "flex flex-col-reverse gap-2 sm:flex-row" : "flex gap-2"}>
           <button ref={cancelRef} type="button" data-cancel-delete onClick={onCancel} disabled={busy} className="flex-1 rounded-full bg-panel-2 py-3 text-sm font-medium text-ink transition-colors hover:bg-panel-3 disabled:opacity-60">{t("Отмена")}</button>
           {(!inUse || inUse.can_force) && <button type="button" data-confirm-delete data-force={inUse ? "" : undefined} onClick={confirm} disabled={busy} className="flex-1 rounded-full bg-danger-strong py-3 text-sm font-medium text-white transition-colors enabled:hover:bg-danger-strong-hover enabled:active:bg-danger-strong-active disabled:opacity-60">
             {busy ? t("Удаление…") : inUse ? t("Удалить с привязками") : t("Удалить")}

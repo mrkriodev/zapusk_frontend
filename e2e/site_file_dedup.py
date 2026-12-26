@@ -39,6 +39,8 @@ class DedupMock(pf.FilesMock):
         self.dedup = dedup
         self.posts = []  # (имя, allow_duplicate)
         self.deletes = []  # (fid, force)
+        # тот же PDF уже лежит в проекте: дубль — то же содержимое и то же расширение
+        self.ufiles["p-rd1"].append(pf.ufile("f-pdf", "p-rd1", "Расчёт камеры сгорания.pdf", 13, "ready", sp.ME["id"], 26, kind="note", total=1))
         if my_role != "owner":
             # инженер удаляет только свои файлы — общий файл загрузил он сам
             self.ufiles["p-rd1"][1]["uploaded_by"] = sp.ME["id"]
@@ -51,7 +53,7 @@ class DedupMock(pf.FilesMock):
             allow = 'name="allow_duplicate"\r\n\r\n1' in raw
             self.posts.append((name, allow))
             if self.dedup and "дубль" in name and not allow:
-                note = self.ufiles["p-rd1"][0]
+                note = next(f for f in self.ufiles["p-rd1"] if f["id"] == "f-pdf")
                 ref = {"id": note["id"], "name": note["name"], "created_at": note["created_at"], "project_id": "p-rd1",
                        "material": "12Х18Н10Т", "material_differs": "материал" in name}
                 if "материал" in name:
@@ -82,7 +84,7 @@ def run_duplicate(browser, width=1440, dark=False, lang="ru", shots=True):
     mock = DedupMock()
     page, errors = sp.new_page(browser, mock, width=width, dark=dark, lang=lang)
     pf.open_files(page)
-    expect(page.locator("[data-file]")).to_have_count(3)
+    expect(page.locator("[data-file]")).to_have_count(4)
     upload(page, "Расчёт дубль.pdf")
     dialog = page.locator("[data-duplicate-dialog]")
     expect(dialog).to_be_visible(timeout=15000)
@@ -94,22 +96,22 @@ def run_duplicate(browser, width=1440, dark=False, lang="ru", shots=True):
         page.context.close()
         return
     expect(dialog.locator("h2")).to_have_text("Такой файл уже есть")
-    expect(dialog).to_contain_text("«Расчёт дубль.pdf» совпадает с файлом «Расчётная записка РД-1.docx»")
+    expect(dialog).to_contain_text("«Расчёт дубль.pdf» совпадает с файлом «Расчёт камеры сгорания.pdf»")
     expect(dialog).to_contain_text("Новый файл не сохранён")
     expect(dialog.locator("[data-duplicate-material]")).to_have_count(0)
     expect(dialog.locator("[data-duplicate-open]")).to_be_focused()
     for _ in range(4):
         page.keyboard.press("Tab")
         assert page.evaluate("() => !!document.activeElement?.closest('[data-duplicate-dialog]')")
-    expect(page.locator("[data-upload=duplicate]")).to_contain_text("Такой файл уже есть")
+    expect(page.locator("[data-upload=duplicate]")).to_contain_text("Такой файл уже есть — «Расчёт камеры сгорания.pdf»")
     if shots:
         sp.no_clip(page)
         page.screenshot(path=str(sp.OUT / f"dedup_dialog_{tag}.png"))
     # «Открыть» — найденный файл раскрыт на месте, нового нет
     dialog.locator("[data-duplicate-open]").click()
     expect(dialog).to_have_count(0)
-    expect(page.locator('[data-file-card="f-note"]')).to_be_visible()
-    expect(page.locator("[data-file]")).to_have_count(3)
+    expect(page.locator('[data-file-card="f-pdf"]')).to_be_visible()
+    expect(page.locator("[data-file]")).to_have_count(4)
     expect(page.locator("[data-upload]")).to_have_count(0)
     # «Сохранить копию» — та же загрузка с allow_duplicate=1
     upload(page, "Расчёт дубль.pdf")
@@ -131,7 +133,7 @@ def run_duplicate(browser, width=1440, dark=False, lang="ru", shots=True):
     expect(dialog).to_have_count(0)
     expect(page.locator("[data-upload]")).to_have_count(0)
     assert all(not allow for _, allow in mock.posts[n:]), mock.posts
-    expect(page.locator("[data-file]")).to_have_count(4)
+    expect(page.locator("[data-file]")).to_have_count(5)
     # Другой материал
     upload(page, "Расчёт дубль материал.pdf")
     expect(dialog.locator("[data-duplicate-material]")).to_contain_text("У найденного файла другой материал: 12Х18Н10Т")
