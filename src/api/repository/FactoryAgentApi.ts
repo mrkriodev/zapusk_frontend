@@ -24,7 +24,7 @@ export function normalizeAgent(raw: RawAgent): Agent {
     metrics: { ...m, completeness: share(m.completeness), coverage: share(m.coverage) },
     freshness: { expired_certificates: 0, expired_rates: 0, last_change_at: null, ...freshness },
     missing: raw.missing ?? [],
-    counts: { sources: {}, facts: {}, chunks: 0, ...raw.counts },
+    counts: { ...raw.counts, sources: raw.counts?.sources ?? {}, facts: raw.counts?.facts ?? {}, chunks: raw.counts?.chunks ?? 0 },
     storage_bytes: storage?.bytes ?? 0,
     quota_bytes: storage?.quota_bytes ?? 1024 ** 3,
   };

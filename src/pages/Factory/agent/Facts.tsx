@@ -14,9 +14,9 @@ import { editLabel, editableFields, factDetails, factTitle, fieldText, setPath }
 type Filter = "active" | "pending" | "conflicts" | "expired" | "rejected";
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "active", label: "Действующие" },
-  { id: "pending", label: "Ждут подтверждения" },
+  { id: "pending", label: "Требуют подтверждения" },
   { id: "conflicts", label: "Расхождения с паспортом" },
-  { id: "expired", label: "Срок истёк" },
+  { id: "expired", label: "Истёк срок" },
   { id: "rejected", label: "Отклонённые" },
 ];
 const match = (f: AgentFact, flt: Filter) =>
@@ -46,7 +46,7 @@ function EditDialog({ org, fact, onClose }: { org: Org; fact: AgentFact; onClose
       await confirm({ org: org.id, id: fact.id, value }).unwrap();
       onClose();
     } catch (e) {
-      setError(agentErrorText(errorDetail(e).code));
+      { const d = errorDetail(e); setError(agentErrorText(d.code, d.message)); }
     }
   };
   return (
@@ -92,7 +92,7 @@ function RejectDialog({ org, fact, onClose }: { org: Org; fact: AgentFact; onClo
                 await reject({ org: org.id, id: fact.id, reason: reason.trim() }).unwrap();
                 onClose();
               } catch (e) {
-                setError(agentErrorText(errorDetail(e).code));
+                { const d = errorDetail(e); setError(agentErrorText(d.code, d.message)); }
               }
             }}
           >
@@ -139,8 +139,13 @@ function FactRow({ org, agent, f }: { org: Org; agent: Agent; f: AgentFact }) {
           )}
           <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
             <FileText className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
-            {f.status === "passport" || f.extracted_by === "passport" ? t("Паспорт возможностей") : f.source ? <>{f.source.title}{f.source.page ? `, ${t("стр. {n}", { n: String(f.source.page) })}` : ""}</> : t("Добавлен вручную")}
+            {f.status === "passport" || f.extracted_by === "passport"
+              ? t("Паспорт возможностей")
+              : f.source
+                ? <>{f.source.title}{f.source.page ? `, ${t("стр. {n}", { n: String(f.source.page) })}` : ""}{f.source.row ? `, ${t("строка {n}", { n: String(f.source.row) })}` : ""}</>
+                : f.extracted_by === "human" ? t("Добавлен вручную") : t("Источник не указан")}
             {f.extracted_by === "template" && <> · {t("из шаблона")}</>}
+            {f.extracted_by === "model" && <> · {t("нашёл агент")}</>}
             {f.valid_until && <> · <span className={f.status === "expired" ? "text-danger" : ""}>{t("действует до {date}", { date: fmtDate(f.valid_until) })}</span></>}
             {f.status === "confirmed" && by && <> · {t("подтвердил {name}", { name: by })}</>}
           </p>
@@ -148,13 +153,17 @@ function FactRow({ org, agent, f }: { org: Org; agent: Agent; f: AgentFact }) {
             <p className="mt-1.5 flex items-start gap-1.5 rounded-xl bg-warning-soft px-2.5 py-1.5 text-xs text-ink-2">
               <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0 text-warning" />
               <span className="min-w-0">
-                {t("Расхождение с паспортом: {field} — в паспорте {p}, в документе {d}. Агент берёт меньшее значение; если документ верен, исправьте паспорт.", {
+                {t("Расхождение с паспортом: {field} — в паспорте {p}, в документе {d}. В оценке используется {u}; если документ верен, исправьте паспорт.", {
                   field: editLabel(f.conflict.field.split(".")),
                   p: fieldText(f.conflict.field.split(".").pop() ?? "", f.conflict.passport),
                   d: fieldText(f.conflict.field.split(".").pop() ?? "", f.conflict.fact),
+                  u: fieldText(f.conflict.field.split(".").pop() ?? "", f.conflict.used ?? f.conflict.fact),
                 })}
               </span>
             </p>
+          )}
+          {f.status === "rejected" && f.rejected_reason && (
+            <p className="mt-1.5 text-xs text-ink-2 [overflow-wrap:anywhere]"><span className="text-muted">{t("Причина отклонения")}:</span> {f.rejected_reason}</p>
           )}
           {error && <p role="alert" className="mt-1 text-xs text-danger">{error}</p>}
         </div>
@@ -163,7 +172,7 @@ function FactRow({ org, agent, f }: { org: Org; agent: Agent; f: AgentFact }) {
             {f.status === "proposed" && (
               <Btn size="sm" variant="primary" disabled={isLoading} onClick={async () => {
                 setError(null);
-                try { await confirm({ org: org.id, id: f.id }).unwrap(); } catch (e) { setError(agentErrorText(errorDetail(e).code)); }
+                try { await confirm({ org: org.id, id: f.id }).unwrap(); } catch (e) { const d = errorDetail(e); setError(agentErrorText(d.code, d.message)); }
               }}>
                 <Check className="h-3.5 w-3.5" />{t("Подтвердить")}
               </Btn>
@@ -198,16 +207,16 @@ export default function Facts({ org, agent }: { org: Org; agent: Agent }) {
   const byFilter = all.filter((f) => match(f, flt));
   const shown = byFilter.filter((f) => !type || f.fact_type === type);
   const count = (fl: Filter) => all.filter((f) => match(f, fl)).length;
-  const confirmHint = seeRates && !agentCan(agent, org.my_role, "confirm")
+  const confirmHint = seeRates && !agentCan(agent, org.my_role, "confirm_facts")
     ? t("Вы можете подтверждать только ставки. Остальные факты подтверждают владелец и технолог.")
-    : !agentCan(agent, org.my_role, "confirm_rates") && agentCan(agent, org.my_role, "confirm")
+    : !agentCan(agent, org.my_role, "confirm_rates") && agentCan(agent, org.my_role, "confirm_facts")
       ? t("Ставки видят и подтверждают владелец и менеджер.")
       : null;
 
   return (
     <Panel title={t("Факты о производстве")}>
       <p className="mb-4 text-sm text-ink-2">{t("В оценке заказа участвуют только факты из паспорта и подтверждённые сотрудником. То, что агент нашёл в документах сам, ждёт вашего решения.")}</p>
-      <div className="mb-3 grid gap-3 sm:grid-cols-[minmax(0,16rem)_1fr] sm:items-end">
+      <div className="mb-3 grid gap-3 sm:grid-cols-[minmax(0,21rem)_1fr] sm:items-end">
         <Select label={t("Показать")} value={flt} onChange={(e) => set({ filter: e.target.value === "active" ? null : e.target.value })}>
           {FILTERS.map((x) => <option key={x.id} value={x.id}>{`${t(x.label)} · ${count(x.id)}`}</option>)}
         </Select>

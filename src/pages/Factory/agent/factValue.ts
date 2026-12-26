@@ -4,6 +4,9 @@ import type { AgentFact } from "../../../types/apiTypes/FactoryAgentTypes";
 /* Человеческий вид значения факта: «Камера 250 × 250 × 300 мм · 1 лазер · слой 30–60 мкм» */
 
 const KEY_LABEL: Record<string, string> = {
+  count: "Количество",
+  process_code: "Технология",
+  percent: "Процент",
   model: "Модель",
   envelope_mm: "Камера",
   lasers: "Лазеры",
