@@ -14,6 +14,9 @@ export const BASE_ACCEPTED = [".pdf", ".docx", ".xlsx", ".csv", ".step", ".stp",
  *  FRW при выключенном флаге сервер в items вообще не присылает — тогда он остаётся закрытым форматом (CLOSED). */
 export const OPTIONAL_DRAWINGS = [".cdw", ".spw", ".frw", ".dxf", ".dwg"] as const;
 
+/** IGES: сервер читает геометрию, как у STEP. Включается сервером; выключен — «Формат не читается» */
+export const IGES_MODELS = [".igs", ".iges"] as const;
+
 /** 3D-модели КОМПАС: читаются только свойства, состав и картинка, без геометрии. Включаются сервером так же, как .frw;
  *  пока формата нет в ответе — остаётся подсказка про STEP (CLOSED). */
 export const KOMPAS_MODELS = [".m3d", ".a3d"] as const;
@@ -25,7 +28,7 @@ export const CAD_FILES = [".prt", ".sldprt", ".sldasm", ".slddrw", ".grb"] as co
 /** Форматы, у которых есть только карточка свойств: числовых значений для подтверждения и переноса нет */
 export const isPropertiesOnly = (ext: string) => ([...KOMPAS_MODELS, ...CAD_FILES] as readonly string[]).includes(ext.toLowerCase());
 
-export const OPTIONAL_ACCEPTED = [...OPTIONAL_DRAWINGS, ...KOMPAS_MODELS, ...CAD_FILES] as const;
+export const OPTIONAL_ACCEPTED = [...OPTIONAL_DRAWINGS, ...IGES_MODELS, ...KOMPAS_MODELS, ...CAD_FILES] as const;
 
 export const ACCEPTED = [...BASE_ACCEPTED, ...OPTIONAL_ACCEPTED] as const;
 
