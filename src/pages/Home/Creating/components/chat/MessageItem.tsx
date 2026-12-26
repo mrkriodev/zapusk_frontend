@@ -1,4 +1,4 @@
-import { Suspense, useId } from "react";
+import { Suspense, useId, useMemo } from "react";
 import { lazyChunk } from "../../../../../utils/lazyChunk";
 import { BookOpen, Download, RotateCcw } from "lucide-react";
 import { KNOWLEDGE_RETRY, type DialogChatOut, type KnowledgeSource } from "../../../../../types/apiTypes/DialogTypes";
@@ -11,6 +11,7 @@ import { localizeReply } from "../../../../../glossary/capabilityLabels";
 import CadDownloadButton from "../../../../../cadDownload/CadDownloadButton";
 import type { CadTarget } from "../../../../../cadDownload/cadDownloads";
 import ErrorMessage from "./ErrorMessage";
+import { seriesLinks } from "../../../../../designSeries/seriesLinks";
 import { noEvidenceSourcesNote } from "../../../../../utils/noEvidenceNote";
 import { CITE_TARGET, citationAnchor, sourceAuthors, sourceName } from "../../../../../knowledge/sourceInfo";
 import { SourceExcerpt, SourceLinks, SourceOcrBadge } from "../../../../../knowledge/SourceParts";
@@ -32,6 +33,8 @@ export type ClarifyParams = {
 
 // Чипы с вариантами — отдельный чанк; пока он грузится, показываются те же чипы без списка
 const ClarifyChips = lazyChunk(() => import("./ClarifyChips"));
+// Кнопки серии вариантов под ответом и экран «Серия вариантов» — отдельный чанк
+const SeriesActions = lazyChunk(() => import("../../../../../designSeries/SeriesActions"));
 
 type MessageItemProps = {
   message: Message;
@@ -44,6 +47,11 @@ type MessageItemProps = {
   retryDisabled?: boolean;
   /** T207 (d46): «Исправить параметры» у сообщения о неудачной генерации */
   onFixParams?: () => void;
+  /** Тариф позволяет скачивать файлы (STEP вариантов серии) */
+  canDownload?: boolean;
+  /** Только у последнего ответа ассистента: «Выбрать» на экране серии отправляет фразу в чат (false — не отправлено;
+   *  чат занят — retryDisabled); пока серия такого ответа строится, лента ждёт её итог */
+  onSend?: (text: string) => boolean;
 };
 
 const knowledgeNotes: Partial<Record<DialogChatOut["knowledge_status"], string>> = {
@@ -59,6 +67,8 @@ export default function MessageItem({
     onRetryKnowledge,
     retryDisabled = false,
     onFixParams,
+    canDownload = false,
+    onSend,
 } : MessageItemProps){
 
     const isUser = message.role === "user"
@@ -69,12 +79,14 @@ export default function MessageItem({
     // Пометка над фрагментами — только если текст ответа сам этого не объясняет (noEvidenceSourcesNote)
     const selectedNote = selectedOnly ? noEvidenceSourcesNote(message.content) : null
     const hasFile = Boolean(message.cad_state_id)
+    // Ссылки API (/v1/…) в ответе: серия вариантов — кнопками под текстом, остальные — подписью без адреса
+    const parsed = useMemo(() => (isUser ? { text: message.content, links: [] } : seriesLinks(message.content)), [isUser, message.content])
 
     // «Повторить» (T185) уходит на сервер текстом и хранится как сообщение пользователя —
     // в ленте это служебная отметка на языке сайта, а не пузырь со словом «Повторить»
     // T207 (d46): сбой генерации хранится в истории чата — показываем как ошибку, а не как обычный ответ
     if (!isUser && message.generation_failure) {
-        return <ErrorMessage key={message.id} message={localizeReply(message.content)} onFix={onFixParams} fixDisabled={retryDisabled} />
+        return <ErrorMessage key={message.id} message={localizeReply(parsed.text)} onFix={onFixParams} fixDisabled={retryDisabled} />
     }
 
     if (isUser && message.content.trim() === KNOWLEDGE_RETRY) {
@@ -103,7 +115,13 @@ export default function MessageItem({
         {isUser ? (
             <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{message.content}</p>
         ) : (
-            <MathText text={localizeReply(message.content)} className="whitespace-pre-wrap text-[15px] leading-relaxed" />
+            <MathText text={localizeReply(parsed.text)} className="whitespace-pre-wrap text-[15px] leading-relaxed" />
+        )}
+        {parsed.links.length > 0 && (
+            <Suspense fallback={null}>
+                <SeriesActions links={parsed.links} canDownload={canDownload} chatId={message.conversation_id}
+                    select={onSend && { send: onSend, disabled: retryDisabled }} />
+            </Suspense>
         )}
         {isUser && message.has_model_params && (
             <p className="mt-1.5 text-xs text-muted">{t("Прикреплён FEM-чертёж")}</p>

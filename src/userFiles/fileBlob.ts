@@ -9,7 +9,7 @@ import type { UserFile } from "../types/apiTypes/UserFilesTypes";
 // поэтому fetch → Blob → objectURL: токен не попадает в <a href> и <img src>, ссылок с токеном в адресе нет.
 // Адрес собираем из id: download_url и view_url в ответе говорят только, что ручка есть.
 
-type Mode = "download" | "view";
+type Mode = "download" | "view" | "thumbnail";
 
 async function fetchBlob(id: string, mode: Mode): Promise<Blob> {
   let res: Response;
@@ -55,20 +55,21 @@ export function clearImageCache() {
 }
 onAccountChange(() => clearImageCache());
 
-function viewUrl(id: string): Promise<string> {
-  const hit = cache.get(id);
+function viewUrl(id: string, mode: "view" | "thumbnail", version = ""): Promise<string> {
+  const key = `${mode}:${id}:${version}`;
+  const hit = cache.get(key);
   if (hit) {
-    cache.delete(id);
-    cache.set(id, hit);
+    cache.delete(key);
+    cache.set(key, hit);
     return hit;
   }
   // Для просмотра — только JPG и PNG: иной ответ (HTML, SVG) не превращаем в картинку, показываем «Не удалось показать»
-  const next = fetchBlob(id, "view").then((blob) => {
+  const next = fetchBlob(id, mode).then((blob) => {
     if (!VIEW_TYPES.includes(blob.type.split(";")[0].trim().toLowerCase())) throw new UploadError(0, "view_bad_type", "");
     return URL.createObjectURL(blob);
   });
-  next.catch(() => cache.delete(id));
-  cache.set(id, next);
+  next.catch(() => cache.delete(key));
+  cache.set(key, next);
   while (cache.size > MAX) {
     const [oldId, old] = cache.entries().next().value as [string, Promise<string>];
     cache.delete(oldId);
@@ -79,16 +80,25 @@ function viewUrl(id: string): Promise<string> {
 
 /** Картинка файла как objectURL (или ошибка); null — пока грузится или просмотра нет */
 export function useImageUrl(file: UserFile | null): { url: string | null; failed: boolean } {
-  const id = file && canView(file) ? file.id : null;
-  const [state, setState] = useState<{ id: string | null; url: string | null; failed: boolean }>({ id: null, url: null, failed: false });
+  return useBlobUrl(file && canView(file) ? file.id : null, "view");
+}
+
+/** Картинка, сохранённая в самом файле КОМПАС. После перечитывания (read_at) запрашивается заново */
+export function useThumbnailUrl(file: Pick<UserFile, "id" | "has_thumbnail" | "read_at">): { url: string | null; failed: boolean } {
+  return useBlobUrl(file.has_thumbnail ? file.id : null, "thumbnail", file.read_at ?? "");
+}
+
+function useBlobUrl(id: string | null, mode: "view" | "thumbnail", version = ""): { url: string | null; failed: boolean } {
+  const key = id && `${id}:${version}`;
+  const [state, setState] = useState<{ key: string | null; url: string | null; failed: boolean }>({ key: null, url: null, failed: false });
   useEffect(() => {
     if (!id) return;
     let alive = true;
-    viewUrl(id).then(
-      (url) => alive && setState({ id, url, failed: false }),
-      () => alive && setState({ id, url: null, failed: true }),
+    viewUrl(id, mode, version).then(
+      (url) => alive && setState({ key, url, failed: false }),
+      () => alive && setState({ key, url: null, failed: true }),
     );
     return () => { alive = false; };
-  }, [id]);
-  return state.id === id ? { url: state.url, failed: state.failed } : { url: null, failed: false };
+  }, [id, key, mode, version]);
+  return state.key === key ? { url: state.url, failed: state.failed } : { url: null, failed: false };
 }
