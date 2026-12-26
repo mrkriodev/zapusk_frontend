@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { UploadError, uploadUserFile, useGetUserFileFormatsQuery, type UploadTarget } from "../api/repository/UserFilesApi";
 import type { ChatUploadResult } from "../types/apiTypes/UserFilesTypes";
-import { CLOSED_EXTENSIONS, acceptedNow, checkFile } from "../userFiles/formats";
+import { CLOSED_EXTENSIONS, acceptedNow, checkFile, readableExts } from "../userFiles/formats";
 import { createUUID } from "../utils/uuid";
 import { useAuth } from "../auth/authStore";
 
@@ -36,7 +36,7 @@ type Options = {
 export function useChatUploads({ target, onUploaded, enabled: on, onFailed }: Options) {
   const { token } = useAuth();
   const formats = useGetUserFileFormatsQuery(undefined, { skip: !token || !on }); // без поддержки — ни одного запроса к /user-files
-  const enabled = useMemo(() => new Set((formats.data?.items ?? []).filter((f) => f.enabled).map((f) => f.ext)), [formats.data]);
+  const enabled = useMemo(() => readableExts(formats.data?.items ?? []), [formats.data]);
   const limit = formats.data?.max_bytes ?? CHAT_MAX_BYTES;
   // В выборе файла — и закрытые форматы САПР: на них покажем, как сохранить в STEP и PDF
   const accept = useMemo(() => [...acceptedNow(enabled), ...CLOSED_EXTENSIONS].join(","), [enabled]);

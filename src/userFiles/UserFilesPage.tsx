@@ -14,7 +14,7 @@ import {
   useCreateProjectMutation, useDeleteProjectMutation, useGetProjectsQuery, useGetUserFilesQuery, useRereadUserFileMutation,
 } from "../api/repository/UserFilesApi";
 import type { Project, UserFile } from "../types/apiTypes/UserFilesTypes";
-import { ACCEPTED, CAD_FILES, CAE_FILES, CLOSED_EXTENSIONS, IGES_MODELS, KOMPAS_MODELS, OPTIONAL_DRAWINGS } from "./formats";
+import { ACCEPTED, CAD_FILES, CAE_FILES, CLOSED_EXTENSIONS, isScanImage, SCAN_IMAGES, SCAN_MIME, IGES_MODELS, KOMPAS_MODELS, OPTIONAL_DRAWINGS } from "./formats";
 import ClosedFormatHint from "./ClosedFormatHint";
 import { DeleteFileModal, FileRow, UploadList } from "./fileParts";
 import { useFileUploads, useUploadLimits } from "./uploads";
@@ -61,7 +61,8 @@ export default function UserFilesPage() {
   const projects = useGetProjectsQuery(undefined, { skip: guest });
   // T177: CDW/SPW/DXF/DWG принимаем, только если сервер включил формат; без ответа — подсказка, как раньше
   const limits = useUploadLimits(guest);
-  const { enabledOptional, maxBytes } = limits;
+  const { enabledOptional, maxBytes, scans, scanMaxPages } = limits;
+  const [scanAs, setScanAs] = useState<"drawing" | "photo">("drawing");
   const [createProject] = useCreateProjectMutation();
   const [projectId, setProjectId] = useState<string | null>(null);
   // Удалённые проекты (zapusk #174) скрыты сразу, не дожидаясь нового списка: иначе по старому кэшу выбрался бы удалённый
@@ -198,7 +199,7 @@ export default function UserFilesPage() {
     return creating.current;
   }, [activeId, createProject, projects, gone]);
 
-  const { uploads, hints, addFiles, hideUpload, hideHint, busy: uploading } = useFileUploads({ limits, resolveProject: ensureProject });
+  const { uploads, hints, addFiles, hideUpload, hideHint, busy: uploading } = useFileUploads({ limits, resolveProject: ensureProject, imagesAsAttachment: scanAs === "photo" });
 
   const onDrop = (event: DragEvent) => {
     event.preventDefault();
@@ -290,11 +291,29 @@ export default function UserFilesPage() {
                     {t("Расчётные модели Abaqus, Nastran и VTK: {list}", { list: CAE_FILES.filter((ext) => enabledOptional.has(ext)).map((ext) => ext.slice(1).toUpperCase()).join(", ") })}
                   </p>
                 )}
+                {scans.size > 0 && (
+                  <>
+                    <p className="text-xs text-muted" data-scan-images>
+                      {t("Сканы и фото чертежей: {list}", { list: SCAN_IMAGES.filter((ext) => scans.has(ext) && ext !== ".jpeg" && ext !== ".tiff").map((ext) => (ext === ".tif" ? "TIFF" : ext.slice(1).toUpperCase())).join(", ") })}
+                      {scanMaxPages ? `; ${t("в TIFF до {n} страниц", { n: scanMaxPages })}` : ""}
+                    </p>
+                    <fieldset data-scan-as className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[13px] text-ink-2">
+                      <legend className="sr-only">{t("Что делать с картинками")}</legend>
+                      <span aria-hidden="true" className="text-muted">{t("Картинки:")}</span>
+                      {(["drawing", "photo"] as const).map((v) => (
+                        <label key={v} className="flex cursor-pointer items-center gap-1.5">
+                          <input type="radio" name="scan-as" value={v} checked={scanAs === v} onChange={() => setScanAs(v)} className="h-4 w-4 accent-[var(--color-accent-strong)]" />
+                          {v === "drawing" ? t("прочитать как чертёж") : t("просто фото")}
+                        </label>
+                      ))}
+                    </fieldset>
+                  </>
+                )}
                 <button type="button" disabled={!projectsReady} onClick={() => inputRef.current?.click()}
                   className="mt-3 rounded-full bg-accent-strong px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-strong-hover active:bg-accent-strong-active focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50">
                   {t("Выбрать файлы")}
                 </button>
-                <input ref={inputRef} type="file" multiple hidden data-file-input disabled={!projectsReady} accept={[...ACCEPTED, ...CLOSED_EXTENSIONS].join(",")}
+                <input ref={inputRef} type="file" multiple hidden data-file-input disabled={!projectsReady} accept={[...ACCEPTED.filter((ext) => !isScanImage(ext) || scans.has(ext)), ...(scans.size ? SCAN_MIME : []), ...CLOSED_EXTENSIONS].join(",")}
                   onChange={(event) => { if (event.target.files) void addFiles(event.target.files); event.target.value = ""; }} />
               </div>
             ) : (

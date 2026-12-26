@@ -101,6 +101,12 @@ export interface UserFileFormat {
   enabled: boolean;
   /** Вложение без чтения (JPG, PNG, TXT): хранится и скачивается, но не читается */
   stored_only?: boolean;
+  /** Картинка читается как скан чертежа (JPG, PNG, TIFF) */
+  scan?: boolean;
+  /** Предел для цветных картинок; для чёрно-белых и серых — max_pixels_bw */
+  max_pixels?: number | null;
+  max_pixels_bw?: number | null;
+  max_pages?: number | null;
   kind?: string | null;
   max_bytes?: number | null;
   /** Только при enabled:false — тот же текст, что POST /user-files отдаёт при отказе */
@@ -150,6 +156,8 @@ export interface DocRef {
   block?: string | null;
   face?: number | "all" | null;
   bbox?: number[] | null;
+  /** ocr — распознано со скана */
+  origin?: "ocr" | null;
 }
 
 /** Поля, которые сервер добавляет каждому значению в GET /document */
@@ -230,6 +238,8 @@ export interface DocTitleBlock extends ServerValue {
   sheet?: string | null;
   ref: DocRef;
   confidence: number;
+  /** Место и уверенность каждой графы (сейчас — только со скана) */
+  cells?: Partial<Record<"designation" | "name" | "material" | "mass_kg" | "scale" | "sheet", { ref: DocRef; confidence: number }>> | null;
 }
 
 export interface DocTable {

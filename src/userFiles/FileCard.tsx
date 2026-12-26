@@ -16,6 +16,8 @@ import { collect, httpStatus, type DocItem } from "./docItems";
 import { DocExtras } from "./DocExtras";
 import { DocRemarks } from "./DocRemarks";
 import { FoldedValues } from "./FoldedValues";
+import { ScanCrop } from "./ScanCrop";
+import { useScanSources } from "./scanSources";
 import { CaeModelCard } from "./CaeModelCard";
 import { KompasModelCard } from "./KompasModelCard";
 import { formatNumber, percent, toLabErrorText } from "./texts";
@@ -75,6 +77,7 @@ export default function FileCard({ file, canEdit }: Props) {
 
   const label = (key: string | null, raw: string) => (key && glossaryEntry(glossary, key, null, false)?.label) || raw;
   const items = useMemo(() => (doc.data ? collect(doc.data, label) : []), [doc.data, glossary]); // eslint-disable-line react-hooks/exhaustive-deps
+  const scan = useScanSources(file.id, items.some((item) => item.ref.origin === "ocr"));
 
   const done = useMemo(() => new Set((confirmed.data?.items ?? []).map((v) => v.value_id)), [confirmed.data]);
   // Свёрнутые (card=folded, T194) не отмечены; подтверждённые на сервере всегда среди основных и отмечены
@@ -90,6 +93,7 @@ export default function FileCard({ file, canEdit }: Props) {
   }
   const data = doc.data;
   const isMesh = data.kind === "mesh";
+  const isScan = data.reader.name === "image-scan" || items.some((item) => item.ref.origin === "ocr");
   const isFolded = (item: DocItem) => item.folded && !done.has(item.id);
   const main = items.filter((item) => !isFolded(item));
   const folded = items.filter(isFolded);
@@ -134,6 +138,7 @@ export default function FileCard({ file, canEdit }: Props) {
       message: low ? item.check ?? t("Низкая уверенность чтения — проверьте по файлу и подтвердите") : null, glossary_key: item.key,
     };
     const where = refText(item.ref);
+    const place = scan(item.id);
     const note = (
       <span data-ref>
         {item.raw && item.raw !== item.label ? `«${item.raw}» · ` : ""}
@@ -146,6 +151,7 @@ export default function FileCard({ file, canEdit }: Props) {
     return (
       <ConfirmRow key={item.id} field={field} note={note}
         valueTitle={[item.valueRaw && t("В файле: «{text}»", { text: item.valueRaw }), item.code && t("Код Лаборатории: {code}", { code: item.code })].filter(Boolean).join("\n") || undefined}>
+        {place && <ScanCrop file={file} place={place} label={item.label} />}
         {canEdit && (
           <label className="mt-1 flex cursor-pointer items-center gap-2 text-xs text-ink-2">
             <input type="checkbox" data-confirm={item.id} checked={Boolean(picked[item.id])} disabled={busy}
@@ -166,6 +172,11 @@ export default function FileCard({ file, canEdit }: Props) {
         <span className="text-xs text-muted">{data.reader.name} {data.reader.version}</span>
       </div>
       <DocRemarks doc={data} />
+      {isScan && items.length > 0 && (
+        <p data-scan-note className="mt-2 flex items-start gap-1.5 text-[13px] text-warning">
+          <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />{t("Распознано со скана — проверьте каждое значение по картинке")}
+        </p>
+      )}
       <GeometrySummary doc={data} />
       {data.model3d ? <KompasModelCard model={data.model3d} file={file} /> : isMesh ? <CaeModelCard doc={data} /> : items.length === 0 ? (
         <p className="mt-3 text-sm text-muted">{t("Числовых значений в файле не нашлось. Текст файла доступен в поиске.")}</p>

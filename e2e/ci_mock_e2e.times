@@ -140,6 +140,7 @@ site_user_files_kompas3d.py 14
 site_user_files_project_delete.py 20
 site_user_files_race.py 14
 site_user_files_reread.py 16
+site_user_files_scan.py 25
 site_user_files_scroll.py 6
 site_user_files_to_lab.py 11
 site_user_files_to_lab_hint.py 11
