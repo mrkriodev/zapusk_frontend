@@ -28,6 +28,8 @@ export interface UserFile {
   uploaded_by?: string;
   created_at: string;
   read_at?: string | null;
+  /** С1: у файла построена сетка просмотра (GET /user-files/{id}/preview-mesh) — открывается «3D» в Студии */
+  has_preview_mesh?: boolean;
   /** T184: ход чтения с оценкой процента (≤ 95 до конца, 100 — прочитан) */
   progress?: ReadProgress | null;
   /** Файлы проекта и задач (project_files.md v1): вложение без чтения (JPG, PNG, TXT) — без «Как я понял» */
@@ -377,6 +379,11 @@ export interface PartPassport {
   sheets_hint: SheetsHint | null;
   /** Причина из skipped.json (zapusk#296); старый сервер поля не присылает */
   sheets_reason?: SheetsReason | null;
+  /** Итог чтения: значений документа, найдено, но не разобрано (сумма errors[].count), коды errors без повторов;
+   *  старый сервер поля не присылает */
+  read?: { parsed: number; unparsed: number; reasons: string[] } | null;
+  /** .cdw/.frw/.spw: в файле есть миниатюра — GET /user-files/{id}/thumbnail (PNG) */
+  has_thumbnail?: boolean;
 }
 
 export type SheetsHint = "reread" | "not_built" | "failed" | "quota" | "not_supported";

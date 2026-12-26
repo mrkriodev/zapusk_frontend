@@ -97,6 +97,7 @@ site_p_metrika.py 10
 site_page_hero.py 62
 site_pair_check.py 47
 site_part_passport.py 75
+site_studio_sheets.py 90
 site_plan_over_limit.py 25
 site_pricing_about.py 31
 site_pricing_plans.py 21

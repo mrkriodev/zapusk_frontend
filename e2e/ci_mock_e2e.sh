@@ -39,7 +39,12 @@ if [ -d dist-part-passport ]; then
   npx vite preview --outDir dist-part-passport --port 4178 --strictPort --bypass-lock >/tmp/ci_preview_pp.log 2>&1 &
   PREVIEW_PP=$!
 fi
-trap 'kill $PREVIEW $ADMIN_PREVIEW $PREVIEW_UF $PREVIEW_YM $PREVIEW_BILL $PREVIEW_PROJ $PREVIEW_PP 2>/dev/null' EXIT
+# Седьмая — паспорт и Студия, режим «Лист» (С1, VITE_STUDIO_SHEETS_ENABLED=1); шестая остаётся без Студии, как на сайте.
+if [ -d dist-studio-sheets ]; then
+  npx vite preview --outDir dist-studio-sheets --port 4179 --strictPort --bypass-lock >/tmp/ci_preview_ss.log 2>&1 &
+  PREVIEW_SS=$!
+fi
+trap 'kill $PREVIEW $ADMIN_PREVIEW $PREVIEW_UF $PREVIEW_YM $PREVIEW_BILL $PREVIEW_PROJ $PREVIEW_PP $PREVIEW_SS 2>/dev/null' EXIT
 for i in $(seq 1 30); do curl -sf http://localhost:4173/ >/dev/null && break; sleep 1; done
 if [ -n "$PREVIEW_UF" ]; then
   for i in $(seq 1 30); do curl -sf http://localhost:4174/ >/dev/null && break; sleep 1; done
@@ -62,6 +67,12 @@ if [ -n "$PREVIEW_PP" ]; then
   for i in $(seq 1 30); do curl -sf http://localhost:4178/ >/dev/null && break; sleep 1; done
   curl -sf http://localhost:4178/ >/dev/null || { echo "preview :4178 не поднялся"; tail -20 /tmp/ci_preview_pp.log; }
   PP_ENV=(SITE_E2E_URL_PART_PASSPORT=http://localhost:4178)
+fi
+SS_ENV=()
+if [ -n "$PREVIEW_SS" ]; then
+  for i in $(seq 1 30); do curl -sf http://localhost:4179/ >/dev/null && break; sleep 1; done
+  curl -sf http://localhost:4179/ >/dev/null || { echo "preview :4179 не поднялся"; tail -20 /tmp/ci_preview_ss.log; }
+  SS_ENV=(SITE_E2E_URL_STUDIO_SHEETS=http://localhost:4179)
 fi
 
 if [ -n "$PREVIEW_YM" ]; then
@@ -96,7 +107,7 @@ for s in $SCRIPTS; do
     cmd=(env BASE=http://localhost:4240 timeout 240 python "$s" "$OUT/admin_$name")
     log="$OUT/admin_$name.log"
   else
-    cmd=(env BASE=http://localhost:4173 SITE_E2E_URL=http://localhost:4173 SITE_E2E_URL_USER_FILES=http://localhost:4174 SITE_E2E_URL_YM=http://localhost:4175 "${SBP_ENV[@]}" "${PROJ_ENV[@]}" "${PP_ENV[@]}" timeout 240 python "e2e/$s" "$OUT/$name")
+    cmd=(env BASE=http://localhost:4173 SITE_E2E_URL=http://localhost:4173 SITE_E2E_URL_USER_FILES=http://localhost:4174 SITE_E2E_URL_YM=http://localhost:4175 "${SBP_ENV[@]}" "${PROJ_ENV[@]}" "${PP_ENV[@]}" "${SS_ENV[@]}" timeout 240 python "e2e/$s" "$OUT/$name")
     log="$OUT/$name.log"
   fi
   if "${cmd[@]}" >"$log" 2>&1; then

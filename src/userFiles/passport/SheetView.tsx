@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type WheelEvent } from "react";
 import { Loader2, Maximize2, ZoomIn, ZoomOut } from "lucide-react";
 import { fetchBinary } from "../../studio/formats";
 import { t } from "../../i18n/i18n";
 import type { PassportItem, PassportSheet } from "../../types/apiTypes/UserFilesTypes";
+import { contentBox, drawnBounds, type Box } from "./sheetBounds";
 
 /** Цвет рамки по статусу: ждёт проверки — жёлтая, подтверждено — зелёная, исправлено — синяя */
 const BOX_TONE: Record<string, string> = {
@@ -17,7 +18,12 @@ type Props = {
   items: PassportItem[];
   selected: string | null;
   onSelect: (valueId: string) => void;
+  /** Слои наложения поверх рамок (С2: измерения, привязки) — в координатах листа, viewBox 0 0 width height */
+  overlay?: (sheet: PassportSheet, zoom: number) => ReactNode;
 };
+
+/** Шаг сдвига стрелками, px окна */
+const PAN_STEP = 60;
 
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 12;
@@ -26,9 +32,12 @@ const MAX_ZOOM = 12;
  * Лист чертежа (GET /user-files/{id}/sheets/{n}: SVG у DXF/DWG, PNG у PDF) и рамки значений поверх него.
  * Рамки — SVG с viewBox листа (width × height в его единицах), поэтому совпадают с картинкой при любом масштабе.
  * Масштаб — колесо или кнопки, сдвиг — перетаскивание; выбранная в списке рамка выводится в центр.
- * Родитель меняет key при смене листа — состояние (картинка, масштаб) начинается заново.
+ * Первое открытие и «Вписать» (кнопка, клавиша 0) вписывают нарисованное и рамки с полем 5 %, а не всю область листа.
+ * С клавиатуры (фокус на листе): + и − — масштаб, 0 — вписать, стрелки — сдвиг.
+ * Родитель меняет key при смене листа — состояние (картинка, масштаб) начинается заново. Состояние только своё
+ * (без id и общих хранилищ), поэтому два листа можно показать рядом.
  */
-export default function SheetView({ fileId, sheet, items, selected, onSelect }: Props) {
+export default function SheetView({ fileId, sheet, items, selected, onSelect, overlay }: Props) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [view, setView] = useState({ zoom: 1, x: 0, y: 0 });
@@ -63,6 +72,37 @@ export default function SheetView({ fileId, sheet, items, selected, onSelect }: 
     };
   }, [fileId, sheet.n, sheet.kind]);
 
+  // Границы нарисованного: undefined — ещё считаем, null — не нашли (вписываем по рамкам или весь лист)
+  const [drawn, setDrawn] = useState<Box | null | undefined>(undefined);
+  useEffect(() => {
+    if (!url) return;
+    let alive = true;
+    drawnBounds(url, sheet.width, sheet.height)
+      .then((b) => { if (alive) setDrawn(b); })
+      .catch(() => { if (alive) setDrawn(null); });
+    return () => { alive = false; };
+  }, [url, sheet.width, sheet.height]);
+  const onSheet = items.filter((i) => i.source.sheet_n === sheet.n && i.source.bbox);
+  const content = contentBox(drawn ?? null, onSheet.map((i) => i.source.bbox as Box), sheet.width, sheet.height);
+  const fitView = () => {
+    if (!content || !fit) return { zoom: 1, x: 0, y: 0 };
+    const bw = Math.max(content[2] - content[0], sheet.width / 200) * fit;
+    const bh = Math.max(content[3] - content[1], sheet.height / 200) * fit;
+    const zoom = Math.min(MAX_ZOOM, Math.min(size.w / bw, size.h / bh));
+    if (zoom <= MIN_ZOOM * 1.02) return { zoom: MIN_ZOOM, x: 0, y: 0 };
+    const cx = offset(size.w, sheet.width * fit) + ((content[0] + content[2]) / 2) * fit;
+    const cy = offset(size.h, sheet.height * fit) + ((content[1] + content[3]) / 2) * fit;
+    return { zoom, x: size.w / 2 - cx * zoom, y: size.h / 2 - cy * zoom };
+  };
+  // Пока лист не трогали — вписываем при открытии и при смене размера окна
+  const [manual, setManual] = useState(false);
+  const fitKey = drawn !== undefined && fit && !manual ? `${size.w}x${size.h}|${content?.join(",")}` : null;
+  const [fitted, setFitted] = useState<string | null>(null);
+  if (fitKey && fitKey !== fitted) {
+    setFitted(fitKey);
+    setView(fitView());
+  }
+
   // Выбранная рамка — в центр окна, с увеличением, если она мелкая. Считаем при смене выбора (не после каждого
   // подтверждения): производное состояние во время рендера, без эффекта.
   const target = items.find((i) => i.value_id === selected && i.source.sheet_n === sheet.n && i.source.bbox);
@@ -70,6 +110,7 @@ export default function SheetView({ fileId, sheet, items, selected, onSelect }: 
   const [centered, setCentered] = useState<string | null>(null);
   if (targetKey && targetKey !== centered && target?.source.bbox) {
     setCentered(targetKey);
+    setManual(true);
     const b = target.source.bbox;
     const bw = Math.max(b[2] - b[0], sheet.width / 200) * fit;
     const bh = Math.max(b[3] - b[1], sheet.height / 200) * fit;
@@ -84,6 +125,7 @@ export default function SheetView({ fileId, sheet, items, selected, onSelect }: 
     if (!el) return;
     const cx = px ?? el.clientWidth / 2;
     const cy = py ?? el.clientHeight / 2;
+    setManual(true);
     setView((prev) => {
       const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, prev.zoom * factor));
       if (zoom === MIN_ZOOM) return { zoom, x: 0, y: 0 };
@@ -108,6 +150,7 @@ export default function SheetView({ fileId, sheet, items, selected, onSelect }: 
     if (!d.moved && Math.hypot(dx, dy) < 4) return;
     if (!d.moved) event.currentTarget.setPointerCapture(event.pointerId);
     d.moved = true;
+    setManual(true);
     setView((prev) => ({ ...prev, x: d.vx + dx, y: d.vy + dy }));
   };
   const onUp = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -115,7 +158,20 @@ export default function SheetView({ fileId, sheet, items, selected, onSelect }: 
     window.setTimeout(() => { drag.current = null; }, 0);
   };
 
-  const onSheet = items.filter((i) => i.source.sheet_n === sheet.n && i.source.bbox);
+  const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    const pan: Record<string, [number, number]> = { ArrowLeft: [PAN_STEP, 0], ArrowRight: [-PAN_STEP, 0], ArrowUp: [0, PAN_STEP], ArrowDown: [0, -PAN_STEP] };
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === "+" || event.key === "=") zoomAt(1.4);
+    else if (event.key === "-" || event.key === "_") zoomAt(1 / 1.4);
+    else if (event.key === "0") setView(fitView());
+    else if (pan[event.key]) {
+      const [dx, dy] = pan[event.key];
+      setManual(true);
+      setView((prev) => ({ ...prev, x: prev.x + dx, y: prev.y + dy }));
+    } else return;
+    event.preventDefault();
+  };
+
   const boxes = sameBoxOnce(onSheet, selected);
   const stroke = Math.max(sheet.width, sheet.height) / 500;
   const selBox = onSheet.find((i) => i.value_id === selected)?.source.bbox ?? null;
@@ -123,7 +179,9 @@ export default function SheetView({ fileId, sheet, items, selected, onSelect }: 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col" data-sheet-view={sheet.n}>
       <div ref={box} onWheel={onWheel} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
-        className="relative min-h-[260px] flex-1 cursor-grab touch-none overflow-hidden rounded-2xl bg-white ring-1 ring-line active:cursor-grabbing">
+        tabIndex={0} onKeyDown={onKey} role="group" data-sheet-viewport aria-roledescription={t("лист чертежа")}
+        aria-label={t("Лист {n}: масштаб + и −, вписать 0, сдвиг стрелками", { n: sheet.n })}
+        className="relative min-h-[260px] flex-1 cursor-grab touch-none overflow-hidden rounded-2xl bg-white ring-1 ring-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:cursor-grabbing">
         {failed ? (
           <p role="alert" className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-danger">{t("Не удалось загрузить лист")}</p>
         ) : !url ? (
@@ -154,6 +212,11 @@ export default function SheetView({ fileId, sheet, items, selected, onSelect }: 
                     strokeWidth={2 / view.zoom} strokeDasharray={`${6 / view.zoom} ${4 / view.zoom}`} vectorEffect="non-scaling-stroke" pointerEvents="none" />
                 )}
               </svg>
+              {overlay && (
+                <svg data-sheet-overlay viewBox={`0 0 ${sheet.width} ${sheet.height}`} preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full">
+                  {overlay(sheet, view.zoom)}
+                </svg>
+              )}
             </div>
           </div>
         )}
@@ -161,7 +224,7 @@ export default function SheetView({ fileId, sheet, items, selected, onSelect }: 
       <div className="absolute right-2 top-2 flex gap-1 rounded-full bg-card/90 p-1 shadow ring-1 ring-line">
         <button type="button" data-zoom-in onClick={() => zoomAt(1.4)} aria-label={t("Крупнее")} className="rounded-full p-1.5 text-ink-2 hover:bg-panel-3"><ZoomIn aria-hidden="true" className="h-4 w-4" /></button>
         <button type="button" data-zoom-out onClick={() => zoomAt(1 / 1.4)} aria-label={t("Мельче")} className="rounded-full p-1.5 text-ink-2 hover:bg-panel-3"><ZoomOut aria-hidden="true" className="h-4 w-4" /></button>
-        <button type="button" data-zoom-fit onClick={() => setView({ zoom: 1, x: 0, y: 0 })} aria-label={t("Весь лист")} className="rounded-full p-1.5 text-ink-2 hover:bg-panel-3"><Maximize2 aria-hidden="true" className="h-4 w-4" /></button>
+        <button type="button" data-zoom-fit onClick={() => setView(fitView())} aria-label={t("Вписать")} className="rounded-full p-1.5 text-ink-2 hover:bg-panel-3"><Maximize2 aria-hidden="true" className="h-4 w-4" /></button>
       </div>
     </div>
   );
