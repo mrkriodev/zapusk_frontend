@@ -9,6 +9,51 @@ import { isMeshOnly, previewMeshPath, studioMeshPath } from "../studio/access";
 const MAX_CACHED = 6;
 const cache = new Map<string, Promise<ArrayBuffer>>();
 
+/**
+ * Предел по отсутствию хода: загрузка прерывается, только если N секунд нет ни ответа, ни новых байтов.
+ * Медленная, но идущая загрузка большого STL не прерывается, сколько бы ни шла.
+ */
+export const STALL_MS = 20000;
+
+/** GET с пределом по отсутствию хода; тело читается целиком. Зависшая загрузка отменяется (AbortController) */
+async function fetchBody(url: string, init: RequestInit, onResponse?: (r: Response, signal: AbortSignal) => Promise<Response | null>): Promise<ArrayBuffer> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const touch = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => controller.abort(new Error("stalled")), STALL_MS);
+  };
+  try {
+    touch();
+    let response = await fetch(url, { ...init, signal: controller.signal });
+    if (onResponse) {
+      const next = await onResponse(response, controller.signal);
+      if (next) response = next;
+      touch();
+    }
+    if (!response.ok) throw new Error(`STL ${response.status}`);
+    const reader = response.body?.getReader();
+    if (!reader) return await response.arrayBuffer();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+      touch();
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      size += value.byteLength;
+    }
+    const out = new Uint8Array(size);
+    let offset = 0;
+    for (const c of chunks) { out.set(c, offset); offset += c.byteLength; }
+    return out.buffer;
+  } catch (e) {
+    throw controller.signal.aborted ? new Error("STL stalled") : e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export const stlKey = (conversationId: string, version: number) => `${conversationId}:${version}`;
 
 /**
@@ -16,10 +61,17 @@ export const stlKey = (conversationId: string, version: number) => `${conversati
  * исходный STL — только если её нет (старый сервер). Полный STL версии из PicoGK (до ~0,5 ГБ) ради картинки не качаем.
  */
 export async function fetchThumbMesh(conversationId: string, version: number): Promise<ArrayBuffer> {
-  const response = await fetch(API_BASE_URL + previewMeshPath(conversationId, version), { headers: await authHeaders() });
-  if (response.ok) return response.arrayBuffer();
-  // Полный STL — только если облегчённой сетки у версии нет (404 mesh_not_found); 409/5xx/сеть — без миниатюры
-  if (isMeshOnly(conversationId, version) || response.status !== 404) throw new Error(`mesh ${response.status}`);
+  let missing = false;
+  try {
+    return await fetchBody(API_BASE_URL + previewMeshPath(conversationId, version), { headers: await authHeaders() }, async (response) => {
+      // Полный STL — только если облегчённой сетки у версии нет (404 mesh_not_found); 409/5xx/сеть — без миниатюры
+      if (response.status === 404 && !isMeshOnly(conversationId, version)) missing = true;
+      if (!response.ok) throw new Error(`mesh ${response.status}`);
+      return null;
+    });
+  } catch (e) {
+    if (!missing) throw e;
+  }
   return fetchStl(conversationId, version);
 }
 
@@ -33,11 +85,10 @@ export function fetchStl(conversationId: string, version: number): Promise<Array
     return hit;
   }
   const request = (async () => {
-    let response = await fetch(API_BASE_URL + path, { headers: await authHeaders() });
+    const headers = await authHeaders();
     // Гость на FREE при включённом ограничении сервера: исходник закрыт (403) — показываем облегчённую сетку
-    if (response.status === 403) response = await fetch(API_BASE_URL + previewMeshPath(conversationId, version), { headers: await authHeaders() });
-    if (!response.ok) throw new Error(`STL ${response.status}`);
-    return response.arrayBuffer();
+    return fetchBody(API_BASE_URL + path, { headers }, async (response, signal) =>
+      response.status === 403 ? fetch(API_BASE_URL + previewMeshPath(conversationId, version), { headers, signal }) : null);
   })();
   request.catch(() => cache.delete(key));
   cache.set(key, request);
