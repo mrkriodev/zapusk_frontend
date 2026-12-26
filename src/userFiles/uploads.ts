@@ -3,7 +3,7 @@ import { useDispatch } from "react-redux";
 import { t } from "../i18n/i18n";
 import { invalidateUserFiles, uploadUserFile, UploadError, useGetUserFileFormatsQuery, userFilesApi } from "../api/repository/UserFilesApi";
 import type { AppDispatch } from "../store/store";
-import type { UserFileFormats } from "../types/apiTypes/UserFilesTypes";
+import type { DuplicateRef, UserFileFormats } from "../types/apiTypes/UserFilesTypes";
 import { acceptedNow, checkFile, extOf, MAX_FILE_BYTES, OPTIONAL_ACCEPTED, type CadSystem } from "./formats";
 import { formatSize } from "./texts";
 import { fileErrorText } from "./fileErrors";
@@ -16,11 +16,15 @@ export type Upload = {
   name: string;
   size: number;
   loaded: number;
-  state: "uploading" | "error";
+  /** duplicate — 409 duplicate_file: такой файл уже есть в проекте, ждём «Открыть» или «Сохранить копию» */
+  state: "uploading" | "error" | "duplicate";
   /** Ход загрузки: ждёт места в очереди, передаётся, все байты ушли и сервер проверяет файл */
   phase?: "queued" | "sending" | "checking";
   error?: string;
   abort?: () => void;
+  /** Найденный файл (409 duplicate_file) и повтор загрузки с allow_duplicate=1 */
+  duplicate?: DuplicateRef;
+  saveCopy?: () => void;
   /** «В задачу #3» — у загрузок в задачу на вкладке «Файлы» */
   note?: string;
 };
@@ -188,14 +192,14 @@ export function useFileUploads({ limits, resolveProject, onUploaded, byServerLis
       return;
     }
     // До MAX_PARALLEL файлов сразу (общий предел на вкладку), остальные — «В очереди»
-    const one = async ({ file, uid }: { file: File; uid: string }) => {
+    const one = async ({ file, uid }: { file: File; uid: string }, allowDuplicate = false) => {
       const release = await takeSlot();
       try {
         if (!alive.current || cancelled.has(uid)) return;
         const handle = uploadUserFile(file, { projectId: pid, taskId }, (loaded, total) => {
           const sent = Math.min(loaded, total);
           patch(uid, { loaded: sent, phase: total > 0 && sent >= total ? "checking" : "sending" });
-        });
+        }, null, allowDuplicate);
         aborts.current.add(handle.abort);
         patch(uid, { abort: handle.abort, phase: "sending" });
         try {
@@ -206,7 +210,14 @@ export function useFileUploads({ limits, resolveProject, onUploaded, byServerLis
         } catch (e) {
           const err = e as UploadError;
           if (err.code === "aborted") setUploads((prev) => prev.filter((u) => u.uid !== uid));
-          else patch(uid, { state: "error", phase: undefined, error: mapError?.(err) ?? uploadErrorText(err, limitFor(file.name)) });
+          // Дубль (project_files.md, §3, USER_FILES_DEDUP): файл не сохранён — спрашиваем, открыть найденный или сохранить копию
+          else if (err.code === "duplicate_file" && err.duplicate && !allowDuplicate) {
+            const saveCopy = () => {
+              patch(uid, { state: "uploading", phase: "queued", loaded: 0, duplicate: undefined, saveCopy: undefined, error: undefined, abort: () => dropQueued(uid) });
+              void one({ file, uid }, true);
+            };
+            patch(uid, { state: "duplicate", phase: undefined, abort: undefined, duplicate: err.duplicate, error: err.message, saveCopy });
+          } else patch(uid, { state: "error", phase: undefined, error: mapError?.(err) ?? uploadErrorText(err, limitFor(file.name)) });
         } finally {
           aborts.current.delete(handle.abort);
         }
@@ -214,7 +225,7 @@ export function useFileUploads({ limits, resolveProject, onUploaded, byServerLis
         release();
       }
     };
-    await Promise.all(accepted.map(one));
+    await Promise.all(accepted.map((item) => one(item)));
   };
   const hideUpload = (uid: string) => setUploads((prev) => prev.filter((x) => x.uid !== uid));
   const hideHint = (uid: string) => setHints((prev) => prev.filter((x) => x.uid !== uid));

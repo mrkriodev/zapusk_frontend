@@ -3,6 +3,19 @@ import type { DictPart } from ".";
 /* T146: «Мои файлы» — личное ядро знаний, карточка «Как я понял» файла, метки источника, закрытые форматы САПР */
 const userFiles: DictPart = {
   en: {
+    // Дубль файла и удаление общего файла (project_files.md, §3, USER_FILES_DEDUP)
+    "Такой файл уже есть": "This file already exists",
+    "«{upload}» совпадает с файлом «{name}» в этом проекте (загружен {date}). Новый файл не сохранён.": "“{upload}” matches the file “{name}” in this project (uploaded {date}). The new file was not saved.",
+    "У найденного файла другой материал": "The existing file has a different material",
+    "Чтобы считать с материалом {material}, сохраните копию.": "To use the material {material}, save a copy.",
+    "Открыть": "Open",
+    "Сохранить копию": "Save a copy",
+    "Удалить с привязками": "Delete with links",
+    "Файл прикреплён другими участниками: задач — {tasks}, диалогов — {dialogs}.": "Other members have attached this file: tasks — {tasks}, chats — {dialogs}.",
+    "Удаление снимет привязки других участников.": "Deleting it removes other members’ links.",
+    "Удалить его может только владелец проекта. Свою привязку можно снять в задаче или диалоге — файл останется в проекте.": "Only the project owner can delete it. You can remove your own link in the task or chat — the file stays in the project.",
+    "Такой файл уже есть в проекте": "This file is already in the project",
+    "Файл прикреплён другими участниками": "Other members have attached this file",
     // 3D-модели КОМПАС (.m3d, .a3d): карточка со свойствами
     "Приближённая сетка, для расчётов нужен STEP": "Approximate mesh; a STEP file is needed for calculations",
     "Свойства прочитаны, геометрия не читается; для 3D-просмотра и расчётов нужен STEP": "Properties were read, geometry cannot be read; a STEP file is needed for the 3D view and calculations",
@@ -267,6 +280,19 @@ const userFiles: DictPart = {
     "Не удалось удалить проект. Попробуйте ещё раз.": "Could not delete the project. Please try again.",
   },
   zh: {
+    // Дубль файла и удаление общего файла (project_files.md, §3, USER_FILES_DEDUP)
+    "Такой файл уже есть": "该文件已存在",
+    "«{upload}» совпадает с файлом «{name}» в этом проекте (загружен {date}). Новый файл не сохранён.": "“{upload}”与本项目中的文件“{name}”相同（上传于 {date}）。新文件未保存。",
+    "У найденного файла другой материал": "已有文件的材料不同",
+    "Чтобы считать с материалом {material}, сохраните копию.": "如需使用材料 {material}，请保存副本。",
+    "Открыть": "打开",
+    "Сохранить копию": "保存副本",
+    "Удалить с привязками": "连同关联一起删除",
+    "Файл прикреплён другими участниками: задач — {tasks}, диалогов — {dialogs}.": "其他成员已关联此文件：任务 {tasks} 个，对话 {dialogs} 个。",
+    "Удаление снимет привязки других участников.": "删除将移除其他成员的关联。",
+    "Удалить его может только владелец проекта. Свою привязку можно снять в задаче или диалоге — файл останется в проекте.": "只有项目所有者可以删除。您可以在任务或对话中移除自己的关联，文件仍保留在项目中。",
+    "Такой файл уже есть в проекте": "项目中已有该文件",
+    "Файл прикреплён другими участниками": "其他成员已关联此文件",
     // 3D-модели КОМПАС (.m3d, .a3d): карточка со свойствами
     "Приближённая сетка, для расчётов нужен STEP": "近似网格，计算需要 STEP 文件",
     "Свойства прочитаны, геометрия не читается; для 3D-просмотра и расчётов нужен STEP": "已读取属性，无法读取几何；三维查看和计算需要 STEP 文件",
