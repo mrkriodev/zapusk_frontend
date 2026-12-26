@@ -55,6 +55,9 @@ export function KompasThumbnail({ fileId, has }: { fileId: string; has: boolean 
   );
 }
 
+/** Переносятся только тексты по словам; обозначения, форматы и числа — нет: таблица прокручивается вбок */
+const WRAP = new Set(["Наименование", "Примечание"]);
+
 export function SpecTable({ doc, loading, failed }: { doc: EngineeringDocument | undefined; loading: boolean; failed: boolean }) {
   if (loading) return <p role="status" className="flex flex-1 items-center justify-center gap-2 text-sm text-muted"><Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />{t("Загружаем спецификацию…")}</p>;
   const table = doc?.tables.find((x) => x.title === "Спецификация");
@@ -87,12 +90,12 @@ export function SpecTable({ doc, loading, failed }: { doc: EngineeringDocument |
             <tbody key={bi} data-spec-section={b.section ?? ""}>
               {b.section && (
                 <tr className="border-t border-line bg-panel">
-                  <th scope="colgroup" colSpan={cols.length} className="px-2 py-1 text-center text-xs font-medium text-ink [overflow-wrap:anywhere]">{b.section}</th>
+                  <th scope="colgroup" colSpan={cols.length} className="px-2 py-1 text-center text-xs font-medium text-ink">{b.section}</th>
                 </tr>
               )}
               {b.rows.map((row, r) => (
                 <tr key={r} className="border-t border-line/70 text-ink">
-                  {cols.map((c) => <td key={c} className="px-2 py-1 align-top [overflow-wrap:anywhere]">{cell(row[c])}</td>)}
+                  {cols.map((c) => <td key={c} className={`px-2 py-1 align-top ${WRAP.has(table.header[c]) ? "min-w-[14rem]" : "whitespace-nowrap"}`}>{cell(row[c])}</td>)}
                 </tr>
               ))}
             </tbody>

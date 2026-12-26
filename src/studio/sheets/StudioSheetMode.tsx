@@ -53,6 +53,8 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
   const sheetNs = useMemo(() => data?.sheets.map((s) => s.n) ?? [], [data]);
   const items = useMemo(() => (data ? GROUP_ORDER.flatMap((g) => data.groups[g] ?? []) : []), [data]);
   const shown = items.filter((i) => !onlyTodo || i.status === "extracted" || i.value_id === selected);
+  // Значений нет (так бывает у .spw): без счётчика, фильтра и списка — листу или таблице вся площадь
+  const empty = Boolean(data && data.counts.total === 0);
   const onSheet = shown.filter((i) => framed(i, sheetNs));
   const offSheet = shown.filter((i) => !framed(i, sheetNs));
   // Порядок J/K — как в списке: сначала значения на листе, потом без рамки
@@ -138,7 +140,7 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
           <p role="alert" data-studio-error className="flex flex-1 items-center justify-center p-6 text-center text-sm text-danger">{apiError(passport.error)}</p>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-            <div className="flex h-[46vh] shrink-0 flex-col gap-2 p-3 sm:p-4 lg:h-auto lg:min-w-0 lg:flex-1">
+            <div className={`flex flex-col gap-2 p-3 sm:p-4 lg:min-w-0 lg:flex-1 ${empty ? "min-h-0 flex-1" : "h-[46vh] shrink-0 lg:h-auto"}`}>
               {data.sheets.length > 1 && (
                 <div role="tablist" aria-label={t("Листы")} className="flex flex-wrap gap-1">
                   {data.sheets.map((s) => (
@@ -158,8 +160,9 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
               ) : (
                 <SheetsHintBox hint={data.sheets_hint} reason={data.sheets_reason} onReread={onReread ? () => { onClose(); onReread(); } : undefined} />
               )}
+              {empty && ext !== ".spw" && <p className="text-sm text-muted" data-studio-empty>{t("В файле не нашлось значений для паспорта")}</p>}
               <ReadNote data={data} kompas={kompas} />
-              {sheet && (
+              {sheet && !empty && (
                 <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted" data-sheet-legend>
                   <Legend tone="var(--color-warning)" text={t("ждёт проверки")} />
                   <Legend tone="var(--color-success)" text={t("подтверждено")} />
@@ -169,7 +172,7 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
               )}
             </div>
 
-            <div className="flex min-h-0 flex-1 flex-col border-t border-line lg:w-[380px] lg:flex-none lg:border-l lg:border-t-0 xl:w-[440px]">
+            {!empty && <div className="flex min-h-0 flex-1 flex-col border-t border-line lg:w-[380px] lg:flex-none lg:border-l lg:border-t-0 xl:w-[440px]">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line px-4 py-2.5">
                 <p className="mr-auto text-sm text-ink" data-studio-counts>
                   {t("Подтверждено {done} из {total}", { done: data.counts.confirmed + data.counts.corrected, total: data.counts.total })}
@@ -180,17 +183,16 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
                   {t("Только неподтверждённые")}
                 </label>
               </div>
-              {data.counts.total > 0 && <ValueCard item={current} canEdit={canEdit} busy={confirmState.isLoading} editing={editing}
-                onEdit={() => setEditing(true)} onCancel={() => setEditing(false)} onSend={send} />}
+              <ValueCard item={current} canEdit={canEdit} busy={confirmState.isLoading} editing={editing}
+                onEdit={() => setEditing(true)} onCancel={() => setEditing(false)} onSend={send} />
               {error && <p role="alert" data-studio-save-error className="px-4 pt-2 text-sm text-danger">{error}</p>}
               <div ref={list} onKeyDown={onListKey} className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-6" data-studio-list>
-                {data.counts.total === 0 && <p className="mt-4 text-sm text-muted">{t("В файле не нашлось значений для паспорта")}</p>}
-                {onlyTodo && data.counts.total > 0 && !shown.length && <p className="mt-4 text-sm text-muted" data-all-done>{t("Все значения проверены")}</p>}
+                {onlyTodo && !shown.length && <p className="mt-4 text-sm text-muted" data-all-done>{t("Все значения проверены")}</p>}
                 {sheet && <ValueList id="on-sheet" title={t("На листе")} items={onSheet} selected={selected} onSelect={select} />}
                 <ValueList id="off-sheet" title={sheet ? t("Без рамки на листе") : t("Значения из файла")} items={offSheet} selected={selected} onSelect={select}
                   note={sheet && offSheet.length ? t("Место на листе не найдено — сверьте по ссылке на файл") : undefined} />
               </div>
-            </div>
+            </div>}
           </div>
         )}
       </section>

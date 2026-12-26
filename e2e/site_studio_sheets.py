@@ -26,11 +26,10 @@ GET /thumbnail, таблица «Спецификация» с последни�
 Скриншоты: 1440 и 1024 светлая и тёмная, 390 светлая и тёмная; КОМПАС и спецификация — 1440 светлая.
 """
 import copy
+import json
 import os
 import re
-import struct
 import sys
-import zlib
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -44,6 +43,10 @@ BASE = os.environ.get("SITE_E2E_URL_PART_PASSPORT", "http://localhost:4178").rst
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e/out/studio_sheets")
 OUT.mkdir(parents=True, exist_ok=True)
 STL = (Path(__file__).parent / "fixtures" / "test_chamber.stl").read_bytes()
+# Синтетический чертёж фланца (e2e/fixtures/studio/make_flange_drawing.py): лист, паспорт с рамками, миниатюра .cdw
+SFX = Path(__file__).parent / "fixtures" / "studio"
+DRAWING = json.loads((SFX / "flange_drawing.json").read_text(encoding="utf-8"))
+DRAWING_SVG = (SFX / "flange_drawing.svg").read_bytes()
 F_DXF = pp.F_DXF
 F_CDW, F_FRW, F_SPW = "f-cdw", "f-frw", "f-spw"
 FILE_TEXT = pp.FILE_TEXT + ["Деталь.grb", "Корпус.cdw", "Эскиз.frw", "Сборка.spw", "АБВГ.300000.000", "Сборка", "Детали", "Стандартные изделия",
@@ -51,14 +54,7 @@ FILE_TEXT = pp.FILE_TEXT + ["Деталь.grb", "Корпус.cdw", "Эскиз.
                             "Расчётная записка ЖРД.docx", "Чертёж"]
 
 
-def png(w=120, h=80):
-    """Миниатюра из файла: серый PNG с рамкой (как превью КОМПАС)"""
-    rows = b"".join(b"\x00" + b"".join(b"\x30\x30\x30" if x in (0, w - 1) or y in (0, h - 1) else b"\xf4\xf4\xf4" for x in range(w)) for y in range(h))
-    chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)  # noqa: E731
-    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
-
-
-THUMB = png()
+THUMB = (SFX / "flange_thumb.png").read_bytes()
 
 
 def kompas_passport(fid, ext, thumb):
@@ -93,8 +89,14 @@ def spw_doc(sections=True):
 
 
 class StudioMock(pp.PassportMock):
-    def __init__(self, role="owner", sections=True):
+    def __init__(self, role="owner", sections=True, drawing=True):
         super().__init__(role=role)
+        if drawing:
+            base = copy.deepcopy(DRAWING)
+            base["groups"]["identification"][0]["confidence"] = 0.95
+            base["groups"]["identification"][0]["needs_confirm"] = False
+            self.docs[F_DXF] = base
+        self.sheet_svg = DRAWING_SVG if drawing else pp.SHEET
         self.files.insert(2, ufile(F_CDW, "Корпус.cdw", ".cdw", 210_000, "ready", "drawing", total=15, confirm=15, chunks=2))
         self.files.insert(3, ufile(F_FRW, "Эскиз.frw", ".frw", 64_000, "ready", "drawing", total=15, confirm=15, chunks=1))
         self.files.insert(4, ufile(F_SPW, "Сборка.spw", ".spw", 48_000, "ready", "drawing", total=0, confirm=0, chunks=1))
@@ -112,6 +114,8 @@ class StudioMock(pp.PassportMock):
     def handle(self, route):
         req = route.request
         path = re.sub(r"^/api", "", urlparse(req.url).path)
+        if path == f"/user-files/{F_DXF}/sheets/1":
+            return route.fulfill(status=200, content_type="image/svg+xml", body=self.sheet_svg, headers={"Cache-Control": "private, no-store"})
         if path == f"/user-files/{F_CDW}/thumbnail":
             self.thumb_gets += 1
             return route.fulfill(status=200, content_type="image/png", body=THUMB, headers={"Cache-Control": "private, no-store"})
@@ -140,6 +144,17 @@ def no_overflow(page):
         .filter(e => e.offsetParent && e.textContent.trim() && e.clientWidth > 1 && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible')
         .map(e => e.textContent.trim().slice(0, 60))""")
     assert not clipped, f"обрезанный текст: {clipped}"
+
+
+def fill_ratio(page):
+    """Доля окна листа, которую занимают рамки значений вместе (по ширине и высоте)"""
+    return page.evaluate("""() => {
+        const vp = document.querySelector('[data-studio-sheets] [data-sheet-viewport]').getBoundingClientRect();
+        const r = [...document.querySelectorAll('[data-studio-sheets] [data-box]')].map(e => e.getBoundingClientRect());
+        const x0 = Math.min(...r.map(b => b.left)), x1 = Math.max(...r.map(b => b.right));
+        const y0 = Math.min(...r.map(b => b.top)), y1 = Math.max(...r.map(b => b.bottom));
+        return [(x1 - x0) / vp.width, (y1 - y0) / vp.height, x0 >= vp.left - 1 && x1 <= vp.right + 1 && y0 >= vp.top - 1 && y1 <= vp.bottom + 1];
+    }""")
 
 
 def shot(page, name):
@@ -172,6 +187,9 @@ def run_main(p, theme, width, full):
     expect(win(page).locator("[data-kompas-note]")).to_have_count(0)
     page.wait_for_timeout(400)
     no_overflow(page)
+    page.wait_for_timeout(300)
+    fx, fy, inside = fill_ratio(page)
+    assert inside and max(fx, fy) > 0.75, f"лист не вписан по содержимому: {fx:.2f} × {fy:.2f}, внутри {inside}"
     shot(page, f"01_sheet_{tag}")
     # B: рамка → карточка
     page.locator(f"[data-box='{pp.dia_id()}']").dispatch_event("click")
@@ -242,6 +260,16 @@ def run_main(p, theme, width, full):
     page.wait_for_timeout(100)
     back = page.locator(f"[data-box='{pp.dia_id()}']").bounding_box()
     assert abs(back["width"] - before["width"]) < 1, (before, back)
+    # исправленный размер рядом с подтверждённым ⌀50 H7 — снимок для показа
+    d20 = next(i["value_id"] for i in DRAWING["groups"]["dimensions"] if i.get("shown") == "20")
+    win(page).locator(f"[data-row='{d20}']").click()
+    win(page).locator("[data-card-edit]").click()
+    win(page).locator("[data-edit-value]").fill("21")
+    win(page).locator("[data-edit-save]").click()
+    expect(win(page).locator(f"[data-value-card='{d20}']")).to_have_attribute("data-card-status", "corrected")
+    expect(page.locator(f"[data-box='{d20}']")).to_have_attribute("data-box-status", "corrected")
+    expect(page.locator(f"[data-box='{pp.dia_id()}']")).to_have_attribute("data-box-status", "confirmed")
+    shot(page, f"05_confirmed_corrected_{tag}")
     # Tab по кругу внутри окна
     for _ in range(60):
         page.keyboard.press("Tab")
@@ -314,7 +342,15 @@ def run_kompas(p, theme, width):
     expect(spec).to_be_visible()
     expect(spec.locator("tbody[data-spec-section='Детали'] tr")).to_have_count(3)  # заголовок + 2 строки
     expect(spec.locator("tbody[data-spec-section='Стандартные изделия'] tr")).to_have_count(2)
-    expect(win(page).locator("[data-value-card]")).to_have_count(0)  # значений нет — без подсказки «выберите рамку»
+    # значений нет — без счётчика, фильтра, карточки и списка; таблице вся высота
+    expect(win(page).locator("[data-value-card], [data-studio-counts], [data-only-todo], [data-studio-list]")).to_have_count(0)
+    expect(win(page)).not_to_contain_text("В файле не нашлось значений")
+    region = win(page).locator("[data-spec] [role=region]").bounding_box()
+    body = win(page).bounding_box()
+    assert region["height"] > body["height"] * 0.55, (region, body)
+    # обозначение не переносится — в одну строку, таблица прокручивается вбок
+    cell = spec.locator("td", has_text="АБВГ.300000.001").first
+    assert cell.evaluate("e => e.getClientRects().length === 1 && e.scrollHeight < 28"), "обозначение перенесено"
     expect(spec.locator("thead th")).to_have_count(7)
     expect(spec).not_to_contain_text("Раздел")
     no_overflow(page)
@@ -390,6 +426,29 @@ def run_viewer(p):
     browser.close()
 
 
+def run_fit_wide(p):
+    """A': лист сервера шире чертежа (прежний фикстур D2: 1050 × 190 мм) — вписывается нарисованное и рамки, не вся область"""
+    for width in (1440, 1024, 390):
+        mock = StudioMock(drawing=False)
+        browser, ctx = context(p, "ru", "light", width)
+        page = ctx.new_page()
+        mock.install(page)
+        page.goto(f"{BASE}/account/knowledge")
+        open_studio(page, F_DXF)
+        expect(page.locator(f"[data-box='{pp.dia_id()}']")).to_be_visible()
+        page.wait_for_timeout(500)
+        fx, fy, inside = fill_ratio(page)
+        assert inside and max(fx, fy) > 0.75, f"{width}: лист не вписан по содержимому: {fx:.2f} × {fy:.2f}, внутри {inside}"
+        win(page).locator("[data-zoom-in]").click()
+        win(page).locator("[data-zoom-fit]").click()
+        page.wait_for_timeout(200)
+        again = fill_ratio(page)
+        assert abs(again[0] - fx) < 0.02 and abs(again[1] - fy) < 0.02, ((fx, fy), again)
+        if width == 1440:
+            shot(page, "11_fit_wide_light_1440")
+        browser.close()
+
+
 def run_link(p):
     """L: ссылка «открыть в Студии»"""
     mock = StudioMock()
@@ -452,5 +511,6 @@ if __name__ == "__main__":
         run_lang(p, "zh")
         run_viewer(p)
         run_link(p)
+        run_fit_wide(p)
         run_mesh_flag(p)
     print("site_studio_sheets: ok", OUT)
