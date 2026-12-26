@@ -277,7 +277,7 @@ export default function UserFilesPage() {
                 )}
                 {CAD_FILES.some((ext) => enabledOptional.has(ext)) && (
                   <p className="text-xs text-muted" data-cad-files>
-                    {t("NX, SolidWorks, T-FLEX, только свойства и картинка: {list}", { list: CAD_FILES.filter((ext) => enabledOptional.has(ext)).map((ext) => ext.slice(1).toUpperCase()).join(", ") })}
+                    {t("NX, SolidWorks, T-FLEX, для расчётов нужен STEP: {list}", { list: CAD_FILES.filter((ext) => enabledOptional.has(ext)).map((ext) => ext.slice(1).toUpperCase()).join(", ") })}
                   </p>
                 )}
                 <button type="button" disabled={!projectsReady} onClick={() => inputRef.current?.click()}
