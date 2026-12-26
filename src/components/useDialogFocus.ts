@@ -71,12 +71,15 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, onClose: (() 
     const previous = opener instanceof HTMLElement && !root.contains(opener) ? opener : null;
     if (!root.contains(document.activeElement)) focusFirst(root);
     stack.push(root);
+    const under = new Set(document.querySelectorAll(MODAL));
 
     const onKey = (e: KeyboardEvent) => {
       if (stack[stack.length - 1] !== root || e.defaultPrevented) return;
-      // Фокус в другом окне поверх этого (окно без хука, например просмотр файла) — клавиши его, не наши
+      // Фокус в окне без хука, открытом поверх этого (например, просмотр файла), — клавиши его, не наши.
+      // Окна, которые были на странице до этого окна, лежат под ним: Escape из них закрывает верхнее окно
       const target = e.target instanceof Element ? e.target : null;
-      if (target && !root.contains(target) && target.closest(MODAL)) return;
+      const other = target && !root.contains(target) ? target.closest(MODAL) : null;
+      if (other && !under.has(other)) return;
       if (e.key === "Escape") {
         if (!close.current || !allowed.current) return;
         e.preventDefault();
