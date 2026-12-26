@@ -1,0 +1,172 @@
+import { useSyncExternalStore } from "react";
+import { API_BASE_URL } from "../api/baseApi";
+import { authHeaders } from "../api/authHeaders";
+import { onAccountChange } from "../auth/authStore";
+import { getLocale, t } from "../i18n/i18n";
+import type { CadDownloadFormat } from "../types/apiTypes/CadTypes";
+
+// Скачивание файлов модели (STL, STEP, 3MF, параметры) с ходом загрузки и защитой от второго нажатия.
+// Файл приходит по fetch с заголовками входа и целиком собирается в Blob — сохранить его браузер может только
+// в конце, поэтому до этого кнопка сама показывает «Готовим файл…» и процент (если сервер прислал Content-Length).
+// Состояние общее для всех кнопок одного файла (диалог, список версий, окно 3D, «Мои объекты»): второй клик
+// там или здесь не начинает вторую загрузку.
+
+export type CadTarget = { conversationId: string; version: number; format: CadDownloadFormat; fileName?: string };
+
+export type CadDownloadState =
+  | { phase: "idle" }
+  | { phase: "preparing" }
+  | { phase: "loading"; loaded: number; total: number | null }
+  | { phase: "error"; message: string };
+
+const IDLE: CadDownloadState = { phase: "idle" };
+const states = new Map<string, CadDownloadState>();
+const aborts = new Map<string, AbortController>();
+const listeners = new Set<() => void>();
+
+export const cadKey = (x: CadTarget) => `${x.conversationId}:${x.version}:${x.format}`;
+
+const set = (key: string, next: CadDownloadState) => {
+  if (next.phase === "idle") states.delete(key);
+  else states.set(key, next);
+  listeners.forEach((l) => l());
+};
+const subscribe = (cb: () => void) => {
+  listeners.add(cb);
+  return () => { listeners.delete(cb); };
+};
+
+export const cadDownloadState = (key: string): CadDownloadState => states.get(key) ?? IDLE;
+export const isCadDownloadBusy = (key: string) => {
+  const p = cadDownloadState(key).phase;
+  return p === "preparing" || p === "loading";
+};
+
+/** Текст отказа: по коду ответа сервера, обрыв связи — отдельно */
+function errorText(status: number | null): string {
+  if (status === null) return t("Связь прервалась, файл не скачан.");
+  if (status === 401) return t("Войдите снова, чтобы скачать файл.");
+  if (status === 403) return t("Скачивание недоступно на тарифе FREE");
+  if (status === 404) return t("Файла этой версии нет на сервере.");
+  if (status === 409) return t("Не удалось подготовить файл.");
+  return t("Не удалось скачать файл.");
+}
+
+function fileNameOf(res: Response, fallback: string): string {
+  const disposition = res.headers.get("content-disposition");
+  const star = disposition?.match(/filename\*=(?:UTF-8'')?([^;]+)/i)?.[1];
+  const plain = disposition?.match(/filename="?([^";]+)"?/i)?.[1];
+  try {
+    return decodeURIComponent((star ?? plain ?? "").trim()) || fallback;
+  } catch {
+    return plain?.trim() || fallback;
+  }
+}
+
+function save(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  // Сразу освобождать нельзя: часть браузеров начинает сохранение после click асинхронно
+  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
+/** Начать скачивание; если этот же файл уже качается — ничего не делать */
+export async function startCadDownload(target: CadTarget): Promise<void> {
+  const key = cadKey(target);
+  if (isCadDownloadBusy(key)) return;
+  const ctrl = new AbortController();
+  aborts.set(key, ctrl);
+  set(key, { phase: "preparing" });
+  let status: number | null = null;
+  try {
+    const url = `${API_BASE_URL}/conversations/${encodeURIComponent(target.conversationId)}/cad/${target.version}/download?format=${encodeURIComponent(target.format)}`;
+    const res = await fetch(url, { headers: await authHeaders(), signal: ctrl.signal });
+    if (!res.ok) {
+      status = res.status;
+      throw new Error(`http_${res.status}`);
+    }
+    const length = Number(res.headers.get("content-length"));
+    const total = Number.isFinite(length) && length > 0 ? length : null;
+    let blob: Blob;
+    if (res.body) {
+      const reader = res.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let loaded = 0;
+      let shown = -1;
+      set(key, { phase: "loading", loaded: 0, total });
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        loaded += value.byteLength;
+        // Обновляем не на каждый кусок: по проценту или по полмегабайта, если размер неизвестен
+        const mark = total ? Math.floor((loaded / total) * 100) : Math.floor(loaded / 524_288);
+        if (mark !== shown) {
+          shown = mark;
+          set(key, { phase: "loading", loaded, total });
+        }
+      }
+      if (total && loaded < total) throw new Error("short_body");
+      blob = new Blob(chunks as BlobPart[], { type: res.headers.get("content-type") ?? "application/octet-stream" });
+    } else {
+      blob = await res.blob();
+    }
+    save(blob, fileNameOf(res, target.fileName ?? `model_v${target.version}.${target.format === "model_params" ? "json" : target.format}`));
+    set(key, IDLE);
+  } catch (e) {
+    // Отмена (выход из аккаунта) — без сообщения
+    if (ctrl.signal.aborted) set(key, IDLE);
+    else {
+      if (status === null && !(e instanceof TypeError) && !(e instanceof Error && e.message === "short_body")) status = 0;
+      set(key, { phase: "error", message: errorText(status) });
+    }
+  } finally {
+    if (aborts.get(key) === ctrl) aborts.delete(key);
+  }
+}
+
+export const dismissCadDownloadError = (key: string) => {
+  if (cadDownloadState(key).phase === "error") set(key, IDLE);
+};
+
+// Вышли из аккаунта или вошли под другим — скачивания прежнего пользователя останавливаем, ошибки забываем
+onAccountChange(() => {
+  aborts.forEach((c) => c.abort());
+  aborts.clear();
+  if (!states.size) return;
+  states.clear();
+  listeners.forEach((l) => l());
+});
+
+export function useCadDownload(target: CadTarget | null) {
+  const key = target ? cadKey(target) : "";
+  const state = useSyncExternalStore(subscribe, () => (key ? cadDownloadState(key) : IDLE));
+  const busy = state.phase === "preparing" || state.phase === "loading";
+  return {
+    state,
+    busy,
+    start: () => { if (target) void startCadDownload(target); },
+    dismiss: () => dismissCadDownloadError(key),
+  };
+}
+
+const mb = (bytes: number) => (bytes / 1_048_576).toLocaleString(getLocale(), { maximumFractionDigits: bytes < 10_485_760 ? 1 : 0 });
+
+/** «Готовим файл…», «Готовим файл… 34 %» или «Готовим файл… 12 МБ», если размер неизвестен */
+export function progressLabel(state: CadDownloadState): string {
+  if (state.phase === "loading" && state.loaded > 0) {
+    return state.total
+      ? t("Готовим файл… {pct} %", { pct: Math.min(99, Math.floor((state.loaded / state.total) * 100)) })
+      : t("Готовим файл… {mb} МБ", { mb: mb(state.loaded) });
+  }
+  return t("Готовим файл…");
+}
+
+/** Для aria-valuenow полосы хода: процент или null */
+export const progressPct = (state: CadDownloadState) =>
+  state.phase === "loading" && state.total ? Math.min(100, Math.floor((state.loaded / state.total) * 100)) : null;

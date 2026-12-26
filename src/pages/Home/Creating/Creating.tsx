@@ -9,7 +9,7 @@ import type { CadVersionModel, Chat } from "../../../types/UITypes/creatingTypes
 import type { Message } from "../../../types/apiTypes/MessageTypes";
 import type { DialogDraft } from "../../../types/apiTypes/DialogTypes";
 import { KNOWLEDGE_RETRY } from "../../../types/apiTypes/DialogTypes";
-import type { CadDownloadFormat } from "../../../types/apiTypes/CadTypes";
+import type { CadTarget } from "../../../cadDownload/cadDownloads";
 import ChatItem from "./components/chat/ChatItem";
 import ErrorMessage from "./components/chat/ErrorMessage";
 import LoadingMessage from "./components/chat/LoadingMessage";
@@ -29,7 +29,6 @@ import { useGetJobByIdQuery } from "../../../api/repository/JobsApi";
 import {
   cadApi,
   useGetCadVersionsQuery,
-  useLazyDownloadCadFileQuery,
 } from "../../../api/repository/CadApi";
 import CadModalList from "./components/modals/CadModalList";
 import { useLaunchEstimate } from "../../../lab/launch/useLaunchEstimate";
@@ -228,11 +227,8 @@ export default function Creating() {
     if (handoff) navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- один раз на переход; search нужен только текущий
   }, [handoff, navigate, location.pathname]);
-  // гет и стейт загрузка cad файла
-  const [downloadCadFileTrigger, { isFetching: isDownloadingCadFile }] = useLazyDownloadCadFileQuery();
   const studio = useStudioAccess();
   const [paramsTarget, setParamsTarget] = useState<{ conversationId: string; version: number; productId?: string } | null>(null);
-  const [downloadingCadItemId, setDownloadingCadItemId] = useState<string | null>(null);
   
   // гет списка всех кадов
   const { currentData: modalCadVersionsData, isLoading: isModalCadVersionsLoading } = useGetCadVersionsQuery(modelsPopoverChatId ?? skipToken);
@@ -715,17 +711,6 @@ export default function Creating() {
   const showEmptyChatsState = (!activeChat || !token) && !conversationsLoading && !conversationsError;
   const inputPlaceholder = isGeneratingModel ? `${t("Идет генерация модели")}${jobPercent && !activeJob?.paused ? ` · ${jobPercent.estimated && jobPercent.value > 0 ? "≈" : ""}${jobPercent.value}%` : ""}` : t("Опишите нужную вам деталь");
 
-  const saveBlob = (blob: Blob, fileName: string) => {
-    const fileUrl = window.URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = fileUrl;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    window.URL.revokeObjectURL(fileUrl);
-  };
-
   const handleOpenModelParams = () => {
     if (!activeChat || !currentCad?.files.model_params) return;
     setParamsTarget({ conversationId: activeChat, version: currentCad.version, productId: currentCad.params.product_id ?? 'engine_assembly' });
@@ -787,77 +772,17 @@ export default function Creating() {
     card.scrollIntoView({ block: "center" });
   }, [scrollVersion, activeChat, deepSearch, timeline]);
 
-  // 
-  const handleDownloadCadFile = async ({
-    id,
-    conversationId,
-    version,
-    format,
-    fileName,
-  }: {
-    id: string;
-    conversationId: string;
-    version: number;
-    format: CadDownloadFormat;
-    fileName: string;
-  }) => {
-    try {
-      setDownloadingCadItemId(id);
-
-      const downloadedFile = await downloadCadFileTrigger({
-        conversationId,
-        version,
-        format,
-      }).unwrap();
-
-      saveBlob(downloadedFile.blob, downloadedFile.fileName ?? fileName);
-    } catch (error) {
-      console.error("Ошибка скачивания CAD-файла:", error);
-    } finally {
-      setDownloadingCadItemId(null);
-    }
+  // Файл модели ответа: версия по cad_state_id (текущая или из списка версий), иначе по message_id; скачивание —
+  // общая очередь cadDownload (ход, защита от второго нажатия, ошибка с «Повторить»)
+  const messageCadTarget = (message: Message): CadTarget | null => {
+    if (!activeChat) return null;
+    let version: number | undefined;
+    if (message.cad_state_id && conversationsIdData?.current_cad?.id === message.cad_state_id) version = conversationsIdData.current_cad.version;
+    if (!version) version = cadVersionsData?.items?.find((item) => item.id === message.cad_state_id)?.version
+      ?? cadVersionsData?.items?.find((item) => item.message_id === message.id)?.version;
+    if (!version) return null;
+    return { conversationId: message.conversation_id || activeChat, version, format: "stl", fileName: `model-v${version}.stl` };
   };
-
-  const handleDownloadMessageCadFile = async (message: Message) => {
-  if (!activeChat) return;
-
-  let version: number | undefined;
-
-  if (message.cad_state_id && conversationsIdData?.current_cad?.id === message.cad_state_id) {
-    version = conversationsIdData.current_cad.version;
-  }
-
-  if (!version && cadVersionsData?.items) {
-    const byCadState = cadVersionsData.items.find(
-      item => item.id === message.cad_state_id
-    );
-    if (byCadState) {
-      version = byCadState.version;
-    }
-    
-    if (!version) {
-      const byMessage = cadVersionsData.items.find(
-        item => item.message_id === message.id
-      );
-      if (byMessage) {
-        version = byMessage.version;
-      }
-    }
-  }
-
-  if (!version) {
-    console.error("Не найдена CAD-версия для сообщения:", message.id);
-    return;
-  }
-
-  await handleDownloadCadFile({
-    id: message.id,
-    conversationId: message.conversation_id || activeChat,
-    version,
-    format: "stl",
-    fileName: `model-v${version}.stl`,
-  });
-};
 
   const activeChatTitle = listedChats.find((chat) => chat.id === activeChat)?.title;
   const centered = "px-[max(1rem,calc((100%_-_760px)/2))]";
@@ -969,7 +894,7 @@ export default function Creating() {
               </Suspense>
             ) : lastAssistantMessage?.id === event.message.id && !lastAssistantMessage.content.trim() ? null
               : attachments.enabled && isReadingStub(event.message, timeline[index - 1]) ? null : (
-              <MessageItem key={event.key} message={lastAssistantMessage?.id === event.message.id ? lastAssistantMessage : event.message} knowledge={dialog.knowledge[event.message.id]} clarify={event.message.id === lastAssistantId ? clarifyWithActions : undefined} onRetryKnowledge={event.message.id === lastAssistantId ? () => void handleSpecClarify(KNOWLEDGE_RETRY) : undefined} retryDisabled={isInputBusy || dialog.busy} onFixParams={openSpecToFix} onDownloadCadFile={studio.canDownload ? handleDownloadMessageCadFile : undefined} isDownloading={isDownloadingCadFile && downloadingCadItemId === event.message.id} />
+              <MessageItem key={event.key} message={lastAssistantMessage?.id === event.message.id ? lastAssistantMessage : event.message} knowledge={dialog.knowledge[event.message.id]} clarify={event.message.id === lastAssistantId ? clarifyWithActions : undefined} onRetryKnowledge={event.message.id === lastAssistantId ? () => void handleSpecClarify(KNOWLEDGE_RETRY) : undefined} retryDisabled={isInputBusy || dialog.busy} onFixParams={openSpecToFix} cadDownload={studio.canDownload ? messageCadTarget(event.message) : undefined} />
             ))}
             </MathScope>
             {confirmCard && (
@@ -1103,8 +1028,6 @@ export default function Creating() {
         <CadModalList
           models={cadModalModels}
           isLoading={isModalCadVersionsLoading}
-          isDownloadingId={isDownloadingCadFile ? downloadingCadItemId : null}
-          onDownload={handleDownloadCadFile}
           canDownload={studio.canDownload}
           onReport={(model) => { setReportPresentation(presentationFor(model.cad)); setModelsPopoverChatId(null); }}
           onView={(model) => { setViewTarget({ conversationId: model.conversationId, version: model.version }); setModelsPopoverChatId(null); }}
@@ -1121,7 +1044,7 @@ export default function Creating() {
           version={viewTarget.version}
           title={(listedChats.find((chat) => chat.id === viewTarget.conversationId)?.title?.trim() || t("Без названия"))}
           onClose={() => setViewTarget(null)}
-          onDownload={(format) => void handleDownloadCadFile({ id: `view-${viewTarget.version}-${format}`, conversationId: viewTarget.conversationId, version: viewTarget.version, format, fileName: `model-v${viewTarget.version}.${format}` })}
+          canDownload
         />
       )}
     </Layout>

@@ -9,7 +9,6 @@ import PasswordBlock from "./components/PasswordBlock";
 import ProfileCard from "./components/ProfileCard";
 import DeleteObjectModal from "./components/DeleteObjectModal";
 import LazyStudioViewer from "../../studio/LazyStudioViewer";
-import type { StudioFormat } from "../../studio/formats";
 import { useStudioAccess } from "../../studio/access";
 import PublishModelModal, { STEP_REQUIRED_TEXT, type PublishFormValues } from "./components/PublishModelModal";
 import NotificationsLink from "./components/NotificationsLink";
@@ -27,7 +26,6 @@ import {
 import type { Listing } from "../../types/apiTypes/ListingTypes";
 import { authStore, useAuth } from "../../auth/authStore";
 import { useDeleteConversationMutation, useGetConversationsQuery } from "../../api/repository/ConversationsApi";
-import { useLazyDownloadCadFileQuery } from "../../api/repository/CadApi";
 import type { Conversation } from "../../types/apiTypes/ConversationTypes";
 import { getLang, t } from "../../i18n/i18n";
 import { PROJECTS } from "../../config/features";
@@ -89,9 +87,7 @@ function AccountProfile() {
   const [toDelete, setToDelete] = useState<Conversation | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  const [downloadCadFile] = useLazyDownloadCadFileQuery();
   const access = useStudioAccess();
-  const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   const [toView, setToView] = useState<Conversation | null>(null);
   const [toProject, setToProject] = useState<Conversation | null>(null);
@@ -192,21 +188,6 @@ function AccountProfile() {
       setExportProblem(handoffErrorText(e));
     } finally {
       setExportBusy(null);
-    }
-  };
-
-  const handleDownload = async (item: Conversation, format: StudioFormat = "stl") => {
-    if (item.current_version == null) return;
-    try {
-      setDownloadingId(item.id);
-      const file = await downloadCadFile({ conversationId: item.id, version: item.current_version, format }).unwrap();
-      saveBlob(file.blob, file.fileName ?? `${titleOf(item)}_v${item.current_version}.${format}`);
-    } catch (error) {
-      console.error("Ошибка скачивания STL:", error);
-      // T118: сервер закрыл исходник для FREE (гость или старые данные профиля)
-      if ((error as { status?: number })?.status === 403) setActionError(t("Скачивание недоступно на тарифе FREE"));
-    } finally {
-      setDownloadingId(null);
     }
   };
 
@@ -350,10 +331,8 @@ function AccountProfile() {
                 <ModelItem
                   key={item.id}
                   model={item}
-                  isDownloading={downloadingId === item.id}
                   onOpen={handleOpen}
-                  onDownload={access.canDownload ? (target) => void handleDownload(target) : undefined}
-                  onPurchasedDownload={(target, format) => void handleDownload(target, format as StudioFormat)}
+                  canDownload={access.canDownload}
                   onDelete={(target) => { setDeleteError(null); setToDelete(target); }}
                   listing={listings[item.id] ?? null}
                   listingBusy={busyListing === listings[item.id]?.id}
@@ -405,7 +384,7 @@ function AccountProfile() {
           version={toView.current_version}
           title={titleOf(toView)}
           onClose={() => setToView(null)}
-          onDownload={(format) => void handleDownload(toView, format)}
+          canDownload={access.canDownload}
         />
       )}
 
