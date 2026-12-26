@@ -14,7 +14,7 @@ import {
   useCreateProjectMutation, useDeleteProjectMutation, useGetProjectsQuery, useGetUserFilesQuery, useRereadUserFileMutation,
 } from "../api/repository/UserFilesApi";
 import type { Project, UserFile } from "../types/apiTypes/UserFilesTypes";
-import { ACCEPTED, CAD_FILES, CAE_FILES, CLOSED_EXTENSIONS, isScanImage, SCAN_IMAGES, SCAN_MIME, IGES_MODELS, KOMPAS_MODELS, OPTIONAL_DRAWINGS } from "./formats";
+import { ACCEPTED, CAD_FILES, CAE_FILES, CLOSED_EXTENSIONS, isScanImage, SCAN_IMAGES, SCAN_MIME, IGES_MODELS, KOMPAS_MODELS, OPTIONAL_DRAWINGS, PARASOLID_FILES } from "./formats";
 import ClosedFormatHint from "./ClosedFormatHint";
 import { DeleteFileModal, FileRow, UploadList } from "./fileParts";
 import { useFileUploads, useUploadLimits } from "./uploads";
@@ -284,6 +284,11 @@ export default function UserFilesPage() {
                 {CAD_FILES.some((ext) => enabledOptional.has(ext)) && (
                   <p className="text-xs text-muted" data-cad-files>
                     {t("NX, SolidWorks, T-FLEX, для расчётов нужен STEP: {list}", { list: CAD_FILES.filter((ext) => enabledOptional.has(ext)).map((ext) => ext.slice(1).toUpperCase()).join(", ") })}
+                  </p>
+                )}
+                {PARASOLID_FILES.some((ext) => enabledOptional.has(ext)) && (
+                  <p className="text-xs text-muted" data-parasolid-files>
+                    {t("Parasolid, только сведения о файле: {list}", { list: PARASOLID_FILES.filter((ext) => enabledOptional.has(ext)).map((ext) => ext.slice(1).toUpperCase()).join(", ") })}
                   </p>
                 )}
                 {CAE_FILES.some((ext) => enabledOptional.has(ext)) && (

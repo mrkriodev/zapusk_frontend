@@ -261,6 +261,19 @@ export interface Model3dPart {
 }
 
 /** Свойства файла САПР (.m3d, .a3d, .prt, .sldprt, .sldasm, .slddrw, .grb): геометрия не читается */
+/** Откуда модель: заголовок файла Parasolid. У остальных форматов source — null */
+export interface Model3dSource {
+  format: "parasolid";
+  encoding: "text" | "neutral_binary" | "bare_binary" | null;
+  application: string | null;
+  kernel_version: string | null;
+  schema_name: string | null;
+  /** YYYY-MM-DD; null — дату не разобрали, тогда она как в файле лежит в date_raw */
+  date: string | null;
+  date_raw: string | null;
+  units: "m";
+}
+
 export interface DocModel3d {
   designation: string | null;
   name: string | null;
@@ -271,6 +284,9 @@ export interface DocModel3d {
   composition: Model3dPart[];
   /** Состав длиннее, чем отдал сервер */
   composition_truncated?: boolean;
+  source?: Model3dSource | null;
+  /** Коды подсказок («send_step_for_3d»), не ошибки */
+  hints?: string[];
 }
 
 export interface EngineeringDocument {
