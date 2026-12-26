@@ -36,6 +36,8 @@ export interface UserFile {
   can_delete?: boolean;
   download_url?: string | null;
   view_url?: string | null;
+  /** Есть картинка из самого файла (КОМПАС): GET /user-files/{id}/thumbnail, PNG с авторизацией */
+  has_thumbnail?: boolean;
   /** В каких задачах файл (только в списке проекта и при features.task_files) */
   tasks?: FileTaskRef[];
 }
@@ -171,6 +173,8 @@ export interface DocParam extends ServerValue {
   /** Ключ словаря Лаборатории (thrust_N, Pc_MPa, fuel, oxidizer, OF_ratio…) или null */
   key: string | null;
   label_raw: string;
+  /** Вид допуска формы или расположения (Flatness, Position…); null — не определён, нет поля — старый ответ */
+  tolerance_kind?: string | null;
   value: number | string | boolean;
   /** Исходный текст файла, если value приведено к значению Лаборатории («O2 жидкий» при value LOX), zapusk #100 */
   value_raw?: string | null;
@@ -239,6 +243,25 @@ export interface DocTable {
   kind?: "materials" | "params" | "timeseries" | "other";
 }
 
+export interface Model3dPart {
+  designation: string | null;
+  name: string | null;
+  quantity: number | null;
+  mass_kg: number | null;
+}
+
+/** Свойства 3D-модели КОМПАС (.m3d, .a3d): геометрия не читается */
+export interface DocModel3d {
+  designation: string | null;
+  name: string | null;
+  mass_kg: number | null;
+  material: string | null;
+  is_assembly: boolean;
+  composition: Model3dPart[];
+  /** Состав длиннее, чем отдал сервер */
+  composition_truncated?: boolean;
+}
+
 export interface EngineeringDocument {
   schema: "zapusk.doc/1";
   file_id: string;
@@ -249,6 +272,7 @@ export interface EngineeringDocument {
   /** T194: число основных и свёрнутых карточек (только в ответе GET /document) */
   cards?: { main: number; folded: number };
   geometry?: DocGeometry | null;
+  model3d?: DocModel3d | null;
   title_block?: DocTitleBlock | null;
   dimensions: DocDimension[];
   params: DocParam[];

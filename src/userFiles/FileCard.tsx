@@ -16,6 +16,7 @@ import { collect, httpStatus, type DocItem } from "./docItems";
 import { DocExtras } from "./DocExtras";
 import { DocRemarks } from "./DocRemarks";
 import { FoldedValues } from "./FoldedValues";
+import { KompasModelCard } from "./KompasModelCard";
 import { formatNumber, percent, toLabErrorText } from "./texts";
 import SelectBox from "../components/SelectBox";
 
@@ -163,7 +164,7 @@ export default function FileCard({ file, canEdit }: Props) {
       </div>
       <DocRemarks doc={data} />
       <GeometrySummary doc={data} />
-      {items.length === 0 ? (
+      {data.model3d ? <KompasModelCard model={data.model3d} file={file} /> : items.length === 0 ? (
         <p className="mt-3 text-sm text-muted">{t("Числовых значений в файле не нашлось. Текст файла доступен в поиске.")}</p>
       ) : (
         main.length > 0 && <ul className="mt-3 grid grid-cols-1 gap-1 sm:grid-cols-2 sm:gap-x-2">{main.map(row)}</ul>
