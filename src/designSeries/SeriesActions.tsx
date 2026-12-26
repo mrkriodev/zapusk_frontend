@@ -22,21 +22,21 @@ const refreshed = new Set<string>();
  */
 function useSeriesWatch(action: SeriesAction | undefined, chatId: string) {
   const dispatch = useDispatch<AppDispatch>();
-  const [done, setDone] = useState(false);
-  const q = useGetDesignSeriesQuery(action && !done ? action : skipToken, { pollingInterval: SERIES_POLL_MS, skipPollingIfUnfocused: true });
+  const q = useGetDesignSeriesQuery(action ?? skipToken);
   const status = q.data?.status;
+  const building = status === "queued" || status === "running";
+  // опрос — пока серия не завершена; 404/403 (серии нет) и итог — без опроса
+  useGetDesignSeriesQuery(action && building && !q.isError ? action : skipToken, { pollingInterval: SERIES_POLL_MS, skipPollingIfUnfocused: true });
   const seen = useRef(false);
   useEffect(() => {
     if (!action || !status) return;
     if (status === "queued" || status === "running") { seen.current = true; return; }
     if (seen.current || !refreshed.has(action.seriesId)) {
       refreshed.add(action.seriesId);
+      seen.current = false;
       dispatch(baseApi.util.invalidateTags(["Conversations", { type: "Messages", id: chatId }, { type: "Cad", id: chatId }, { type: "Cad", id: action.conversationId }]));
     }
-    setDone(true);
   }, [action, status, chatId, dispatch]);
-  // 404/403: серии нет — опрос не нужен
-  useEffect(() => { if (q.isError) setDone(true); }, [q.isError]);
 }
 
 export default function SeriesActions({ actions, canDownload, latest, chatId }: { actions: SeriesAction[]; canDownload: boolean; latest: boolean; chatId: string }) {
