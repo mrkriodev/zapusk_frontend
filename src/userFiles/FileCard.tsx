@@ -13,6 +13,7 @@ import type { ConfirmCardField } from "../types/apiTypes/DialogTypes";
 import type { EngineeringDocument, UserFile } from "../types/apiTypes/UserFilesTypes";
 import { refText } from "./refText";
 import { collect, httpStatus, type DocItem } from "./docItems";
+import { DocExtras } from "./DocExtras";
 import { DocRemarks } from "./DocRemarks";
 import { FoldedValues } from "./FoldedValues";
 import { formatNumber, percent, toLabErrorText } from "./texts";
@@ -152,11 +153,6 @@ export default function FileCard({ file, canEdit }: Props) {
       </ConfirmRow>
     );
   };
-  const extras = [
-    data.tables.length ? t("таблиц: {n}", { n: data.tables.length }) : null,
-    data.formulas.length ? t("формул: {n}", { n: data.formulas.length }) : null,
-    data.text_chunks.length ? t("фрагментов текста: {n}", { n: data.text_chunks.length }) : null,
-  ].filter(Boolean);
 
   return (
     <section role="group" aria-labelledby={titleId} data-file-card={file.id} data-confirm-card data-status={waiting.length ? "atypical" : "ok"}
@@ -173,7 +169,7 @@ export default function FileCard({ file, canEdit }: Props) {
         main.length > 0 && <ul className="mt-3 grid grid-cols-1 gap-1 sm:grid-cols-2 sm:gap-x-2">{main.map(row)}</ul>
       )}
       <FoldedValues items={folded} open={foldedOpen} onToggle={() => setFoldedOpen((v) => !v)} row={row} />
-      {extras.length > 0 && <p className="mt-2 text-xs text-muted">{t("Ещё в файле: {list}", { list: extras.join(", ") })}</p>}
+      <DocExtras doc={data} />
       {waiting.length > 0 && (
         <p data-waiting={waiting.length} className="mt-3 flex items-start gap-2 text-sm text-warning">
           <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />

@@ -5,7 +5,8 @@ import { useConfirmUserFileValuesMutation, useGetUserFilePassportQuery } from ".
 import { getLang, t } from "../../i18n/i18n";
 import type { ConfirmValuesRequest, PartPassport, PassportItem, UserFile } from "../../types/apiTypes/UserFilesTypes";
 import { refText } from "../refText";
-import { GROUP_LABEL, GROUP_ORDER, SURE, shownValue, valueText } from "./passportFlag";
+import { dimLabel } from "../dimText";
+import { GROUP_LABEL, GROUP_ORDER, SURE, extractedText, shownValue } from "./passportFlag";
 import { passportNumber, passportUnit, unitForServer } from "./passportUnits";
 import SheetView from "./SheetView";
 import { sheetsHintView } from "./sheetsHint";
@@ -227,7 +228,7 @@ type RowProps = {
 
 function Row({ item, canEdit, busy, selected, editing, onSelect, onEdit, onCancel, onSend }: RowProps) {
   const where = refText(item.source);
-  const label = item.label ? t(item.label) : item.prefix === "⌀" ? t("Диаметр") : item.prefix?.startsWith("R") || item.prefix === "SR" ? t("Радиус") : t("Размер");
+  const label = item.label ? t(item.label) : t(dimLabel({ prefix: item.prefix, unit: item.unit }));
   const conf = item.confidence != null ? Math.round(item.confidence * 100) : null;
   return (
     <li data-item={item.value_id} data-item-status={item.status} data-selected={selected || undefined}
@@ -238,7 +239,7 @@ function Row({ item, canEdit, busy, selected, editing, onSelect, onEdit, onCance
           <span className="block text-[15px] font-medium text-ink [overflow-wrap:anywhere]" data-item-value>{shownValue(item)}</span>
           {item.status === "corrected" && (
             <span className="block text-[11px] text-muted" data-item-was>
-              {t("было: {v}", { v: valueText(item.extracted.value, item.extracted.unit) })}
+              {t("было: {v}", { v: extractedText(item) })}
             </span>
           )}
         </span>

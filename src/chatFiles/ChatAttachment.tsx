@@ -128,7 +128,9 @@ function Understood({ fileId, projectId, conversationId, ext, name, draftRevisio
   const applicable = chosen.filter((item) => item.key);
   const main = items.filter((item) => !item.folded);
   const folded = items.filter((item) => item.folded);
-  const low = main.filter((item) => item.needsConfirm);
+  // «сверить с чертежом» (item.check, напр. обозначение со скана без дообученной модели) — не низкая уверенность, считаем отдельно
+  const low = main.filter((item) => item.needsConfirm && !item.check);
+  const toCheck = main.filter((item) => item.needsConfirm && item.check);
   const shown = all ? main : main.slice(0, FIRST_ROWS);
   const canApply = Boolean(conversationId) && items.some((item) => item.key);
   const has3d = Boolean(ext && STUDIO_EXTS.has(ext.toLowerCase())) || data.kind === "model3d";
@@ -205,6 +207,12 @@ function Understood({ fileId, projectId, conversationId, ext, name, draftRevisio
         <p data-low-count={low.length} className="mt-2 flex items-start gap-2 text-[13px] text-warning">
           <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
           {t("С низкой уверенностью: {n}. Они не отмечены — отметьте, если проверили по файлу.", { n: low.length })}
+        </p>
+      )}
+      {toCheck.length > 0 && (
+        <p data-check-count={toCheck.length} className="mt-2 flex items-start gap-2 text-[13px] text-warning">
+          <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+          {t("Нужно сверить с чертежом: {n}. Они не отмечены — отметьте, если сверили.", { n: toCheck.length })}
         </p>
       )}
       <div className="mt-3 flex flex-wrap gap-2">

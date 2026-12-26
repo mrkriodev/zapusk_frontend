@@ -187,6 +187,8 @@ export interface DocDimension extends ServerValue {
   tol_plus?: number | null;
   tol_minus?: number | null;
   fit?: string | null;
+  /** Знак размера: ⌀, R, M (S⌀, SR — STEP PMI); у части читателей может не быть */
+  prefix?: string | null;
   ref: DocRef;
   confidence: number;
 }

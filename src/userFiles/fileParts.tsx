@@ -198,7 +198,9 @@ export function FileRow({ file, canEdit, canDelete = canEdit, meta, open, onTogg
   const counts = [
     file.chunks != null ? t("фрагментов: {n}", { n: file.chunks }) : null,
     readable ? t("значений: {n}", { n: file.values_total }) : null,
-    readable && file.values_confirm > 0 ? t("ждут подтверждения: {n}", { n: file.values_confirm }) : null,
+    // values_confirm — сколько прочитано с низкой уверенностью (счёт сервера при чтении, подтверждения его не меняют);
+    // сколько ещё ждут подтверждения — в карточке «Как я понял»
+    readable && file.values_confirm > 0 ? t("с низкой уверенностью: {n}", { n: file.values_confirm }) : null,
   ].filter(Boolean);
   return (
     <li data-file={file.id} data-status={file.status} className="rounded-2xl bg-panel ring-1 ring-line/70">
