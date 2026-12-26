@@ -1,8 +1,8 @@
 """С1: режим «Лист» в Студии из «Моих файлов», на мок-API (контракт zapusk: GET /passport с read и has_thumbnail,
 GET /thumbnail, таблица «Спецификация» с последним столбцом «Раздел» — имена согласованы с бэкендом 26.12).
 
-    VITE_USER_FILES_ENABLED=1 VITE_PART_PASSPORT_ENABLED=1 VITE_STUDIO_SHEETS_ENABLED=1 npx vite build --outDir dist-part-passport
-    npx vite preview --outDir dist-part-passport --port 4178 &
+    VITE_USER_FILES_ENABLED=1 VITE_PART_PASSPORT_ENABLED=1 VITE_STUDIO_SHEETS_ENABLED=1 npx vite build --outDir dist-studio-sheets
+    npx vite preview --outDir dist-studio-sheets --port 4179 &
     python3 e2e/site_studio_sheets.py [OUT_DIR]
 
 Фикстуры — те же, что у «Технического паспорта» (e2e/fixtures/d2: настоящий ответ сервера для flange_gost.dxf).
@@ -39,7 +39,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import site_part_passport as pp  # noqa: E402
 from site_user_files import F_NOTE, F_STL, PROJECT, context, ufile  # noqa: E402
 
-BASE = os.environ.get("SITE_E2E_URL_PART_PASSPORT", "http://localhost:4178").rstrip("/")
+BASE = os.environ.get("SITE_E2E_URL_STUDIO_SHEETS", "http://localhost:4179").rstrip("/")
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e/out/studio_sheets")
 OUT.mkdir(parents=True, exist_ok=True)
 STL = (Path(__file__).parent / "fixtures" / "test_chamber.stl").read_bytes()

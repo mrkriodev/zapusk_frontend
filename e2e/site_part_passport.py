@@ -17,6 +17,9 @@
   F. Сервер без флага (404 feature_disabled) → «Технический паспорт на сервере пока не включён».
   G. Только чтение (viewer) — кнопок подтверждения нет.
   H. Лист не поместился в квоту файлов (hint=quota) — своя подсказка на ru/en/zh.
+  J. Сборка паспорта без Студии (VITE_STUDIO_SHEETS_ENABLED не задан — так паспорт выходит на сайт): кнопки «В Студии» нет,
+     ?studio= ничего не открывает, чанки Студии не грузятся; лист паспорта (общий SheetView) при открытии и по «Вписать»
+     вписывает нарисованное и рамки, а не всю область листа.
   I. Причина «листов нет» (zapusk#296: sheets_hint + sheets_reason): свой текст для каждой пары на ru/en/zh;
      кнопка «Перечитать файл» только у reread и failed/timeout (у владельца), клик → POST /reread, окно закрывается.
      Старый ответ без sheets_reason — как раньше (reread). Скриншоты reread и failed/timeout: тёмная 1440 и 390.
@@ -449,6 +452,51 @@ def run_frw_button(p):
     browser.close()
 
 
+STUDIO_CHUNK = re.compile(r"/assets/(StudioFileWindow|StudioSheetMode|KompasViews|studioSheets)[-.]")
+
+
+def boxes_fill(page):
+    """Доля окна листа под рамками значений (по ширине и высоте) и все ли рамки в окне"""
+    return page.evaluate("""() => {
+        const vp = document.querySelector('[data-passport-modal] [data-sheet-viewport]').getBoundingClientRect();
+        const r = [...document.querySelectorAll('[data-passport-modal] [data-box]')].map(e => e.getBoundingClientRect());
+        const x0 = Math.min(...r.map(b => b.left)), x1 = Math.max(...r.map(b => b.right));
+        const y0 = Math.min(...r.map(b => b.top)), y1 = Math.max(...r.map(b => b.bottom));
+        return [(x1 - x0) / vp.width, (y1 - y0) / vp.height, x0 >= vp.left - 1 && x1 <= vp.right + 1 && y0 >= vp.top - 1 && y1 <= vp.bottom + 1];
+    }""")
+
+
+def run_no_studio(p, width):
+    """J: эта сборка — без флага Студии"""
+    mock = PassportMock()
+    browser, ctx = context(p, "ru", "light", width)
+    page = ctx.new_page()
+    chunks = []
+    page.on("request", lambda r: STUDIO_CHUNK.search(urlparse(r.url).path) and chunks.append(r.url))
+    mock.install(page)
+    page.goto(f"{BASE}/account/knowledge?project={PROJECT['id']}&file={F_DXF}&studio=1")
+    expect(page.locator(f"li[data-file='{F_DXF}'] [data-open-passport]")).to_be_visible()
+    expect(page.locator("[data-open-studio-sheet]")).to_have_count(0)
+    page.wait_for_timeout(500)
+    expect(page.locator("[data-studio-sheets]")).to_have_count(0)
+    expect(page.locator("#stl-viewer-title")).to_have_count(0)
+    open_passport(page)
+    expect(modal(page).locator("[data-sheet-viewport] img")).to_be_visible()
+    page.wait_for_timeout(300)
+    first = boxes_fill(page)
+    assert first[2] and max(first[0], first[1]) > 0.6, f"{width}: лист паспорта не вписан по содержимому: {first}"
+    page.locator("[data-zoom-in]").click()
+    page.locator("[data-zoom-in]").click()
+    expect(modal(page).locator("[data-zoom-fit]")).to_have_attribute("aria-label", "Вписать")
+    modal(page).locator("[data-zoom-fit]").click()
+    page.wait_for_timeout(300)
+    again = boxes_fill(page)
+    assert all(abs(a - b) < 0.02 for a, b in zip(first[:2], again[:2])), (first, again)
+    shot(page, f"12_no_studio_fit_{width}")
+    assert not chunks, f"сборка без Студии загрузила её чанки: {chunks}"
+    browser.close()
+
+
 def run_build_flag_off(p, base):
     """Сборка без VITE_PART_PASSPORT_ENABLED: кнопки нет, запросов /passport нет"""
     mock = PassportMock()
@@ -480,6 +528,8 @@ if __name__ == "__main__":
         run_flag_off_server(p)
         run_viewer(p)
         run_frw_button(p)
+        for width in (1440, 1024, 390):
+            run_no_studio(p, width)
         off = os.environ.get("SITE_E2E_URL_USER_FILES")
         if off:
             run_build_flag_off(p, off.rstrip("/"))
