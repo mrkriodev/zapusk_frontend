@@ -4,11 +4,16 @@ import { refText } from "./refText";
 import { scanRemark } from "./scanTexts";
 import { errorText, noteText, splitDocErrors } from "./texts";
 
+const GEOMETRY_NOT_READ = "geometry_not_read";
+
 const withRef = (text: string, err: DocError) => (err.ref && refText(err.ref) ? `${text} · ${refText(err.ref)}` : text);
 
 /** Замечания читателя в карточке «Как я понял»: предупреждения оранжевым, информационные — серым примечанием. */
-export function DocRemarks({ doc, limit }: { doc: Pick<EngineeringDocument, "status" | "errors">; limit?: number }) {
-  const { warnings, notes } = splitDocErrors(doc);
+export function DocRemarks({ doc, limit }: { doc: Pick<EngineeringDocument, "status" | "errors" | "model3d">; limit?: number }) {
+  // Модель КОМПАС: про непрочитанную геометрию говорим всегда, даже если сервер не продублировал код в errors
+  const errors = doc.model3d && !doc.errors.some((e) => e.code === GEOMETRY_NOT_READ)
+    ? [{ code: GEOMETRY_NOT_READ, message: "" }, ...doc.errors] : doc.errors;
+  const { warnings, notes } = splitDocErrors({ status: doc.model3d ? "partial" : doc.status, errors });
   const cut = <T,>(list: T[]) => (limit ? list.slice(0, limit) : list);
   return (
     <>

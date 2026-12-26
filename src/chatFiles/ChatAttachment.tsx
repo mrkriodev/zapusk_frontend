@@ -14,6 +14,7 @@ import { collect, httpStatus, type DocItem } from "../userFiles/docItems";
 import { FoldedValues } from "../userFiles/FoldedValues";
 import { refText } from "../userFiles/refText";
 import { DocRemarks } from "../userFiles/DocRemarks";
+import { KompasModelCard } from "../userFiles/KompasModelCard";
 import { formatSize, percent, toLabErrorText } from "../userFiles/texts";
 import { attachErrorText, isActive, phaseBar, phaseLabel, type AttachPhase } from "./progress";
 
@@ -133,7 +134,8 @@ function Understood({ fileId, projectId, conversationId, ext, name, draftRevisio
   const toCheck = main.filter((item) => item.needsConfirm && item.check);
   const shown = all ? main : main.slice(0, FIRST_ROWS);
   const canApply = Boolean(conversationId) && items.some((item) => item.key);
-  const has3d = Boolean(ext && STUDIO_EXTS.has(ext.toLowerCase())) || data.kind === "model3d";
+  // Модель КОМПАС читается без геометрии — открывать в Студии нечего
+  const has3d = !data.model3d && (Boolean(ext && STUDIO_EXTS.has(ext.toLowerCase())) || data.kind === "model3d");
 
   const onApply = async () => {
     if (!conversationId) return;
@@ -192,7 +194,7 @@ function Understood({ fileId, projectId, conversationId, ext, name, draftRevisio
       </p>
       <DocRemarks doc={data} limit={3} />
       <GeometrySummary doc={data} />
-      {items.length === 0 ? (
+      {data.model3d ? <KompasModelCard model={data.model3d} /> : items.length === 0 ? (
         <p className="mt-3 text-sm text-muted">{t("Числовых значений в файле не нашлось. Спросите о нём в чате — отвечу по тексту файла.")}</p>
       ) : (
         main.length > 0 && <ul className="mt-3 grid grid-cols-1 gap-1 sm:grid-cols-2 sm:gap-x-2">{shown.map(row)}</ul>
