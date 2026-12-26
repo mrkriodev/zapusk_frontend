@@ -6,7 +6,8 @@ import PlanDownloadNote from "../studio/PlanDownloadNote";
 import AuthImage from "./AuthImage";
 import { seriesPath, type DesignSeries, type SeriesCandidate } from "./designSeriesApi";
 import type { SeriesAction } from "./seriesActions";
-import { useSeriesPoll } from "./seriesPoll";
+import { errorStatus, useSeriesPoll } from "./seriesPoll";
+import { trapTab } from "../userFiles/focusTrap";
 import { baseComponents, candidateName, rejectReason, selectedNumber, seriesStatus, templateNote } from "./seriesText";
 
 // «Серия вариантов» из ответа чата: статус серии, сравнение, карточки вариантов (превью, причина отказа,
@@ -14,16 +15,12 @@ import { baseComponents, candidateName, rejectReason, selectedNumber, seriesStat
 
 const btn = "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-60";
 
-function errorStatus(error: unknown): number | null {
-  const s = (error as { status?: unknown } | undefined)?.status;
-  return typeof s === "number" ? s : null;
-}
-
 /** Выбор варианта: та же фраза, что пользователь написал бы в чате; false — не отправлено (чат занят) */
 export type SeriesSelect = { send: (text: string) => boolean; disabled: boolean };
 
 export default function DesignSeriesModal({ action, canDownload, onClose, select }: { action: SeriesAction; canDownload: boolean; onClose: () => void; select?: SeriesSelect }) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
   const comparisonRef = useRef<HTMLElement>(null);
   const args = { conversationId: action.conversationId, version: action.version, seriesId: action.seriesId };
   // пока серия строится — перечитываем (без опроса — при скрытой вкладке, по итогу и после предела времени)
@@ -48,9 +45,15 @@ export default function DesignSeriesModal({ action, canDownload, onClose, select
     // фокус — на «Закрыть», по закрытии — обратно на кнопку в чате
     const back = document.activeElement as HTMLElement | null;
     closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") closeFn.current(); };
+    // окно модальное: Tab не уходит на страницу под ним, фон не прокручивается
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Tab") trapTab(e, boxRef.current);
+      else if (e.key === "Escape") closeFn.current();
+    };
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKey);
-    return () => { window.removeEventListener("keydown", onKey); back?.focus?.(); };
+    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = overflow; back?.focus?.(); };
   }, []);
 
   // «Сравнить» — сразу к картинке сравнения
@@ -66,7 +69,7 @@ export default function DesignSeriesModal({ action, canDownload, onClose, select
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div className="absolute inset-0 bg-black/35" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-labelledby="series-title" data-testid="series-modal" data-series={action.seriesId}
+      <div ref={boxRef} role="dialog" aria-modal="true" aria-labelledby="series-title" data-testid="series-modal" data-series={action.seriesId}
         className="relative flex max-h-[90vh] w-full flex-col rounded-t-3xl bg-card shadow-[0_24px_64px_rgb(0_0_0/0.18)] sm:max-w-3xl sm:rounded-3xl">
         <div className="flex items-start gap-3 border-b border-line px-5 py-4 sm:px-6">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-soft">
@@ -95,6 +98,12 @@ export default function DesignSeriesModal({ action, canDownload, onClose, select
               <button type="button" onClick={() => void q.refetch()} className="mt-2 font-medium text-accent-text underline underline-offset-2 hover:no-underline">{t("Повторить")}</button>
             </div>
           ))}
+          {series && q.interrupted && !q.stale && (
+            <p data-series-state="interrupted" role="status" className="mb-3 rounded-xl bg-panel-2 px-3 py-2 text-sm text-ink-2">
+              {t("Не удалось обновить состояние серии. Обновление приостановлено.")}{" "}
+              <button type="button" onClick={q.retry} className="font-medium text-accent-text underline underline-offset-2 hover:no-underline">{t("Проверить ещё раз")}</button>
+            </p>
+          )}
           {series && q.stale && (
             <p data-series-state="stale" role="status" className="mb-3 rounded-xl bg-panel-2 px-3 py-2 text-sm text-ink-2">
               {t("Серия строится дольше обычного. Обновление приостановлено.")}{" "}

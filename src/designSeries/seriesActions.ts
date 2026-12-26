@@ -7,8 +7,8 @@ export type SeriesAction = {
   seriesId: string;
 };
 
-const UUID = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
-const SERIES = new RegExp(`^/v1/conversations/(${UUID})/cad/(\\d+)/design-series/(${UUID})(/comparison)?/?$`);
+// тот же шаблон, что в seriesLinks: всякая ссылка, убранная из текста, получает кнопку (неверный id — «Не найдено» в окне)
+const SERIES = /^\/v1\/conversations\/([\da-f-]{36})\/cad\/(\d+)\/design-series\/([\da-f-]{36})(\/comparison)?\/?$/i;
 
 /** По одному действию каждого вида на серию; сравнение — первым. «Серия» и «Подробности» ведут на один экран */
 export function seriesActions(links: string[]): SeriesAction[] {

@@ -11,24 +11,21 @@ import type { SeriesSelect } from "./DesignSeriesModal";
 
 const DesignSeriesModal = lazyChunk(() => import("./DesignSeriesModal"));
 
-// серии, по завершении которых лента уже перечитана (чтобы не перечитывать её при каждом показе)
-const refreshed = new Set<string>();
-
 /**
  * Серия строится отдельно от базовой модели: опрос задачи генерации заканчивается с готовностью базы,
  * а итог серии сервер пишет новым сообщением позже. Пока последний ответ ведёт на незавершённую серию,
- * её состояние перечитывается; по завершении — перечитываются сообщения и версии диалога.
+ * её состояние перечитывается; по завершении — перечитываются сообщения и версии диалога. Серия, уже завершённая
+ * к первому показу (история), ленту не перечитывает: её итог уже в сообщениях.
  */
 function useSeriesWatch(action: SeriesAction | undefined, chatId: string) {
   const dispatch = useDispatch<AppDispatch>();
-  // опрос — пока серия не завершена (seriesPoll: скрытая вкладка, итог, ошибка и предел времени — без опроса)
+  // опрос — пока серия не завершена (seriesPoll: скрытая вкладка, итог, 4xx, неудачи подряд и предел времени — без опроса)
   const status = useSeriesPoll(action).data?.status;
   const seen = useRef(false);
   useEffect(() => {
     if (!action || !status) return;
     if (isBuilding(status)) { seen.current = true; return; }
-    if (seen.current || !refreshed.has(action.seriesId)) {
-      refreshed.add(action.seriesId);
+    if (seen.current) {
       seen.current = false;
       dispatch(baseApi.util.invalidateTags(["Conversations", { type: "Messages", id: chatId }, { type: "Cad", id: chatId }, { type: "Cad", id: action.conversationId }]));
     }
@@ -55,7 +52,7 @@ export default function SeriesActions({ links, canDownload, latest, chatId, sele
       </div>
       {open && (
         <Suspense fallback={null}>
-          <DesignSeriesModal action={open} canDownload={canDownload} onClose={() => setOpen(null)} select={select} />
+          <DesignSeriesModal action={open} canDownload={canDownload} onClose={() => setOpen(null)} select={latest ? select : undefined} />
         </Suspense>
       )}
     </>

@@ -17,7 +17,9 @@
    «Выбрать» отправляет в чат «Сохрани вариант N» (en/zh — «Save variant N») и закрывает окно; двойной клик — одна отправка.
 7. FREE (studio.can_download=false): кнопки STEP нет, вместо неё — пометка тарифа.
 8. База готова, серия строится: экран серии и лента сами получают варианты и итог без перезагрузки; опрос затем стихает.
-   При скрытой вкладке опрос стоит; серия, завершившаяся ошибкой (failed), не опрашивается.
+   При скрытой вкладке опрос стоит; серия, завершившаяся ошибкой (failed), не опрашивается. Временный сбой (503)
+   опрос не останавливает — итог приходит; 404 посреди построения — «Не удалось обновить…» и «Проверить ещё раз».
+9. «Выбрать» — только у серии из последнего ответа; в окне Tab не уходит наружу, фон не прокручивается.
 """
 import json
 import os
@@ -63,11 +65,12 @@ STEP = b"ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\nENDSEC;\nEND-ISO-10303-21;\n" *
 
 SUMMARY = (f"Варианты для версии 3\n1. Плавная — готов\n2. Гранёная — отклонён\n3. Органическая — готов\n"
            f"[Сравнить]({URL}/comparison)\nДля выбора напишите «Сохрани вариант 1».\n[Подробности]({URL})")
+# итог серии — последний ответ: «Выбрать» есть только у актуальной серии, у той же серии из старого сообщения — нет
 MESSAGES = [
     ("m-3", "Варианты формы строятся. [Серия](%s)" % URL),
-    ("m-4", SUMMARY),
-    ("m-5", f"Серия прервана. Базовая версия сохранена.\n[Подробности](/v1/conversations/{C}/cad/3/design-series/{GONE})"),
-    ("m-6", "Отчёт сохранён, см. [отчёт](/v1/conversations/x/files/17) в файлах."),
+    ("m-4", f"Серия прервана. Базовая версия сохранена.\n[Подробности](/v1/conversations/{C}/cad/3/design-series/{GONE})"),
+    ("m-5", "Отчёт сохранён, см. [отчёт](/v1/conversations/x/files/17) в файлах."),
+    ("m-6", SUMMARY),
 ]
 
 
@@ -114,7 +117,7 @@ BLOBS = """
 
 
 class SeriesMock(CardMock):
-    def __init__(self, can_download=True, live=False, failed=False):
+    def __init__(self, can_download=True, live=False, failed=False, errors=None):
         super().__init__()
         self.can_download = can_download
         self.series_log = []
@@ -122,6 +125,8 @@ class SeriesMock(CardMock):
         self.live = live
         self.series_reads = 0
         self.failed = failed
+        # errors: {номер чтения серии: код ответа} — временный сбой (503) или потеря доступа (404) посреди построения
+        self.errors = errors or {}
         for mid, text in (MESSAGES[:1] if live else MESSAGES):
             self.messages.append({"id": mid, "conversation_id": CONV, "role": "assistant", "content": text,
                                   "cad_state_id": None, "has_model_params": False, "created_at": ago(minutes=4)})
@@ -146,12 +151,15 @@ class SeriesMock(CardMock):
             rest = path[len(prefix):] if path.startswith(prefix) else ""
             if rest == SID:
                 self.series_reads += 1
+                if self.series_reads in self.errors:
+                    return self.err(route, self.errors[self.series_reads], "unavailable")
                 if self.failed:
                     return self.ok(route, {**SERIES, "status": "failed", "candidates": [], "comparison": None})
-                if self.live and self.series_reads < 3:
+                done = 3 + len(self.errors)
+                if self.live and self.series_reads < done:
                     return self.ok(route, {**SERIES, "status": "running", "candidates": [], "comparison": None})
-                if self.live and self.series_reads == 3:
-                    self.messages.append({"id": "m-4", "conversation_id": CONV, "role": "assistant", "content": SUMMARY,
+                if self.live and self.series_reads == done:
+                    self.messages.append({"id": "m-7", "conversation_id": CONV, "role": "assistant", "content": SUMMARY,
                                           "cad_state_id": None, "has_model_params": False, "created_at": ago(minutes=0)})
                 return self.ok(route, SERIES)
             if rest == f"{SID}/comparison":
@@ -276,6 +284,20 @@ def run(p, theme, width, lang):
         page.screenshot(path=str(OUT / f"03_comparison_{tag}.png"))
     page.keyboard.press("Escape")
 
+    # та же серия из старого сообщения — без «Выбрать» (сервер откажет, если базовая версия сменилась)
+    answer(page, "Варианты формы строятся.").locator("[data-series-action='series']").click()
+    expect(modal.locator("[data-candidate]")).to_have_count(3)
+    expect(modal.locator("[data-series-select]")).to_have_count(0)
+    # окно модальное: Tab не уходит на страницу под ним, фон не прокручивается
+    assert page.evaluate("document.body.style.overflow") == "hidden", "фон прокручивается"
+    for _ in range(25):
+        page.keyboard.press("Tab")
+        assert page.evaluate("!!document.activeElement?.closest('[data-testid=series-modal]')"), "фокус ушёл из окна"
+    page.keyboard.press("Shift+Tab")
+    assert page.evaluate("!!document.activeElement?.closest('[data-testid=series-modal]')"), "фокус ушёл из окна (Shift+Tab)"
+    page.keyboard.press("Escape")
+    assert page.evaluate("document.body.style.overflow") != "hidden", "прокрутка фона не вернулась"
+
     # 6. Чужая или удалённая серия — «Не найдено»
     answer(page, "Серия прервана.").locator("[data-series-action='series']").click()
     expect(modal.locator("[data-series-state='not-found']")).to_have_text(tx["nf"])
@@ -333,6 +355,40 @@ def run_live(p):
     assert mock.series_reads <= reads + 1, f"опрос серии не остановился: {reads} → {mock.series_reads}"
     page.screenshot(path=str(OUT / "05_live_1440_light_ru.png"))
     assert not errors, errors
+    browser.close()
+
+    # временный сбой (503) посреди построения: опрос продолжается с паузой, лента сама получает итог
+    mock = SeriesMock(live=True, errors={2: 503})
+    browser, ctx = context(p, "light", 1440, "ru")
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    mock.install(page)
+    page.goto(BASE + f"/lab?conversation={CONV}")
+    expect(page.locator("#lab-chat-input")).to_be_visible(timeout=15000)
+    expect(answer(page, "Варианты формы строятся.").locator("[data-series-action='series']")).to_have_count(1)
+    expect(answer(page, "Варианты для версии 3")).to_be_visible(timeout=30000)
+    assert mock.series_reads >= 4, mock.series_reads
+    assert not errors, errors
+    browser.close()
+
+    # доступ к серии потерян (404) посреди построения: опрос стоит, «Проверить ещё раз» возобновляет его
+    mock = SeriesMock(live=True, errors={2: 404})
+    browser, ctx = context(p, "light", 1440, "ru")
+    page = ctx.new_page()
+    mock.install(page)
+    page.goto(BASE + f"/lab?conversation={CONV}")
+    expect(page.locator("#lab-chat-input")).to_be_visible(timeout=15000)
+    answer(page, "Варианты формы строятся.").locator("[data-series-action='series']").click()
+    modal = page.locator("[data-testid='series-modal']")
+    note = modal.locator("[data-series-state='interrupted']")
+    expect(note).to_contain_text("Не удалось обновить состояние серии.", timeout=15000)
+    reads = mock.series_reads
+    page.wait_for_timeout(7000)
+    assert mock.series_reads == reads, f"опрос после 404: {reads} → {mock.series_reads}"
+    note.get_by_role("button", name="Проверить ещё раз").click()
+    expect(modal.locator("[data-candidate]")).to_have_count(3, timeout=20000)
+    expect(note).to_have_count(0)
     browser.close()
 
     # серия завершилась ошибкой — опроса нет
