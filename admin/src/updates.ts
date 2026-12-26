@@ -62,7 +62,7 @@ export type PlatformUpdate = {
   users_notified_at?: string | null;
 };
 
-export type RevisionAction = "create" | "edit" | "submit" | "publish" | "archive" | "media_add" | "media_edit" | "media_delete" | "import" | "spec_sync_conflict";
+export type RevisionAction = "create" | "edit" | "submit" | "publish" | "archive" | "media_add" | "media_edit" | "media_delete" | "import" | "spec_sync_conflict" | "autopublish_hold";
 export type UpdateRevision = { id: string; actor: Person; actor_agent?: string | null; action: RevisionAction; diff?: Record<string, [unknown, unknown]> | null; at: string };
 export type UpdateDetail = PlatformUpdate & { body: string; revisions?: UpdateRevision[]; warnings?: string[] };
 export type UpdateList = { items: PlatformUpdate[]; total: number; page: number; page_size: number };
@@ -79,7 +79,55 @@ export const ACTION: Record<RevisionAction, string> = {
   media_delete: "Удалена картинка",
   spec_sync_conflict: "Предложение синхронизации ТЗ",
   import: "Импорт из PR",
+  autopublish_hold: "Задержано автопубликацией",
 };
+
+/** Причины задержки автопубликации (api/platform_updates_deploylog.py: publish_problems, _warnings, check_failed).
+ *  Сервер без новых проверок присылает только часть кодов; неизвестный код показываем как есть. */
+export const HOLD_REASON: Record<string, string> = {
+  title_empty: "нет заголовка",
+  summary_empty: "нет краткого описания",
+  title_too_long: "заголовок длиннее допустимого",
+  summary_too_long: "краткое описание длиннее допустимого",
+  body_too_long: "текст длиннее допустимого",
+  areas: "не указаны разделы",
+  flag: "имя флага или настройки",
+  path: "путь или имя файла",
+  code: "маршрут API или идентификатор кода",
+  ip: "IP-адрес",
+  email: "адрес почты",
+  user_host: "логин@хост",
+  url: "адрес или процентное кодирование",
+  image: "образ контейнера",
+  secret: "упоминание секрета (token, password и т. п.)",
+  secret_ru: "упоминание пароля, токена или ключа",
+  domain: "домен, кроме zapusk.io",
+  person: "имя человека",
+  mixed_script: "смешанные алфавиты в слове",
+  surname: "запрещённая фамилия",
+  surnames_unset: "не задан список фамилий, проверка неполная",
+  lre_details: "подробности ЖРД в записи для пользователей",
+  no_media: "нет картинки",
+  check_failed: "сбой проверки",
+};
+
+/** Коды причин из diff ревизии autopublish_hold ({problems: [было, стало]}); любой другой вид — пустой список */
+export function holdReasons(diff: UpdateRevision["diff"]): string[] {
+  const v: unknown = diff?.problems;
+  const list = Array.isArray(v) && v.length === 2 && (v[1] === null || Array.isArray(v[1])) ? v[1] : v;
+  return Array.isArray(list) ? list.filter((x): x is string => typeof x === "string" && x !== "") : [];
+}
+
+export const holdLabel = (code: string) => HOLD_REASON[code] ?? code;
+
+/** Последняя задержка записи-черновика: ревизии идут от новых к старым; после публикации или архива — нет */
+export function lastHold(u: UpdateDetail): { at: string; reasons: string[] } | null {
+  if (u.status !== "draft" && u.status !== "review") return null;
+  const r = u.revisions?.find((x) => x.action === "autopublish_hold");
+  if (!r) return null;
+  const reasons = holdReasons(r.diff);
+  return reasons.length ? { at: r.at, reasons } : null;
+}
 
 /** Подписи полей в истории правок и в ошибке update_incomplete (missing[]) */
 export const FIELD: Record<string, string> = {
