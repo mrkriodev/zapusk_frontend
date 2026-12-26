@@ -1,0 +1,281 @@
+"""Ссылки серии вариантов в ответах чата Лаборатории → действия сайта и экран «Серия вариантов».
+
+    npx vite build && npx vite preview --port 4173 &
+    BASE=http://localhost:4173 python3 e2e/site_design_series.py [OUT_DIR]
+
+Сценарий (1440 светлая: ru, en, zh; 390 тёмная: ru, en). В истории диалога — старые ответы сервера со ссылками
+«[Серия](/v1/…)», «[Сравнить](/v1/…/comparison)», «[Подробности](/v1/…)» и чужой /v1/-ссылкой:
+1. В тексте ответов нет разметки «](» и адресов /v1/; под ответами — кнопки «Открыть серию» / «Сравнить варианты»;
+   чужая /v1/-ссылка — подписью без адреса.
+2. «Открыть серию»: статус серии, три варианта; у собранного по шаблону — «Собран по шаблону: модель не ответила»;
+   у отклонённого — причина текстом сайта (без текста сервера); подсказка «Сохрани вариант 1» (en/zh — «Save variant 1»).
+   Превью и сравнение — картинки по blob-адресам, запросы с токеном.
+3. «STEP» варианта — тот же механизм скачивания, что у версий: один запрос …/candidates/{id}/files/step, файл сохраняется.
+4. Закрытие (Escape) — blob-адреса картинок освобождены; фокус возвращается на кнопку в чате.
+5. «Сравнить варианты» — экран серии сразу у картинки сравнения.
+6. Серия другого пользователя или удалённая (404) — «Не найдено» без подробностей.
+7. FREE (studio.can_download=false): кнопки STEP нет, вместо неё — пометка тарифа.
+"""
+import json
+import os
+import re
+import struct
+import sys
+import zlib
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+sys.path.insert(0, str(Path(__file__).parent))
+from site_confirm_card import CONV, CardMock  # noqa: E402
+from site_mock_api import USER, ago  # noqa: E402
+
+BASE = os.environ.get("BASE", "http://localhost:4173")
+OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e/out/design_series")
+GL = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
+
+C = "5f1c2d3e-4a5b-4c6d-8e7f-0a1b2c3d4e5f"
+SID = "9a8b7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d"
+GONE = "0e0e0e0e-1111-4222-8333-444444444444"
+URL = f"/v1/conversations/{C}/cad/3/design-series/{SID}"
+
+
+def png(w, h, rgb):
+    raw = b"".join(b"\x00" + bytes(rgb) * w for _ in range(h))
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+
+
+PREVIEW = png(160, 120, (120, 150, 190))
+COMPARISON = png(480, 160, (190, 170, 120))
+STEP = b"ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\nENDSEC;\nEND-ISO-10303-21;\n" * 50
+
+SUMMARY = (f"Варианты для версии 3\n1. Плавная — готов\n2. Гранёная — отклонён\n3. Органическая — готов\n"
+           f"[Сравнить]({URL}/comparison)\nДля выбора напишите «Сохрани вариант 1».\n[Подробности]({URL})")
+MESSAGES = [
+    ("m-3", "Варианты формы строятся. [Серия](%s)" % URL),
+    ("m-4", SUMMARY),
+    ("m-5", f"Серия прервана. Базовая версия сохранена.\n[Подробности](/v1/conversations/{C}/cad/3/design-series/{GONE})"),
+    ("m-6", "Отчёт сохранён, см. [отчёт](/v1/conversations/x/files/17) в файлах."),
+]
+
+
+def files(cid):
+    base = f"{URL}/candidates/{cid}/files"
+    return {k: f"{base}/{k}" for k in ("step", "stl", "model_params", "recipe", "preview", "validation")}
+
+
+SERIES = {
+    "id": SID, "version": 3, "job_id": "job-s", "status": "partial", "intent": {}, "draft_revision": 4,
+    "candidates": [
+        {"id": "c-1", "number": 1, "status": "ready", "family": "smooth", "strategy": "template", "fallback": "ModelBusyTimeout",
+         "fallback_reason": "model_busy", "model": "m", "attempts": [{"status": "passed"}], "files": files("c-1")},
+        {"id": "c-2", "number": 2, "status": "rejected", "family": "faceted", "strategy": "generated_plan", "model": "m",
+         "attempts": [{"error": "geometry_rejected", "reason": "collision", "stage": "validation"}], "files": {}},
+        {"id": "c-3", "number": 3, "status": "ready", "family": "organic", "strategy": "generated_plan", "model": "m",
+         "attempts": [{"status": "passed"}], "files": files("c-3")},
+    ],
+    "comparison": f"{URL}/comparison", "selection": None, "url": URL,
+}
+
+TEXT = {
+    "ru": {"open": "Открыть серию", "cmp": "Сравнить варианты", "tpl": "Собран по шаблону: модель не ответила", "rej": "Детали пересекаются",
+           "hint": "Сохрани вариант 1", "nf": "Не найдено", "title": "Серия вариантов", "status": "Готово вариантов: 2 из 3"},
+    "en": {"open": "Open series", "cmp": "Compare variants", "tpl": "Built from a template: the model did not respond", "rej": "Parts intersect",
+           "hint": "Save variant 1", "nf": "Not found", "title": "Variant series", "status": "Variants ready: 2 of 3"},
+    "zh": {"open": "打开系列", "cmp": "比较方案", "tpl": "按模板生成：模型未响应", "rej": "零件相交",
+           "hint": "Save variant 1", "nf": "未找到", "title": "方案系列", "status": "已完成方案：2/3"},
+}
+
+# blob-адреса картинок: создание и освобождение
+BLOBS = """
+(() => {
+  const made = [], freed = [];
+  const c = URL.createObjectURL.bind(URL), r = URL.revokeObjectURL.bind(URL);
+  URL.createObjectURL = (b) => { const u = c(b); made.push([u, b && b.type]); return u; };
+  URL.revokeObjectURL = (u) => { freed.push(u); return r(u); };
+  window.__blobs = { made, freed };
+})();
+"""
+
+
+class SeriesMock(CardMock):
+    def __init__(self, can_download=True):
+        super().__init__()
+        self.can_download = can_download
+        self.series_log = []
+        for mid, text in MESSAGES:
+            self.messages.append({"id": mid, "conversation_id": CONV, "role": "assistant", "content": text,
+                                  "cad_state_id": None, "has_model_params": False, "created_at": ago(minutes=4)})
+
+    def handle(self, route):
+        req = route.request
+        path = re.sub(r"^https://zapusk\.io/api", "", req.url.split("?")[0])
+        authed = req.headers.get("authorization", "").startswith("Bearer ")
+        if path == "/users/me" and not self.can_download:
+            return self.ok(route, {**USER, "plan": "FREE", "studio": {"lightweight_only": True, "can_download": False, "enforce": True}})
+        prefix = f"/conversations/{C}/cad/3/design-series/"
+        if path.startswith(prefix) or "/design-series/" in path:
+            self.series_log.append((req.method, path, authed))
+            if not authed:
+                return self.err(route, 401, "auth_required")
+            rest = path[len(prefix):] if path.startswith(prefix) else ""
+            if rest == SID:
+                return self.ok(route, SERIES)
+            if rest == f"{SID}/comparison":
+                return route.fulfill(status=200, body=COMPARISON, headers={"Content-Type": "image/png"})
+            m = re.fullmatch(rf"{SID}/candidates/(c-\d)/files/(\w+)", rest)
+            if m and m[2] == "preview":
+                return route.fulfill(status=200, body=PREVIEW, headers={"Content-Type": "image/png"})
+            if m and m[2] == "step":
+                if not self.can_download:
+                    return self.err(route, 403, "plan_required")
+                return route.fulfill(status=200, body=STEP, headers={"Content-Type": "application/step",
+                                     "Content-Disposition": 'attachment; filename="assembly.step"'})
+            return self.err(route, 404, "series not found", "series not found")
+        return super().handle(route)
+
+
+def context(p, theme, width, lang, user=None):
+    mobile = width < 600
+    browser = p.chromium.launch(args=GL)
+    ctx = browser.new_context(viewport={"width": width, "height": 844 if mobile else 960}, locale="ru-RU", timezone_id="Europe/Moscow",
+                              has_touch=mobile, is_mobile=mobile, device_scale_factor=2 if mobile else 1, accept_downloads=True)
+    u = user or USER
+    ctx.add_init_script(f"localStorage.setItem('zapusk.lang','{lang}');localStorage.setItem('zapusk.theme','{theme}');sessionStorage.clear();"
+                        "localStorage.setItem('zapusk.authToken','site-token');"
+                        "localStorage.setItem('zapusk.authUser',JSON.stringify(%s));" % json.dumps(u, ensure_ascii=False) + BLOBS)
+    return browser, ctx
+
+
+def answer(page, mid_text):
+    return page.locator("li").filter(has_text=mid_text).last
+
+
+def run(p, theme, width, lang):
+    tx = TEXT[lang]
+    tag = f"{width}_{theme}_{lang}"
+    mock = SeriesMock()
+    browser, ctx = context(p, theme, width, lang)
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    mock.install(page)
+    page.goto(BASE + f"/lab?conversation={CONV}")
+    expect(page.locator("#lab-chat-input")).to_be_visible(timeout=15000)
+
+    # 1. Разметки и адресов API в ленте нет; кнопки под ответами
+    log = page.locator("main")
+    expect(log).to_contain_text("Варианты для версии 3", timeout=15000)
+    body = log.inner_text()
+    assert "](" not in body and "/v1/" not in body, "в ленте осталась разметка или адрес API"
+    expect(log).to_contain_text("Отчёт сохранён, см. отчёт в файлах.")
+    summary = answer(page, "Варианты для версии 3")
+    expect(summary.locator("[data-series-action]")).to_have_count(2)
+    expect(summary.locator("[data-series-action='comparison']")).to_have_text(tx["cmp"])
+    expect(summary.locator("[data-series-action='series']")).to_have_text(tx["open"])
+    expect(answer(page, "Варианты формы строятся.").locator("[data-series-action='series']")).to_have_count(1)
+    expect(answer(page, "Отчёт сохранён").locator("[data-series-action]")).to_have_count(0)
+    summary.locator("[data-series-action]").first.scroll_into_view_if_needed()
+    page.wait_for_timeout(200)
+    page.screenshot(path=str(OUT / f"01_chat_{tag}.png"))
+
+    # 2. Экран серии
+    opener = summary.locator("[data-series-action='series']")
+    opener.click()
+    modal = page.locator("[data-testid='series-modal']")
+    expect(modal).to_be_visible()
+    expect(modal.locator("#series-title")).to_have_text(tx["title"])
+    expect(modal.locator("[data-series-status]")).to_have_text(tx["status"])
+    cards = modal.locator("[data-candidate]")
+    expect(cards).to_have_count(3)
+    expect(modal.locator("[data-candidate='1'] [data-template-note]")).to_contain_text(tx["tpl"])
+    expect(modal.locator("[data-candidate='3'] [data-template-note]")).to_have_count(0)
+    expect(modal.locator("[data-candidate='2']")).to_have_attribute("data-status", "rejected")
+    expect(modal.locator("[data-candidate='2'] [data-reject-reason]")).to_have_text(tx["rej"])
+    assert "geometry_rejected" not in modal.inner_text() and "collision" not in modal.inner_text(), "серверные коды на экране"
+    expect(modal.locator("[data-series-hint='select']")).to_contain_text(tx["hint"])
+    expect(modal.locator("img[data-blob]")).to_have_count(3, timeout=10000)  # сравнение + два превью
+    for src in modal.locator("img[data-blob]").evaluate_all("els => els.map(e => e.src)"):
+        assert src.startswith("blob:"), src
+    assert all(a for (_m, pth, a) in mock.series_log), "запрос серии без токена"
+    if width < 600:
+        overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+        assert overflow <= 1, f"горизонтальная прокрутка: {overflow}px"
+    page.wait_for_timeout(250)
+    page.screenshot(path=str(OUT / f"02_series_{tag}.png"))
+
+    # 3. STEP варианта — общий механизм скачивания
+    step = modal.locator("[data-candidate='1'] [data-cad-download='step']")
+    expect(step).to_be_visible()
+    expect(modal.locator("[data-candidate='2'] [data-cad-download]")).to_have_count(0)
+    with page.expect_download() as dl:
+        step.click()
+    assert dl.value.suggested_filename == "assembly.step", dl.value.suggested_filename
+    steps = [x for x in mock.series_log if x[1].endswith("/candidates/c-1/files/step")]
+    assert len(steps) == 1, steps
+    expect(step).to_have_attribute("data-download-state", "idle")
+
+    # 4. Закрытие: blob-адреса картинок освобождены, фокус — на кнопке в чате
+    page.keyboard.press("Escape")
+    expect(modal).to_have_count(0)
+    blobs = page.evaluate("window.__blobs")
+    images = [u for u, kind in blobs["made"] if kind == "image/png"]
+    assert len(images) >= 3, blobs
+    left = [u for u in images if u not in blobs["freed"]]
+    assert not left, f"не освобождены: {left}"
+    assert page.evaluate("document.activeElement?.dataset?.seriesAction") == "series", "фокус не вернулся"
+
+    # 5. «Сравнить варианты» — сразу у картинки сравнения
+    summary.locator("[data-series-action='comparison']").click()
+    expect(modal).to_be_visible()
+    expect(modal.locator("[data-series-comparison] img[data-blob]")).to_be_visible(timeout=10000)
+    page.wait_for_timeout(300)
+    box = modal.locator("[data-series-comparison]").bounding_box()
+    assert box and box["y"] < (844 if width < 600 else 960), "сравнение не в видимой области"
+    if lang == "ru":
+        page.screenshot(path=str(OUT / f"03_comparison_{tag}.png"))
+    page.keyboard.press("Escape")
+
+    # 6. Чужая или удалённая серия — «Не найдено»
+    answer(page, "Серия прервана.").locator("[data-series-action='series']").click()
+    expect(modal.locator("[data-series-state='not-found']")).to_have_text(tx["nf"])
+    assert "series not found" not in modal.inner_text()
+    page.keyboard.press("Escape")
+
+    assert not errors, errors
+    browser.close()
+
+
+def run_free(p):
+    """FREE: скачивания нет — пометка тарифа вместо кнопки STEP"""
+    mock = SeriesMock(can_download=False)
+    user = {**USER, "plan": "FREE", "studio": {"lightweight_only": True, "can_download": False, "enforce": True}}
+    browser, ctx = context(p, "light", 1440, "ru", user)
+    page = ctx.new_page()
+    mock.install(page)
+    page.goto(BASE + f"/lab?conversation={CONV}")
+    expect(page.locator("#lab-chat-input")).to_be_visible(timeout=15000)
+    answer(page, "Варианты для версии 3").locator("[data-series-action='series']").click()
+    modal = page.locator("[data-testid='series-modal']")
+    expect(modal.locator("[data-candidate]")).to_have_count(3)
+    expect(modal.locator("[data-cad-download]")).to_have_count(0)
+    expect(modal.locator("[data-testid='plan-download-note']")).to_be_visible()
+    page.screenshot(path=str(OUT / "04_free_1440_light_ru.png"))
+    browser.close()
+
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    with sync_playwright() as p:
+        for theme, width, langs in (("light", 1440, ("ru", "en", "zh")), ("dark", 390, ("ru", "en"))):
+            for lang in langs:
+                run(p, theme, width, lang)
+            print(f"ok {width} {theme}")
+        run_free(p)
+    print("site_design_series: ok")
+
+
+if __name__ == "__main__":
+    main()
