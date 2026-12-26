@@ -533,15 +533,15 @@ def run_free(p, theme, width, lang="ru"):
     expect(note).to_have_attribute("href", "/account/plan")
     expect(win(page).locator(WRITE_BUTTONS)).to_have_count(0)
     expect(win(page).locator("[data-card-field]").first).to_be_visible()
+    if lang == "ru":
+        win(page).locator("[data-zoom-fit]").click()
+        no_overflow(page)
+        shot(page, f"13_free_{theme}_{width}")
     # J/K и клавиатура листа работают, записи нет
     win(page).locator("[data-studio-list]").focus()
     page.keyboard.press("j")
     expect(win(page).locator("[data-card-plan]")).to_be_visible()
     assert not mock.passport_posts, mock.passport_posts
-    if lang == "ru":
-        no_overflow(page)
-        page.locator(f"[data-box='{pp.dia_id()}']").dispatch_event("click")
-        shot(page, f"13_free_{theme}_{width}")
     browser.close()
 
 
