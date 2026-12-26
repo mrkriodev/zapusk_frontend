@@ -48,16 +48,16 @@ jobs:
             echo "== $f"; npx --yes jiti@2 e2e/$f.mts e2e/fixtures/test_chamber.stl
           done
 
-  # e2e на моках — 4 параллельных шарда по e2e/ci_mock_e2e.list (по кругу), у каждого своя сборка.
-  # При 3 шардах джобы шли 28–30 мин и упирались в лимит 35 мин; 4 шарда и запас до 45 мин
+  # e2e на моках — 6 параллельных шардов по e2e/ci_mock_e2e.list, у каждого своя сборка.
+  # Список делится по времени сценариев (e2e/ci_shard.py): при 4 шардах по кругу джобы шли от 24 до 33 мин
   e2e:
-    name: e2e ${{ matrix.shard }}/4
+    name: e2e ${{ matrix.shard }}/6
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -82,7 +82,7 @@ jobs:
           pip install playwright==1.49.1
           python -m playwright install --with-deps chromium
       - name: e2e на моках
-        run: SHARD=${{ matrix.shard }}/4 ./e2e/ci_mock_e2e.sh
+        run: SHARD=${{ matrix.shard }}/6 ./e2e/ci_mock_e2e.sh
       - name: e2e artifacts
         if: failure()
         uses: actions/upload-artifact@v4

@@ -70,9 +70,10 @@ if [ -n "$PREVIEW_YM" ]; then
 fi
 
 SCRIPTS=${SCRIPTS:-"$(cat e2e/ci_mock_e2e.list | grep -v '^#' | grep .)"}
-# SHARD=i/n — только строки списка с номером (по кругу) i из n: параллельные джобы e2e в CI
+# SHARD=i/n — часть i из n для параллельных джоб CI; части равны по времени, а не по числу сценариев (e2e/ci_shard.py)
 if [ -n "${SHARD:-}" ]; then
-  SCRIPTS=$(echo "$SCRIPTS" | awk -v i="${SHARD%/*}" -v n="${SHARD#*/}" '(NR - 1) % n == i - 1')
+  SCRIPTS=$(echo "$SCRIPTS" | python e2e/ci_shard.py "$SHARD") || exit 1
+  [ -n "$SCRIPTS" ] || { echo "шард $SHARD пуст"; exit 1; }
   echo "шард $SHARD: $(echo "$SCRIPTS" | wc -l) скриптов"
 fi
 fail=0
