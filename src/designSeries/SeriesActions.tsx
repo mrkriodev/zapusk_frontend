@@ -1,17 +1,15 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch } from "react-redux";
-import { skipToken } from "@reduxjs/toolkit/query";
 import { Layers } from "lucide-react";
 import { t } from "../i18n/i18n";
 import { lazyChunk } from "../utils/lazyChunk";
 import { baseApi } from "../api/baseApi";
 import type { AppDispatch } from "../store/store";
-import { useGetDesignSeriesQuery } from "./designSeriesApi";
+import { isBuilding, useSeriesPoll } from "./seriesPoll";
 import { seriesActions, type SeriesAction } from "./seriesActions";
 
 const DesignSeriesModal = lazyChunk(() => import("./DesignSeriesModal"));
 
-const SERIES_POLL_MS = 3000;
 // серии, по завершении которых лента уже перечитана (чтобы не перечитывать её при каждом показе)
 const refreshed = new Set<string>();
 
@@ -22,15 +20,12 @@ const refreshed = new Set<string>();
  */
 function useSeriesWatch(action: SeriesAction | undefined, chatId: string) {
   const dispatch = useDispatch<AppDispatch>();
-  const q = useGetDesignSeriesQuery(action ?? skipToken);
-  const status = q.data?.status;
-  const building = status === "queued" || status === "running";
-  // опрос — пока серия не завершена; 404/403 (серии нет) и итог — без опроса
-  useGetDesignSeriesQuery(action && building && !q.isError ? action : skipToken, { pollingInterval: SERIES_POLL_MS, skipPollingIfUnfocused: true });
+  // опрос — пока серия не завершена (seriesPoll: скрытая вкладка, итог, ошибка и предел времени — без опроса)
+  const status = useSeriesPoll(action).data?.status;
   const seen = useRef(false);
   useEffect(() => {
     if (!action || !status) return;
-    if (status === "queued" || status === "running") { seen.current = true; return; }
+    if (isBuilding(status)) { seen.current = true; return; }
     if (seen.current || !refreshed.has(action.seriesId)) {
       refreshed.add(action.seriesId);
       seen.current = false;

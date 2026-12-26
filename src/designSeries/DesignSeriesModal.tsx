@@ -4,8 +4,9 @@ import { getLang, t } from "../i18n/i18n";
 import CadDownloadButton from "../cadDownload/CadDownloadButton";
 import PlanDownloadNote from "../studio/PlanDownloadNote";
 import AuthImage from "./AuthImage";
-import { seriesPath, useGetDesignSeriesQuery, type DesignSeries, type SeriesCandidate } from "./designSeriesApi";
+import { seriesPath, type DesignSeries, type SeriesCandidate } from "./designSeriesApi";
 import type { SeriesAction } from "./seriesActions";
+import { useSeriesPoll } from "./seriesPoll";
 import { baseComponents, candidateName, firstReady, rejectReason, selectedNumber, seriesStatus, templateNote } from "./seriesText";
 
 // «Серия вариантов» из ответа чата: статус серии, сравнение, карточки вариантов (превью, причина отказа,
@@ -22,10 +23,8 @@ export default function DesignSeriesModal({ action, canDownload, onClose }: { ac
   const closeRef = useRef<HTMLButtonElement>(null);
   const comparisonRef = useRef<HTMLElement>(null);
   const args = { conversationId: action.conversationId, version: action.version, seriesId: action.seriesId };
-  const first = useGetDesignSeriesQuery(args);
-  const building = first.data?.status === "queued" || first.data?.status === "running";
-  // пока серия строится — перечитываем
-  const q = useGetDesignSeriesQuery(args, { pollingInterval: building ? 3000 : 0 });
+  // пока серия строится — перечитываем (без опроса — при скрытой вкладке, по итогу и после предела времени)
+  const q = useSeriesPoll(args);
   const series = q.data;
 
   const closeFn = useRef(onClose);
@@ -81,6 +80,12 @@ export default function DesignSeriesModal({ action, canDownload, onClose }: { ac
               <button type="button" onClick={() => void q.refetch()} className="mt-2 font-medium text-accent-text underline underline-offset-2 hover:no-underline">{t("Повторить")}</button>
             </div>
           ))}
+          {series && q.stale && (
+            <p data-series-state="stale" role="status" className="mb-3 rounded-xl bg-panel-2 px-3 py-2 text-sm text-ink-2">
+              {t("Серия строится дольше обычного. Обновление приостановлено.")}{" "}
+              <button type="button" onClick={q.retry} className="font-medium text-accent-text underline underline-offset-2 hover:no-underline">{t("Проверить ещё раз")}</button>
+            </p>
+          )}
           {series && <SeriesBody series={series} action={action} canDownload={canDownload} comparisonRef={comparisonRef} />}
         </div>
       </div>

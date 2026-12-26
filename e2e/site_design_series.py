@@ -16,6 +16,7 @@
 6. Серия другого пользователя или удалённая (404) — «Не найдено» без подробностей.
 7. FREE (studio.can_download=false): кнопки STEP нет, вместо неё — пометка тарифа.
 8. База готова, серия строится: экран серии и лента сами получают варианты и итог без перезагрузки; опрос затем стихает.
+   При скрытой вкладке опрос стоит; серия, завершившаяся ошибкой (failed), не опрашивается.
 """
 import json
 import os
@@ -89,6 +90,9 @@ TEXT = {
            "hint": "Save variant 1", "nf": "未找到", "title": "方案系列", "status": "已完成方案：2/3"},
 }
 
+# видимость вкладки: document.visibilityState и событие visibilitychange
+HIDE = "Object.defineProperty(document, 'visibilityState', {configurable: true, get: () => '%s'}); document.dispatchEvent(new Event('visibilitychange'))"
+
 # blob-адреса картинок: создание и освобождение
 BLOBS = """
 (() => {
@@ -102,13 +106,14 @@ BLOBS = """
 
 
 class SeriesMock(CardMock):
-    def __init__(self, can_download=True, live=False):
+    def __init__(self, can_download=True, live=False, failed=False):
         super().__init__()
         self.can_download = can_download
         self.series_log = []
         # live: база готова, серия ещё строится; на третьем чтении серии она завершается и сервер пишет итог
         self.live = live
         self.series_reads = 0
+        self.failed = failed
         for mid, text in (MESSAGES[:1] if live else MESSAGES):
             self.messages.append({"id": mid, "conversation_id": CONV, "role": "assistant", "content": text,
                                   "cad_state_id": None, "has_model_params": False, "created_at": ago(minutes=4)})
@@ -127,6 +132,8 @@ class SeriesMock(CardMock):
             rest = path[len(prefix):] if path.startswith(prefix) else ""
             if rest == SID:
                 self.series_reads += 1
+                if self.failed:
+                    return self.ok(route, {**SERIES, "status": "failed", "candidates": [], "comparison": None})
                 if self.live and self.series_reads < 3:
                     return self.ok(route, {**SERIES, "status": "running", "candidates": [], "comparison": None})
                 if self.live and self.series_reads == 3:
@@ -271,6 +278,12 @@ def run_live(p):
     base = answer(page, "Варианты формы строятся.")
     expect(base.locator("[data-series-action='series']")).to_have_count(1)
     expect(page.locator("body")).not_to_contain_text("Варианты для версии 3")
+    # вкладка скрыта — опрос стоит; снова видна — продолжается
+    page.evaluate(HIDE % "hidden")
+    hidden_at = mock.series_reads
+    page.wait_for_timeout(7000)
+    assert mock.series_reads == hidden_at and hidden_at < 3, f"опрос при скрытой вкладке: {hidden_at} → {mock.series_reads}"
+    page.evaluate(HIDE % "visible")
     loads = []
     page.on("framenavigated", lambda f: loads.append(f.url) if f == page.main_frame else None)
     # экран серии, открытый во время построения, тоже обновляется сам
@@ -289,6 +302,20 @@ def run_live(p):
     assert mock.series_reads <= reads + 1, f"опрос серии не остановился: {reads} → {mock.series_reads}"
     page.screenshot(path=str(OUT / "05_live_1440_light_ru.png"))
     assert not errors, errors
+    browser.close()
+
+    # серия завершилась ошибкой — опроса нет
+    mock = SeriesMock(live=True, failed=True)
+    browser, ctx = context(p, "light", 1440, "ru")
+    page = ctx.new_page()
+    mock.install(page)
+    page.goto(BASE + f"/lab?conversation={CONV}")
+    expect(page.locator("#lab-chat-input")).to_be_visible(timeout=15000)
+    answer(page, "Варианты формы строятся.").locator("[data-series-action='series']").click()
+    expect(page.locator("[data-series-status]")).to_have_text("Серия прервана. Базовая версия сохранена.")
+    reads = mock.series_reads
+    page.wait_for_timeout(7000)
+    assert mock.series_reads <= reads + 1, f"опрос после ошибки серии: {reads} → {mock.series_reads}"
     browser.close()
 
 
