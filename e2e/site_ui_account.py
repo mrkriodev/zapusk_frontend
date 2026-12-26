@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from playwright.sync_api import expect  # noqa: E402
 from site_mock_api import USER, SiteMock, ago  # noqa: E402
-from ui_common import BASE, STL, calls, check_layout, known_defect, run, ui_page  # noqa: E402
+from ui_common import BASE, STL, calls, check_layout, focus_inside, known_defect, run, ui_page  # noqa: E402
 
 # Необязательные ручки: без них экран работает как со старым сервером
 OPTIONAL = (r"^/trial", r"^/capabilities", r"^/credits", r"^/plans", r"^/billing", r"^/consents", r"^/users/me/", r"^/params/glossary", r"^/conversations/[^/]+/cad/\d+/preview-mesh")
@@ -121,7 +121,7 @@ def password_change(browser):
         expect(block.get_by_label("Новый пароль", exact=True)).to_have_attribute("type", "password")
         fill_password(block, "old-secret", "new-secret-1")
         expect(block.get_by_role("status")).to_have_text("Пароль изменён. Остальные сеансы завершены.")
-        assert calls(mock, "POST", "/users/me/password")[-1] == {"old_password": "old-secret", "new_password": "new-secret-1"}
+        assert calls(mock, "POST", "/users/me/password")[-1] == {"old_password": "old-secret", "new_password": "new-secret-1"}, ("смена пароля: тело запроса", calls(mock, "POST", "/users/me/password"))
         # отмена стирает введённое
         block.get_by_role("button", name="Сменить пароль").click()
         block.get_by_label("Текущий пароль").fill("typed")
@@ -142,7 +142,7 @@ def password_first(browser):
         mock.user["has_password"] = True
         fill_password(block, None, "new-secret-1")
         expect(block.get_by_role("status")).to_have_text("Пароль установлен. Остальные сеансы завершены.")
-        assert calls(mock, "POST", "/users/me/password") == [{"new_password": "new-secret-1"}]
+        assert calls(mock, "POST", "/users/me/password") == [{"new_password": "new-secret-1"}], ("установка пароля: тело запроса", calls(mock, "POST", "/users/me/password"))
         expect(block.get_by_role("button", name="Сменить пароль")).to_be_visible()
 
 
@@ -186,7 +186,7 @@ def object_delete(browser):
         expect(dialog).to_contain_text("«Крыльчатка ТНА» будет удалён безвозвратно")
         dialog.get_by_role("button", name="Отмена").click()
         expect(dialog).to_have_count(0)
-        assert not calls(mock, "DELETE", ".*")
+        assert not calls(mock, "DELETE", ".*"), ("объект удалён без подтверждения", calls(mock, "DELETE", ".*"))
         mock.force[("DELETE", "/conversations/c-new")] = (500, {"code": "internal"})
         trash.click()
         dialog.get_by_role("button", name="Удалить").click()
@@ -203,9 +203,9 @@ def object_delete_keyboard(browser):
         page.get_by_role("button", name="Удалить объект «Крыльчатка ТНА»").click()
         dialog = page.get_by_role("alertdialog")
         expect(dialog).to_be_visible()
-        with known_defect("Д3", "фокус не переходит в окно удаления"):
-            assert dialog.evaluate("(d) => d.contains(document.activeElement)")
-        with known_defect("Д4", "Escape не закрывает окно удаления"):
+        with known_defect("Д3", "фокус не переходит в окно удаления", "фокус вне окна"):
+            focus_inside(page, dialog)
+        with known_defect("Д4", "Escape не закрывает окно удаления", "expected to have count '0'"):
             page.keyboard.press("Escape")
             expect(dialog).to_have_count(0, timeout=1500)
 
@@ -294,7 +294,7 @@ def listing_edit_withdraw_author(browser):
         form.locator("#publish-desc").fill("Inconel 718, 3 МПа, кислород и метан")
         form.get_by_role("button", name="Отправить на проверку").click()
         expect(page.get_by_role("status").filter(has_text="Исправленная заявка")).to_be_visible()
-        assert "show_author_name" not in calls(mock, "PUT", "/listings/lst-1")[0]
+        assert "show_author_name" not in calls(mock, "PUT", "/listings/lst-1")[0], ("имя автора отправлено, хотя его не меняли", calls(mock, "PUT", "/listings/lst-1"))
         # отзыв: отказ, новая заявка, правка опубликованной
         withdraw = page.get_by_role("button", name="Отозвать «Сопло Лаваля 1:8» с проверки")
         mock.force[("POST", "/withdraw")] = (409, {"code": "invalid_status"})
@@ -341,7 +341,7 @@ def purchases(browser):
         page.get_by_role("button", name="Отменить запрос").click()
         expect(items.first).to_contain_text("Отменён")
         expect(page.get_by_role("button", name="Отменить запрос")).to_have_count(0)
-        assert len(calls(mock, "POST", "/modelplace/purchase-requests/pr-new/cancel")) == 1
+        assert len(calls(mock, "POST", "/modelplace/purchase-requests/pr-new/cancel")) == 1, ("отмена запроса отправлена не один раз", calls(mock, "POST", "/modelplace/purchase-requests/pr-new/cancel"))
 
 
 def purchases_states(browser):
@@ -367,7 +367,7 @@ def purchase_cancel_error(browser):
     with account(browser, mock) as page:
         page.goto(BASE + "/account/purchases")
         page.get_by_role("button", name="Отменить запрос").click()
-        with known_defect("Д5", "отказ сервера при отмене запроса не показывается"):
+        with known_defect("Д5", "отказ сервера при отмене запроса не показывается", "expected to be visible"):
             expect(page.locator("main").get_by_role("alert")).to_be_visible(timeout=1500)
 
 

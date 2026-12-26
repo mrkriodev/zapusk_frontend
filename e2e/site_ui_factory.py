@@ -80,7 +80,7 @@ def join_full_path(browser):
         expect(page.get_by_text("БИК — 9 цифр, начинается с 04.")).to_be_visible()
         save.click()
         expect(page).to_have_url(re.compile("step=3"))
-        assert calls(mock, "PUT", ".*/bank")[-1] == {"bank_name": "Банк «Пример»", "bik": BIK, "account": ACC, "corr_account": CORR}
+        assert calls(mock, "PUT", ".*/bank")[-1] == {"bank_name": "Банк «Пример»", "bik": BIK, "account": ACC, "corr_account": CORR}, ("реквизиты банка: тело запроса", calls(mock, "PUT", ".*/bank"))
 
         # Документы: выписка без даты не уходит
         expect(page.get_by_text("Документов пока нет.")).to_be_visible()
@@ -89,7 +89,7 @@ def join_full_path(browser):
         page.get_by_label("Дата выписки").fill(str(date.today() - timedelta(days=3)))
         page.locator("input[type=file]").set_input_files(PDF)
         expect(page.get_by_text("document.pdf")).to_be_visible()
-        assert calls(mock, "POST", ".*/files")[-1] == {"kind": "egrul_extract", "doc_date": str(date.today() - timedelta(days=3)), "name": "document.pdf"}
+        assert calls(mock, "POST", ".*/files")[-1] == {"kind": "egrul_extract", "doc_date": str(date.today() - timedelta(days=3)), "name": "document.pdf"}, ("документ: тело запроса", calls(mock, "POST", ".*/files"))
         btn(page, "Дальше").click()
 
         # Паспорт пуст — на «Отправке» он в списке нехватки, ссылка ведёт на свой шаг
@@ -117,7 +117,7 @@ def join_full_path(browser):
         expect(page.get_by_text("Правила обновились. Откройте страницу снова")).to_be_visible()
         accept.click()
         expect(page.get_by_text("Всё готово к отправке")).to_be_visible()
-        assert calls(mock, "POST", ".*/accept-rules")[-1] == {"rules_version": "2026-12-01"}
+        assert calls(mock, "POST", ".*/accept-rules")[-1] == {"rules_version": "2026-12-01"}, ("правила приняты не той версии", calls(mock, "POST", ".*/accept-rules"))
 
         # Отправка: сервер нашёл нехватку, общая ошибка, успех
         send = btn(page, "Отправить на проверку")
@@ -239,7 +239,7 @@ def vendor_company(browser):
         # Документы
         with page.expect_download() as d:
             btn(page, "Скачать").click()
-        assert d.value.suggested_filename == "staraya.pdf"
+        assert d.value.suggested_filename == "staraya.pdf", ("имя скачанного файла", d.value.suggested_filename)
         mock.force[("GET", "/files/f-old")] = (500, {})
         btn(page, "Скачать").click()
         expect(page.get_by_role("alert")).to_have_text("Не удалось скачать файл.")
@@ -282,7 +282,7 @@ def members(browser):
         page.get_by_role("tab", name="Сотрудники").click()
         expect(page.get_by_role("tab", name="Сотрудники")).to_have_attribute("aria-selected", "true")
         pick(page, page.get_by_label("Роль Технолог Тестовый"), "manager", focus=False)
-        assert calls(mock, "PATCH", ".*/members/u-2") == [{"role": "manager"}]
+        assert calls(mock, "PATCH", ".*/members/u-2") == [{"role": "manager"}], ("роль сотрудника: тело запроса", calls(mock, "PATCH", ".*/members/u-2"))
         send = btn(page, "Пригласить")
         expect(send).to_be_disabled()
         page.get_by_label("Почта", exact=True).fill("криво")
@@ -295,15 +295,15 @@ def members(browser):
         pick(page, page.get_by_label("Роль", exact=True), "technologist")
         send.click()
         expect(page.get_by_text("Приглашение создано.")).to_be_visible()
-        assert calls(mock, "POST", ".*/invites")[-1] == {"email": "new@example.com", "role": "technologist"}
+        assert calls(mock, "POST", ".*/invites")[-1] == {"email": "new@example.com", "role": "technologist"}, ("приглашение: тело запроса", calls(mock, "POST", ".*/invites"))
         btn(page, "Копировать").click()
         expect(btn(page, "Скопировано")).to_be_visible()
-        assert page.evaluate("navigator.clipboard.readText()") == BASE + "/factory/vendor/invite?token=fi_test"
+        assert page.evaluate("navigator.clipboard.readText()") == BASE + "/factory/vendor/invite?token=fi_test", "в буфере не ссылка приглашения"
         btn(page, "Отозвать").click()
         expect(page.get_by_text("Ждут ответа")).to_have_count(0)
         btn(page, "Удалить из организации").click()
         btn(page, "Отмена").click()
-        assert not calls(mock, "DELETE", ".*/members/.*")
+        assert not calls(mock, "DELETE", ".*/members/.*"), ("сотрудник удалён без подтверждения", calls(mock, "DELETE", ".*/members/.*"))
         btn(page, "Удалить из организации").click()
         mock.force[("DELETE", "/members/u-2")] = (409, {"code": "last_owner"})
         btn(page, "Удалить").click()
@@ -419,7 +419,7 @@ def passport_edit(browser):
             d.get_by_label("Срок изготовления, рабочих дней").fill(bad)
             save.click()
             expect(d.get_by_text("Срок — от 1 до 365 дней").first).to_be_visible()
-        assert not calls(mock, "PATCH", ".*/capabilities/.*")
+        assert not calls(mock, "PATCH", ".*/capabilities/.*"), ("строка паспорта сохранена с ошибкой в поле", calls(mock, "PATCH", ".*/capabilities/.*"))
         d.get_by_label("Срок изготовления, рабочих дней").fill("365")
         mock.force[("PATCH", "/capabilities/cap-0")] = (422, {"code": "params_invalid", "message": "Слишком мало", "path": "params.machines[0].count"})
         save.click()
@@ -434,7 +434,7 @@ def passport_edit(browser):
         page.get_by_role("switch").focus()
         page.keyboard.press("Space")
         expect(page.get_by_role("switch")).not_to_be_checked()
-        assert calls(mock, "PATCH", ".*/capabilities/cap-0")[-1] == {"active": False}
+        assert calls(mock, "PATCH", ".*/capabilities/cap-0")[-1] == {"active": False}, ("выключение строки паспорта: тело запроса", calls(mock, "PATCH", ".*/capabilities/cap-0"))
         btn(page, "Удалить").click()
         btn(page, "Отмена").click()
         btn(page, "Удалить").click()
@@ -477,13 +477,15 @@ def step_names(browser):
         page.goto(BASE + "/factory/join?org=org-1&step=1")
         nav = page.get_by_role("navigation", name="Шаги заявки")
         expect(nav.get_by_role("button")).to_have_count(6)
-        with known_defect("Д1", "кнопки шагов заявки на телефоне без имени"):
+        with known_defect("Д1", "кнопки шагов заявки на телефоне без имени", "expected to be visible"):
             expect(nav.get_by_role("button", name="Реквизиты")).to_be_visible(timeout=1500)
         page.goto(BASE + "/factory/join?org=org-1&step=3")
         field = page.locator("input[type=file]")
         expect(field).to_have_count(1)
-        with known_defect("Д2", "поле выбора файла получает фокус с клавиатуры, но не имеет имени"):
-            expect(field).to_have_accessible_name(re.compile(r"\S"), timeout=1500)
+        with known_defect("Д2", "поле выбора файла получает фокус с клавиатуры, но не имеет имени", "нет своей подписи"):
+            # accessible name не годится: новые Chromium сами называют поле «Choose File»
+            own = field.evaluate("(e) => (e.getAttribute('aria-label') || [...(e.labels || [])].map((l) => l.innerText).join(' ')).trim()")
+            assert own, "нет своей подписи: ни label, ни aria-label"
 
 
 def layout(browser):
@@ -505,5 +507,5 @@ def layout(browser):
 
 
 if __name__ == "__main__":
-    assert set(ALL)
+    assert set(ALL), "пустой список производства"
     run(join_full_path, join_states, vendor_statuses, vendor_company, members, passport_classes, passport_edit, invite, step_names, layout)
