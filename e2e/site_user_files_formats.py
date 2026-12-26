@@ -33,9 +33,10 @@ TEXT = {
 class FormatsMock(FilesMock):
     """mode: on — все четыре включены; off — выключены (с reason); none — ручки нет, 404 как у роутера без T177"""
 
-    def __init__(self, mode, max_bytes=MB100, ext_max=None, frw=False):
+    def __init__(self, mode, max_bytes=MB100, ext_max=None, frw=False, iges=False):
         super().__init__()
         self.mode = mode
+        self.iges = iges
         self.frw = frw  # флаг сервера: при выключенном .frw в ответе нет совсем
         self.max_bytes = max_bytes
         self.ext_max = ext_max or {}  # свой лимит у отдельных форматов
@@ -53,7 +54,8 @@ class FormatsMock(FilesMock):
                        **({} if on else {"reason": f"Файлы {e[1:].upper()} пока не читаются: пришлите PDF или STEP"})} for e in OPTIONAL]
             if self.frw:
                 items += [{"ext": ".frw", "enabled": True, "kind": "drawing", "max_bytes": MB100}]
-            items += [{"ext": ".igs", "enabled": True, "kind": "model", "max_bytes": MB100}]  # чужой флаг — фронт его не трогает
+            items += [{"ext": e, "enabled": self.iges, "kind": "model3d", "max_bytes": MB100} for e in (".igs", ".iges")]
+            items += [{"ext": ".xyz", "enabled": True, "kind": "model", "max_bytes": MB100}]  # чужой флаг — фронт его не трогает
             for i in items:
                 i["max_bytes"] = self.ext_max.get(i["ext"], self.max_bytes)
             return self.ok(route, {"items": items, "enabled": [i["ext"] for i in items if i["enabled"]], "max_bytes": self.max_bytes})
@@ -128,6 +130,48 @@ def run_frw(p, lang, theme, width, shot=False):
     print("ok frw", lang, width, theme, flush=True)
 
 
+def run_iges(p, lang, theme, width, shot=False):
+    """Включён — строка «3D-модели» и загрузка; выключен — «не читается», на сервер ничего не уходит"""
+    files = ["Кронштейн.igs", "Фланец.IGES"]
+    line = {"ru": "3D-модели: IGS, IGES", "en": "3D models: IGS, IGES", "zh": "3D 模型：IGS, IGES"}[lang]
+    browser, page, mock = open_page(p, "on", lang, theme, width, iges=True)
+    expect(page.locator("[data-iges-models]")).to_have_text(line)
+    drop(page, files)
+    for _ in range(100):
+        if mock.held:
+            mock.release()
+        if len(mock.uploads) == 2 and not mock.held:
+            break
+        page.wait_for_timeout(100)
+    assert sorted(u["name"] for u in mock.uploads) == sorted(files), mock.uploads
+    expect(page.locator("li[data-upload='error']")).to_have_count(0)
+    no_overflow(page)
+    if shot:
+        page.locator("[data-dropzone]").scroll_into_view_if_needed()
+        page.wait_for_timeout(250)
+        page.screenshot(path=str(OUT / f"iges-on-{lang}-{width}-{theme}.png"))
+    browser.close()
+    browser, page, mock = open_page(p, "on", lang, theme, width)
+    expect(page.locator("[data-iges-models]")).to_have_count(0)
+    drop(page, files)
+    expect(page.locator("li[data-upload='error']")).to_have_count(2)
+    page.wait_for_timeout(300)
+    assert not mock.uploads, mock.uploads
+    browser.close()
+    print("ok iges", lang, width, theme, flush=True)
+
+
+def run_iges_rejected(p):
+    """Сервер отклонил двоичный IGES: понятная фраза вместо кода"""
+    browser, page, mock = open_page(p, "on", "ru", "light", 1440, iges=True)
+    page.route("**/api/user-files", lambda route: route.fulfill(status=422, content_type="application/json",
+               body='{"detail": {"code": "iges_unsupported", "message": "binary"}}') if route.request.method == "POST" else route.fallback())
+    drop(page, ["Двоичный.igs"])
+    expect(page.locator("li[data-upload='error']")).to_contain_text("Сжатый или двоичный IGES не читается")
+    browser.close()
+    print("ok iges rejected", flush=True)
+
+
 def run_off(p, mode, lang, theme, width, shot=False):
     browser, page, mock = open_page(p, mode, lang, theme, width)
     expect(page.locator("[data-optional-formats]")).to_have_count(0)
@@ -190,6 +234,10 @@ if __name__ == "__main__":
         run_frw(p, "ru", "dark", 1440, shot=True)
         run_frw(p, "ru", "light", 390, shot=True)
         run_frw(p, "zh", "light", 1440)
+        run_iges(p, "ru", "light", 1440, shot=True)
+        run_iges(p, "en", "dark", 390, shot=True)
+        run_iges(p, "zh", "light", 390)
+        run_iges_rejected(p)
         run_off(p, "off", "ru", "light", 1440, shot=True)
         run_off(p, "off", "ru", "dark", 390, shot=True)
         run_off(p, "none", "ru", "light", 1440)

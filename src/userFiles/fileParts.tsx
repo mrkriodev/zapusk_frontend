@@ -34,7 +34,7 @@ export function StatusIcon({ status }: { status: UserFile["status"] }) {
 
 export function KindIcon({ file }: { file: UserFile }) {
   const cls = "h-5 w-5";
-  if (file.kind === "model3d" || [".step", ".stp", ".stl", ".3mf", ".obj", ...KOMPAS_MODELS, ".prt", ".sldprt", ".sldasm"].includes(file.ext)) return <Box aria-hidden="true" className={cls} strokeWidth={1.6} />;
+  if (file.kind === "model3d" || [".step", ".stp", ".stl", ".3mf", ".obj", ".igs", ".iges", ...KOMPAS_MODELS, ".prt", ".sldprt", ".sldasm"].includes(file.ext)) return <Box aria-hidden="true" className={cls} strokeWidth={1.6} />;
   if (file.kind === "table" || [".xlsx", ".csv"].includes(file.ext)) return <Table2 aria-hidden="true" className={cls} strokeWidth={1.6} />;
   if (file.kind === "image" || [".jpg", ".jpeg", ".png"].includes(file.ext)) return <ImageIcon aria-hidden="true" className={cls} strokeWidth={1.6} />;
   return <FileText aria-hidden="true" className={cls} strokeWidth={1.6} />;
