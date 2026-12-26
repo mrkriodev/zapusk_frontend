@@ -7,7 +7,7 @@ import type { CadDownloadFormat } from "../types/apiTypes/CadTypes";
 
 // Скачивание файлов модели (STL, STEP, 3MF, параметры) с ходом загрузки и защитой от второго нажатия.
 // Файл приходит по fetch с заголовками входа и целиком собирается в Blob — сохранить его браузер может только
-// в конце, поэтому до этого кнопка сама показывает «Готовим файл…» и процент (если сервер прислал Content-Length).
+// в конце, поэтому до этого кнопка сама показывает «Готовим файл…», а с первых байтов — «Скачиваем…» и процент (если сервер прислал Content-Length).
 // Состояние общее для всех кнопок одного файла (диалог, список версий, окно 3D, «Мои объекты»): второй клик
 // там или здесь не начинает вторую загрузку.
 
@@ -157,12 +157,12 @@ export function useCadDownload(target: CadTarget | null) {
 
 const mb = (bytes: number) => (bytes / 1_048_576).toLocaleString(getLocale(), { maximumFractionDigits: bytes < 10_485_760 ? 1 : 0 });
 
-/** «Готовим файл…», «Готовим файл… 34 %» или «Готовим файл… 12 МБ», если размер неизвестен */
+/** до первых байтов — «Готовим файл…», дальше «Скачиваем… 34 %» или «Скачиваем… 12 МБ», если размер неизвестен */
 export function progressLabel(state: CadDownloadState): string {
   if (state.phase === "loading" && state.loaded > 0) {
     return state.total
-      ? t("Готовим файл… {pct} %", { pct: Math.min(99, Math.floor((state.loaded / state.total) * 100)) })
-      : t("Готовим файл… {mb} МБ", { mb: mb(state.loaded) });
+      ? t("Скачиваем… {pct} %", { pct: Math.min(99, Math.floor((state.loaded / state.total) * 100)) })
+      : t("Скачиваем… {mb} МБ", { mb: mb(state.loaded) });
   }
   return t("Готовим файл…");
 }

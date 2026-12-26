@@ -4,8 +4,8 @@ import type { DictPart } from ".";
 const cadDownload: DictPart = {
   en: {
     "Готовим файл…": "Preparing file…",
-    "Готовим файл… {pct} %": "Preparing file… {pct}%",
-    "Готовим файл… {mb} МБ": "Preparing file… {mb} MB",
+    "Скачиваем… {pct} %": "Downloading… {pct}%",
+    "Скачиваем… {mb} МБ": "Downloading… {mb} MB",
     "Связь прервалась, файл не скачан.": "The connection was lost. The file was not downloaded.",
     "Войдите снова, чтобы скачать файл.": "Sign in again to download the file.",
     "Файла этой версии нет на сервере.": "This version's file is not on the server.",
@@ -15,8 +15,8 @@ const cadDownload: DictPart = {
   },
   zh: {
     "Готовим файл…": "正在准备文件…",
-    "Готовим файл… {pct} %": "正在准备文件… {pct}%",
-    "Готовим файл… {mb} МБ": "正在准备文件… {mb} MB",
+    "Скачиваем… {pct} %": "正在下载… {pct}%",
+    "Скачиваем… {mb} МБ": "正在下载… {mb} MB",
     "Связь прервалась, файл не скачан.": "连接中断，文件未下载。",
     "Войдите снова, чтобы скачать файл.": "请重新登录以下载文件。",
     "Файла этой версии нет на сервере.": "服务器上没有该版本的文件。",

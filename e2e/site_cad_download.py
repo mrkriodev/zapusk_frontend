@@ -1,4 +1,4 @@
-"""Скачивание файлов модели (STL, STEP, 3MF): «Готовим файл…», ход, защита от второго нажатия, обрыв и «Повторить».
+"""Скачивание файлов модели (STL, STEP, 3MF): «Готовим файл…», затем «Скачиваем…» с ходом, защита от второго нажатия, обрыв и «Повторить».
 
     npx vite build && npx vite preview --port 4173 &
     BASE=http://localhost:4173 python3 e2e/site_cad_download.py [OUT_DIR]
@@ -9,7 +9,7 @@
 2. Медленная отдача с Content-Length: процент и полоска хода; без Content-Length — мегабайты. Снимки 1440 и 390.
 3. Обрыв на середине: «Связь прервалась, файл не скачан.» и «Повторить»; повтор скачивает файл.
 4. Ответы 404 и 403: понятный текст, кнопка снова доступна.
-5. en и zh: «Preparing file…», «正在准备文件…».
+5. en и zh: «Preparing file…» → «Downloading… 50%», «正在准备文件…» → «正在下载… 50%».
 """
 import json
 import os
@@ -165,7 +165,7 @@ def main():
             btn = stl_button(page)
             btn.scroll_into_view_if_needed()
             btn.click()
-            expect(btn).to_have_text("Готовим файл… 50 %", timeout=10000)
+            expect(btn).to_have_text("Скачиваем… 50 %", timeout=10000)
             bar = btn.locator("[data-download-bar] > span")
             expect(bar).to_have_attribute("style", re.compile(r"width: 50%"))
             page.wait_for_timeout(300)
@@ -183,7 +183,7 @@ def main():
         page.evaluate("() => { window.__dl = { size: 1048576, chunks: 4, delay: 30, pauseAt: 3, length: false }; }")
         btn = stl_button(page)
         btn.click()
-        expect(btn).to_have_text("Готовим файл… 3 МБ", timeout=10000)
+        expect(btn).to_have_text("Скачиваем… 3 МБ", timeout=10000)
         expect(btn.locator("[data-download-bar]")).to_have_count(0)
         with page.expect_download():
             page.evaluate("() => { window.__dlGo = true; }")
@@ -236,6 +236,14 @@ def main():
             btn.click()
             expect(btn).to_have_text(busy)
             mock.release()
+            assert not errors, errors
+            page.context.close()
+        for lang, text in (("en", "Downloading… 50%"), ("zh", "正在下载… 50%")):
+            page, errors = new_page(browser, HoldMock(PRO), lang=lang, slow=True)
+            page.evaluate("() => { window.__dl = { size: 1048576, chunks: 4, delay: 30, pauseAt: 2, length: true }; }")
+            btn = page.locator("[data-cad-download=stl]").first
+            btn.click()
+            expect(btn).to_have_text(text, timeout=10000)
             assert not errors, errors
             page.context.close()
         print("OK 5: en и zh")
