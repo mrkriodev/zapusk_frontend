@@ -18,8 +18,10 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
-os.environ.setdefault("SITE_E2E_URL_USER_FILES", os.environ.get("SITE_E2E_URL_STUDIO_SHEETS", "http://localhost:4179"))
-os.environ.setdefault("SITE_E2E_URL_PART_PASSPORT", os.environ["SITE_E2E_URL_USER_FILES"])
+# Все четыре окна — на одной сборке со Студией: в CI у «Моих файлов» и паспорта свои сборки без «Листа»
+_SS = os.environ.get("SITE_E2E_URL_STUDIO_SHEETS", "http://localhost:4179")
+os.environ["SITE_E2E_URL_USER_FILES"] = _SS
+os.environ["SITE_E2E_URL_PART_PASSPORT"] = _SS
 sys.path.insert(0, str(Path(__file__).parent))
 import site_part_passport as pp  # noqa: E402
 import site_studio_sheets as ss  # noqa: E402
