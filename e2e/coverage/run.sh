@@ -24,6 +24,10 @@ for b in "${BUILDS[@]}"; do
   read -r name port flags <<<"$b"
   if [ "${BUILD:-1}" = 1 ]; then
     env $flags npx vite build -c e2e/coverage/vite.config.ts --outDir "$DIST/$name" --emptyOutDir >"$OUT/logs/build_$name.log" 2>&1 || { tail -20 "$OUT/logs/build_$name.log"; exit 1; }
+    if [ "$name" = main ]; then  # готовые HTML-страницы и карта сайта, как в npm run build; скрипты работают с dist/
+      rm -rf dist && cp -r "$DIST/main" dist && SITEMAP_MODELS=0 node scripts/sitemap.mjs >>"$OUT/logs/build_main.log" 2>&1 && PRERENDER_API=0 node scripts/prerender.mjs >>"$OUT/logs/build_main.log" 2>&1 \
+        && rm -rf "$DIST/main" && cp -r dist "$DIST/main" || { tail -20 "$OUT/logs/build_main.log"; exit 1; }
+    fi
   fi
   npx vite preview --outDir "$DIST/$name" --port "$port" --strictPort --bypass-lock >"$OUT/logs/preview_$name.log" 2>&1 &
   PIDS+=($!)
@@ -34,7 +38,7 @@ for port in 4173 4174 4175 4176 4177 4178; do
 done
 
 export BASE=http://localhost:4173 SITE_E2E_URL=http://localhost:4173 SITE_E2E_URL_USER_FILES=http://localhost:4174 SITE_E2E_URL_YM=http://localhost:4175 \
-  SITE_E2E_URL_SBP=http://localhost:4176 SITE_E2E_URL_PROJECTS=http://localhost:4177 SITE_E2E_URL_PART_PASSPORT=http://localhost:4178 PY OUT
+  SITE_E2E_URL_SBP=http://localhost:4176 SITE_E2E_URL_BILLING=http://localhost:4176 SITE_E2E_URL_PROJECTS=http://localhost:4177 SITE_E2E_URL_PART_PASSPORT=http://localhost:4178 PY OUT
 one() { s=$1; t=$(date +%s); timeout 420 "$PY" "e2e/$s" "$OUT/shots/${s%.py}" >"$OUT/logs/$s.log" 2>&1 && r=PASS || r=FAIL; echo "$r $s $(( $(date +%s) - t ))s"; }
 export -f one
 SCRIPTS=${SCRIPTS:-$(grep -v '^#' e2e/ci_mock_e2e.list | grep -v '^admin/' | grep .)}
