@@ -14,7 +14,7 @@ import {
   useCreateProjectMutation, useDeleteProjectMutation, useGetProjectsQuery, useGetUserFilesQuery, useRereadUserFileMutation,
 } from "../api/repository/UserFilesApi";
 import type { Project, UserFile } from "../types/apiTypes/UserFilesTypes";
-import { ACCEPTED, CAD_FILES, CLOSED_EXTENSIONS, IGES_MODELS, KOMPAS_MODELS, OPTIONAL_DRAWINGS } from "./formats";
+import { ACCEPTED, CAD_FILES, CAE_FILES, CLOSED_EXTENSIONS, IGES_MODELS, KOMPAS_MODELS, OPTIONAL_DRAWINGS } from "./formats";
 import ClosedFormatHint from "./ClosedFormatHint";
 import { DeleteFileModal, FileRow, UploadList } from "./fileParts";
 import { useFileUploads, useUploadLimits } from "./uploads";
@@ -294,6 +294,11 @@ export default function UserFilesPage() {
                 {CAD_FILES.some((ext) => enabledOptional.has(ext)) && (
                   <p className="text-xs text-muted" data-cad-files>
                     {t("NX, SolidWorks, T-FLEX, для расчётов нужен STEP: {list}", { list: CAD_FILES.filter((ext) => enabledOptional.has(ext)).map((ext) => ext.slice(1).toUpperCase()).join(", ") })}
+                  </p>
+                )}
+                {CAE_FILES.some((ext) => enabledOptional.has(ext)) && (
+                  <p className="text-xs text-muted" data-cae-files>
+                    {t("Расчётные модели Abaqus, Nastran и VTK: {list}", { list: CAE_FILES.filter((ext) => enabledOptional.has(ext)).map((ext) => ext.slice(1).toUpperCase()).join(", ") })}
                   </p>
                 )}
                 <button type="button" disabled={!projectsReady} onClick={() => inputRef.current?.click()}

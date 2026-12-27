@@ -54,6 +54,8 @@ export function collect(doc: EngineeringDocument, label: (key: string | null, ra
   const items: DocItem[] = [];
   // Свойства 3D-модели КОМПАС показывает своя карточка (KompasModelCard): в расчёт их не переносим
   if (doc.model3d) return items;
+  // Расчётный файл: сводку показывает CaeModelCard, подтверждать и переносить нечего
+  if (doc.kind === "mesh") return items;
   const need = (v: { needs_confirm?: boolean; confidence: number }) => v.needs_confirm ?? v.confidence < CONFIDENCE_CONFIRM;
   doc.params.forEach((p, i) => {
     const tolerance = toleranceLabel(p.tolerance_kind, p.label_raw);

@@ -25,10 +25,14 @@ export const KOMPAS_MODELS = [".m3d", ".a3d"] as const;
  *  Включаются сервером по одному; пока формата нет в ответе — подсказка про STEP и PDF (CLOSED). */
 export const CAD_FILES = [".prt", ".sldprt", ".sldasm", ".slddrw", ".grb"] as const;
 
-/** Форматы, у которых есть только карточка свойств: числовых значений для подтверждения и переноса нет */
-export const isPropertiesOnly = (ext: string) => ([...KOMPAS_MODELS, ...CAD_FILES] as readonly string[]).includes(ext.toLowerCase());
+/** Расчётные файлы Abaqus (.inp), Nastran (.bdf, .dat) и VTK (.vtu): сводка по модели и таблицы, без геометрии и переноса в расчёт.
+ *  Включаются сервером; выключены — «Формат не читается» */
+export const CAE_FILES = [".inp", ".bdf", ".dat", ".vtu"] as const;
 
-export const OPTIONAL_ACCEPTED = [...OPTIONAL_DRAWINGS, ...IGES_MODELS, ...KOMPAS_MODELS, ...CAD_FILES] as const;
+/** Форматы, у которых есть только карточка свойств: числовых значений для подтверждения и переноса нет */
+export const isPropertiesOnly = (ext: string) => ([...KOMPAS_MODELS, ...CAD_FILES, ...CAE_FILES] as readonly string[]).includes(ext.toLowerCase());
+
+export const OPTIONAL_ACCEPTED = [...OPTIONAL_DRAWINGS, ...IGES_MODELS, ...KOMPAS_MODELS, ...CAD_FILES, ...CAE_FILES] as const;
 
 export const ACCEPTED = [...BASE_ACCEPTED, ...OPTIONAL_ACCEPTED] as const;
 

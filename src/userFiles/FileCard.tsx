@@ -16,6 +16,7 @@ import { collect, httpStatus, type DocItem } from "./docItems";
 import { DocExtras } from "./DocExtras";
 import { DocRemarks } from "./DocRemarks";
 import { FoldedValues } from "./FoldedValues";
+import { CaeModelCard } from "./CaeModelCard";
 import { KompasModelCard } from "./KompasModelCard";
 import { formatNumber, percent, toLabErrorText } from "./texts";
 import SelectBox from "../components/SelectBox";
@@ -88,6 +89,7 @@ export default function FileCard({ file, canEdit }: Props) {
     return <p role="alert" className="px-1 py-3 text-sm text-danger">{notReady ? t("Файл ещё читается") : t("Не удалось загрузить прочитанное")}</p>;
   }
   const data = doc.data;
+  const isMesh = data.kind === "mesh";
   const isFolded = (item: DocItem) => item.folded && !done.has(item.id);
   const main = items.filter((item) => !isFolded(item));
   const folded = items.filter(isFolded);
@@ -160,18 +162,18 @@ export default function FileCard({ file, canEdit }: Props) {
     <section role="group" aria-labelledby={titleId} data-file-card={file.id} data-confirm-card data-status={waiting.length ? "atypical" : "ok"}
       className="rounded-2xl bg-card p-4 text-ink shadow-[0_8px_28px_rgb(0_0_0/0.08)] ring-1 ring-line">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h3 id={titleId} className="text-[15px] font-medium leading-snug">{t("Как я понял")}</h3>
+        <h3 id={titleId} className="text-[15px] font-medium leading-snug">{t("Как я понял")}{isMesh ? ` · ${t("Расчётная модель")}` : ""}</h3>
         <span className="text-xs text-muted">{data.reader.name} {data.reader.version}</span>
       </div>
       <DocRemarks doc={data} />
       <GeometrySummary doc={data} />
-      {data.model3d ? <KompasModelCard model={data.model3d} file={file} /> : items.length === 0 ? (
+      {data.model3d ? <KompasModelCard model={data.model3d} file={file} /> : isMesh ? <CaeModelCard doc={data} /> : items.length === 0 ? (
         <p className="mt-3 text-sm text-muted">{t("Числовых значений в файле не нашлось. Текст файла доступен в поиске.")}</p>
       ) : (
         main.length > 0 && <ul className="mt-3 grid grid-cols-1 gap-1 sm:grid-cols-2 sm:gap-x-2">{main.map(row)}</ul>
       )}
       <FoldedValues items={folded} open={foldedOpen} onToggle={() => setFoldedOpen((v) => !v)} row={row} />
-      <DocExtras doc={data} />
+      <DocExtras doc={isMesh ? { ...data, tables: [] } : data} />
       {waiting.length > 0 && (
         <p data-waiting={waiting.length} className="mt-3 flex items-start gap-2 text-sm text-warning">
           <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />

@@ -77,7 +77,9 @@ export const extList = (exts: readonly string[]) => [...new Set(exts.map((ext) =
 
 /** Текст отказа сервера при загрузке: формат, размер, квота, нет прав, проект удалён — по коду.
  *  file_too_large — с лимитом из GET /user-files/formats, а не с числом, зашитым в тексты. */
-export const uploadErrorText = (err: UploadError, limit?: number) =>
+export const uploadErrorText = (err: UploadError, limit?: number, name = "") =>
+  // .dat бывает чем угодно: читается только модель Nastran
+  err.code === "signature_mismatch" && extOf(name) === ".dat" ? t("В файле .dat не узнаётся модель Nastran") :
   err.code === "file_too_large" && limit ? t("Файл больше {size}", { size: formatSize(limit) }) : fileErrorText(err.code, err.message);
 
 let uidSeq = 0;
@@ -206,7 +208,7 @@ export function useFileUploads({ limits, resolveProject, onUploaded, byServerLis
         } catch (e) {
           const err = e as UploadError;
           if (err.code === "aborted") setUploads((prev) => prev.filter((u) => u.uid !== uid));
-          else patch(uid, { state: "error", phase: undefined, error: mapError?.(err) ?? uploadErrorText(err, limitFor(file.name)) });
+          else patch(uid, { state: "error", phase: undefined, error: mapError?.(err) ?? uploadErrorText(err, limitFor(file.name), file.name) });
         } finally {
           aborts.current.delete(handle.abort);
         }
