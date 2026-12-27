@@ -24,7 +24,8 @@ export default function ChatItem({ item, activeChat, setActiveChat, onDeleteClic
           <div className="truncate text-[14px] leading-5">{item.title}</div>
           <div className="text-[11px] leading-4 text-muted">{dateNorm}</div>
         </div>
-        <div className="flex shrink-0 items-center gap-0.5 lg:hidden lg:group-hover:flex lg:group-focus-within:flex">
+        {/* На компьютере кнопки появляются при наведении; скрытые остаются доступны с клавиатуры (sr-only, а не display: none) — Tab до них доходит, и после окна «Удалить чат?» фокус возвращается на кнопку */}
+        <div className="flex shrink-0 items-center gap-0.5 lg:not-group-hover:not-group-focus-within:sr-only">
           <button
             onClick={(e) => {
                 e.stopPropagation();

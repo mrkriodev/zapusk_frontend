@@ -65,7 +65,7 @@ function GuestProfile() {
     <Layout title={t("Профиль")} liftContent={false}>
       <div data-testid="profile-guest" className={`mx-auto mt-10 flex max-w-md ${HEADER_CLEAR} flex-col items-center px-4 text-center`}>
         <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-panel-2 text-ink-2"><UserRound className="h-6 w-6" strokeWidth={1.6} /></span>
-        <p className="mt-4 text-lg font-medium text-ink">{t("Зарегистрируйтесь или войдите")}</p>
+        <h1 className="mt-4 text-lg font-medium text-ink">{t("Зарегистрируйтесь или войдите")}</h1>
         <p className="mt-1 text-sm text-muted">{t("Профиль, объекты и настройки доступны в аккаунте. Регистрация бесплатная.")}</p>
         <div className="mt-4 flex flex-wrap justify-center gap-2">
           <button type="button" onClick={() => ask("register")} className="rounded-full bg-accent-strong px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-strong-hover">{t("Зарегистрироваться")}</button>

@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useRef, Suspense, useCallback, useMemo, useState } from "react";
 import { lazyChunk } from "../../../utils/lazyChunk";
 import { AlertTriangle, Boxes, Pencil, RefreshCw, Trash2, X } from "lucide-react";
 import { flatPages, isLabObject, useGetProjectObjectsInfiniteQuery, type Project } from "../../../api/repository/ProjectsApi";
@@ -12,6 +12,7 @@ import { danger, field, label, primary, secondary } from "../../../projects/styl
 import { getLocale, t } from "../../../i18n/i18n";
 import type { ViewerPart } from "../../../viewer/assemblyScene";
 import PartsEditor from "./PartsEditor";
+import { useDialogFocus } from "../../../components/useDialogFocus";
 
 // P3 (ТЗ 9.6.4): карточка сборки — /projects/:id/assemblies/:aid, создание — /projects/:id/assemblies/new.
 // Превью: манифест …/preview + облегчённые сетки деталей в общем просмотрщике, у каждой детали свой цвет.
@@ -259,17 +260,14 @@ export default function AssemblyCard({ project, assemblyId, onClose, onCreated }
   const { data: assembly, error, isLoading } = useGetAssemblyQuery({ projectId: project.id, assemblyId }, { skip: isNew });
   const [editing, setEditing] = useState(false);
   const canCreate = assemblyRights(project.my_role, project.status === "archived").create;
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, onClose);
   const heading = isNew ? t("Новая сборка") : assembly?.title ?? t("Сборка");
 
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div className="absolute inset-0 bg-black/35" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-labelledby="assembly-card-title" data-testid="assembly-card" data-assembly={assembly?.id ?? (isNew ? "new" : "")} data-mode={isNew || editing ? "edit" : "view"}
+      <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="assembly-card-title" data-testid="assembly-card" data-assembly={assembly?.id ?? (isNew ? "new" : "")} data-mode={isNew || editing ? "edit" : "view"}
         className="relative flex max-h-[94vh] w-full flex-col rounded-t-3xl bg-card p-5 shadow-[0_24px_64px_rgb(0_0_0/0.18)] sm:max-w-3xl sm:rounded-3xl sm:p-6">
         <div className="mb-3 flex items-start gap-3">
           <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-text"><Boxes className="h-4 w-4" strokeWidth={1.8} /></span>

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Eye, EyeOff, X } from "lucide-react";
 import { reachGoal } from "../../analytics/metrika";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
@@ -6,6 +6,7 @@ import { AccessSlot } from "../../access/lazy";
 import { t } from "../../i18n/i18n";
 import { authStore, needsReaccept, useAuth } from "../../auth/authStore";
 import LegalReacceptDialog from "./LegalReacceptDialog";
+import { useDialogFocus } from "../useDialogFocus";
 import { returnPath } from "../../auth/guard";
 import { useLocation, useNavigate } from "react-router-dom";
 import { baseApi } from "../../api/baseApi";
@@ -99,7 +100,7 @@ function AuthForm({ mode }: { mode: "login" | "register" }) {
       )}
       <div>
         <label htmlFor="auth-email" className={label}>{t("Почта")}</label>
-        <input id="auth-email" type="email" value={email} maxLength={254} onChange={(e) => { setEmail(e.target.value); setError(null); }} autoComplete="email" placeholder="name@example.com" className={field} autoFocus />
+        <input id="auth-email" data-autofocus type="email" value={email} maxLength={254} onChange={(e) => { setEmail(e.target.value); setError(null); }} autoComplete="email" placeholder="name@example.com" className={field} autoFocus />
       </div>
       <div>
         <label htmlFor="auth-password" className={label}>{t("Пароль")}</label>
@@ -187,17 +188,21 @@ function IntentReturn() {
   return null;
 }
 
+/** Окно входа: фокус внутри, Escape закрывает, после закрытия фокус возвращается туда, откуда окно открыли */
+function AuthBox({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useDialogFocus(ref, authStore.closeDialog);
+  return (
+    <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="auth-title" className="thin-scroll relative max-h-full w-full max-w-md overflow-y-auto rounded-2xl bg-card shadow-[0_24px_64px_rgb(0_0_0/0.22)] ring-1 ring-line/70 focus:outline-none">
+      {children}
+    </div>
+  );
+}
+
 export default function AuthDialog() {
   const auth = useAuth();
   const { dialog, token, gate, notice, reason } = auth;
   const reaccept = needsReaccept(auth);
-
-  useEffect(() => {
-    if (!dialog) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") authStore.closeDialog(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [dialog]);
 
   return (
     <>
@@ -210,7 +215,7 @@ export default function AuthDialog() {
       {dialog && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/40" onClick={authStore.closeDialog} />
-          <div role="dialog" aria-modal="true" aria-labelledby="auth-title" className="thin-scroll relative max-h-full w-full max-w-md overflow-y-auto rounded-2xl bg-card shadow-[0_24px_64px_rgb(0_0_0/0.22)] ring-1 ring-line/70">
+          <AuthBox>
             <div className="flex items-start justify-between gap-3 px-6 pb-4 pt-6">
               <div>
                 <h2 id="auth-title" className="text-xl font-medium tracking-tight text-ink">{reason ? t("Зарегистрируйтесь или войдите") : dialog === "login" ? t("Вход в аккаунт") : t("Регистрация")}</h2>
@@ -221,7 +226,7 @@ export default function AuthDialog() {
               </button>
             </div>
             <AuthForm key={dialog} mode={dialog} />
-          </div>
+          </AuthBox>
         </div>
       )}
     </>

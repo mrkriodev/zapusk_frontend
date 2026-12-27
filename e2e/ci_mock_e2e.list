@@ -147,6 +147,7 @@ site_t218_longjob.py
 site_small_fixes.py
 site_task_files.py
 site_selectbox.py
+site_ui_a11y.py
 site_dollar_price.py
 site_ui_factory.py
 site_design_series.py
