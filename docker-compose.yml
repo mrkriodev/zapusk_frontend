@@ -10,6 +10,7 @@ services:
         VITE_PROJECTS_ENABLED: ${VITE_PROJECTS_ENABLED:-0}
         VITE_PART_PASSPORT_ENABLED: ${VITE_PART_PASSPORT_ENABLED:-0}
         VITE_STUDIO_SHEETS_ENABLED: ${VITE_STUDIO_SHEETS_ENABLED:-0}
+        VITE_FACTORY_AGENT_ENABLED: ${VITE_FACTORY_AGENT_ENABLED:-0}
         # SEO этап 1: задать в окружении или в .env рядом с docker-compose.yml; пусто — не подключаются
         VITE_YM_ID: ${VITE_YM_ID:-}
         VITE_YANDEX_VERIFICATION: ${VITE_YANDEX_VERIFICATION:-}

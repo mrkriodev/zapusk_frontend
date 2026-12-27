@@ -3,8 +3,9 @@
 
 import type { OrgStatus } from "./factory";
 
-/** «Агенты фабрикантов» скрыты флагом, пока не пройдёт ревью (T47 1г-1) */
-export const FACTORY_AGENTS_ENABLED = import.meta.env.VITE_FACTORY_AGENT_ENABLED === "1";
+/** «Агенты фабрикантов» (T47 1г-1): включены с 27.12.2026. Отдельного скрипта сборки админки в репозитории нет
+    (npm run build:admin читает .env из корня), поэтому по умолчанию раздел показан; выключить — VITE_FACTORY_AGENT_ENABLED=0 */
+export const FACTORY_AGENTS_ENABLED = import.meta.env.VITE_FACTORY_AGENT_ENABLED !== "0";
 
 type Tone = "neutral" | "success" | "danger" | "warning" | "accent";
 
