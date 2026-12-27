@@ -22,7 +22,7 @@ GET /thumbnail, таблица «Спецификация» с последни�
   J. en и zh — без кириллицы, кроме содержимого файла.
   L. Ссылка ?project=…&file=…&studio=1|3d|sheet открывает файл в Студии; параметр studio убирается из адреса.
   M. «3D» — по признаку сервера has_preview_mesh: false прячет кнопку у STL, true даёт её файлу .grb.
-  N. Тариф (как в src/studio/access.ts: studio.lightweight_only из /users/me, иначе plan): FREE видит лист, рамки и карточку,
+  N. Тариф — только plan из /users/me (нет плана — FREE), studio.lightweight_only и enforce не учитываются: FREE видит лист, рамки и карточку,
      вместо «Подтвердить»/«Исправить» — «Доступно на платных тарифах» со ссылкой, записи нет; платный — кнопки есть;
      пока /users/me не ответил — ни кнопок, ни строки. Паспорт в «Моих файлах» на FREE по-прежнему подтверждает (site_part_passport).
   K. Только чтение (viewer): кнопок подтверждения нет, лист и карточка есть (как у паспорта; так же FREE).
@@ -546,9 +546,12 @@ def run_free(p, theme, width, lang="ru"):
 
 
 def run_plan_source(p):
-    """N: решает studio.lightweight_only, как в access.ts; без него — plan"""
-    for plan, studio, paid in (("PRO", {"lightweight_only": True, "can_download": False}, False),
-                               ("FREE", {"lightweight_only": False, "can_download": True}, True), ("MIN", None, True), (None, None, False)):
+    """N: решает только plan. FREE при выключенном STUDIO_FREE_ENFORCE (lightweight_only=false, enforce=false) — просмотр
+    со ссылкой на тарифы; платный — запись при любом studio; нет плана — FREE"""
+    off = {"lightweight_only": False, "can_download": True, "enforce": False}
+    on = {"lightweight_only": True, "can_download": False, "enforce": True}
+    for plan, studio, paid in (("FREE", off, False), ("FREE", on, False), ("free", None, False), (None, off, False),
+                               ("PRO", on, True), ("PRO", off, True), ("MIN", None, True)):
         mock = StudioMock(plan=plan, studio=studio)
         browser, ctx = context(p, "ru", "light", 1440)
         page = ctx.new_page()
@@ -557,6 +560,9 @@ def run_plan_source(p):
         card = open_dia(page)
         expect(card.locator("[data-card-confirm]")).to_have_count(1 if paid else 0)
         expect(card.locator("[data-card-plan]")).to_have_count(0 if paid else 1)
+        if not paid:
+            expect(card.locator("[data-card-plan] a")).to_have_attribute("href", "/account/plan")
+            expect(win(page).locator("[data-card-edit], [data-card-confirm]")).to_have_count(0)
         browser.close()
 
 
