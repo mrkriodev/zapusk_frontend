@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { reachGoal } from "../../analytics/metrika";
-import { Building2, ClipboardList, Pencil, Plus, Users } from "lucide-react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Bot, Building2, ClipboardList, Pencil, Plus, Users } from "lucide-react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import Layout from "../../components/Layout";
 import { useAuth } from "../../auth/authStore";
 import { t } from "../../i18n/i18n";
@@ -12,6 +12,8 @@ import { BankForm, CompanyForm } from "./forms";
 import { NeedLogin } from "./Join";
 import MembersBlock from "./Members";
 import PassportBlock from "./Passport";
+import AgentSection from "./agent/AgentSection";
+import { FACTORY_AGENT_ENABLED } from "../../config/features";
 import { DocumentsBlock, StatusBanner, StatusPill } from "./shared";
 import { fmtDate } from "./util";
 import { Btn, Dialog, KV, Notice, Panel, Pill } from "./ui";
@@ -21,7 +23,9 @@ const TABS = [
   { id: "company", label: "Компания", icon: Building2 },
   { id: "members", label: "Сотрудники", icon: Users },
   { id: "passport", label: "Паспорт", icon: ClipboardList },
+  { id: "agent", label: "Агент", icon: Bot },
 ] as const;
+const VISIBLE_TABS = TABS.filter((x) => x.id !== "agent" || FACTORY_AGENT_ENABLED);
 type Tab = (typeof TABS)[number]["id"];
 
 function CompanyTab({ org }: { org: Org }) {
@@ -87,9 +91,12 @@ export default function FactoryVendor() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
+  const { pathname } = useLocation();
   const { data: orgs, isLoading: loadingOrgs } = useGetMyOrgsQuery(undefined, { skip: !user });
   const orgId = params.get("org") ?? orgs?.[0]?.id ?? "";
-  const tab = (TABS.find((x) => x.id === params.get("tab"))?.id ?? "company") as Tab;
+  // Раздел «Агент» живёт по адресу /factory/vendor/agent (контракт T47, 5.1), остальные — ?tab=
+  const tab = (pathname.replace(/\/$/, "").endsWith("/agent") ? "agent" : (VISIBLE_TABS.find((x) => x.id === params.get("tab"))?.id ?? "company")) as Tab;
+  const openTab = (id: Tab, org: string) => (id === "agent" ? navigate(`/factory/vendor/agent?org=${org}`) : pathname.endsWith("/agent") ? navigate(`/factory/vendor?org=${org}&tab=${id}`) : setParams({ org, tab: id }));
   const { data: org, isLoading, error } = useGetOrgQuery(orgId, { skip: !user || !orgId });
 
   if (!user) return <NeedLogin title="Кабинет фабриканта" text="Кабинет доступен сотрудникам организации-фабриканта. Войдите в аккаунт." />;
@@ -126,7 +133,7 @@ export default function FactoryVendor() {
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
                   {orgs && orgs.length > 1 && (
-                    <SelectBox variant="pill" aria-label={t("Организация")} value={org.id} onChange={(e) => setParams({ org: e.target.value })} className="max-w-[16rem]">
+                    <SelectBox variant="pill" aria-label={t("Организация")} value={org.id} onChange={(e) => setParams({ org: e.target.value, ...(tab !== "company" && tab !== "agent" ? { tab } : {}) })} className="max-w-[16rem]">
                       {orgs.map((o) => <option key={o.id} value={o.id}>{o.short_name || o.legal_name}</option>)}
                     </SelectBox>
                   )}
@@ -136,15 +143,15 @@ export default function FactoryVendor() {
 
               <div className="mb-4"><StatusBanner org={org} onFix={fix} /></div>
 
-              <div role="tablist" aria-label={t("Разделы кабинета")} className="mb-4 flex gap-1 overflow-x-auto rounded-full bg-panel p-1 ring-1 ring-line/70 sm:inline-flex">
-                {TABS.map((x) => (
+              <div role="tablist" aria-label={t("Разделы кабинета")} className="mb-4 grid grid-cols-2 gap-1 rounded-2xl bg-panel p-1 ring-1 ring-line/70 sm:inline-flex sm:rounded-full">
+                {VISIBLE_TABS.map((x) => (
                   <button
                     key={x.id}
                     role="tab"
                     type="button"
                     aria-selected={tab === x.id}
-                    onClick={() => setParams({ org: org.id, tab: x.id })}
-                    className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-sm transition-colors sm:flex-none ${tab === x.id ? "bg-card font-medium text-ink shadow-sm ring-1 ring-line" : "text-ink-2 hover:text-ink"}`}
+                    onClick={() => openTab(x.id, org.id)}
+                    className={`flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-sm transition-colors sm:flex-none sm:rounded-full sm:px-4 ${tab === x.id ? "bg-card font-medium text-ink shadow-sm ring-1 ring-line" : "text-ink-2 hover:text-ink"}`}
                   >
                     <x.icon className="h-4 w-4 shrink-0" strokeWidth={1.8} />
                     {t(x.label)}
@@ -156,6 +163,7 @@ export default function FactoryVendor() {
               {tab === "company" && <CompanyTab org={org} />}
               {tab === "members" && <Panel title={t("Сотрудники и роли")}><MembersBlock org={org} /></Panel>}
               {tab === "passport" && <Panel title={t("Паспорт возможностей")}><PassportBlock org={org} /></Panel>}
+              {tab === "agent" && <AgentSection org={org} />}
             </>
           )}
         </div>

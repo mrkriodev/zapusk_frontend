@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ShoppingBag, Store } from "lucide-react";
 import { ACCOUNT_H1, ACCOUNT_INTRO } from "../../components/pageLayout";
@@ -11,8 +12,22 @@ import { getLang, t } from "../../i18n/i18n";
 export default function MyPurchases() {
   const { token } = useAuth();
   const { data, isLoading, isError, refetch } = useGetMyPurchaseRequestsQuery(getLang(), { skip: !token });
-  const [cancel, { isLoading: cancelling }] = useCancelPurchaseRequestMutation();
+  const [cancel] = useCancelPurchaseRequestMutation();
+  const [pending, setPending] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
   const items = data ?? [];
+
+  const onCancel = async (id: string) => {
+    setPending(id);
+    setFailed(null);
+    try {
+      await cancel(id).unwrap();
+    } catch {
+      setFailed(id);
+    } finally {
+      setPending(null);
+    }
+  };
 
   return (
     <Layout liftContent={false}>
@@ -60,9 +75,16 @@ export default function MyPurchases() {
                     </p>
                     {r.comment && <p className="mt-2 whitespace-pre-wrap break-words text-sm text-ink-2">{r.comment}</p>}
                     {r.status === "new" && (
-                      <button type="button" disabled={cancelling} onClick={() => void cancel(r.id)} className="mt-3 rounded-full bg-card px-3.5 py-1.5 text-xs font-medium text-ink ring-1 ring-line hover:bg-panel-2 disabled:opacity-60">
-                        {t("Отменить запрос")}
-                      </button>
+                      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+                        <button type="button" disabled={pending !== null} aria-busy={pending === r.id || undefined} onClick={() => void onCancel(r.id)}
+                          aria-describedby={failed === r.id ? `cancel-error-${r.id}` : undefined}
+                          className="rounded-full bg-card px-3.5 py-1.5 text-xs font-medium text-ink ring-1 ring-line hover:bg-panel-2 disabled:opacity-60">
+                          {pending === r.id ? t("Отменяем…") : failed === r.id ? t("Повторить") : t("Отменить запрос")}
+                        </button>
+                        {failed === r.id && (
+                          <p id={`cancel-error-${r.id}`} role="alert" className="text-xs text-danger">{t("Не удалось отменить запрос. Попробуйте ещё раз.")}</p>
+                        )}
+                      </div>
                     )}
                   </li>
                 );

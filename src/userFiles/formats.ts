@@ -14,6 +14,9 @@ export const BASE_ACCEPTED = [".pdf", ".docx", ".xlsx", ".csv", ".step", ".stp",
  *  FRW при выключенном флаге сервер в items вообще не присылает — тогда он остаётся закрытым форматом (CLOSED). */
 export const OPTIONAL_DRAWINGS = [".cdw", ".spw", ".frw", ".dxf", ".dwg"] as const;
 
+/** IGES: сервер читает геометрию, как у STEP. Включается сервером; выключен — «Формат не читается» */
+export const IGES_MODELS = [".igs", ".iges"] as const;
+
 /** 3D-модели КОМПАС: читаются только свойства, состав и картинка, без геометрии. Включаются сервером так же, как .frw;
  *  пока формата нет в ответе — остаётся подсказка про STEP (CLOSED). */
 export const KOMPAS_MODELS = [".m3d", ".a3d"] as const;
@@ -22,10 +25,28 @@ export const KOMPAS_MODELS = [".m3d", ".a3d"] as const;
  *  Включаются сервером по одному; пока формата нет в ответе — подсказка про STEP и PDF (CLOSED). */
 export const CAD_FILES = [".prt", ".sldprt", ".sldasm", ".slddrw", ".grb"] as const;
 
-/** Форматы, у которых есть только карточка свойств: числовых значений для подтверждения и переноса нет */
-export const isPropertiesOnly = (ext: string) => ([...KOMPAS_MODELS, ...CAD_FILES] as readonly string[]).includes(ext.toLowerCase());
+/** Parasolid: читается только заголовок файла (программа, версия ядра, дата), модель — нет. Включается сервером; выключен — «Формат не читается» */
+export const PARASOLID_FILES = [".x_t", ".x_b"] as const;
 
-export const OPTIONAL_ACCEPTED = [...OPTIONAL_DRAWINGS, ...KOMPAS_MODELS, ...CAD_FILES] as const;
+/** Расчётные файлы Abaqus (.inp), Nastran (.bdf, .dat) и VTK (.vtu): сводка по модели и таблицы, без геометрии и переноса в расчёт.
+ *  Включаются сервером; выключены — «Формат не читается» */
+export const CAE_FILES = [".inp", ".bdf", ".dat", ".vtu"] as const;
+
+/** Сканы и фото чертежей: со страницы распознаётся основная надпись. Читаются, только если у формата в ответе сервера scan: true;
+ *  без него JPG и PNG — вложения без чтения (файлы проекта и задач), а TIFF не принимается */
+export const SCAN_IMAGES = [".jpg", ".jpeg", ".png", ".tif", ".tiff"] as const;
+export const SCAN_MIME = ["image/jpeg", "image/png", "image/tiff"];
+export const isScanImage = (ext: string) => (SCAN_IMAGES as readonly string[]).includes(ext.toLowerCase());
+export const isTiff = (ext: string) => ext === ".tif" || ext === ".tiff";
+
+/** Что сервер сейчас читает: включённые форматы, а картинки — только с признаком scan (иначе они лишь хранятся) */
+export const readableExts = (items: readonly { ext: string; enabled: boolean; scan?: boolean }[]) =>
+  new Set(items.filter((f) => f.enabled && f.ext && (f.scan === true || !isScanImage(f.ext))).map((f) => f.ext.toLowerCase()));
+
+/** Форматы, у которых есть только карточка свойств: числовых значений для подтверждения и переноса нет */
+export const isPropertiesOnly = (ext: string) => ([...KOMPAS_MODELS, ...CAD_FILES, ...PARASOLID_FILES, ...CAE_FILES] as readonly string[]).includes(ext.toLowerCase());
+
+export const OPTIONAL_ACCEPTED = [...OPTIONAL_DRAWINGS, ...IGES_MODELS, ...KOMPAS_MODELS, ...CAD_FILES, ...PARASOLID_FILES, ...CAE_FILES, ...SCAN_IMAGES] as const;
 
 export const ACCEPTED = [...BASE_ACCEPTED, ...OPTIONAL_ACCEPTED] as const;
 

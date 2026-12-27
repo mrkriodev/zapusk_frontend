@@ -1,7 +1,7 @@
 import { API_BASE_URL, baseApi } from "../baseApi";
 import { authHeaders } from "../authHeaders";
 import type {
-  ChatUploadResult, ConfirmValuesRequest, DuplicateRef, ConfirmedValueList, ConversationAttachmentList, EngineeringDocument, LabTransfer, PartPassport, Project, ProjectList, UserFile, UserFileFormats, UserFileList,
+  CdwPdfPairState, ChatUploadResult, ConfirmValuesRequest, DuplicateRef, ConfirmedValueList, ConversationAttachmentList, EngineeringDocument, LabTransfer, PartPassport, Project, ProjectList, UserFile, UserFileFormats, UserFileList,
 } from "../../types/apiTypes/UserFilesTypes";
 
 // T146: «Мои файлы» — личное ядро знаний. Контракт T146-A (api/openapi.yaml, тег user-files), только аккаунт по Bearer.
@@ -58,6 +58,16 @@ export const userFilesApi = baseApi.injectEndpoints({
       query: (id) => `/user-files/${encodeURIComponent(id)}/passport`,
       providesTags: (_r, _e, id) => [{ type: "UserFiles", id: `passport-${id}` }],
     }),
+    /** Пара «.cdw + PDF»: выбор PDF (422 pair_not_candidate, 404 feature_disabled) и разрыв. Паспорт и листы .cdw
+     *  после этого отдаются заново: при паре листы и рамки — из PDF */
+    pairUserFilePdf: builder.mutation<CdwPdfPairState, { id: string; pdf_file_id: string }>({
+      query: ({ id, pdf_file_id }) => ({ url: `/user-files/${encodeURIComponent(id)}/pair`, method: "POST", body: { pdf_file_id } }),
+      invalidatesTags: (_r, _e, { id }) => [{ type: "UserFiles", id: `passport-${id}` }],
+    }),
+    unpairUserFilePdf: builder.mutation<CdwPdfPairState, string>({
+      query: (id) => ({ url: `/user-files/${encodeURIComponent(id)}/pair`, method: "DELETE" }),
+      invalidatesTags: (_r, _e, id) => [{ type: "UserFiles", id: `passport-${id}` }],
+    }),
     /** force — владелец проекта снимает и чужие привязки (после 409 file_in_use, USER_FILES_DEDUP) */
     deleteUserFile: builder.mutation<void, string | { id: string; force?: boolean }>({
       query: (arg) => {
@@ -111,6 +121,7 @@ export const {
   useGetUserFileValuesQuery, useConfirmUserFileValuesMutation, useDeleteUserFileMutation, useSendFileToLabMutation,
   useRereadUserFileMutation, useGetUserFileFormatsQuery, useGetConversationAttachmentsQuery, useAttachUserFileMutation,
   useGetUserFileQuery, useDeleteProjectMutation, useGetUserFilePassportQuery, useDetachConversationFileMutation,
+  usePairUserFilePdfMutation, useUnpairUserFilePdfMutation,
 } = userFilesApi;
 export const invalidateUserFiles = () => userFilesApi.util.invalidateTags([{ type: "UserFiles", id: "list" }]);
 
@@ -118,7 +129,7 @@ export type UploadHandle<T = UserFile> = { promise: Promise<T>; abort: () => voi
 
 /** T184: куда загружать. Без projectId сервер кладёт файл в проект «Файлы из чатов»; с conversationId —
  *  создаёт сообщение-вложение и ответ «Читаю файл…» в этом диалоге. */
-export type UploadTarget = { projectId?: string | null; conversationId?: string | null; taskId?: string | null };
+export type UploadTarget = { projectId?: string | null; conversationId?: string | null; taskId?: string | null; asAttachment?: boolean };
 
 export class UploadError extends Error {
   status: number;
@@ -139,7 +150,7 @@ export function uploadUserFile(
   /** «Сохранить копию» после 409 duplicate_file: новый файл, даже если такой уже есть */
   allowDuplicate = false,
 ): UploadHandle<ChatUploadResult> {
-  const { projectId, conversationId, taskId } = typeof target === "string" ? { projectId: target, conversationId: null, taskId: null } : target;
+  const { projectId, conversationId, taskId, asAttachment }: UploadTarget = typeof target === "string" ? { projectId: target } : target;
   const xhr = new XMLHttpRequest();
   const promise = (async () => {
     const headers = await authHeaders();
@@ -167,6 +178,8 @@ export function uploadUserFile(
       if (conversationId) body.append("conversation_id", conversationId);
       // project_files.md, §3: файл и связь с задачей создаются в одной транзакции
       if (taskId) body.append("task_id", taskId);
+      // Картинка — просто фото: сохранить без чтения
+      if (asAttachment) body.append("as_attachment", "1");
       if (material) body.append("material", material);
       if (allowDuplicate) body.append("allow_duplicate", "1");
       body.append("file", file, file.name);

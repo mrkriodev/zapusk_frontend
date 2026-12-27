@@ -4,7 +4,7 @@ import { AlertTriangle, Check, Info, Loader2, Lock, Pencil, ScanLine, Undo2, X }
 import { useConfirmUserFileValuesMutation, useGetUserFileDocumentQuery, useGetUserFilePassportQuery } from "../../api/repository/UserFilesApi";
 import { getLang, t } from "../../i18n/i18n";
 import type { ConfirmValuesRequest, PartPassport, PassportItem, UserFile } from "../../types/apiTypes/UserFilesTypes";
-import { trapTab } from "../../userFiles/focusTrap";
+import { useDialogFocus } from "../../components/useDialogFocus";
 import { refText } from "../../userFiles/refText";
 import { dimLabel } from "../../userFiles/dimText";
 import { GROUP_ORDER, shownValue } from "../../userFiles/passport/passportFlag";
@@ -13,6 +13,7 @@ import { EditForm, Legend, SheetsHintBox } from "../../userFiles/passport/passpo
 import { METHOD_TEXT, STATUS_TEXT, STATUS_TONE, apiError } from "../../userFiles/passport/passportItems";
 import SheetView from "../../userFiles/passport/SheetView";
 import { KompasThumbnail, SpecTable } from "./KompasViews";
+import PdfPairBar from "./PdfPair";
 import { KOMPAS_EXTS, fileExt, framed } from "./studioSheetsFlag";
 import { useSheetWrite } from "./sheetWrite";
 import { useAuth } from "../../auth/authStore";
@@ -29,7 +30,8 @@ const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isCo
  * через POST /user-files/{id}/values, фильтр «только неподтверждённые», значения без рамки — отдельным списком.
  * КОМПАС: у .cdw/.frw листа нет — миниатюра из файла, у .spw — таблица спецификации из GET /document.
  * Запись (подтвердить, исправить, снять) — только на платных тарифах (sheetWrite.ts): на FREE и у гостя вместо кнопок
- * строка «Доступно на платных тарифах», пока тариф не известен — ни кнопок, ни строки.
+ * строка «Подтверждать и исправлять значения можно на платных тарифах», пока тариф не известен — ни кнопок, ни строки.
+ * Пара «.cdw + PDF» (флаг сервера): лист и рамки из PDF, значения из .cdw, подпись «Лист из PDF», выбор и разрыв пары.
  * Клавиатура: J/K или ↓/↑ в списке — следующее и предыдущее значение, на листе — + − 0 и стрелки, Esc — закрыть.
  */
 export default function StudioSheetMode({ file, canEdit, onClose, onReread, switcher }: Props) {
@@ -51,10 +53,11 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const opener = document.activeElement as HTMLElement | null;
-    dialog.current?.focus();
-    return () => { document.body.style.overflow = prev; opener?.focus?.(); };
+    return () => { document.body.style.overflow = prev; };
   }, []);
+  // Фокус внутри окна, Tab по кругу и Escape — общим хуком: работают и когда фокус ушёл со страницы
+  // (нажатая кнопка пропала после действия). Escape сначала закрывает правку, потом окно.
+  useDialogFocus(dialog, () => (editing ? setEditing(false) : onClose()));
 
   const data = passport.data;
   const sheetNs = useMemo(() => data?.sheets.map((s) => s.n) ?? [], [data]);
@@ -68,6 +71,7 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
   const order = [...onSheet, ...offSheet];
   const sheet = data?.sheets.find((s) => s.n === sheetN) ?? data?.sheets[0] ?? null;
   const current = items.find((i) => i.value_id === selected) ?? null;
+  const fromPdf = data?.sheets_from === "pdf";
 
   const select = (valueId: string, focusRow = false) => {
     setSelected(valueId);
@@ -89,13 +93,6 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
   };
 
   const onKey = (event: ReactKeyboardEvent<HTMLElement>) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      if (editing) setEditing(false);
-      else onClose();
-      return;
-    }
-    if (event.key === "Tab") return trapTab(event, dialog.current);
     if (typing(event.target) || event.altKey || event.ctrlKey || event.metaKey) return;
     const k = event.key.toLowerCase();
     if (k === "j" || k === "k" || k === "о" || k === "л") {
@@ -149,6 +146,7 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
         ) : (
           <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
             <div className={`flex flex-col gap-2 p-3 sm:p-4 lg:min-w-0 lg:flex-1 ${empty ? "min-h-0 flex-1" : "h-[46vh] shrink-0 lg:h-auto"}`}>
+              {ext === ".cdw" && <PdfPairBar fileId={file.id} data={data} canEdit={canEdit} />}
               {data.sheets.length > 1 && (
                 <div role="tablist" aria-label={t("Листы")} className="flex flex-wrap gap-1">
                   {data.sheets.map((s) => (
@@ -160,7 +158,7 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
                 </div>
               )}
               {sheet ? (
-                <SheetView key={sheet.n} fileId={file.id} sheet={sheet} items={shown} selected={selected} onSelect={(id) => select(id)} />
+                <SheetView key={`${data.pdf_file_id ?? file.id}:${sheet.n}`} fileId={file.id} sheet={sheet} items={shown} selected={selected} onSelect={(id) => select(id)} />
               ) : ext === ".spw" ? (
                 <SpecTable doc={doc.data} loading={doc.isLoading} failed={doc.isError} />
               ) : kompas ? (
@@ -198,7 +196,7 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
                 {onlyTodo && !shown.length && <p className="mt-4 text-sm text-muted" data-all-done>{t("Все значения проверены")}</p>}
                 {sheet && <ValueList id="on-sheet" title={t("На листе")} items={onSheet} selected={selected} onSelect={select} />}
                 <ValueList id="off-sheet" title={sheet ? t("Без рамки на листе") : t("Значения из файла")} items={offSheet} selected={selected} onSelect={select}
-                  note={sheet && offSheet.length ? t("Место на листе не найдено — сверьте по ссылке на файл") : undefined} />
+                  note={sheet && offSheet.length ? (fromPdf ? t("В PDF значение не найдено однозначно — оно взято из .cdw, сверьте с листом") : t("Место на листе не найдено — сверьте по ссылке на файл")) : undefined} />
               </div>
             </div>}
           </div>
@@ -252,6 +250,7 @@ function ValueList({ id, title, items, selected, onSelect, note }: {
                   <span className="block text-[11px] text-muted [overflow-wrap:anywhere]">{itemLabel(item)}</span>
                   <span className="block text-sm font-medium text-ink [overflow-wrap:anywhere]">{shownValue(item)}</span>
                 </span>
+                {item.pdf_mismatch && <span data-row-mismatch className="shrink-0 rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-medium text-ink ring-1 ring-warning/60">{t("проверьте")}</span>}
                 <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ${STATUS_TONE[item.status]}`}>{t(STATUS_TEXT[item.status])}</span>
               </button>
             </li>
@@ -285,7 +284,8 @@ function ValueCard({ item, canEdit, planNote, busy, editing, onEdit, onCancel, o
     [t("Номинал"), shownValue(item)],
     [t("Допуск"), tol],
     [t("Посадка"), item.fit ?? null],
-    [t("Источник"), [t(METHOD_TEXT[item.method] ?? item.method), refText(item.source)].filter(Boolean).join(" · ")],
+    [t("Источник"), [t(METHOD_TEXT[item.method] ?? item.method), refText(item.source_cdw ?? item.source)].filter(Boolean).join(" · ")],
+    [t("Рамка"), item.source.sheet_source === "pdf" ? [t("лист из PDF"), refText(item.source)].filter(Boolean).join(", ") : null],
     [t("Уверенность"), conf != null ? `${conf} %` : null],
   ];
   return (
@@ -302,6 +302,12 @@ function ValueCard({ item, canEdit, planNote, busy, editing, onEdit, onCancel, o
           </div>
         ))}
       </dl>
+      {item.pdf_mismatch && (
+        <p data-card-mismatch className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-warning-soft px-2 py-1 text-xs text-ink ring-1 ring-warning/40">
+          <AlertTriangle aria-hidden="true" className="mt-px h-3.5 w-3.5 shrink-0" />
+          <span>{t("Проверьте: в PDF записано «{text}». Значение взято из .cdw", { text: item.pdf_mismatch.pdf_text })}</span>
+        </p>
+      )}
       {!item.source.bbox && <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-muted"><ScanLine aria-hidden="true" className="h-3 w-3" />{t("Рамки на листе нет")}</p>}
       {planNote && <PlanNote />}
       {editing && canEdit ? (
@@ -331,15 +337,21 @@ function ValueCard({ item, canEdit, planNote, busy, editing, onEdit, onCancel, o
 }
 
 
-/** FREE и гость: вместо «Подтвердить» и «Исправить» — ссылка на тарифы */
+/** FREE и гость: вместо «Подтвердить» и «Исправить» — что именно доступно на платных тарифах, со ссылкой на тарифы */
 function PlanNote() {
   const { token } = useAuth();
+  // Порядок слов в переводах разный: ссылка подставляется на место {link}
+  const [before, after = ""] = t("Подтверждать и исправлять значения можно на {link}").split("{link}");
   return (
-    <p data-card-plan className="mt-2 flex items-center gap-1.5 text-xs text-muted">
-      <Lock aria-hidden="true" className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
-      <Link to={token ? "/account/plan" : "/pricing"} className="font-medium text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-accent">
-        {t("Доступно на платных тарифах")}
-      </Link>
+    <p data-card-plan className="mt-2 flex items-start gap-1.5 text-xs text-muted">
+      <Lock aria-hidden="true" className="mt-px h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
+      <span>
+        {before}
+        <Link to={token ? "/account/plan" : "/pricing"} className="font-medium text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-accent">
+          {t("платных тарифах")}
+        </Link>
+        {after}
+      </span>
     </p>
   );
 }

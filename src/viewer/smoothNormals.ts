@@ -4,6 +4,8 @@ import * as THREE from "three";
 const CREASE_DEG = 30;
 /** Сетки крупнее не сглаживаем: грани там мельче пикселя, а расчёт задержал бы показ */
 const MAX_TRIANGLES = 100_000;
+/** Вершину, где сходится больше граней (вершина конуса, центр веера), не сглаживаем: расчёт растёт как квадрат их числа */
+export const MAX_CORNERS_AT_POINT = 256;
 
 /**
  * Нормали углов для облегчённой сетки. В STL у треугольника одна нормаль, и крупные грани упрощённого
@@ -36,6 +38,10 @@ export function smoothNormals(geometry: THREE.BufferGeometry, creaseDeg = CREASE
   const cos = Math.cos((creaseDeg * Math.PI) / 180);
   const out = new Float32Array(corners * 3);
   for (const list of byPoint.values()) {
+    if (list.length > MAX_CORNERS_AT_POINT) {
+      for (const own of list) out.set(face.subarray(own - (own % 3), own - (own % 3) + 3), own * 3);
+      continue;
+    }
     for (const own of list) {
       const f = own - (own % 3);
       n.set(0, 0, 0);
