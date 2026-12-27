@@ -1,5 +1,6 @@
 // D2 (T95): технический паспорт детали поверх чертежа — за флагом сборки VITE_PART_PASSPORT_ENABLED=1 (по умолчанию выключен).
 import { getLang, t } from "../../i18n/i18n";
+import { isScanImage } from "../formats";
 import { dimText } from "../dimText";
 import { passportNumber, passportUnit } from "./passportUnits";
 import type { PassportGroup, PassportItem, UserFile } from "../../types/apiTypes/UserFilesTypes";
@@ -12,6 +13,8 @@ const DRAWING_EXTS = new Set([".dxf", ".dwg", ".pdf", ".cdw", ".spw", ".frw"]);
 export function hasPassport(file: UserFile): boolean {
   const ext = file.ext.startsWith(".") ? file.ext.toLowerCase() : `.${file.ext.toLowerCase()}`;
   // PDF — только чертёж (записки и отчёты в PDF паспорта не имеют)
+  // Скан или фото — только распознанный чертёж: у него есть листы страниц
+  if (isScanImage(ext)) return file.kind === "drawing" && !file.stored_only;
   return DRAWING_EXTS.has(ext) && (ext !== ".pdf" || file.kind === "drawing");
 }
 

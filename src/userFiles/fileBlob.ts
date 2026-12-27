@@ -3,13 +3,15 @@ import { API_BASE_URL } from "../api/baseApi";
 import { authHeaders } from "../api/authHeaders";
 import { onAccountChange } from "../auth/authStore";
 import { UploadError } from "../api/repository/UserFilesApi";
+import { isTiff } from "./formats";
 import type { UserFile } from "../types/apiTypes/UserFilesTypes";
 
 // Скачивание и просмотр файлов проекта (zapusk docs/contracts/project_files.md, §4). Авторизация — Bearer,
 // поэтому fetch → Blob → objectURL: токен не попадает в <a href> и <img src>, ссылок с токеном в адресе нет.
 // Адрес собираем из id: download_url и view_url в ответе говорят только, что ручка есть.
 
-type Mode = "download" | "view" | "thumbnail";
+type ImageMode = "view" | "thumbnail" | `sheets/${number}`;
+type Mode = "download" | ImageMode;
 
 async function fetchBlob(id: string, mode: Mode): Promise<Blob> {
   let res: Response;
@@ -27,7 +29,8 @@ async function fetchBlob(id: string, mode: Mode): Promise<Blob> {
 }
 
 export const canDownload = (file: UserFile) => Boolean(file.download_url);
-export const canView = (file: UserFile) => Boolean(file.view_url);
+/** TIFF браузер не показывает: сервер отвечает 409, смотреть — миниатюрой и листами */
+export const canView = (file: UserFile) => Boolean(file.view_url) && !isTiff(file.ext.toLowerCase());
 
 /** Скачать оригинал под его именем: временная ссылка на Blob, сразу освобождается */
 export async function downloadUserFile(file: UserFile): Promise<void> {
@@ -69,7 +72,7 @@ function trim() {
 }
 
 /** Взять картинку; вызвавший обязан вернуть её через release, когда перестал показывать */
-function acquire(id: string, mode: "view" | "thumbnail", version: string): Entry {
+function acquire(id: string, mode: ImageMode, version: string): Entry {
   const key = `${mode}:${id}:${version}`;
   const hit = cache.get(key);
   if (hit) {
@@ -105,10 +108,15 @@ export function useThumbnailUrl(file: Pick<UserFile, "id" | "has_thumbnail" | "r
   return useBlobUrl(active && file.has_thumbnail ? file.id : null, "thumbnail", file.read_at ?? "");
 }
 
+/** Лист файла (страница скана) — один Blob на все вырезки с него */
+export function useSheetUrl(file: Pick<UserFile, "id" | "read_at">, sheet: number): { url: string | null; failed: boolean } {
+  return useBlobUrl(file.id, `sheets/${sheet}`, file.read_at ?? "");
+}
+
 type BlobState = { key: string | null; url: string | null; failed: boolean };
 const EMPTY: BlobState = { key: null, url: null, failed: false };
 
-function useBlobUrl(id: string | null, mode: "view" | "thumbnail", version = ""): { url: string | null; failed: boolean } {
+function useBlobUrl(id: string | null, mode: ImageMode, version = ""): { url: string | null; failed: boolean } {
   const key = id && `${id}:${version}`;
   const [state, setState] = useState(EMPTY);
   useEffect(() => {

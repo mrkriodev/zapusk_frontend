@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch } from "react-redux";
-import { t } from "../i18n/i18n";
+import { getLang, t } from "../i18n/i18n";
 import { invalidateUserFiles, uploadUserFile, UploadError, useGetUserFileFormatsQuery, userFilesApi } from "../api/repository/UserFilesApi";
 import type { AppDispatch } from "../store/store";
 import type { UserFileFormats } from "../types/apiTypes/UserFilesTypes";
-import { acceptedNow, checkFile, extOf, MAX_FILE_BYTES, OPTIONAL_ACCEPTED, type CadSystem } from "./formats";
+import { acceptedNow, checkFile, extOf, isScanImage, isTiff, MAX_FILE_BYTES, OPTIONAL_ACCEPTED, readableExts, type CadSystem } from "./formats";
 import { formatSize } from "./texts";
 import { fileErrorText } from "./fileErrors";
 import { holdUnload, updateScoped, useScopedUploads, type Scope } from "./uploadStore";
@@ -30,9 +30,11 @@ export type Hint = { uid: string; name: string; cad: CadSystem; drawing: boolean
  *  лимит файла — max_bytes формата, иначе общий max_bytes, иначе 100 МБ (P0). Нет ответа — запасные значения. */
 function limitsFrom(data: UserFileFormats | undefined) {
   const items = data?.items ?? [];
-  const enabledOptional = new Set(items
-    .filter((f) => f.enabled && (OPTIONAL_ACCEPTED as readonly string[]).includes(f.ext?.toLowerCase()))
-    .map((f) => f.ext.toLowerCase()));
+  const enabledOptional = new Set([...readableExts(items)].filter((ext) => (OPTIONAL_ACCEPTED as readonly string[]).includes(ext)));
+  // Картинки, которые сервер умеет читать как чертёж, и пределы страниц TIFF: сколько принимает и сколько первых распознаёт
+  const scans = new Set([...enabledOptional].filter(isScanImage));
+  const tiff = items.find((f) => f.scan === true && isTiff(f.ext?.toLowerCase()));
+  const tiffPages = { accept: tiff?.accept_max_pages ?? null, read: tiff?.ocr_max_pages ?? null };
   const positive = (n: number | null | undefined) => (typeof n === "number" && n > 0 ? n : undefined);
   const maxBytes = positive(data?.max_bytes) ?? MAX_FILE_BYTES;
   const limitFor = (name: string) => {
@@ -43,8 +45,10 @@ function limitsFrom(data: UserFileFormats | undefined) {
   const list = (data?.enabled ?? items.filter((f) => f.enabled).map((f) => f.ext)).map((ext) => ext.toLowerCase());
   const serverAccepted = list.length ? list : null;
   // Вложения без чтения (JPG, PNG, TXT; project_files.md, §5): хранятся и скачиваются, значения из них не извлекаются
-  const storedOnly = items.filter((f) => f.enabled && f.stored_only).map((f) => f.ext.toLowerCase());
-  return { enabledOptional, maxBytes, limitFor, serverAccepted, storedOnly };
+  // Картинку, которую сервер умеет читать, можно сохранить и вложением — только если он сам это сообщил; TIFF только читается
+  const attachable = new Set(items.filter((f) => f.enabled && f.scan && f.attachment_allowed === true && !isTiff(f.ext.toLowerCase())).map((f) => f.ext.toLowerCase()));
+  const storedOnly = items.filter((f) => f.enabled && (f.stored_only || attachable.has(f.ext.toLowerCase()))).map((f) => f.ext.toLowerCase());
+  return { enabledOptional, maxBytes, limitFor, serverAccepted, storedOnly, scans, attachable, tiffPages };
 }
 
 export function useUploadLimits(skip: boolean) {
@@ -75,11 +79,15 @@ async function limitsWhenReady(dispatch: AppDispatch) {
 /** «PDF, DOCX, JPG» — расширения без точки, по одному разу (STEP и STP — оба, как их пишет сервер) */
 export const extList = (exts: readonly string[]) => [...new Set(exts.map((ext) => ext.replace(/^\./, "").toUpperCase()))].join(", ");
 
+const SCAN_REJECTS = new Set(["image_too_large", "image_unreadable", "tiff_unsupported", "tiff_pages_too_many"]);
+
 /** Текст отказа сервера при загрузке: формат, размер, квота, нет прав, проект удалён — по коду.
  *  file_too_large — с лимитом из GET /user-files/formats, а не с числом, зашитым в тексты. */
 export const uploadErrorText = (err: UploadError, limit?: number, name = "") =>
   // .dat бывает чем угодно: читается только модель Nastran
   err.code === "signature_mismatch" && extOf(name) === ".dat" ? t("В файле .dat не узнаётся модель Nastran") :
+  // Картинки: сервер пишет, какой именно предел превышен (пиксели, страницы, вид сжатия)
+  isScanImage(extOf(name)) && SCAN_REJECTS.has(err.code) && err.message && getLang() === "ru" ? err.message :
   err.code === "file_too_large" && limit ? t("Файл больше {size}", { size: formatSize(limit) }) : fileErrorText(err.code, err.message);
 
 let uidSeq = 0;
@@ -104,7 +112,7 @@ function takeSlot(): Promise<() => void> {
 /** Очередь загрузки: проверка до отправки, до трёх файлов сразу с процентом, отмена при уходе со страницы.
  *  resolveProject — куда грузить (может создать проект); onUploaded — после каждого принятого сервером файла.
  *  background — загрузка в задачу: очередь в общем хранилище, закрытие карточки её не прерывает. */
-export function useFileUploads({ limits, resolveProject, onUploaded, byServerList = false, taskId, background, note, mapError }: {
+export function useFileUploads({ limits, resolveProject, onUploaded, byServerList = false, imagesAsAttachment = byServerList, taskId, background, note, mapError }: {
   /** Загрузка сразу в задачу (project_files.md, §3): файл попадает в проект и прикрепляется к задаче */
   taskId?: string;
   background?: Scope;
@@ -114,6 +122,8 @@ export function useFileUploads({ limits, resolveProject, onUploaded, byServerLis
   limits: ReturnType<typeof useUploadLimits>;
   /** Принимать ровно то, что сервер перечислил в GET /user-files/formats (вкладка «Файлы» проекта) */
   byServerList?: boolean;
+  /** Картинки сохранить без чтения («просто фото»): в файлах проекта и задач — всегда, в «Моих файлах» — по выбору */
+  imagesAsAttachment?: boolean;
   resolveProject: () => Promise<string>;
   onUploaded?: (projectId: string) => void;
 }) {
@@ -162,20 +172,24 @@ export function useFileUploads({ limits, resolveProject, onUploaded, byServerLis
       current = await limitsWhenReady(dispatch);
       if (!alive.current) return;
     }
-    const { enabledOptional, limitFor } = current;
+    const { enabledOptional, limitFor, attachable } = current;
     const serverList = byServerList ? current.serverAccepted : null;
     const accepted: { file: File; uid: string }[] = [];
     for (const { file, uid } of files) {
       if (cancelled.has(uid)) continue;
       const check = checkFile(file, limitFor(file.name), enabledOptional, serverList);
-      if (check.ok) { accepted.push({ file, uid }); continue; }
-      if (check.reason === "closed") {
+      // Вложением TIFF сервер не хранит: «просто фото» для него невозможно
+      const tiffAsPhoto = check.ok && imagesAsAttachment && !byServerList && isTiff(extOf(file.name));
+      if (check.ok && !tiffAsPhoto) { accepted.push({ file, uid }); continue; }
+      if (!check.ok && check.reason === "closed") {
         if (waited) setUploads((prev) => prev.filter((u) => u.uid !== uid));
         setHints((prev) => [{ uid, name: file.name, cad: check.cad, drawing: check.drawing }, ...prev]);
         continue;
       }
-      const error = check.reason === "too_big" ? t("Файл больше {size}", { size: formatSize(check.limit) })
+      const error = check.ok ? t("TIFF можно только прочитать как чертёж. Для фото пришлите JPG или PNG")
+        : check.reason === "too_big" ? t("Файл больше {size}", { size: formatSize(check.limit) })
         : check.reason === "empty" ? t("Файл пустой")
+        : isTiff(check.ext) ? ((serverList ?? []).includes(".png") ? t("TIFF пока не принимается: пришлите PDF или PNG") : t("TIFF пока не принимается: пришлите PDF"))
         : t("Формат {ext} не читается. Подойдут: {list}", { ext: check.ext || "?", list: (serverList ?? acceptedNow(enabledOptional)).join(" ") });
       if (waited) patch(uid, { state: "error", phase: undefined, error, abort: undefined });
       else setUploads((prev) => [{ uid, name: file.name, size: file.size, loaded: 0, state: "error", error, note }, ...prev]);
@@ -194,7 +208,7 @@ export function useFileUploads({ limits, resolveProject, onUploaded, byServerLis
       const release = await takeSlot();
       try {
         if (!alive.current || cancelled.has(uid)) return;
-        const handle = uploadUserFile(file, { projectId: pid, taskId }, (loaded, total) => {
+        const handle = uploadUserFile(file, { projectId: pid, taskId, asAttachment: imagesAsAttachment && attachable.has(extOf(file.name)) }, (loaded, total) => {
           const sent = Math.min(loaded, total);
           patch(uid, { loaded: sent, phase: total > 0 && sent >= total ? "checking" : "sending" });
         });

@@ -82,11 +82,13 @@ export function collect(doc: EngineeringDocument, label: (key: string | null, ra
       const value = tb[field];
       if (value == null || value === "") continue;
       const check = field === "designation" && checkDesignation;
+      const place = tb.cells?.[field] ?? tb;
+      const ocr = place.ref.origin === "ocr";
       items.push({
         id: `title_block/${field}`, key: field === "material" ? "material" : null, label: t(name), raw: null,
-        display: field === "mass_kg" ? fmt(value, t("кг")) : String(value), unit: null, si: null, ref: tb.ref,
-        confidence: tb.confidence, needsConfirm: check || need(tb), folded: false,
-        check: check ? t("Прочитано без дообученной модели — сверьте с чертежом") : null,
+        display: field === "mass_kg" ? fmt(value, t("кг")) : String(value), unit: null, si: null, ref: place.ref,
+        confidence: place.confidence, needsConfirm: check || ocr || need(tb), folded: false,
+        check: check ? t("Прочитано без дообученной модели — сверьте с чертежом") : ocr ? t("Распознано со скана — проверьте") : null,
       });
     }
   }
