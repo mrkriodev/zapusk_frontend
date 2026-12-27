@@ -336,7 +336,7 @@ export default function KnowledgeChat() {
       ) : null}
 
       <form onSubmit={handleSubmit} className={`${PAGE_SEARCH_WIDTH} mt-6 flex items-center gap-1 rounded-full bg-card py-1.5 ${attachOn ? 'pl-1.5' : 'pl-5'} pr-1.5 ring-1 ring-line focus-within:ring-accent`}>
-        {attachOn && <AttachButton accept={uploads.accept} onFiles={uploads.start} />}
+        {attachOn && <AttachButton accept={uploads.accept} onFiles={uploads.start} limit={uploads.limit} />}
         <div className={`relative min-w-0 flex-1 ${attachOn ? 'pl-1' : ''}`}>
           {/* Пример вопроса — свой слой над полем: у ::placeholder нет плавного перехода. Сам placeholder тот же текст, но прозрачный */}
           {!question && (

@@ -75,6 +75,7 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
   const select = (valueId: string, focusRow = false) => {
     setSelected(valueId);
     setEditing(false);
+    setError(null);
     const item = items.find((i) => i.value_id === valueId);
     if (item && framed(item, sheetNs) && item.source.sheet_n !== sheet?.n) setSheetN(item.source.sheet_n ?? null);
     window.setTimeout(() => {
@@ -91,10 +92,14 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
     select(order[next].value_id, focusRow);
   };
 
+  // Ошибка записи относится к последней попытке: новое «Исправить», «Отмена» и другое значение её убирают
+  const startEditing = () => { setError(null); setEditing(true); };
+  const stopEditing = () => { setError(null); setEditing(false); };
+
   const onKey = (event: ReactKeyboardEvent<HTMLElement>) => {
     if (event.key === "Escape") {
       event.preventDefault();
-      if (editing) setEditing(false);
+      if (editing) stopEditing();
       else onClose();
       return;
     }
@@ -196,7 +201,7 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
                 </label>
               </div>
               <ValueCard item={current} canEdit={canWrite} planNote={canEdit && write === "free"} busy={confirmState.isLoading} editing={editing}
-                onEdit={() => setEditing(true)} onCancel={() => setEditing(false)} onSend={send} />
+                onEdit={startEditing} onCancel={stopEditing} onSend={send} />
               {error && <p role="alert" data-studio-save-error className="px-4 pt-2 text-sm text-danger">{error}</p>}
               <div ref={list} onKeyDown={onListKey} className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-6" data-studio-list>
                 {onlyTodo && !shown.length && <p className="mt-4 text-sm text-muted" data-all-done>{t("Все значения проверены")}</p>}
