@@ -1,4 +1,4 @@
-import { Activity, Database, ListChecks, Settings2 } from "lucide-react";
+import { Activity, Database, History, ListChecks, Settings2 } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { t } from "../../../i18n/i18n";
 import { errorDetail } from "../../../api/repository/FactoryApi";
@@ -6,17 +6,20 @@ import { useGetFabAgentQuery } from "../../../api/repository/FactoryAgentApi";
 import type { Org } from "../../../types/apiTypes/FactoryTypes";
 import { fmtDate } from "../util";
 import { Notice, Pill } from "../ui";
-import { AGENT_ORG_STATUSES, AGENT_STATUS, agentErrorText } from "./agent";
+import { AGENT_ORG_STATUSES, AGENT_STATUS, agentCan, agentErrorText } from "./agent";
 import Overview from "./Overview";
 import Sources from "./Sources";
 import Facts from "./Facts";
 import AgentSettings from "./Settings";
+import Journal from "./Journal";
 
 const AGENT_TABS = [
   { id: "overview", label: "Обзор", icon: Activity },
   { id: "sources", label: "Источники", icon: Database },
   { id: "facts", label: "Факты", icon: ListChecks },
   { id: "settings", label: "Настройки", icon: Settings2 },
+  // журнал — владельцу и менеджеру (право journal)
+  { id: "journal", label: "Журнал", icon: History },
 ] as const;
 export type AgentTab = (typeof AGENT_TABS)[number]["id"];
 
@@ -40,6 +43,8 @@ export default function AgentSection({ org }: { org: Org }) {
   if (isLoading) return <p className="py-10 text-center text-sm text-muted">{t("Загружаем…")}</p>;
   if (error || !agent) return <Notice tone="danger">{agentErrorText(errorDetail(error).code)}</Notice>;
 
+  const journal = agentCan(agent, org.my_role, "journal");
+  const tabs = AGENT_TABS.filter((x) => x.id !== "journal" || journal);
   const st = AGENT_STATUS[agent.status] ?? AGENT_STATUS.off;
   const pending = agent.counts.facts_pending ?? agent.counts.facts.proposed ?? 0;
 
@@ -68,8 +73,8 @@ export default function AgentSection({ org }: { org: Org }) {
         )}
       </section>
 
-      <div role="tablist" aria-label={t("Разделы агента")} className="grid grid-cols-4 border-b border-line sm:flex sm:gap-1">
-        {AGENT_TABS.map((x) => (
+      <div role="tablist" aria-label={t("Разделы агента")} className={`grid border-b border-line sm:flex sm:gap-1 ${tabs.length === 5 ? "grid-cols-5" : "grid-cols-4"}`}>
+        {tabs.map((x) => (
           <button
             key={x.id}
             role="tab"
@@ -92,6 +97,7 @@ export default function AgentSection({ org }: { org: Org }) {
       {sec === "sources" && <Sources org={org} agent={agent} />}
       {sec === "facts" && <Facts org={org} agent={agent} />}
       {sec === "settings" && <AgentSettings org={org} agent={agent} />}
+      {sec === "journal" && (journal ? <Journal org={org} agent={agent} /> : <Notice tone="info">{t("Журнал агента видят владелец и менеджер организации.")}</Notice>)}
     </div>
   );
 }

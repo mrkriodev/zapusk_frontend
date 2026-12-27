@@ -130,4 +130,12 @@ export function t(ru: string, vars?: Record<string, string | number>): string {
   return s;
 }
 
+/**
+ * Перевод с контекстом: одна русская строка с разными переводами (подпись «Лист» в основной надписи
+ * и режим «Лист» в Студии). Ключ словаря — «контекст::строка»; нет такого — обычный t(ru).
+ */
+export function tc(context: string, ru: string): string {
+  return current === "ru" ? ru : dictionaries?.[current][`${context}::${ru}`] ?? t(ru);
+}
+
 applyDocumentLang();

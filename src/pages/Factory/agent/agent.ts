@@ -152,6 +152,8 @@ export function agentErrorText(code: string | undefined, fallback?: string): str
     case "reason_required": return t("Напишите причину.");
     case "owner_only": return t("Это может сделать только владелец организации.");
     case "password_invalid": return t("Пароль не подошёл.");
+    case "confirm_required": return t("Введите слово подтверждения точно как написано.");
+    case "purge_pending": return t("Удаление данных уже идёт.");
     case "auto_unavailable": return t("Автоответ пока недоступен.");
     case "forbidden_role": return t("Это действие недоступно для вашей роли в организации.");
     case "org_locked": return t("Организация выходит из платформы или закрыта — изменения недоступны.");

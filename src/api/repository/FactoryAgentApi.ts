@@ -1,5 +1,5 @@
 import { baseApi } from "../baseApi";
-import type { Agent, AgentFact, AgentJob, AgentNote, AgentSource, FactType, ShareConsent, SourceKind, SourceStatus, UploadSourceInput } from "../../types/apiTypes/FactoryAgentTypes";
+import type { Agent, AgentActionsPage, AgentFact, AgentJob, AgentNote, AgentSource, FactType, ShareConsent, SourceKind, SourceStatus, UploadSourceInput } from "../../types/apiTypes/FactoryAgentTypes";
 
 // Агент фабриканта, 1г-1 (контракт T47, §6.3): всё в пути организации, права проверяет сервер по членству и роли.
 // Имена эндпоинтов с префиксом fab — чтобы не пересекаться с другими API (FemApi.getCapabilities уже был).
@@ -111,6 +111,22 @@ export const factoryAgentApi = baseApi.injectEndpoints({
       invalidatesTags: (_r, _e, { org }) => [{ type: "FabFacts", id: org }, { type: "FabAgent", id: org }],
     }),
 
+    stopFabAgent: builder.mutation<Agent, { org: string }>({
+      query: ({ org }) => ({ url: `${agent(org)}/stop`, method: "POST", body: {} }),
+      invalidatesTags: (_r, _e, { org }) => [{ type: "FabAgent", id: org }, { type: "FabActions", id: org }],
+    }),
+
+    /** Удаление всех данных агента: только владелец, пароль и слово подтверждения (CONFIRM_WORD) */
+    purgeFabAgent: builder.mutation<{ job: AgentJob }, { org: string; password: string; confirm: string }>({
+      query: ({ org, password, confirm }) => ({ url: `${agent(org)}/purge`, method: "POST", body: { password, confirm } }),
+      invalidatesTags: (_r, _e, { org }) => [{ type: "FabAgent", id: org }, { type: "FabSources", id: org }, { type: "FabFacts", id: org }, { type: "FabActions", id: org }],
+    }),
+
+    getFabActions: builder.query<AgentActionsPage, { org: string; action?: string; limit?: number; offset?: number }>({
+      query: ({ org, action, limit = 50, offset = 0 }) => ({ url: `${agent(org)}/actions`, params: { ...(action ? { action } : {}), limit, offset } }),
+      providesTags: (_r, _e, { org }) => [{ type: "FabActions", id: org }],
+    }),
+
     getFabNote: builder.query<AgentNote, string>({
       query: (org) => `${agent(org)}/note`,
       providesTags: (_r, _e, org) => [{ type: "FabSources", id: org }],
@@ -138,6 +154,9 @@ export const {
   useRejectFabFactMutation,
   useGetFabNoteQuery,
   usePutFabNoteMutation,
+  useStopFabAgentMutation,
+  usePurgeFabAgentMutation,
+  useGetFabActionsQuery,
 } = factoryAgentApi;
 
 /** Путь файла источника (скачивается через fetch с токеном) */
