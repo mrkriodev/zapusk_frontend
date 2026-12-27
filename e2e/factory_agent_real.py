@@ -206,6 +206,111 @@ with sync_playwright() as p:
     shot(page, "a04_technologist_list")
     ctx.close()
 
+
+    # ---------- Остановка, журнал, удаление данных (последним: стирает данные агента на стенде) ----------
+    PWD = os.environ.get("FACTORY_STAND_PASSWORD", "secret-123")
+
+    # роль без права: технолог — нет журнала, нет кнопок остановки и удаления, сервер отвечает 403
+    ctx, page = site_ctx(browser, "technologist")
+    open_sec(page, "settings")
+    expect(page.get_by_text("Удалить данные агента может только владелец организации.")).to_be_visible()
+    expect(page.get_by_role("button", name="Удалить данные агента")).to_have_count(0)
+    expect(page.get_by_role("button", name="Остановить")).to_have_count(0)
+    expect(page.get_by_role("tab", name="Журнал")).to_have_count(0)
+    shot(page, "r50_technologist_settings")
+    ctx.close()
+    for who in ("technologist", "manager"):
+        r = requests.post(API + f"/factory/orgs/{ORG}/agent/purge", headers={"Authorization": f"Bearer {STAND['users'][who]['token']}"},
+                          json={"confirm": "УДАЛИТЬ", "password": PWD}, timeout=30)
+        assert r.status_code == 403, (who, r.status_code, r.text[:200])
+        print(f"purge as {who}: {r.status_code} {r.json().get('detail', {}).get('code') if isinstance(r.json().get('detail'), dict) else r.text[:80]}")
+
+    # менеджер: журнал и остановка есть, удаления нет
+    ctx, page = site_ctx(browser, "manager")
+    open_sec(page, "settings")
+    expect(page.get_by_text("Удалить данные агента может только владелец организации.")).to_be_visible()
+    expect(page.get_by_role("button", name="Удалить данные агента")).to_have_count(0)
+    expect(page.get_by_role("tab", name="Журнал")).to_be_visible()
+    shot(page, "r51_manager_settings")
+    ctx.close()
+
+    # владелец: журнал до удаления
+    ctx, page = site_ctx(browser)
+    open_sec(page, "journal")
+    expect(page.get_by_text("Журнал действий")).to_be_visible()
+    expect(page.get_by_text("Факт подтверждён").first).to_be_visible()
+    shot(page, "r52_journal")
+    # остановка автоответа (агент включён засевом стенда)
+    open_sec(page, "settings")
+    stop_btn = page.get_by_role("button", name="Остановить", exact=True)
+    if stop_btn.is_enabled():
+        stop_btn.click()
+        page.get_by_role("dialog").get_by_role("button", name="Остановить", exact=True).click()
+        expect(page.get_by_text("Автоответ остановлен. Агент работает в режиме «Подсказка менеджеру».")).to_be_visible()
+    else:
+        print("WARN: агент выключен — остановка недоступна")
+    # окно удаления: неверное слово, неверный пароль
+    page.get_by_role("button", name="Удалить данные агента").click()
+    dlg = page.get_by_role("dialog")
+    expect(dlg.get_by_text("Что останется")).to_be_visible()
+    go = dlg.get_by_role("button", name="Удалить навсегда")
+    dlg.get_by_label("Чтобы подтвердить, введите слово УДАЛИТЬ").fill("удалить")
+    dlg.get_by_label("Пароль от аккаунта").fill("wrong-password")
+    expect(go).to_be_disabled()
+    expect(dlg.get_by_text("Введите УДАЛИТЬ заглавными буквами")).to_be_visible()
+    dlg.get_by_label("Чтобы подтвердить, введите слово УДАЛИТЬ").fill("УДАЛИТЬ")
+    expect(go).to_be_enabled()
+    shot(page, "r53_purge_dialog", full=False)
+    go.click()
+    expect(dlg.get_by_text("Пароль не подошёл.")).to_be_visible()
+    assert get(f"/factory/orgs/{ORG}/agent", STAND["users"]["owner"]["token"])["status"] not in ("purging", "purged")
+    shot(page, "r54_purge_wrong_password", full=False)
+    dlg.get_by_role("button", name="Отмена").click()
+    ctx.close()
+
+    # то же окно — телефон, тёмная тема
+    ctx, page = site_ctx(browser, "owner", "dark", "ru", PHONE)
+    open_sec(page, "settings")
+    page.get_by_role("button", name="Удалить данные агента").click()
+    dlg = page.get_by_role("dialog")
+    dlg.get_by_label("Чтобы подтвердить, введите слово УДАЛИТЬ").fill("УДАЛИТЬ")
+    shot(page, "r55_purge_dialog_phone_dark", full=False)
+    pwd = dlg.get_by_label("Пароль от аккаунта")
+    pwd.fill("wrong-password")
+    pwd.blur()
+    pwd.scroll_into_view_if_needed()
+    expect(dlg.get_by_role("button", name="Удалить навсегда")).to_be_enabled()
+    shot(page, "r55b_purge_dialog_phone_dark_end", full=False)
+    ctx.close()
+
+    # успешное удаление
+    ctx, page = site_ctx(browser)
+    open_sec(page, "settings")
+    page.get_by_role("button", name="Удалить данные агента").click()
+    dlg = page.get_by_role("dialog")
+    dlg.get_by_label("Чтобы подтвердить, введите слово УДАЛИТЬ").fill("УДАЛИТЬ")
+    dlg.get_by_label("Пароль от аккаунта").fill(PWD)
+    dlg.get_by_role("button", name="Удалить навсегда").click()
+    expect(page.get_by_text("Удаляем данные агента").first).to_be_visible()
+    shot(page, "r56_purging")
+    tok = STAND["users"]["owner"]["token"]
+    end = time.time() + 120
+    while time.time() < end and get(f"/factory/orgs/{ORG}/agent", tok)["status"] != "purged":
+        time.sleep(2)
+    a = get(f"/factory/orgs/{ORG}/agent", tok)
+    assert a["status"] == "purged", a["status"]
+    srcs = get(f"/factory/orgs/{ORG}/agent/sources", tok)["items"]
+    assert not srcs, [x["title"] for x in srcs]
+    print("purged; counts:", a["counts"])
+    open_sec(page, "settings")
+    expect(page.get_by_text("Данные агента удалены", exact=False).first).to_be_visible()
+    shot(page, "r57_purged_settings")
+    open_sec(page, "journal")
+    expect(page.get_by_text("Данные удалены").first).to_be_visible()
+    expect(page.get_by_text("Запрошено удаление данных").first).to_be_visible()
+    shot(page, "r58_journal_after_purge")
+    ctx.close()
+
     browser.close()
 
 print("errors:", ERRORS or "нет")

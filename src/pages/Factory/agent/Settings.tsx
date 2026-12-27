@@ -1,12 +1,16 @@
 import { useState } from "react";
-import { Bot, Lock, Power, Send } from "lucide-react";
+import { Bot, Hand, Lock, Power, Send, Trash2 } from "lucide-react";
 import { t } from "../../../i18n/i18n";
 import { errorDetail } from "../../../api/repository/FactoryApi";
-import { usePutFabAgentSettingsMutation } from "../../../api/repository/FactoryAgentApi";
+import { usePurgeFabAgentMutation, usePutFabAgentSettingsMutation, useStopFabAgentMutation } from "../../../api/repository/FactoryAgentApi";
 import type { Org } from "../../../types/apiTypes/FactoryTypes";
 import type { Agent } from "../../../types/apiTypes/FactoryAgentTypes";
 import { Btn, Dialog, Notice, Panel, Pill, TextInput } from "../ui";
+import { fmtDate } from "../util";
 import { agentCan, agentErrorText } from "./agent";
+
+/** Слово подтверждения удаления — сервер сравнивает его буквально (factory_agent.CONFIRM_WORD), не переводится */
+export const CONFIRM_WORD = "УДАЛИТЬ";
 
 function Switch({ checked, onChange, disabled, label }: { checked: boolean; onChange: () => void; disabled?: boolean; label: string }) {
   return (
@@ -34,6 +38,49 @@ export default function AgentSettings({ org, agent }: { org: Org; agent: Agent }
   const [error, setError] = useState<string | null>(null);
 
   const close = () => { setAsk(null); setError(null); setPassword(""); };
+
+  // Остановка автоответа: владелец и менеджер, без пароля
+  const canStop = agentCan(agent, org.my_role, "stop");
+  const stopAvailable = agent.available_actions ? agent.available_actions.includes("stop") : canStop && agent.enabled;
+  const [stop, { isLoading: stopping }] = useStopFabAgentMutation();
+  const [askStop, setAskStop] = useState(false);
+  const [stopDone, setStopDone] = useState(false);
+  const [stopError, setStopError] = useState<string | null>(null);
+  const doStop = async () => {
+    setStopError(null);
+    try {
+      await stop({ org: org.id }).unwrap();
+      setAskStop(false);
+      setStopDone(true);
+    } catch (e) {
+      const d = errorDetail(e);
+      setStopError(agentErrorText(d.code, d.message));
+    }
+  };
+
+  // Удаление данных агента: только владелец, пароль и слово подтверждения
+  const canPurge = agentCan(agent, org.my_role, "purge");
+  const purgeAvailable = canPurge && (agent.available_actions ? agent.available_actions.includes("purge") : !["purging", "purged"].includes(agent.status));
+  const [purge, { isLoading: purging }] = usePurgeFabAgentMutation();
+  const [askPurge, setAskPurge] = useState(false);
+  const [word, setWord] = useState("");
+  const [purgePwd, setPurgePwd] = useState("");
+  const [purgeError, setPurgeError] = useState<string | null>(null);
+  const [purgeStarted, setPurgeStarted] = useState(false);
+  const closePurge = () => { setAskPurge(false); setWord(""); setPurgePwd(""); setPurgeError(null); };
+  const wordOk = word.trim() === CONFIRM_WORD;
+  const doPurge = async () => {
+    setPurgeError(null);
+    try {
+      await purge({ org: org.id, password: purgePwd, confirm: word.trim() }).unwrap();
+      closePurge();
+      setPurgeStarted(true);
+    } catch (e) {
+      const d = errorDetail(e);
+      setPurgeError(agentErrorText(d.code, d.message));
+      setPurgePwd("");
+    }
+  };
   const apply = async (enabled: boolean, pwd: string) => {
     setError(null);
     try {
@@ -88,6 +135,37 @@ export default function AgentSettings({ org, agent }: { org: Org; agent: Agent }
         <p className="mt-3 text-xs text-muted">{t("Агент только предлагает цену и срок. Выбирает исполнителя клиент; отказаться от заказа или сменить реквизиты агент не может.")}</p>
       </Panel>
 
+
+      <Panel title={t("Остановить автоответ")}>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <p className="flex items-center gap-2 text-sm text-ink-2"><Hand className="h-4 w-4 shrink-0 text-muted" />{t("Сразу выключает автоответ: агент перестаёт отправлять предложения сам и только готовит подсказку менеджеру. Пароль не нужен.")}</p>
+            <p className="mt-1 text-xs text-muted">{t("Ядро, источники и факты сохраняются. Остановить могут владелец и менеджер.")}</p>
+            {!canStop && <p className="mt-2 flex items-center gap-1.5 text-xs text-muted"><Lock className="h-3.5 w-3.5" />{t("Остановить автоответ могут владелец и менеджер организации.")}</p>}
+            {canStop && !stopAvailable && <p className="mt-2 text-xs text-muted">{t("Агент выключен — останавливать нечего.")}</p>}
+          </div>
+          {canStop && <Btn variant="secondary" disabled={!stopAvailable || stopping} onClick={() => { setStopError(null); setAskStop(true); }}>{t("Остановить")}</Btn>}
+        </div>
+        {stopDone && <div className="mt-3"><Notice tone="success">{t("Автоответ остановлен. Агент работает в режиме «Подсказка менеджеру».")}</Notice></div>}
+        {stopError && !askStop && <p role="alert" className="mt-3 text-sm text-danger">{stopError}</p>}
+      </Panel>
+
+      <Panel title={t("Данные агента")}>
+        {agent.status === "purging" || purgeStarted ? (
+          <Notice tone="warning" title={t("Удаляем данные агента")}>{t("Удаление идёт в фоне и занимает до нескольких минут. Когда закончится, владельцу придёт уведомление.")}</Notice>
+        ) : agent.status === "purged" ? (
+          <Notice tone="info" title={t("Данные агента удалены {date}", { date: fmtDate(agent.purged_at) })}>{t("Паспорт возможностей и журнал действий сохранены. Чтобы собрать ядро заново, включите агента и загрузите источники.")}</Notice>
+        ) : (
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0">
+              <p className="flex items-center gap-2 text-sm text-ink-2"><Trash2 className="h-4 w-4 shrink-0 text-muted" />{t("Удалить все загруженные источники, факты и ядро знаний агента. Паспорт возможностей и данные компании останутся.")}</p>
+              {!canPurge && <p className="mt-2 flex items-center gap-1.5 text-xs text-muted"><Lock className="h-3.5 w-3.5" />{t("Удалить данные агента может только владелец организации.")}</p>}
+            </div>
+            {canPurge && <Btn variant="danger" disabled={!purgeAvailable} onClick={() => setAskPurge(true)}>{t("Удалить данные агента")}</Btn>}
+          </div>
+        )}
+      </Panel>
+
       {ask && (
         <Dialog
           title={ask.enabled ? t("Включить агента?") : t("Выключить агента?")}
@@ -109,6 +187,71 @@ export default function AgentSettings({ org, agent }: { org: Org; agent: Agent }
             </p>
             <TextInput label={t("Пароль от аккаунта")} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} hint={t("Изменение настроек агента подтверждается паролем.")} />
             {error && <Notice tone="danger">{error}</Notice>}
+          </div>
+        </Dialog>
+      )}
+      {askStop && (
+        <Dialog
+          title={t("Остановить автоответ?")}
+          onClose={() => setAskStop(false)}
+          footer={
+            <>
+              <Btn variant="ghost" onClick={() => setAskStop(false)}>{t("Отмена")}</Btn>
+              <Btn variant="danger" disabled={stopping} onClick={doStop}>{t("Остановить")}</Btn>
+            </>
+          }
+        >
+          <div className="space-y-3">
+            <p className="text-sm text-ink-2">{t("Агент сразу перестанет отправлять предложения сам и перейдёт в режим «Подсказка менеджеру». Ядро, источники и факты сохранятся, агент продолжит обрабатывать источники.")}</p>
+            {stopError && <Notice tone="danger">{stopError}</Notice>}
+          </div>
+        </Dialog>
+      )}
+
+      {askPurge && (
+        <Dialog
+          wide
+          title={t("Удалить данные агента?")}
+          onClose={closePurge}
+          footer={
+            <>
+              <Btn variant="ghost" onClick={closePurge}>{t("Отмена")}</Btn>
+              <Btn variant="danger" disabled={purging || !wordOk || !purgePwd} onClick={doPurge}>{t("Удалить навсегда")}</Btn>
+            </>
+          }
+        >
+          <div className="space-y-4">
+            <Notice tone="danger">{t("Удаление сразу и без возможности восстановить. Отменить его нельзя.")}</Notice>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-ink">{t("Что удалится")}</p>
+                <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm text-ink-2">
+                  <li>{t("все загруженные источники: файлы, их текст и фрагменты в поиске ядра;")}</li>
+                  <li>{t("все факты агента — подтверждённые, ожидающие подтверждения и ставки;")}</li>
+                  <li>{t("текст «О производстве» и проверочные вопросы;")}</li>
+                  <li>{t("тексты и итоги заданий обработки.")}</li>
+                </ul>
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-ink">{t("Что останется")}</p>
+                <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm text-ink-2">
+                  <li>{t("паспорт возможностей — раздел «Паспорт»;")}</li>
+                  <li>{t("данные компании, документы организации и сотрудники — разделы «Компания» и «Сотрудники»;")}</li>
+                  <li>{t("журнал действий агента — без текстов документов и значений ставок.")}</li>
+                </ul>
+              </div>
+            </div>
+            <p className="text-sm text-ink-2">{t("Агент выключится. Чтобы собрать ядро заново, включите его: факты из паспорта появятся сами, файлы нужно будет загрузить снова.")}</p>
+            <TextInput
+              label={t("Чтобы подтвердить, введите слово {word}", { word: CONFIRM_WORD })}
+              value={word}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(e) => setWord(e.target.value)}
+              error={word && !wordOk ? t("Введите {word} заглавными буквами", { word: CONFIRM_WORD }) : null}
+            />
+            <TextInput label={t("Пароль от аккаунта")} type="password" autoComplete="current-password" value={purgePwd} onChange={(e) => setPurgePwd(e.target.value)} />
+            {purgeError && <Notice tone="danger">{purgeError}</Notice>}
           </div>
         </Dialog>
       )}
