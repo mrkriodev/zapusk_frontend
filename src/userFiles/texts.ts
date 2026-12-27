@@ -19,6 +19,7 @@ const ERRORS: Record<string, string> = {
   invalid_extension: "Этот формат не читается",
   signature_mismatch: "Содержимое файла не совпадает с его расширением",
   iges_unsupported: "Сжатый или двоичный IGES не читается. Сохраните IGES в текстовом виде или пришлите STEP",
+  header_invalid: "Заголовок Parasolid повреждён или обрывается. Сохраните файл заново или пришлите STEP",
   xml_dtd_not_allowed: "Файл VTU с объявлением DTD не принимается. Сохраните его заново без DTD",
   macro_not_allowed: "Файлы с макросами не принимаются",
   feature_disabled: "Загрузка файлов пока выключена на сервере",
