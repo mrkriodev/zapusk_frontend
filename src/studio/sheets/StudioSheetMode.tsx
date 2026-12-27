@@ -4,7 +4,7 @@ import { AlertTriangle, Check, Info, Loader2, Lock, Pencil, ScanLine, Undo2, X }
 import { useConfirmUserFileValuesMutation, useGetUserFileDocumentQuery, useGetUserFilePassportQuery } from "../../api/repository/UserFilesApi";
 import { getLang, t } from "../../i18n/i18n";
 import type { ConfirmValuesRequest, PartPassport, PassportItem, UserFile } from "../../types/apiTypes/UserFilesTypes";
-import { trapTab } from "../../userFiles/focusTrap";
+import { useDialogFocus } from "../../components/useDialogFocus";
 import { refText } from "../../userFiles/refText";
 import { dimLabel } from "../../userFiles/dimText";
 import { GROUP_ORDER, shownValue } from "../../userFiles/passport/passportFlag";
@@ -51,10 +51,11 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const opener = document.activeElement as HTMLElement | null;
-    dialog.current?.focus();
-    return () => { document.body.style.overflow = prev; opener?.focus?.(); };
+    return () => { document.body.style.overflow = prev; };
   }, []);
+  // Фокус внутри окна, Tab по кругу и Escape — общим хуком: работают и когда фокус ушёл со страницы
+  // (нажатая кнопка пропала после действия). Escape сначала закрывает правку, потом окно.
+  useDialogFocus(dialog, () => (editing ? setEditing(false) : onClose()));
 
   const data = passport.data;
   const sheetNs = useMemo(() => data?.sheets.map((s) => s.n) ?? [], [data]);
@@ -89,13 +90,6 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
   };
 
   const onKey = (event: ReactKeyboardEvent<HTMLElement>) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      if (editing) setEditing(false);
-      else onClose();
-      return;
-    }
-    if (event.key === "Tab") return trapTab(event, dialog.current);
     if (typing(event.target) || event.altKey || event.ctrlKey || event.metaKey) return;
     const k = event.key.toLowerCase();
     if (k === "j" || k === "k" || k === "о" || k === "л") {
