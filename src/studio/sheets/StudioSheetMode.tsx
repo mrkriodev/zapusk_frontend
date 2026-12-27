@@ -15,7 +15,7 @@ import SheetView from "../../userFiles/passport/SheetView";
 import { KompasThumbnail, SpecTable } from "./KompasViews";
 import PdfPairBar from "./PdfPair";
 import { KOMPAS_EXTS, fileExt, framed } from "./studioSheetsFlag";
-import { useSheetWrite } from "./sheetWrite";
+import { sheetWriteRefused, useSheetWrite } from "./sheetWrite";
 import { useAuth } from "../../auth/authStore";
 
 type Props = { file: UserFile; canEdit: boolean; onClose: () => void; onReread?: () => void; switcher: ReactNode };
@@ -40,7 +40,10 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
   const passport = useGetUserFilePassportQuery(file.id);
   const doc = useGetUserFileDocumentQuery(file.id, { skip: ext !== ".spw" });
   const [confirm, confirmState] = useConfirmUserFileValuesMutation();
-  const write = useSheetWrite();
+  const { write: plan, refresh: refreshPlan } = useSheetWrite();
+  // Сервер отказал по тарифу (403 sheet_write) — дальше как на FREE, даже если /users/me ещё считает тариф платным
+  const [refused, setRefused] = useState(false);
+  const write = refused ? "free" : plan;
   const canWrite = canEdit && write === "paid";
   const [selected, setSelected] = useState<string | null>(null);
   const [sheetN, setSheetN] = useState<number | null>(null);
@@ -49,6 +52,12 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
   const [error, setError] = useState<string | null>(null);
   const dialog = useRef<HTMLElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  // После отказа кнопки записи, с которых открылось окно тарифа, исчезают: когда окно закроется, фокус — обратно в «Лист»
+  const { gate } = useAuth();
+  useEffect(() => {
+    const root = dialog.current;
+    if (refused && !gate && root && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
+  }, [refused, gate]);
 
   useEffect(() => {
     const prev = document.body.style.overflow;
@@ -118,9 +127,16 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
     if (!canWrite) return;
     setError(null);
     try {
-      await confirm({ id: file.id, values: [values] }).unwrap();
+      await confirm({ id: file.id, values: [values], surface: "studio_sheet" }).unwrap();
       setEditing(false);
     } catch (e) {
+      if (sheetWriteRefused(e)) {
+        // Одно сообщение: общее окно тарифа (baseApi → showGate, FEATURE_TEXT.sheet_write); строки под карточкой нет
+        setRefused(true);
+        setEditing(false);
+        refreshPlan();
+        return;
+      }
       const detail = (e as { data?: { detail?: { message?: string } } }).data?.detail;
       setError(detail?.message || t("Не удалось сохранить, попробуйте ещё раз"));
     }

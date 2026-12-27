@@ -9,7 +9,8 @@ GET /thumbnail, таблица «Спецификация» с последни�
 
 Сценарии:
   A. Кнопка «В Студии» у DXF и STL, у записки DOCX — нет. DXF открывается на «Листе» без переключателя (3D у чертежа нет).
-  B. Рамка ⌀50 H7 → карточка: номинал, посадка, источник, уверенность; «Подтвердить» → POST /values {value_id}.
+  B. Рамка ⌀50 H7 → карточка: номинал, посадка, источник, уверенность; «Подтвердить» → POST /values {value_id},
+     surface: "studio_sheet" (паспорт поле не шлёт — site_part_passport.py сверяет тело целиком).
      Карточка размера с допуском: «+0,1 / −0,2». «Исправить» массу → POST {value: 1.3, unit: "kg"}.
   C. «Только неподтверждённые» прячет проверенные (кроме выбранного). J/K и ↓/↑ — следующее и предыдущее значение.
   D. Лист с клавиатуры: фокус на листе, «+» — крупнее, «0» — весь лист. Tab не уходит из окна, Esc закрывает.
@@ -25,6 +26,8 @@ GET /thumbnail, таблица «Спецификация» с последни�
   N. Тариф (как в src/studio/access.ts: studio.lightweight_only из /users/me, иначе plan): FREE видит лист, рамки и карточку,
      вместо «Подтвердить»/«Исправить» — «Подтверждать и исправлять значения можно на платных тарифах» (ссылка), записи нет; платный — кнопки есть;
      пока /users/me не ответил — ни кнопок, ни строки. Паспорт в «Моих файлах» на FREE по-прежнему подтверждает (site_part_passport).
+     Сервер отказал (403 plan_required, sheet_write), хотя /users/me считает тариф платным: одно сообщение — окно тарифа
+     с текстом sheet_write, без строки ошибки под карточкой; кнопки сменяются строкой о тарифе, /users/me перечитывается.
   K. Только чтение (viewer): кнопок подтверждения нет, лист и карточка есть (как у паспорта; так же FREE).
 Скриншоты: 1440 и 1024 светлая и тёмная, 390 светлая и тёмная; КОМПАС и спецификация — 1440 светлая.
 """
@@ -98,6 +101,9 @@ class StudioMock(pp.PassportMock):
         self.me = {**USER, "plan": plan, **({"studio": studio} if studio else {})}
         self.hold_me = False
         self.held = []
+        self.refuse_sheet = False   # сервер закрывает запись из «Листа» на FREE: 403 sheet_write
+        self.refused = []
+        self.me_gets = 0
         if drawing:
             base = copy.deepcopy(DRAWING)
             base["groups"]["identification"][0]["confidence"] = 0.95
@@ -121,7 +127,17 @@ class StudioMock(pp.PassportMock):
     def handle(self, route):
         req = route.request
         path = re.sub(r"^/api", "", urlparse(req.url).path)
+        if self.refuse_sheet and req.method == "POST" and path == f"/user-files/{F_DXF}/values":
+            body = json.loads(req.post_data)
+            if body.get("surface") == "studio_sheet":
+                self.refused.append(body)
+                detail = {"code": "plan_required", "feature": "sheet_write", "plan": "FREE", "required_plan": "MIN",
+                          "message": "На тарифе FREE в «Листе» Студии только просмотр: подтверждать и исправлять значения "
+                                     "можно на платном тарифе"}
+                return route.fulfill(status=403, content_type="application/json",
+                                     body=json.dumps({"detail": detail}, ensure_ascii=False))
         if path == "/users/me" and req.headers.get("authorization", "").startswith("Bearer "):
+            self.me_gets += 1
             if self.hold_me:
                 self.held.append(route)
                 return None
@@ -218,7 +234,7 @@ def run_main(p, theme, width, full):
         return
     card.locator("[data-card-confirm]").click()
     expect(card).to_have_attribute("data-card-status", "confirmed")
-    assert mock.passport_posts[-1] == {"values": [{"value_id": pp.dia_id()}]}, mock.passport_posts
+    assert mock.passport_posts[-1] == {"values": [{"value_id": pp.dia_id()}], "surface": "studio_sheet"}, mock.passport_posts
     expect(win(page).locator("[data-studio-counts]")).to_have_text("Подтверждено 1 из 15")
     # допуск
     tol = next(i["value_id"] for i in pp.PASSPORT["groups"]["dimensions"] if i.get("shown") == "30 +0,1 -0,2")
@@ -232,7 +248,8 @@ def run_main(p, theme, width, full):
     shot(page, f"03_edit_{tag}")
     win(page).locator("[data-edit-save]").click()
     expect(win(page).locator(f"[data-value-card='{pp.mass_id()}']")).to_have_attribute("data-card-status", "corrected")
-    assert mock.passport_posts[-1] == {"values": [{"value_id": pp.mass_id(), "value": 1.3, "unit": "kg"}]}, mock.passport_posts
+    assert mock.passport_posts[-1] == {"values": [{"value_id": pp.mass_id(), "value": 1.3, "unit": "kg"}],
+                                       "surface": "studio_sheet"}, mock.passport_posts
     # C: фильтр — выбранная масса остаётся, ⌀50 H7 (подтверждён) скрыт
     win(page).locator("[data-only-todo]").check()
     expect(win(page).locator(f"[data-row='{pp.dia_id()}']")).to_have_count(0)
@@ -605,6 +622,47 @@ def run_plan_loading(p):
     browser.close()
 
 
+def run_refused(p, lang="ru"):
+    """N: /users/me ещё считает тариф платным, а сервер отказал (403 sheet_write) — одно сообщение: окно тарифа
+    с текстом FEATURE_TEXT.sheet_write; строки ошибки под карточкой нет; кнопки записи сменяются строкой о тарифе."""
+    mock = StudioMock(plan="PRO")
+    mock.refuse_sheet = True
+    browser, ctx = context(p, lang, "light", 1440)
+    page = ctx.new_page()
+    mock.install(page)
+    page.goto(f"{BASE}/account/knowledge")
+    card = open_dia(page)
+    gets = mock.me_gets
+    card.locator("[data-card-confirm]").click()
+    gate = page.get_by_role("dialog").filter(has=page.locator("#gate-title"))
+    expect(gate).to_be_visible()
+    expect(gate.locator("#gate-text")).to_have_text({
+        "ru": "На тарифе FREE «Лист» в Студии открывается только для просмотра: подтверждать и исправлять значения можно на платных тарифах.",
+        "en": "On the FREE plan the Studio Sheet is view-only. Confirming and correcting values is available on paid plans.",
+        "zh": "FREE 套餐下工作室的图纸仅可查看。付费套餐可确认和修改数值。"}[lang])
+    expect(win(page).locator("[data-studio-save-error]")).to_have_count(0)
+    expect(win(page).locator(WRITE_BUTTONS)).to_have_count(0)
+    expect(card.locator("[data-card-plan]")).to_be_visible()
+    assert len(mock.refused) == 1 and not mock.passport_posts, (mock.refused, mock.passport_posts)
+    for _ in range(20):
+        if mock.me_gets > gets:
+            break
+        page.wait_for_timeout(100)
+    assert mock.me_gets > gets, "после 403 /users/me не перечитан"
+    # Escape: сначала закрывается окно тарифа, «Лист» остаётся (кнопок записи нет); второй Escape — «Лист»
+    page.keyboard.press("Escape")
+    expect(gate).to_have_count(0)
+    expect(win(page)).to_be_visible()
+    expect(card.locator("[data-card-plan]")).to_be_visible()
+    expect(win(page).locator(WRITE_BUTTONS)).to_have_count(0)
+    assert page.evaluate("() => !!document.activeElement?.closest('[data-studio-sheets]')"), "после окна тарифа фокус не в «Листе»"
+    if lang == "ru":
+        shot(page, "14_refused_light_1440")
+    page.keyboard.press("Escape")
+    expect(win(page)).to_have_count(0)
+    browser.close()
+
+
 if __name__ == "__main__":
     with sync_playwright() as p:
         run_main(p, "light", 1440, True)
@@ -632,5 +690,8 @@ if __name__ == "__main__":
         run_free(p, "light", 1440, "zh")
         run_plan_source(p)
         run_plan_loading(p)
+        run_refused(p)
+        run_refused(p, "en")
+        run_refused(p, "zh")
         run_refit(p)
     print("site_studio_sheets: ok", OUT)

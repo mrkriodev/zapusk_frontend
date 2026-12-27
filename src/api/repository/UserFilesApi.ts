@@ -49,7 +49,8 @@ export const userFilesApi = baseApi.injectEndpoints({
       providesTags: (_r, _e, id) => [{ type: "UserFiles", id: `values-${id}` }],
     }),
     confirmUserFileValues: builder.mutation<ConfirmedValueList, { id: string } & ConfirmValuesRequest>({
-      query: ({ id, values }) => ({ url: `/user-files/${encodeURIComponent(id)}/values`, method: "POST", body: { values } }),
+      query: ({ id, values, surface }) => ({ url: `/user-files/${encodeURIComponent(id)}/values`, method: "POST",
+        body: surface ? { values, surface } : { values } }),
       invalidatesTags: (_r, _e, { id }) => [{ type: "UserFiles", id: `values-${id}` }, { type: "UserFiles", id: "list" },
         { type: "UserFiles", id: `passport-${id}` }],
     }),
