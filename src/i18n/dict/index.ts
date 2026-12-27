@@ -39,6 +39,7 @@ import exportPackage from "./exportPackage";
 import sources from "./sources";
 import cadDownload from "./cadDownload";
 import designSeries from "./designSeries";
+import studioSheets from "./studioSheets";
 
 type Dict = Record<string, string>;
 export type DictPart = { en: Dict; zh: Dict };
@@ -48,6 +49,8 @@ const parts: DictPart[] = [partPassport, core, shell, lab, cad, ideas, modelplac
 // Тарифы v2: команда «Бюро» за флагом оплаты
 if (import.meta.env.VITE_BILLING_ENABLED === "1") parts.push(team);
 if (import.meta.env.VITE_ENABLE_KOMPAS_LAB === "1") parts.push(localDocs);
+// С1: режим «Лист» в Студии — за флагом VITE_STUDIO_SHEETS_ENABLED
+if (import.meta.env.VITE_STUDIO_SHEETS_ENABLED === "1") parts.push(studioSheets);
 // P2: «Проекты» и @id в профиле — за флагом VITE_PROJECTS_ENABLED
 if (import.meta.env.VITE_PROJECTS_ENABLED === "1") parts.push(projects, projectLinks, projectFiles);
 

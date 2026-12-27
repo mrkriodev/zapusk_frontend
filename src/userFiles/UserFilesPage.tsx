@@ -23,10 +23,12 @@ import DeleteProjectModal from "./DeleteProjectModal";
 import { projectDeleteError, projectDeleteErrorText, useProjectDeleteSupported } from "./projectDelete";
 import { errorText, formatSize } from "./texts";
 import { hasPassport, PART_PASSPORT_ENABLED } from "./passport/passportFlag";
+import { STUDIO_SHEETS_ENABLED, studioModes, studioParam, type StudioMode } from "../studio/sheets/studioSheetsFlag";
 import SelectBox from "../components/SelectBox";
 
 // D2: экран паспорта — отдельный чанк, грузится по кнопке «Технический паспорт»
 const PartPassportModal = lazyChunk(() => import("./passport/PartPassportModal"));
+const StudioFileWindow = lazyChunk(() => import("../studio/sheets/StudioFileWindow"));
 
 function GuestState() {
   return (
@@ -89,25 +91,34 @@ export default function UserFilesPage() {
   // Список из кэша мог устареть: решаем по ответу запроса, начатого после перехода по ссылке
   const [focusReq, setFocusReq] = useState<string | undefined>(undefined);
   const [missingFile, setMissingFile] = useState(false);
+  // С1: &studio=3d|sheet|1 — сразу открыть файл в Студии
+  const [studioAsk, setStudioAsk] = useState<StudioMode | "auto" | null>(null);
+  const [studioFile, setStudioFile] = useState<UserFile | null>(null);
+  const [studioMode, setStudioMode] = useState<StudioMode | undefined>(undefined);
   if (location.search !== deepSearch) {
     setDeepSearch(location.search);
     const q = new URLSearchParams(location.search);
     const p = q.get("project");
     const f = q.get("file");
     if (p) setProjectId(p);
-    if (f) { setFocusFile(f); setFocusReq(files.requestId); setMissingFile(false); }
+    if (f) { setFocusFile(f); setFocusReq(files.requestId); setMissingFile(false); setStudioAsk(STUDIO_SHEETS_ENABLED ? studioParam(q.get("studio")) : null); }
   }
   const [scrollTo, setScrollTo] = useState<string | null>(null);
   if (focusFile && files.currentData && !files.isFetching && files.requestId !== focusReq) {
     setFocusFile(null);
-    if (files.currentData.items.some((f) => f.id === focusFile)) { setOpenId(focusFile); setScrollTo(focusFile); }
-    else setMissingFile(true);
+    const found = files.currentData.items.find((f) => f.id === focusFile);
+    if (found) {
+      setOpenId(focusFile); setScrollTo(focusFile);
+      if (studioAsk && studioModes(found).length) { setStudioFile(found); setStudioMode(studioAsk === "auto" ? undefined : studioAsk); }
+    } else setMissingFile(true);
+    setStudioAsk(null);
   }
   useEffect(() => {
     const q = new URLSearchParams(location.search);
-    if (!q.has("project") && !q.has("file")) return;
+    if (!q.has("project") && !q.has("file") && !q.has("studio")) return;
     q.delete("project");
     q.delete("file");
+    q.delete("studio");
     const rest = q.toString();
     navigate({ pathname: location.pathname, search: rest ? `?${rest}` : "", hash: location.hash }, { replace: true });
   }, [location.search, location.pathname, location.hash, navigate]);
@@ -327,7 +338,8 @@ export default function UserFilesPage() {
                     onToggle={() => setOpenId((prev) => (prev === file.id ? null : file.id))} onDelete={() => setDeleting(file)}
                     onReread={isOwner && file.status !== "queued" && file.status !== "reading" ? () => void reread(file) : undefined}
                     rereading={rereadState.isLoading && rereadState.originalArgs?.id === file.id} rereadError={rereadErrors[file.id]}
-                    onPassport={PART_PASSPORT_ENABLED && hasPassport(file) ? () => setPassportFile(file) : undefined} />
+                    onPassport={PART_PASSPORT_ENABLED && hasPassport(file) ? () => setPassportFile(file) : undefined}
+                    onStudio={STUDIO_SHEETS_ENABLED && studioModes(file).length > 0 ? () => { setStudioMode(undefined); setStudioFile(file); } : undefined} />
                 ))}
               </ul>
             )}
@@ -343,6 +355,12 @@ export default function UserFilesPage() {
         <Suspense fallback={null}>
           <PartPassportModal file={passportFile} canEdit={canEdit} onClose={() => setPassportFile(null)}
             onReread={isOwner && passportFile.status !== "queued" && passportFile.status !== "reading" ? () => void reread(passportFile) : undefined} />
+        </Suspense>
+      )}
+      {studioFile && (
+        <Suspense fallback={null}>
+          <StudioFileWindow file={studioFile} mode={studioMode} canEdit={canEdit} onClose={() => setStudioFile(null)}
+            onReread={isOwner && studioFile.status !== "queued" && studioFile.status !== "reading" ? () => void reread(studioFile) : undefined} />
         </Suspense>
       )}
       {deleting && <DeleteFileModal file={deleting} onCancel={() => setDeleting(null)} onDone={() => { if (openId === deleting.id) setOpenId(null); setDeleting(null); }} />}

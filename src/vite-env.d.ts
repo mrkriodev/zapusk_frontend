@@ -10,6 +10,8 @@ interface ImportMetaEnv {
   readonly VITE_USER_FILES_ENABLED?: string;
   /** D2: технический паспорт детали поверх чертежа в «Моих файлах» */
   readonly VITE_PART_PASSPORT_ENABLED?: string;
+  /** С1: режим «Лист» в Студии для чертежей из «Моих файлов», по умолчанию выключено */
+  readonly VITE_STUDIO_SHEETS_ENABLED?: string;
   /** Номер счётчика Яндекс Метрики. Пусто — Метрика и баннер cookie не подключаются */
   readonly VITE_YM_ID?: string;
 }
