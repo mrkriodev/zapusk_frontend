@@ -52,6 +52,12 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
   const [error, setError] = useState<string | null>(null);
   const dialog = useRef<HTMLElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  // После отказа кнопки записи, с которых открылось окно тарифа, исчезают: когда окно закроется, фокус — обратно в «Лист»
+  const { gate } = useAuth();
+  useEffect(() => {
+    const root = dialog.current;
+    if (refused && !gate && root && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
+  }, [refused, gate]);
 
   useEffect(() => {
     const prev = document.body.style.overflow;

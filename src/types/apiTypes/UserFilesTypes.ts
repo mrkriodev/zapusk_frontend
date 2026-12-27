@@ -304,7 +304,7 @@ export interface ConfirmedValueList {
 
 export interface ConfirmValuesRequest {
   values: { value_id: string; value?: unknown; unit?: string | null; key?: string | null; remove?: boolean }[];
-  /** Откуда запись: «Лист» Студии — studio_sheet (сервер при STUDIO_SHEET_WRITE_ENFORCE закрывает его на FREE:
+  /** Откуда запись: «Лист» Студии — studio_sheet (сервер может закрыть его на FREE:
    *  403 plan_required, feature sheet_write). Технический паспорт и «Как я понял» поле не шлют. */
   surface?: "studio_sheet";
 }

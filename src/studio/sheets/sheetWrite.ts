@@ -12,7 +12,7 @@ export function sheetPlan(user: AccountUser): Exclude<SheetWrite, "loading"> {
   return (user.plan || "FREE").toUpperCase() === "FREE" ? "free" : "paid";
 }
 
-/** Сервер отказал в записи из «Листа» (403 plan_required, feature sheet_write, zapusk #451) */
+/** Сервер отказал в записи из «Листа» (403 plan_required, feature sheet_write) */
 export function sheetWriteRefused(e: unknown): boolean {
   const err = e as { status?: unknown; data?: { detail?: { code?: string; feature?: string } } };
   return err?.status === 403 && err.data?.detail?.code === "plan_required" && err.data.detail.feature === "sheet_write";

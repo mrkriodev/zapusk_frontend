@@ -101,7 +101,7 @@ class StudioMock(pp.PassportMock):
         self.me = {**USER, "plan": plan, **({"studio": studio} if studio else {})}
         self.hold_me = False
         self.held = []
-        self.refuse_sheet = False   # сервер с STUDIO_SHEET_WRITE_ENFORCE (zapusk #451): 403 sheet_write
+        self.refuse_sheet = False   # сервер закрывает запись из «Листа» на FREE: 403 sheet_write
         self.refused = []
         self.me_gets = 0
         if drawing:
@@ -649,8 +649,17 @@ def run_refused(p, lang="ru"):
             break
         page.wait_for_timeout(100)
     assert mock.me_gets > gets, "после 403 /users/me не перечитан"
+    # Escape: сначала закрывается окно тарифа, «Лист» остаётся (кнопок записи нет); второй Escape — «Лист»
+    page.keyboard.press("Escape")
+    expect(gate).to_have_count(0)
+    expect(win(page)).to_be_visible()
+    expect(card.locator("[data-card-plan]")).to_be_visible()
+    expect(win(page).locator(WRITE_BUTTONS)).to_have_count(0)
+    assert page.evaluate("() => !!document.activeElement?.closest('[data-studio-sheets]')"), "после окна тарифа фокус не в «Листе»"
     if lang == "ru":
         shot(page, "14_refused_light_1440")
+    page.keyboard.press("Escape")
+    expect(win(page)).to_have_count(0)
     browser.close()
 
 
