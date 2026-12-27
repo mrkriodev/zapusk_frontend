@@ -1,7 +1,7 @@
 import { API_BASE_URL, baseApi } from "../baseApi";
 import { authHeaders } from "../authHeaders";
 import type {
-  CdwPdfPairState, ChatUploadResult, ConfirmValuesRequest, ConfirmedValueList, ConversationAttachmentList, EngineeringDocument, LabTransfer, PartPassport, Project, ProjectList, UserFile, UserFileFormats, UserFileList,
+  CdwPdfPairState, ChatUploadResult, ConfirmValuesRequest, DuplicateRef, ConfirmedValueList, ConversationAttachmentList, EngineeringDocument, LabTransfer, PartPassport, Project, ProjectList, UserFile, UserFileFormats, UserFileList,
 } from "../../types/apiTypes/UserFilesTypes";
 
 // T146: «Мои файлы» — личное ядро знаний. Контракт T146-A (api/openapi.yaml, тег user-files), только аккаунт по Bearer.
@@ -68,8 +68,12 @@ export const userFilesApi = baseApi.injectEndpoints({
       query: (id) => ({ url: `/user-files/${encodeURIComponent(id)}/pair`, method: "DELETE" }),
       invalidatesTags: (_r, _e, id) => [{ type: "UserFiles", id: `passport-${id}` }],
     }),
-    deleteUserFile: builder.mutation<void, string>({
-      query: (id) => ({ url: `/user-files/${encodeURIComponent(id)}`, method: "DELETE" }),
+    /** force — владелец проекта снимает и чужие привязки (после 409 file_in_use, USER_FILES_DEDUP) */
+    deleteUserFile: builder.mutation<void, string | { id: string; force?: boolean }>({
+      query: (arg) => {
+        const { id, force } = typeof arg === "string" ? { id: arg, force: false } : arg;
+        return { url: `/user-files/${encodeURIComponent(id)}${force ? "?force=true" : ""}`, method: "DELETE" };
+      },
       // связи с задачами снимаются каскадом — списки файлов задач тоже
       invalidatesTags: [{ type: "UserFiles", id: "list" }, { type: "UserFiles", id: "task-files" }],
     }),
@@ -100,6 +104,15 @@ export const userFilesApi = baseApi.injectEndpoints({
         { type: "UserFiles", id: `attachments-${conversation_id}` }, { type: "Conversations", id: conversation_id },
       ]),
     }),
+    /** Убрать файл из своего диалога, не удаляя его (USER_FILES_DEDUP; 404 attachment_not_found — связи уже нет) */
+    detachConversationFile: builder.mutation<void, { conversation_id: string; id: string }>({
+      query: ({ conversation_id, id }) => ({
+        url: `/conversations/${encodeURIComponent(conversation_id)}/attachments/${encodeURIComponent(id)}`, method: "DELETE",
+      }),
+      invalidatesTags: (_r, _e, { conversation_id }) => [
+        { type: "UserFiles", id: `attachments-${conversation_id}` }, { type: "Conversations", id: conversation_id },
+      ],
+    }),
   }),
 });
 
@@ -107,7 +120,8 @@ export const {
   useGetProjectsQuery, useCreateProjectMutation, useGetUserFilesQuery, useGetUserFileDocumentQuery,
   useGetUserFileValuesQuery, useConfirmUserFileValuesMutation, useDeleteUserFileMutation, useSendFileToLabMutation,
   useRereadUserFileMutation, useGetUserFileFormatsQuery, useGetConversationAttachmentsQuery, useAttachUserFileMutation,
-  useGetUserFileQuery, useDeleteProjectMutation, useGetUserFilePassportQuery, usePairUserFilePdfMutation, useUnpairUserFilePdfMutation,
+  useGetUserFileQuery, useDeleteProjectMutation, useGetUserFilePassportQuery, useDetachConversationFileMutation,
+  usePairUserFilePdfMutation, useUnpairUserFilePdfMutation,
 } = userFilesApi;
 export const invalidateUserFiles = () => userFilesApi.util.invalidateTags([{ type: "UserFiles", id: "list" }]);
 
@@ -120,16 +134,21 @@ export type UploadTarget = { projectId?: string | null; conversationId?: string 
 export class UploadError extends Error {
   status: number;
   code: string;
-  constructor(status: number, code: string, message: string) {
+  /** 409 duplicate_file: найденный файл (detail.file) */
+  duplicate?: DuplicateRef;
+  constructor(status: number, code: string, message: string, duplicate?: DuplicateRef) {
     super(message);
     this.status = status;
     this.code = code;
+    this.duplicate = duplicate;
   }
 }
 
 /** Загрузка с прогрессом (fetch не сообщает о прогрессе отправки — XMLHttpRequest). Ответ 202 — UserFile со status=queued. */
 export function uploadUserFile(
   file: File, target: string | UploadTarget, onProgress: (loaded: number, total: number) => void, material?: string | null,
+  /** «Сохранить копию» после 409 duplicate_file: новый файл, даже если такой уже есть */
+  allowDuplicate = false,
 ): UploadHandle<ChatUploadResult> {
   const { projectId, conversationId, taskId, asAttachment }: UploadTarget = typeof target === "string" ? { projectId: target } : target;
   const xhr = new XMLHttpRequest();
@@ -143,13 +162,14 @@ export function uploadUserFile(
       // Все байты ушли — дальше сервер проверяет файл («Проверка»); последний progress браузер может не прислать
       xhr.upload.onload = () => onProgress(file.size, file.size);
       xhr.onload = () => {
-        const body = xhr.response as (ChatUploadResult & { detail?: { code?: string; message?: string } | string }) | null;
+        const body = xhr.response as (ChatUploadResult & { detail?: { code?: string; message?: string; file?: DuplicateRef } | string }) | null;
         if (xhr.status >= 200 && xhr.status < 300 && body) return resolve(body);
         const detail = body?.detail;
         const code = typeof detail === "object" && detail?.code ? detail.code : `http_${xhr.status}`;
         // detail FastAPI 422 при ошибке валидации — массив; показываем только строковое сообщение сервера
         const message = typeof detail === "string" ? detail : typeof detail === "object" && !Array.isArray(detail) && typeof detail?.message === "string" ? detail.message : "";
-        reject(new UploadError(xhr.status, code, message));
+        const duplicate = code === "duplicate_file" && typeof detail === "object" && detail?.file?.id ? detail.file : undefined;
+        reject(new UploadError(xhr.status, code, message, duplicate));
       };
       xhr.onerror = () => reject(new UploadError(0, "network", ""));
       xhr.onabort = () => reject(new UploadError(0, "aborted", ""));
@@ -161,6 +181,7 @@ export function uploadUserFile(
       // Картинка — просто фото: сохранить без чтения
       if (asAttachment) body.append("as_attachment", "1");
       if (material) body.append("material", material);
+      if (allowDuplicate) body.append("allow_duplicate", "1");
       body.append("file", file, file.name);
       xhr.send(body);
     });

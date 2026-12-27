@@ -6,7 +6,7 @@ import { FolderOpen, Upload } from "lucide-react";
 import { baseApi } from "../../api/baseApi";
 import { useGetUserFilesQuery } from "../../api/repository/UserFilesApi";
 import { useGetProjectMembersQuery, type Project, type UserRef } from "../../api/repository/ProjectsApi";
-import type { UserFile } from "../../types/apiTypes/UserFilesTypes";
+import type { DuplicateRef, UserFile } from "../../types/apiTypes/UserFilesTypes";
 import { acceptedNow, CLOSED_EXTENSIONS } from "../../userFiles/formats";
 import ClosedFormatHint from "../../userFiles/ClosedFormatHint";
 import { DeleteFileModal, FileRow, UploadList } from "../../userFiles/fileParts";
@@ -98,6 +98,11 @@ export default function ProjectFiles({ project, myId }: { project: Project; myId
   const [openId, setOpenId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<UserFile | null>(null);
   const [preview, setPreview] = useState<UserFile | null>(null);
+  // Дубль (409 duplicate_file): найденный файл в этом же проекте — раскрываем его строку на месте
+  const openDuplicate = (ref: DuplicateRef) => {
+    setOpenId(ref.id);
+    requestAnimationFrame(() => document.querySelector(`[data-file="${CSS.escape(ref.id)}"]`)?.scrollIntoView({ block: "center" }));
+  };
   const [rowErrors, setRowErrors] = useState<Record<string, string | null>>({});
   const pick = () => inputRef.current?.click();
 
@@ -144,7 +149,7 @@ export default function ProjectFiles({ project, myId }: { project: Project; myId
         <ClosedFormatHint key={h.uid} name={h.name} cad={h.cad} drawing={h.drawing} onClose={() => hideHint(h.uid)} />
       ))}</div>}
       <UploadList uploads={taskUploads} onHide={hideTaskUpload} notes className="mb-3 space-y-2" />
-      <UploadList uploads={uploads} onHide={hideUpload} className="mb-3 space-y-2" />
+      <UploadList uploads={uploads} onHide={hideUpload} onOpenFile={openDuplicate} className="mb-3 space-y-2" />
 
       {notConnected ? (
         <p data-not-connected className={`${card} text-sm text-muted`}>{t("Загрузка файлов на сервере пока не включена.")}</p>

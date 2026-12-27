@@ -118,6 +118,7 @@ site_project_links.py
 site_p_metrika.py
 site_project_tasks.py
 site_project_files.py
+site_file_dedup.py
 site_project_assemblies.py
 site_fp_monitoring.py
 site_spec_extra_features.py
@@ -127,6 +128,7 @@ site_lab_launch_estimate.py
 site_credits.py
 site_part_passport.py
 site_studio_sheets.py
+site_ui_dialogs_files.py
 site_studio_pair.py
 site_doc_dims.py
 site_sidebar_fit.py
@@ -155,3 +157,6 @@ site_ui_a11y.py
 site_dollar_price.py
 site_ui_factory.py
 site_design_series.py
+site_ui_account.py
+site_ui_routes.py
+site_cad_variant_physics.py

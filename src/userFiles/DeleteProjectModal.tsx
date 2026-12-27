@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { getLang, t } from "../i18n/i18n";
 import type { Project } from "../types/apiTypes/UserFilesTypes";
+import { useDialogFocus } from "../components/useDialogFocus";
 
 /** «В проекте N файлов, удалить вместе с ними?» с правильной формой «файл / файла / файлов» */
 function confirmText(n: number) {
@@ -25,16 +26,14 @@ export default function DeleteProjectModal({ project, files, onCancel, onConfirm
     setBusy(false);
     if (failed) setError(failed);
   };
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && !busy && onCancel();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [busy, onCancel]);
+  const dialog = useRef<HTMLDivElement>(null);
+  // Фокус внутри окна, Tab по кругу, Escape — «Отмена» (не во время запроса), при закрытии фокус возвращается
+  useDialogFocus(dialog, onCancel, !busy);
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/35" onClick={busy ? undefined : onCancel} />
-      <div role="alertdialog" aria-modal="true" aria-labelledby="delete-project-title" aria-describedby="delete-project-text" data-delete-project-dialog
-        className="relative w-full max-w-sm rounded-3xl bg-card p-6 shadow-[0_24px_64px_rgb(0_0_0/0.18)]">
+      <div ref={dialog} tabIndex={-1} role="alertdialog" aria-modal="true" aria-labelledby="delete-project-title" aria-describedby="delete-project-text" data-delete-project-dialog
+        className="relative w-full max-w-sm rounded-3xl bg-card p-6 outline-none shadow-[0_24px_64px_rgb(0_0_0/0.18)]">
         <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-full bg-danger-soft"><Trash2 className="h-5 w-5 text-danger" strokeWidth={1.8} /></div>
         <h2 id="delete-project-title" className="mb-1 text-xl font-medium tracking-tight text-ink">{t("Удалить проект?")}</h2>
         <p className="mb-2 text-sm font-medium text-ink-2 [overflow-wrap:anywhere]">{project.title}</p>
