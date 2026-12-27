@@ -14,7 +14,7 @@ import {
   useCreateProjectMutation, useDeleteProjectMutation, useGetProjectsQuery, useGetUserFilesQuery, useRereadUserFileMutation,
 } from "../api/repository/UserFilesApi";
 import type { Project, UserFile } from "../types/apiTypes/UserFilesTypes";
-import { ACCEPTED, CAD_FILES, CLOSED_EXTENSIONS, KOMPAS_MODELS, OPTIONAL_DRAWINGS } from "./formats";
+import { ACCEPTED, CAD_FILES, CLOSED_EXTENSIONS, IGES_MODELS, KOMPAS_MODELS, OPTIONAL_DRAWINGS } from "./formats";
 import ClosedFormatHint from "./ClosedFormatHint";
 import { DeleteFileModal, FileRow, UploadList } from "./fileParts";
 import { useFileUploads, useUploadLimits } from "./uploads";
@@ -279,6 +279,11 @@ export default function UserFilesPage() {
                 {OPTIONAL_DRAWINGS.some((ext) => enabledOptional.has(ext)) && (
                   <p className="text-xs text-muted" data-optional-formats>
                     {t("Чертежи и спецификации: {list}", { list: OPTIONAL_DRAWINGS.filter((ext) => enabledOptional.has(ext)).map((ext) => ext.slice(1).toUpperCase()).join(", ") })}
+                  </p>
+                )}
+                {IGES_MODELS.some((ext) => enabledOptional.has(ext)) && (
+                  <p className="text-xs text-muted" data-iges-models>
+                    {t("3D-модели: {list}", { list: IGES_MODELS.filter((ext) => enabledOptional.has(ext)).map((ext) => ext.slice(1).toUpperCase()).join(", ") })}
                   </p>
                 )}
                 {KOMPAS_MODELS.some((ext) => enabledOptional.has(ext)) && (

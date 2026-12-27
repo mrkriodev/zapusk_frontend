@@ -72,7 +72,7 @@ export function attachErrorText(code: string, limit?: number | null, message?: s
     case "signature_mismatch": return t("Содержимое файла не совпадает с расширением. Сохраните файл заново в нужном формате и приложите ещё раз");
     case "macro_not_allowed": return t("В файле есть макросы — такие файлы не принимаются. Сохраните его без макросов (например, XLSX вместо XLSM)");
     case "encrypted": return t("Файл защищён паролем. Снимите защиту и приложите ещё раз");
-    case "iges_unsupported": return t("IGES пока не читается. Сохраните модель в STEP и приложите её");
+    case "iges_unsupported": return t("Сжатый или двоичный IGES не читается. Сохраните IGES в текстовом виде или пришлите STEP");
     case "quota_exceeded": return t("Место для файлов закончилось. Удалите ненужные файлы в разделе «Мои файлы»");
     case "project_not_found": return t("Проект для файла не найден — обновите страницу и приложите файл ещё раз");
     case "feature_disabled":

@@ -18,6 +18,7 @@ const ERRORS: Record<string, string> = {
   quota_exceeded: "В проекте закончилось место для файлов",
   invalid_extension: "Этот формат не читается",
   signature_mismatch: "Содержимое файла не совпадает с его расширением",
+  iges_unsupported: "Сжатый или двоичный IGES не читается. Сохраните IGES в текстовом виде или пришлите STEP",
   macro_not_allowed: "Файлы с макросами не принимаются",
   feature_disabled: "Загрузка файлов пока выключена на сервере",
   forbidden: "Нет прав на загрузку в этот проект",

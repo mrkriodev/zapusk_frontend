@@ -2,6 +2,8 @@
 
 interface ImportMetaEnv {
   readonly VITE_API_URL?: string;
+  /** T47 1г-1: «1» — показать раздел «Агент» в кабинете фабриканта */
+  readonly VITE_FACTORY_AGENT_ENABLED?: string;
   /** «1» — включить ограничение FREE в Студии (T118), по умолчанию выключено */
   readonly VITE_STUDIO_FREE_LIMIT?: string;
   /** «1» — показать кнопку оплаты тарифа (T133), по умолчанию выключено: «Оплата скоро» */
