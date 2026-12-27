@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { CheckCheck, Loader2, X } from "lucide-react";
 import { useConfirmUserFileValuesMutation, useGetUserFilePassportQuery } from "../../api/repository/UserFilesApi";
+import { useDialogFocus } from "../../components/useDialogFocus";
 import { t } from "../../i18n/i18n";
 import type { ConfirmValuesRequest, UserFile } from "../../types/apiTypes/UserFilesTypes";
 import { GROUP_LABEL, GROUP_ORDER, SURE } from "./passportFlag";
@@ -26,15 +27,9 @@ export default function PartPassportModal({ file, canEdit, onClose, onReread }: 
   const [error, setError] = useState<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      if (editing) setEditing(null);
-      else onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [editing, onClose]);
+  const dialog = useRef<HTMLElement>(null);
+  // Фокус внутри окна, Tab по кругу; Escape сначала закрывает правку значения, потом окно; фокус возвращается на кнопку
+  useDialogFocus(dialog, () => (editing ? setEditing(null) : onClose()));
 
   const data = passport.data;
   const items = useMemo(() => (data ? GROUP_ORDER.flatMap((g) => data.groups[g] ?? []) : []), [data]);
@@ -66,8 +61,8 @@ export default function PartPassportModal({ file, canEdit, onClose, onReread }: 
   return (
     <div className="fixed inset-0 z-[60] flex items-stretch justify-center sm:p-4" data-passport-modal>
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <section role="dialog" aria-modal="true" aria-labelledby="passport-title"
-        className="relative flex h-full w-full max-w-7xl flex-col overflow-hidden bg-card shadow-[0_24px_64px_rgb(0_0_0/0.22)] sm:rounded-3xl">
+      <section ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="passport-title"
+        className="relative flex outline-none h-full w-full max-w-7xl flex-col overflow-hidden bg-card shadow-[0_24px_64px_rgb(0_0_0/0.22)] sm:rounded-3xl">
         <header className="flex items-start gap-3 border-b border-line px-4 py-3 sm:px-6">
           <div className="min-w-0 flex-1">
             <h2 id="passport-title" className="text-lg font-medium tracking-tight text-ink">{t("Технический паспорт детали")}</h2>
