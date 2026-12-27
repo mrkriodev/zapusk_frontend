@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import { Info, ShoppingCart, X } from "lucide-react";
 import { errorCode, errorStatus } from "../../../api/repository/ListingsApi";
 import { useCreatePurchaseRequestMutation } from "../../../api/repository/ModelplaceApi";
 import { fmtPrice, licenseLabel } from "../../../modelplace/catalog";
 import { t } from "../../../i18n/i18n";
 import type { CatalogCard } from "../../../types/apiTypes/ModelplaceTypes";
+import { useDialogFocus } from "../../../components/useDialogFocus";
 
 const MAX_UNITS = 1_000_000;
 
@@ -19,11 +20,8 @@ export default function PurchaseModal({ card, onClose, onDone }: { card: Catalog
   const [comment, setComment] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const dialogRef = useRef<HTMLFormElement>(null);
+  useDialogFocus(dialogRef, onClose);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,7 +53,7 @@ export default function PurchaseModal({ card, onClose, onDone }: { card: Catalog
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/35" onClick={onClose} />
-      <form role="dialog" aria-modal="true" aria-labelledby="purchase-title" noValidate onSubmit={submit} className="thin-scroll relative max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-3xl bg-card p-6 shadow-[0_24px_64px_rgb(0_0_0/0.18)]">
+      <form ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="purchase-title" noValidate onSubmit={submit} className="thin-scroll relative max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-3xl bg-card p-6 shadow-[0_24px_64px_rgb(0_0_0/0.18)]">
         <button type="button" onClick={onClose} aria-label={t("Закрыть")} className="absolute right-4 top-4 flex h-7 w-7 items-center justify-center rounded-full bg-ink-2 text-surface transition-colors hover:bg-ink">
           <X className="h-4 w-4" />
         </button>

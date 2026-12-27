@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useRef, useId, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Clock, CreditCard, LogIn, Minus, Plus, ShieldCheck, X } from "lucide-react";
 import { authStore, useAuth } from "../auth/authStore";
@@ -9,6 +9,7 @@ import type { AccountPlans, CreatePaymentBody, PlanAddon, PlanInfo } from "../ty
 import { compact, fmt, rub, rubles } from "../pricing/format";
 import { canAutorenew, SEAT_ADDON, sitePath } from "./billing";
 import { BILLING_FLAG } from "./useDownloadPurchase";
+import { useDialogFocus } from "../components/useDialogFocus";
 
 // T179: кнопка «Оплатить» для тарифов и пакетов (СБП Газпромбанка). Одна на /account/plan и /pricing:
 //   <PayButton plan="pro" />, <PayButton plan="pro_year" />, <PayButton addon="generation_pack" />,
@@ -118,11 +119,8 @@ export function CheckoutDialog({ item, plans, onClose }: { item: Purchase; plans
   const refundUrl = sitePath(plans.offer?.refund_url || "/legal/refund");
   const autorenewUrl = sitePath(plans.autorenew_terms?.url || "/legal/offer#autorenewal");
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !isLoading && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, isLoading]);
+  const dialogRef = useRef<HTMLFormElement>(null);
+  useDialogFocus(dialogRef, onClose, !isLoading);
 
   const unit = item.kind === "addon" ? addonPrice(item.addon) : item.plan.price_rub;
   const total = unit * (seat ? qty : 1);
@@ -174,7 +172,7 @@ export function CheckoutDialog({ item, plans, onClose }: { item: Purchase; plans
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/35" onClick={isLoading ? undefined : onClose} />
-      <form role="dialog" aria-modal="true" aria-labelledby={`${ids}-title`} data-testid="checkout" noValidate onSubmit={submit}
+      <form ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={`${ids}-title`} data-testid="checkout" noValidate onSubmit={submit}
         className="thin-scroll relative max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-3xl bg-card p-6 text-left shadow-[0_24px_64px_rgb(0_0_0/0.18)]">
         <button type="button" onClick={onClose} disabled={isLoading} aria-label={t("Закрыть")} className="absolute right-4 top-4 flex h-7 w-7 items-center justify-center rounded-full bg-ink-2 text-surface transition-colors hover:bg-ink">
           <X className="h-4 w-4" />

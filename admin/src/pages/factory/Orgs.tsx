@@ -8,6 +8,7 @@ import { fmtDate, fmtDateTime, fmtNum } from "../../format";
 import { dueLabel, useNow } from "../../moderation";
 import { CHECK_KIND, CHECK_KINDS, CHECK_RESULT, ORG_STATUS, processName, refreshFactoryCounts, useCatalog, type AdminOrgItem, type CheckKind, type CheckResult, type OrgStatus } from "../../factory";
 import SearchInput from "../../components/SearchInput";
+import FactoryTabs from "./Tabs";
 import { selectCls } from "../../components/selectCls";
 import { Badge, Button, Card, Empty, ErrorBox, PageHeader, Pagination, Spinner, Table, td } from "../../components/ui";
 
@@ -135,23 +136,7 @@ export default function FactoryOrgs() {
         }
       />
 
-      <div role="tablist" aria-label="Разделы Фабрики" className="mb-4 inline-flex gap-1 rounded-full bg-panel-2 p-1">
-        {[
-          ["queue", "Заявки"],
-          ["orgs", "Организации"],
-        ].map(([id, label]) => (
-          <button
-            key={id}
-            role="tab"
-            type="button"
-            aria-selected={tab === id}
-            onClick={() => set({ tab: id === "queue" ? "" : id, status: "", overdue: "" })}
-            className={`h-9 rounded-full px-4 text-sm font-medium transition-colors ${tab === id ? "bg-card text-ink shadow-sm" : "text-ink-2 hover:text-ink"}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <FactoryTabs active={tab} onSelect={(id) => set({ tab: id === "queue" ? "" : id, status: "", overdue: "" })} />
 
       <Card bodyClassName="">
         <div className="flex flex-wrap items-center gap-2 border-b border-line p-3 sm:p-4">

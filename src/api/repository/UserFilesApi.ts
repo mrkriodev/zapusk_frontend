@@ -1,7 +1,7 @@
 import { API_BASE_URL, baseApi } from "../baseApi";
 import { authHeaders } from "../authHeaders";
 import type {
-  ChatUploadResult, ConfirmValuesRequest, ConfirmedValueList, ConversationAttachmentList, EngineeringDocument, LabTransfer, PartPassport, Project, ProjectList, UserFile, UserFileFormats, UserFileList,
+  CdwPdfPairState, ChatUploadResult, ConfirmValuesRequest, ConfirmedValueList, ConversationAttachmentList, EngineeringDocument, LabTransfer, PartPassport, Project, ProjectList, UserFile, UserFileFormats, UserFileList,
 } from "../../types/apiTypes/UserFilesTypes";
 
 // T146: «Мои файлы» — личное ядро знаний. Контракт T146-A (api/openapi.yaml, тег user-files), только аккаунт по Bearer.
@@ -58,6 +58,16 @@ export const userFilesApi = baseApi.injectEndpoints({
       query: (id) => `/user-files/${encodeURIComponent(id)}/passport`,
       providesTags: (_r, _e, id) => [{ type: "UserFiles", id: `passport-${id}` }],
     }),
+    /** Пара «.cdw + PDF»: выбор PDF (422 pair_not_candidate, 404 feature_disabled) и разрыв. Паспорт и листы .cdw
+     *  после этого отдаются заново: при паре листы и рамки — из PDF */
+    pairUserFilePdf: builder.mutation<CdwPdfPairState, { id: string; pdf_file_id: string }>({
+      query: ({ id, pdf_file_id }) => ({ url: `/user-files/${encodeURIComponent(id)}/pair`, method: "POST", body: { pdf_file_id } }),
+      invalidatesTags: (_r, _e, { id }) => [{ type: "UserFiles", id: `passport-${id}` }],
+    }),
+    unpairUserFilePdf: builder.mutation<CdwPdfPairState, string>({
+      query: (id) => ({ url: `/user-files/${encodeURIComponent(id)}/pair`, method: "DELETE" }),
+      invalidatesTags: (_r, _e, id) => [{ type: "UserFiles", id: `passport-${id}` }],
+    }),
     deleteUserFile: builder.mutation<void, string>({
       query: (id) => ({ url: `/user-files/${encodeURIComponent(id)}`, method: "DELETE" }),
       // связи с задачами снимаются каскадом — списки файлов задач тоже
@@ -97,7 +107,7 @@ export const {
   useGetProjectsQuery, useCreateProjectMutation, useGetUserFilesQuery, useGetUserFileDocumentQuery,
   useGetUserFileValuesQuery, useConfirmUserFileValuesMutation, useDeleteUserFileMutation, useSendFileToLabMutation,
   useRereadUserFileMutation, useGetUserFileFormatsQuery, useGetConversationAttachmentsQuery, useAttachUserFileMutation,
-  useGetUserFileQuery, useDeleteProjectMutation, useGetUserFilePassportQuery,
+  useGetUserFileQuery, useDeleteProjectMutation, useGetUserFilePassportQuery, usePairUserFilePdfMutation, useUnpairUserFilePdfMutation,
 } = userFilesApi;
 export const invalidateUserFiles = () => userFilesApi.util.invalidateTags([{ type: "UserFiles", id: "list" }]);
 
