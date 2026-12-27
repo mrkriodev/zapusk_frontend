@@ -107,9 +107,11 @@ export default function CadResultCard({ presentation, products, detailsOpen = fa
   const deviated = material.differs || mismatches.length > 0 || report?.conformance?.status === 'deviated';
   // T189: зелёный — только если проверки пройдены; при fail — красный, при замечаниях или отклонениях — жёлтый
   const verdict = cadVerdict(presentation);
-  // #452: зелёные проверки у варианта, для которого физика не считалась, — нейтральный «Проверки не выполнены»
+  // #452: зелёные проверки у варианта, для которого физика не считалась, — нейтральный «Проверки не выполнены»;
+  // жёлтые «Есть отклонения» важнее, но пометка-строка остаётся (variantNote)
+  const variantNote = physicsNotRun && verdict.kind === 'ok';
   const status: CardStatus = verdict.kind === 'fail' ? 'fail' : verdict.kind === 'unchecked' ? 'unchecked'
-    : verdict.kind === 'ok' && physicsNotRun ? 'not_run' : deviated ? 'deviated' : verdict.kind === 'warn' ? 'warn' : 'ok';
+    : deviated ? 'deviated' : variantNote ? 'not_run' : verdict.kind === 'warn' ? 'warn' : 'ok';
   const previewId = cad.conversation_id || conversationId;
   // T208: срок ожидания вариантов фиксируется при первом показе (по часам сервера); у старых версий его нет
   const [watchUntil] = useState(() => variantsWatchUntil(cad, latest));
@@ -126,7 +128,7 @@ export default function CadResultCard({ presentation, products, detailsOpen = fa
     <div className="-mx-4 -mt-4 mb-1 flex flex-wrap items-center justify-between gap-2 bg-panel-2 px-4 py-3"><h3 className="flex flex-wrap items-center gap-2 text-[15px] font-medium text-ink"><FileBox className="h-[18px] w-[18px]" strokeWidth={1.7} />CAD v{cad.version}{product ? ` · ${product.label}` : ''}{cad.restored_from != null && <span data-restored-from={cad.restored_from} className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent-text">{t('восстановлена из v{version}', { version: cad.restored_from })}</span>}</h3><span className="flex items-center gap-2">{onView && !hasPreview && !compare && <button type="button" onClick={onView} className="flex items-center gap-1 rounded-full bg-card px-2.5 py-0.5 text-xs font-medium text-ink ring-1 ring-line transition-colors hover:bg-panel-3"><Rotate3d className="h-3.5 w-3.5" strokeWidth={1.8} />{t('Просмотр 3D')}</button>}<span data-cad-status={status} className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLE[status]}`}>{STATUS_TEXT[status]()}</span></span></div>
     {status === 'fail' && <VerdictNote verdict={verdict} />}
     {status === 'unchecked' && <UncheckedNote error={verdict.error} />}
-    {status === 'not_run' && <p data-variant-physics="not_run" className="mt-3 rounded-lg bg-panel-2 p-2.5 text-xs text-ink-2 ring-1 ring-line/70">{t('Прочность, нагрев и течение для варианта не считались')}</p>}
+    {variantNote && <p data-variant-physics="not_run" className="mt-3 rounded-lg bg-panel-2 p-2.5 text-xs text-ink-2 ring-1 ring-line/70">{t('Прочность, нагрев и течение для варианта не считались')}</p>}
     {hasPreview && previewId && <button type="button" onClick={onView} aria-label={t('Просмотр 3D модели «{title}»', { title: previewTitle })} className="group relative mt-3 flex h-[88px] w-full items-center sm:w-1/2 justify-center overflow-hidden rounded-xl bg-[radial-gradient(circle_at_50%_40%,var(--color-card),var(--color-panel-3))] ring-1 ring-line/60 sm:h-[104px]">
       <ModelThumbnail conversationId={previewId} version={cad.version} title={previewTitle} />
       <span className="absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-card/90 px-2.5 py-1 text-xs font-medium text-ink shadow-sm ring-1 ring-line/70 transition-colors group-hover:bg-accent-strong group-hover:text-white group-hover:ring-accent"><Rotate3d className="h-3.5 w-3.5" strokeWidth={1.8} />{t('Просмотр 3D')}</span>
