@@ -6,7 +6,8 @@
 
 Сценарии:
   A. partial + not_shown 7 → над листом строка «Лист показан не полностью: не показано объектов — 7. Сверяйте с исходным
-     чертежом.» (ru/en/zh); видна и после увеличения листа, не перекрыта кнопками масштаба, лист не наезжает на легенду,
+     чертежом.» (ru/en/zh); видна и после увеличения листа, не перекрыта кнопками масштаба, лист не наезжает на легенду, на 390 px не мельче,
+     чем без строки;
      без прокрутки вбок на 390 px.
   B. Нет partial (старый ответ) → строки нет, лист как раньше.
   C. partial + not_shown 0 и partial без not_shown → строка без числа.
@@ -69,8 +70,19 @@ def not_covered(page):
     assert v and lg and lg["y"] >= v["y"] + v["height"] - 1, ("легенда под листом", v, lg)
 
 
+VIEW_H = {}
+
+
+def view_h(page):
+    return page.locator("[data-sheet-viewport]").bounding_box()["height"]
+
+
 def run_partial(p, lang, theme="light", width=1440, shot=None):
     browser, page = open_page(p, mock_with(partial=True, not_shown=7), lang, theme, width)
+    # На узком экране строка не уменьшает сам лист: блок растёт, высота области листа — не меньше, чем без строки.
+    # На широком у окна высота фиксирована — лист ниже на высоту строки.
+    if width < 600 and width in VIEW_H:
+        assert view_h(page) >= VIEW_H[width] - 1, ("лист стал мельче", view_h(page), VIEW_H[width])
     expect(note(page)).to_have_count(1)
     expect(note(page)).to_have_text(TEXT[lang][0])
     expect(note(page)).to_have_attribute("data-sheet-partial", "7")
@@ -89,6 +101,7 @@ def run_partial(p, lang, theme="light", width=1440, shot=None):
 
 def run_absent(p, width):
     browser, page = open_page(p, PassportMock(), "ru", "light", width)
+    VIEW_H[width] = view_h(page)
     expect(page.locator("[data-sheet-partial]")).to_have_count(0)
     browser.close()
 
@@ -102,12 +115,12 @@ def run_unknown(p, lang, **fields):
 
 if __name__ == "__main__":
     with sync_playwright() as p:
+        run_absent(p, 1440)
+        run_absent(p, 390)
         run_partial(p, "ru", "light", 1440, shot="partial_ru_light_1440")
         run_partial(p, "ru", "dark", 390, shot="partial_ru_dark_390")
         run_partial(p, "en")
         run_partial(p, "zh")
-        run_absent(p, 1440)
-        run_absent(p, 390)
         for lang in ("ru", "en", "zh"):
             run_unknown(p, lang, not_shown=0)
         run_unknown(p, "ru")

@@ -158,7 +158,8 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
                 </div>
               )}
               {sheet ? (
-                <SheetView key={`${data.pdf_file_id ?? file.id}:${sheet.n}`} fileId={file.id} sheet={sheet} items={shown} selected={selected} onSelect={(id) => select(id)} />
+                <SheetView key={`${data.pdf_file_id ?? file.id}:${sheet.n}`} fileId={file.id} sheet={sheet} items={shown} selected={selected} onSelect={(id) => select(id)}
+                  partialMinH="max-lg:min-h-[calc(46vh-3rem)]" />
               ) : ext === ".spw" ? (
                 <SpecTable doc={doc.data} loading={doc.isLoading} failed={doc.isError} />
               ) : kompas ? (
