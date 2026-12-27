@@ -132,6 +132,8 @@ export type Agent = {
   my_role?: string | null;
   /** Права текущего сотрудника; если нет — считаем по роли в организации */
   my_permissions?: AgentAction[];
+  /** Что можно сделать сейчас: upload, settings, stop, purge (с учётом статуса агента и организации) */
+  available_actions?: string[];
   templates?: AgentTemplate[];
 };
 
@@ -210,3 +212,16 @@ export type UploadSourceInput = {
   rights_basis: RightsBasis;
   no_third_party_confidential: boolean;
 };
+
+/** Журнал действий агента (GET /agent/actions): без содержимого документов и значений ставок */
+export type AgentActionEntry = {
+  id: number | string;
+  at: string;
+  action: string;
+  action_label?: string;
+  mode?: string | null;
+  result?: string | null;
+  actor?: { user_id: string; name?: string | null } | null;
+  details?: Record<string, unknown>;
+};
+export type AgentActionsPage = { items: AgentActionEntry[]; total: number };
