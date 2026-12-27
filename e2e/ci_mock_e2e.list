@@ -101,6 +101,7 @@ site_spravochnik_i18n.py
 site_lab_p2.py
 site_help_toc.py
 site_modelplace_filters_panel.py
+site_modelplace_smooth.py
 site_landing.py
 site_lab_start.py
 site_landing_prompt.py
@@ -124,6 +125,7 @@ site_trial_free.py
 site_lab_launch_estimate.py
 site_credits.py
 site_part_passport.py
+site_studio_sheets.py
 site_doc_dims.py
 site_sidebar_fit.py
 site_designer_pages.py
@@ -147,5 +149,6 @@ site_t218_longjob.py
 site_small_fixes.py
 site_task_files.py
 site_selectbox.py
+site_dollar_price.py
 site_ui_factory.py
 site_design_series.py
