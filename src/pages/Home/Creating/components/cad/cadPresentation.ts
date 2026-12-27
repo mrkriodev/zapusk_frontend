@@ -103,3 +103,9 @@ export function cadVerdict(presentation: CadPresentation): CadVerdict {
       : verdict === 'warn' || warned > 0 ? 'warn' : 'ok';
   return { kind, failed, warned, main, error };
 }
+
+/** #452: сохранённый вариант серии, для которого прочность, нагрев и течение не считались (design.physics_not_run). */
+export function variantPhysicsNotRun(presentation: CadPresentation): boolean {
+  const list = presentation.cad.generation_report?.design?.physics_not_run;
+  return Array.isArray(list) && list.length > 0;
+}

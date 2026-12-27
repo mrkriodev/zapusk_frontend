@@ -154,6 +154,9 @@ export interface GenerationReport {
   /** T189: проверки и их итог — по ним цвет и текст статуса карточки */
   checks?: EngineeringCheck[] | null;
   checks_summary?: ChecksSummary | null;
+  /** Серия CAD (#452): сохранённый вариант. physics_not_run — какие расчёты для варианта не выполнялись */
+  design?: { base_version?: number; engine_core_reused?: boolean; physics_not_run?: string[]; physics_note?: string;
+    inherited_checks_from?: number; [key: string]: unknown } | null;
 }
 
 export interface CadState {
