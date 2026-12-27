@@ -106,6 +106,7 @@ site_pricing_plans.py 21
 site_profile_edit.py 7
 site_project_assemblies.py 32
 site_project_files.py 101
+site_file_dedup.py 60
 site_project_links.py 63
 site_project_tasks.py 36
 site_projects.py 60
