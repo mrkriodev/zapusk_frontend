@@ -26,6 +26,8 @@ ROUTES = {
     "/statistics": (BASE, "/statistics?from=old#hit", "/knowledge?from=old#hit"),
     "/modelplace": (BASE, "/modelplace", None), "/modelplace/:id": (BASE, "/modelplace/mp-nozzle", None),
     "/factory": (BASE, "/factory", None), "/factory/join": (BASE, "/factory/join", None), "/factory/vendor": (BASE, "/factory/vendor", None),
+    # за флагом VITE_FACTORY_AGENT_ENABLED (#354); в сборке CI флага нет — открывается страница «не найдено»
+    "/factory/vendor/agent": (BASE, "/factory/vendor/agent", None),
     "/factory/vendor/invite": (BASE, "/factory/vendor/invite", None), "/studio": (BASE, "/studio", "/profile"),
     "/account/purchases": (BASE, "/account/purchases", None), "/account/activity": (BASE, "/account/activity", None),
     "/account/orders": (BASE, "/account/orders", "/factory"), "/account/knowledge": (BASE, "/account/knowledge", None),
