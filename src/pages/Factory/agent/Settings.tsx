@@ -41,7 +41,9 @@ export default function AgentSettings({ org, agent }: { org: Org; agent: Agent }
 
   // Остановка автоответа: владелец и менеджер, без пароля
   const canStop = agentCan(agent, org.my_role, "stop");
-  const stopAvailable = agent.available_actions ? agent.available_actions.includes("stop") : canStop && agent.enabled;
+  // Останавливать есть что, только если автоответ доступен и включён; в режиме подсказки кнопка неактивна
+  const autoOn = agent.auto_available === true && agent.mode === "auto";
+  const stopAvailable = autoOn && (agent.available_actions ? agent.available_actions.includes("stop") : canStop && agent.enabled);
   const [stop, { isLoading: stopping }] = useStopFabAgentMutation();
   const [askStop, setAskStop] = useState(false);
   const [stopDone, setStopDone] = useState(false);
@@ -142,7 +144,7 @@ export default function AgentSettings({ org, agent }: { org: Org; agent: Agent }
             <p className="flex items-center gap-2 text-sm text-ink-2"><Hand className="h-4 w-4 shrink-0 text-muted" />{t("Сразу выключает автоответ: агент перестаёт отправлять предложения сам и только готовит подсказку менеджеру. Пароль не нужен.")}</p>
             <p className="mt-1 text-xs text-muted">{t("Ядро, источники и факты сохраняются. Остановить могут владелец и менеджер.")}</p>
             {!canStop && <p className="mt-2 flex items-center gap-1.5 text-xs text-muted"><Lock className="h-3.5 w-3.5" />{t("Остановить автоответ могут владелец и менеджер организации.")}</p>}
-            {canStop && !stopAvailable && <p className="mt-2 text-xs text-muted">{t("Агент выключен — останавливать нечего.")}</p>}
+            {canStop && !stopAvailable && <p className="mt-2 text-xs text-muted">{t(!agent.enabled ? "Агент выключен — останавливать нечего." : "Автоответ не включён — агент работает в режиме подсказки.")}</p>}
           </div>
           {canStop && <Btn variant="secondary" disabled={!stopAvailable || stopping} onClick={() => { setStopError(null); setAskStop(true); }}>{t("Остановить")}</Btn>}
         </div>
@@ -212,10 +214,10 @@ export default function AgentSettings({ org, agent }: { org: Org; agent: Agent }
         <Dialog
           wide
           title={t("Удалить данные агента?")}
-          onClose={closePurge}
+          onClose={() => { if (!purging) closePurge(); }}
           footer={
             <>
-              <Btn variant="ghost" onClick={closePurge}>{t("Отмена")}</Btn>
+              <Btn variant="ghost" disabled={purging} onClick={closePurge}>{t("Отмена")}</Btn>
               <Btn variant="danger" disabled={purging || !wordOk || !purgePwd} onClick={doPurge}>{t("Удалить навсегда")}</Btn>
             </>
           }

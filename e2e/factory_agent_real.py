@@ -248,7 +248,8 @@ with sync_playwright() as p:
         page.get_by_role("dialog").get_by_role("button", name="Остановить", exact=True).click()
         expect(page.get_by_text("Автоответ остановлен. Агент работает в режиме «Подсказка менеджеру».")).to_be_visible()
     else:
-        print("WARN: агент выключен — остановка недоступна")
+        # автоответ пока недоступен (auto_available=false) — в режиме подсказки останавливать нечего
+        expect(page.get_by_text("Автоответ не включён — агент работает в режиме подсказки.")).to_be_visible()
     # окно удаления: неверное слово, неверный пароль
     page.get_by_role("button", name="Удалить данные агента").click()
     dlg = page.get_by_role("dialog")
