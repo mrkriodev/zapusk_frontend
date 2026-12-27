@@ -1,7 +1,6 @@
 import type {
   CadVersionsResponse,
   DownloadCadFileArgs,
-  DownloadCadFileResult,
   JsonObject,
   ReviseCadArgs,
 } from "../../types/apiTypes/CadTypes";
@@ -20,23 +19,6 @@ export const cadApi = baseApi.injectEndpoints({
       providesTags: (_result, _error, conversationId) => [
         { type: "Cad", id: conversationId },
       ],
-    }),
-
-    downloadCadFile: builder.query<DownloadCadFileResult, DownloadCadFileArgs>({
-      query: ({ conversationId, version, format }: DownloadCadFileArgs) => ({
-        url: `/conversations/${conversationId}/cad/${version}/download`,
-        params: {
-          format,
-        },
-        responseHandler: async (response) => {
-          const disposition = response.headers.get("content-disposition");
-          const fileNameMatch = disposition?.match(/filename\*?=(?:UTF-8''|")?([^;"]+)/i);
-          return {
-            blob: await response.blob(),
-            fileName: fileNameMatch?.[1] ? decodeURIComponent(fileNameMatch[1]) : undefined,
-          };
-        },
-      }),
     }),
 
     getCadModelParams: builder.query<JsonObject, Omit<DownloadCadFileArgs, "format">>({
@@ -73,7 +55,6 @@ export const cadApi = baseApi.injectEndpoints({
 
 export const { 
     useGetCadVersionsQuery, 
-    useLazyDownloadCadFileQuery,
     useLazyGetCadModelParamsQuery,
     useReviseCadMutation,
     useReviseCadByModelParamsMutation,

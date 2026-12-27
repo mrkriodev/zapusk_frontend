@@ -207,6 +207,8 @@ export default function ProjectPage() {
           <Link to={project && project.my_role !== "owner" ? "/projects?tab=member" : "/projects"} className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
             <ArrowLeft className="h-4 w-4" />{t("Проекты")}
           </Link>
+          {/* Пока проекта нет на экране (гость, загрузка, ошибка), заголовок страницы — для экранного диктора */}
+          {!project && <h1 className="sr-only">{t("Проект")}</h1>}
           {/* Гость по прямой ссылке: заглушка со входом (пункта «Проекты» в меню у него нет) */}
           {!token && (
             <div data-testid="projects-guest" className={`${card} flex flex-col items-center p-8 text-center`}>

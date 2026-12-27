@@ -351,7 +351,7 @@ def run_ru(p, theme, width, lab=True):
     expect(page.get_by_text("PDF, DOCX, XLSX, CSV, STEP, STL, 3MF, OBJ — до 100 МБ каждый")).to_be_visible()
     note = page.locator(f"li[data-file='{F_NOTE}']")
     expect(note.locator("[data-status-badge]")).to_have_text("Прочитан")
-    expect(note.locator("[data-counts]")).to_have_text("фрагментов: 14 · значений: 6 · ждут подтверждения: 2")
+    expect(note.locator("[data-counts]")).to_have_text("фрагментов: 14 · значений: 6 · с низкой уверенностью: 2")
     expect(page.locator(f"li[data-file='{F_PDF}'] [data-file-error]")).to_have_text("Читатель не смог разобрать файл")
     expect(page.locator(f"li[data-file='{F_PDF}'] [data-status-badge]")).to_have_text("Ошибка чтения")
     expect(page.locator(f"li[data-file='{F_XLSX}']")).to_have_attribute("data-status", "reading", timeout=2000)

@@ -1,10 +1,14 @@
 import { useState } from "react";
+import CadDownloadButton from "../cadDownload/CadDownloadButton";
+import type { CadDownloadFormat } from "../types/apiTypes/CadTypes";
 import { CreditCard, Download, LogIn } from "lucide-react";
 import { authStore, useAuth } from "../auth/authStore";
 import { getLocale, t } from "../i18n/i18n";
 import { useCompleteMockPaymentMutation } from "../api/repository/BillingApi";
 import { useDownloadPurchase } from "./useDownloadPurchase";
 import { useCreateDownloadPaymentMutation, useGetPaymentQuery, type ProductPayment } from "../api/repository/PurchaseApi";
+
+const isCadFormat = (f: string): f is CadDownloadFormat => f === "stl" || f === "step" || f === "3mf";
 
 // Тарифы v2: на FREE версию модели можно купить для скачивания (99 ₽ за версию, повторно — бесплатно).
 // Видно только в сборке с VITE_BILLING_ENABLED=1, при billing_enabled на сервере и download_purchase в GET /account/plans.
@@ -19,10 +23,9 @@ const errCode = (e: unknown) => (e as { data?: { detail?: { code?: string } | st
 type State = { kind: "idle" } | { kind: "pending"; payment: ProductPayment } | { kind: "owned"; note: string } | { kind: "error"; text: string };
 
 /** Кнопка «Купить за 99 ₽» и скачивание купленной версии */
-export default function DownloadPurchase({ conversationId, version, onDownload, compact }: {
+export default function DownloadPurchase({ conversationId, version, compact }: {
   conversationId: string;
   version: number;
-  onDownload: (format: string) => void;
   compact?: boolean;
 }) {
   const purchase = useDownloadPurchase();
@@ -44,9 +47,10 @@ export default function DownloadPurchase({ conversationId, version, onDownload, 
         <p className="text-center text-xs text-muted">{state.kind === "owned" ? state.note : t("Версия куплена — скачивание бесплатно.")}</p>
         <div className="flex flex-wrap justify-center gap-2">
           {formats.map((f) => (
-            <button key={f} type="button" data-testid={`download-purchased-${f}`} onClick={() => onDownload(f)} className={primary}>
+            <CadDownloadButton key={f} testId={`download-purchased-${f}`} className={primary} errorClassName="basis-full justify-center text-xs"
+              target={isCadFormat(f) ? { conversationId, version, format: f } : null}>
               <Download className="h-4 w-4" strokeWidth={1.8} />{t("Скачать {format}", { format: f.toUpperCase() })}
-            </button>
+            </CadDownloadButton>
           ))}
         </div>
       </div>

@@ -1,7 +1,9 @@
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import { propellantLabel } from "../pages/Home/Creating/components/chat/clarifyOptionsData";
-import { t } from "../i18n/i18n";
+import { getLang, t } from "../i18n/i18n";
+import { dimLabel, dimText } from "./dimText";
 import type { DocRef, EngineeringDocument } from "../types/apiTypes/UserFilesTypes";
+import { toleranceLabel } from "./toleranceLabel";
 import { CONFIDENCE_CONFIRM, formatNumber } from "./texts";
 
 // Значения документа zapusk.doc/1 строками карточки «Как я понял»: общие для «Моих файлов» (FileCard) и чата (T184)
@@ -21,6 +23,8 @@ export type DocItem = {
   ref: DocRef;
   confidence: number;
   needsConfirm: boolean;
+  /** Своя подсказка «проверьте» вместо общей про низкую уверенность (обозначение со скана) */
+  check?: string | null;
   /** T194: card=folded — не основная карточка, показывается по «Ещё N значений — проверьте» */
   folded: boolean;
 };
@@ -37,7 +41,7 @@ const TITLE_FIELDS = [
 
 const GEOM_LABEL: Record<string, string> = {
   volume_mm3: "Объём", area_mm2: "Площадь поверхности", mass_kg: "Масса", min_wall_mm: "Минимальная стенка",
-  overhang_area_mm2: "Площадь нависаний",
+  overhang_area_mm2: "Площадь нависаний", size_x_mm: "Габарит X", size_y_mm: "Габарит Y", size_z_mm: "Габарит Z",
 };
 
 /** Перечисления Лаборатории с подписью из её словаря (T151): fuel/oxidizer — Kerosene → «керосин» */
@@ -48,29 +52,39 @@ const enumDisplay = (key: string | null, value: number | string | boolean) =>
 /** Все значения документа с value_id: params, dimensions, основная надпись, geometry.values */
 export function collect(doc: EngineeringDocument, label: (key: string | null, raw: string) => string): DocItem[] {
   const items: DocItem[] = [];
+  // Свойства 3D-модели КОМПАС показывает своя карточка (KompasModelCard): в расчёт их не переносим
+  if (doc.model3d) return items;
   const need = (v: { needs_confirm?: boolean; confidence: number }) => v.needs_confirm ?? v.confidence < CONFIDENCE_CONFIRM;
-  doc.params.forEach((p, i) => items.push({
-    id: p.value_id ?? `params/${i}`, key: p.key, label: label(p.key, p.label_raw), raw: p.label_raw,
-    display: enumDisplay(p.key, p.value) ?? fmt(p.value, p.unit), unit: p.unit,
-    code: enumDisplay(p.key, p.value) != null ? String(p.value) : null, valueRaw: p.value_raw ?? null, si: p.si_value ?? null, ref: p.ref, confidence: p.confidence, needsConfirm: need(p), folded: p.card === "folded",
-  }));
-  doc.dimensions.forEach((d, i) => {
-    const tol = d.fit ? ` ${d.fit}` : d.tol_plus != null || d.tol_minus != null
-      ? ` (${d.tol_plus != null ? `+${formatNumber(d.tol_plus)}` : ""}${d.tol_minus != null ? ` ${formatNumber(d.tol_minus)}` : ""})` : "";
+  doc.params.forEach((p, i) => {
+    const tolerance = toleranceLabel(p.tolerance_kind, p.label_raw);
     items.push({
-      id: d.value_id ?? `dimensions/${i}`, key: null, label: t("Размер"), raw: null, display: `${fmt(d.value, d.unit)}${tol}`,
+      // подпись допуска отличается от файла только заглавной буквой — исходную под строкой не повторяем
+      id: p.value_id ?? `params/${i}`, key: p.key, label: tolerance ?? label(p.key, p.label_raw),
+      raw: tolerance?.toLowerCase() === p.label_raw.toLowerCase() ? null : p.label_raw,
+      display: enumDisplay(p.key, p.value) ?? fmt(p.value, p.unit), unit: p.unit,
+      code: enumDisplay(p.key, p.value) != null ? String(p.value) : null, valueRaw: p.value_raw ?? null, si: p.si_value ?? null, ref: p.ref, confidence: p.confidence, needsConfirm: need(p), folded: p.card === "folded",
+    });
+  });
+  doc.dimensions.forEach((d, i) => {
+    items.push({
+      // как на чертеже: ⌀8 H10 (+0,058) мм, R8 мм, M12, 37°38′ (dimText — общий с паспортом)
+      id: d.value_id ?? `dimensions/${i}`, key: null, label: t(dimLabel(d)), raw: null, display: dimText(d, getLang()),
       unit: d.unit, si: null, ref: d.ref, confidence: d.confidence, needsConfirm: need(d), folded: d.card === "folded",
     });
   });
   const tb = doc.title_block;
+  // Примечание scan_ocr_check_designation: обозначение со скана прочитано без дообученной модели — сверить с чертежом
+  const checkDesignation = doc.errors.some((e) => e.code === "scan_ocr_check_designation");
   if (tb) {
     for (const [field, name] of TITLE_FIELDS) {
       const value = tb[field];
       if (value == null || value === "") continue;
+      const check = field === "designation" && checkDesignation;
       items.push({
         id: `title_block/${field}`, key: field === "material" ? "material" : null, label: t(name), raw: null,
         display: field === "mass_kg" ? fmt(value, t("кг")) : String(value), unit: null, si: null, ref: tb.ref,
-        confidence: tb.confidence, needsConfirm: need(tb), folded: false,
+        confidence: tb.confidence, needsConfirm: check || need(tb), folded: false,
+        check: check ? t("Прочитано без дообученной модели — сверьте с чертежом") : null,
       });
     }
   }

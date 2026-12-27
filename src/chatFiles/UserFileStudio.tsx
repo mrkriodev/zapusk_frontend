@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import StlViewerModal from "../viewer/StlViewerModal";
 import { parseStl } from "../viewer/stlScene";
@@ -13,7 +13,7 @@ const MESH_RETRY_MS = 3000;
  * чтения (STEP, STL, OBJ, 3MF; до 200 000 треугольников, мм). Инструменты Студии относятся к версиям модели
  * Лаборатории, поэтому здесь только просмотр: вращение, масштаб, каркас и габариты.
  */
-export default function UserFileStudio({ fileId, title, onClose }: { fileId: string; title: string; onClose: () => void }) {
+export default function UserFileStudio({ fileId, title, onClose, children }: { fileId: string; title: string; onClose: () => void; children?: ReactNode }) {
   const [mesh, setMesh] = useState<"ok" | "not_ready" | "missing">("ok");
   const [attempt, setAttempt] = useState(0);
 
@@ -52,6 +52,7 @@ export default function UserFileStudio({ fileId, title, onClose }: { fileId: str
           )}
         </div>
       )}
+      {children}
     </StlViewerModal>
   );
 }

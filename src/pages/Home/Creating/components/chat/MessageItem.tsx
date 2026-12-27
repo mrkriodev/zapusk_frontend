@@ -1,4 +1,4 @@
-import { Suspense, useId } from "react";
+import { Suspense, useId, useMemo } from "react";
 import { lazyChunk } from "../../../../../utils/lazyChunk";
 import { BookOpen, Download, RotateCcw } from "lucide-react";
 import { KNOWLEDGE_RETRY, type DialogChatOut, type KnowledgeSource } from "../../../../../types/apiTypes/DialogTypes";
@@ -8,7 +8,10 @@ import ParamLabel from "../../../../../glossary/ParamLabel";
 import SourceBadge from "../../../../../userFiles/SourceBadge";
 import MathText, { MathScope } from "../../../../../math/MathText";
 import { localizeReply } from "../../../../../glossary/capabilityLabels";
+import CadDownloadButton from "../../../../../cadDownload/CadDownloadButton";
+import type { CadTarget } from "../../../../../cadDownload/cadDownloads";
 import ErrorMessage from "./ErrorMessage";
+import { seriesLinks } from "../../../../../designSeries/seriesLinks";
 import { noEvidenceSourcesNote } from "../../../../../utils/noEvidenceNote";
 import { CITE_TARGET, citationAnchor, sourceAuthors, sourceName } from "../../../../../knowledge/sourceInfo";
 import { SourceExcerpt, SourceLinks, SourceOcrBadge } from "../../../../../knowledge/SourceParts";
@@ -30,11 +33,13 @@ export type ClarifyParams = {
 
 // Чипы с вариантами — отдельный чанк; пока он грузится, показываются те же чипы без списка
 const ClarifyChips = lazyChunk(() => import("./ClarifyChips"));
+// Кнопки серии вариантов под ответом и экран «Серия вариантов» — отдельный чанк
+const SeriesActions = lazyChunk(() => import("../../../../../designSeries/SeriesActions"));
 
 type MessageItemProps = {
   message: Message;
-  onDownloadCadFile?: (message: Message) => void;
-  isDownloading?: boolean;
+  /** Файл модели этого ответа (STL версии); null — версия не найдена, кнопки нет */
+  cadDownload?: CadTarget | null;
   knowledge?: { status: DialogChatOut["knowledge_status"]; sources: KnowledgeSource[]; retry?: boolean };
   clarify?: ClarifyParams;
   /** T185/T186: повторить последний вопрос в Ядро знаний; undefined — кнопки нет */
@@ -42,6 +47,11 @@ type MessageItemProps = {
   retryDisabled?: boolean;
   /** T207 (d46): «Исправить параметры» у сообщения о неудачной генерации */
   onFixParams?: () => void;
+  /** Тариф позволяет скачивать файлы (STEP вариантов серии) */
+  canDownload?: boolean;
+  /** Только у последнего ответа ассистента: «Выбрать» на экране серии отправляет фразу в чат (false — не отправлено;
+   *  чат занят — retryDisabled); пока серия такого ответа строится, лента ждёт её итог */
+  onSend?: (text: string) => boolean;
 };
 
 const knowledgeNotes: Partial<Record<DialogChatOut["knowledge_status"], string>> = {
@@ -51,13 +61,14 @@ const knowledgeNotes: Partial<Record<DialogChatOut["knowledge_status"], string>>
 
 export default function MessageItem({
     message,
-    onDownloadCadFile,
-    isDownloading = false,
+    cadDownload,
     knowledge,
     clarify,
     onRetryKnowledge,
     retryDisabled = false,
     onFixParams,
+    canDownload = false,
+    onSend,
 } : MessageItemProps){
 
     const isUser = message.role === "user"
@@ -68,12 +79,14 @@ export default function MessageItem({
     // Пометка над фрагментами — только если текст ответа сам этого не объясняет (noEvidenceSourcesNote)
     const selectedNote = selectedOnly ? noEvidenceSourcesNote(message.content) : null
     const hasFile = Boolean(message.cad_state_id)
+    // Ссылки API (/v1/…) в ответе: серия вариантов — кнопками под текстом, остальные — подписью без адреса
+    const parsed = useMemo(() => (isUser ? { text: message.content, links: [] } : seriesLinks(message.content)), [isUser, message.content])
 
     // «Повторить» (T185) уходит на сервер текстом и хранится как сообщение пользователя —
     // в ленте это служебная отметка на языке сайта, а не пузырь со словом «Повторить»
     // T207 (d46): сбой генерации хранится в истории чата — показываем как ошибку, а не как обычный ответ
     if (!isUser && message.generation_failure) {
-        return <ErrorMessage key={message.id} message={localizeReply(message.content)} onFix={onFixParams} fixDisabled={retryDisabled} />
+        return <ErrorMessage key={message.id} message={localizeReply(parsed.text)} onFix={onFixParams} fixDisabled={retryDisabled} />
     }
 
     if (isUser && message.content.trim() === KNOWLEDGE_RETRY) {
@@ -102,21 +115,25 @@ export default function MessageItem({
         {isUser ? (
             <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{message.content}</p>
         ) : (
-            <MathText text={localizeReply(message.content)} className="whitespace-pre-wrap text-[15px] leading-relaxed" />
+            <MathText text={localizeReply(parsed.text)} className="whitespace-pre-wrap text-[15px] leading-relaxed" />
+        )}
+        {parsed.links.length > 0 && (
+            <Suspense fallback={null}>
+                <SeriesActions links={parsed.links} canDownload={canDownload} chatId={message.conversation_id}
+                    select={onSend && { send: onSend, disabled: retryDisabled }} />
+            </Suspense>
         )}
         {isUser && message.has_model_params && (
             <p className="mt-1.5 text-xs text-muted">{t("Прикреплён FEM-чертёж")}</p>
         )}
-        {hasFile && onDownloadCadFile && (
-            <button
-                type="button"
-                onClick={() => onDownloadCadFile?.(message)}
-                disabled={isDownloading}
-                className="mt-3 inline-flex items-center gap-2 rounded-full bg-accent-strong px-4 py-2 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active disabled:cursor-not-allowed disabled:opacity-60"
-            >
-                <Download className="h-4 w-4" />
-                {isDownloading ? t("Скачивание...") : t("Скачать модель")}
-            </button>
+        {hasFile && cadDownload && (
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                <CadDownloadButton target={cadDownload} testId="message-cad-download"
+                    className="inline-flex items-center gap-2 rounded-full bg-accent-strong px-4 py-2 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active disabled:cursor-not-allowed disabled:opacity-60">
+                    <Download className="h-4 w-4" />
+                    {t("Скачать модель")}
+                </CadDownloadButton>
+            </div>
         )}
         {clarify && clarify.items.length > 0 && (clarify.onPick
             ? <Suspense fallback={<ClarifyStatic clarify={clarify} />}><ClarifyChips clarify={clarify} /></Suspense>

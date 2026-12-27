@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { ArrowUpRight, Download, ExternalLink, Factory, FolderPlus, PackageCheck, PenLine, Rotate3d, Send, Store, Trash2, Undo2 } from "lucide-react";
 import ModelThumbnail from "../../../viewer/ModelThumbnail";
 import PlanDownloadNote from "../../../studio/PlanDownloadNote";
+import CadDownloadButton from "../../../cadDownload/CadDownloadButton";
 import ListingStatus, { ListingStatusBadge } from "./ListingStatus";
 import AuthorNameToggle from "./AuthorNameToggle";
 import type { ModelItemProps } from "../../../types/UITypes/profileTypes";
@@ -15,7 +16,7 @@ const formatDate = (value: string) =>
 
 const secondary = "mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-panel-2 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-panel-3 disabled:opacity-60";
 
-export default function ModelItem({ model, isDownloading, listing, listingBusy, onOpen, onDownload, onPurchasedDownload, onDelete, onPublish, onEditListing, onWithdraw, onView, onOrder, onAddToProject, exportActions }: ModelItemProps) {
+export default function ModelItem({ model, canDownload, listing, listingBusy, onOpen, onDelete, onPublish, onEditListing, onWithdraw, onView, onOrder, onAddToProject, exportActions }: ModelItemProps) {
   // T132: на FREE публикация и заказ на Фабрике — на платном тарифе
   const access = useAccess();
   const title = model.title?.trim() || t("Без названия");
@@ -84,20 +85,18 @@ export default function ModelItem({ model, isDownloading, listing, listingBusy, 
       {active && active.status !== "rejected" && <AuthorNameToggle listing={active} />}
 
       {/* скачивание: studio.can_download (родитель) и features.download из GET /trial при STUDIO_FREE_ENFORCE */}
-      {onDownload && !access.blocked("download") ? (
-      <button
-        type="button"
-        onClick={() => onDownload(model)}
-        disabled={!hasModel || isDownloading}
-        className="flex w-full items-center justify-center gap-2 rounded-full bg-accent-strong py-2.5 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active disabled:cursor-not-allowed disabled:bg-panel-3 disabled:text-muted"
-      >
-        <Download className="h-4 w-4" />
-        {isDownloading ? t("Скачивание…") : hasModel ? t("Скачать STL") : t("Модели ещё нет")}
-      </button>
+      {canDownload && !access.blocked("download") ? (
+      <div className="flex flex-wrap justify-center gap-y-1.5">
+        <CadDownloadButton disabled={!hasModel} errorClassName="basis-full justify-center text-xs"
+          target={hasModel ? { conversationId: model.id, version: model.current_version as number, format: "stl", fileName: `${title}_v${model.current_version}.stl` } : null}
+          className="flex w-full items-center justify-center gap-2 rounded-full bg-accent-strong py-2.5 text-sm font-medium text-white transition-colors enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active disabled:cursor-not-allowed disabled:bg-panel-3 disabled:text-muted"
+        >
+          <Download className="h-4 w-4" />
+          {hasModel ? t("Скачать STL") : t("Модели ещё нет")}
+        </CadDownloadButton>
+      </div>
       ) : (
-        <PlanDownloadNote purchase={hasModel && onPurchasedDownload ? {
-          conversationId: model.id, version: model.current_version as number, onDownload: (f) => onPurchasedDownload(model, f),
-        } : undefined} />
+        <PlanDownloadNote purchase={hasModel ? { conversationId: model.id, version: model.current_version as number } : undefined} />
       )}
 
       {/* C6: ZIP с моделью (STEP, 3MF, STL), паспортом изделия, ДНК и manifest — права как у обычного скачивания */}

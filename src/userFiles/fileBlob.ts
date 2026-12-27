@@ -9,7 +9,7 @@ import type { UserFile } from "../types/apiTypes/UserFilesTypes";
 // поэтому fetch → Blob → objectURL: токен не попадает в <a href> и <img src>, ссылок с токеном в адресе нет.
 // Адрес собираем из id: download_url и view_url в ответе говорят только, что ручка есть.
 
-type Mode = "download" | "view";
+type Mode = "download" | "view" | "thumbnail";
 
 async function fetchBlob(id: string, mode: Mode): Promise<Blob> {
   let res: Response;
@@ -43,52 +43,100 @@ export async function downloadUserFile(file: UserFile): Promise<void> {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-// Миниатюры и просмотр одной картинки делят один Blob; держим не больше MAX картинок, старые освобождаем
+// Миниатюры и просмотр одной картинки делят один Blob. Держим не больше MAX картинок, старые освобождаем;
+// картинку, которая сейчас на экране (users > 0), не отзываем, даже если их больше MAX
 const MAX = 40;
-const cache = new Map<string, Promise<string>>();
+type Entry = { url: Promise<string>; users: number };
+const cache = new Map<string, Entry>();
 const VIEW_TYPES = ["image/jpeg", "image/png"];
+
+const revoke = (entry: Entry) => void entry.url.then((url) => URL.revokeObjectURL(url), () => undefined);
 
 /** Выход из аккаунта или вход под другим: картинки прежнего пользователя освобождаем */
 export function clearImageCache() {
-  cache.forEach((url) => void url.then((u) => URL.revokeObjectURL(u), () => undefined));
+  cache.forEach(revoke);
   cache.clear();
 }
 onAccountChange(() => clearImageCache());
 
-function viewUrl(id: string): Promise<string> {
-  const hit = cache.get(id);
+function trim() {
+  for (const [key, entry] of cache) {
+    if (cache.size <= MAX) return;
+    if (entry.users > 0) continue;
+    cache.delete(key);
+    revoke(entry);
+  }
+}
+
+/** Взять картинку; вызвавший обязан вернуть её через release, когда перестал показывать */
+function acquire(id: string, mode: "view" | "thumbnail", version: string): Entry {
+  const key = `${mode}:${id}:${version}`;
+  const hit = cache.get(key);
   if (hit) {
-    cache.delete(id);
-    cache.set(id, hit);
+    cache.delete(key);
+    cache.set(key, hit);
+    hit.users += 1;
     return hit;
   }
   // Для просмотра — только JPG и PNG: иной ответ (HTML, SVG) не превращаем в картинку, показываем «Не удалось показать»
-  const next = fetchBlob(id, "view").then((blob) => {
+  const url = fetchBlob(id, mode).then((blob) => {
     if (!VIEW_TYPES.includes(blob.type.split(";")[0].trim().toLowerCase())) throw new UploadError(0, "view_bad_type", "");
     return URL.createObjectURL(blob);
   });
-  next.catch(() => cache.delete(id));
-  cache.set(id, next);
-  while (cache.size > MAX) {
-    const [oldId, old] = cache.entries().next().value as [string, Promise<string>];
-    cache.delete(oldId);
-    void old.then((url) => URL.revokeObjectURL(url), () => undefined);
-  }
-  return next;
+  const entry: Entry = { url, users: 1 };
+  url.catch(() => { if (cache.get(key) === entry) cache.delete(key); });
+  cache.set(key, entry);
+  trim();
+  return entry;
 }
 
-/** Картинка файла как objectURL (или ошибка); null — пока грузится или просмотра нет */
-export function useImageUrl(file: UserFile | null): { url: string | null; failed: boolean } {
-  const id = file && canView(file) ? file.id : null;
-  const [state, setState] = useState<{ id: string | null; url: string | null; failed: boolean }>({ id: null, url: null, failed: false });
+function release(entry: Entry) {
+  entry.users -= 1;
+  trim();
+}
+
+/** Картинка файла как objectURL (или ошибка); null — пока грузится, просмотра нет или active = false */
+export function useImageUrl(file: UserFile | null, active = true): { url: string | null; failed: boolean } {
+  return useBlobUrl(active && file && canView(file) ? file.id : null, "view");
+}
+
+/** Картинка, сохранённая в самом файле САПР. После перечитывания (read_at) запрашивается заново */
+export function useThumbnailUrl(file: Pick<UserFile, "id" | "has_thumbnail" | "read_at">, active = true): { url: string | null; failed: boolean } {
+  return useBlobUrl(active && file.has_thumbnail ? file.id : null, "thumbnail", file.read_at ?? "");
+}
+
+type BlobState = { key: string | null; url: string | null; failed: boolean };
+const EMPTY: BlobState = { key: null, url: null, failed: false };
+
+function useBlobUrl(id: string | null, mode: "view" | "thumbnail", version = ""): { url: string | null; failed: boolean } {
+  const key = id && `${id}:${version}`;
+  const [state, setState] = useState(EMPTY);
   useEffect(() => {
     if (!id) return;
     let alive = true;
-    viewUrl(id).then(
-      (url) => alive && setState({ id, url, failed: false }),
-      () => alive && setState({ id, url: null, failed: true }),
+    const entry = acquire(id, mode, version);
+    entry.url.then(
+      (url) => alive && setState({ key, url, failed: false }),
+      () => alive && setState({ key, url: null, failed: true }),
     );
-    return () => { alive = false; };
-  }, [id]);
-  return state.id === id ? { url: state.url, failed: state.failed } : { url: null, failed: false };
+    return () => {
+      alive = false;
+      setState(EMPTY);  // адрес после release может быть отозван — повторно его не показываем
+      release(entry);
+    };
+  }, [id, key, mode, version]);
+  return state.key === key ? { url: state.url, failed: state.failed } : EMPTY;
+}
+
+/** Строка рядом с экраном? Миниатюры списка грузим только для таких; ref ставится на саму плашку */
+export function useNearScreen(): [(node: Element | null) => void, boolean] {
+  const [node, setNode] = useState<Element | null>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    if (!node) return;
+    const observer = new IntersectionObserver((entries) => setNear(entries[entries.length - 1].isIntersecting), { rootMargin: "300px" });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [node]);
+  return [setNode, near];
 }

@@ -12,14 +12,30 @@ export const BASE_ACCEPTED = [".pdf", ".docx", ".xlsx", ".csv", ".step", ".stp",
 /** T177: чертежи КОМПАС (CDW, SPW), фрагменты КОМПАС (FRW), DXF и DWG — принимаются, только если сервер включил формат
  *  (GET /user-files/formats → items[].enabled). Пока ответа нет или формат выключен — как раньше: подсказка про PDF/STEP.
  *  FRW при выключенном флаге сервер в items вообще не присылает — тогда он остаётся закрытым форматом (CLOSED). */
-export const OPTIONAL_ACCEPTED = [".cdw", ".spw", ".frw", ".dxf", ".dwg"] as const;
+export const OPTIONAL_DRAWINGS = [".cdw", ".spw", ".frw", ".dxf", ".dwg"] as const;
+
+/** IGES: сервер читает геометрию, как у STEP. Включается сервером; выключен — «Формат не читается» */
+export const IGES_MODELS = [".igs", ".iges"] as const;
+
+/** 3D-модели КОМПАС: читаются только свойства, состав и картинка, без геометрии. Включаются сервером так же, как .frw;
+ *  пока формата нет в ответе — остаётся подсказка про STEP (CLOSED). */
+export const KOMPAS_MODELS = [".m3d", ".a3d"] as const;
+
+/** Родные файлы NX, SolidWorks и T-FLEX: читаются свойства и картинка (если она есть в файле), без геометрии и размеров.
+ *  Включаются сервером по одному; пока формата нет в ответе — подсказка про STEP и PDF (CLOSED). */
+export const CAD_FILES = [".prt", ".sldprt", ".sldasm", ".slddrw", ".grb"] as const;
+
+/** Форматы, у которых есть только карточка свойств: числовых значений для подтверждения и переноса нет */
+export const isPropertiesOnly = (ext: string) => ([...KOMPAS_MODELS, ...CAD_FILES] as readonly string[]).includes(ext.toLowerCase());
+
+export const OPTIONAL_ACCEPTED = [...OPTIONAL_DRAWINGS, ...IGES_MODELS, ...KOMPAS_MODELS, ...CAD_FILES] as const;
 
 export const ACCEPTED = [...BASE_ACCEPTED, ...OPTIONAL_ACCEPTED] as const;
 
 export type CadSystem = "kompas" | "tflex" | "solidworks" | "nx" | "inventor" | "nanocad" | "catia";
 
 /** Закрытые форматы САПР: прочитать их без самой САПР нельзя, просим сохранить в STEP (модель) и PDF (чертёж).
- *  .frw — закрытый, пока сервер не включил чтение фрагментов (тогда он в списке принятых и подсказки нет) */
+ *  .frw, .m3d, .a3d и CAD_FILES — закрытые, пока сервер не включил их чтение (тогда он в списке принятых и подсказки нет) */
 const CLOSED: Record<string, CadSystem> = {
   ".m3d": "kompas", ".a3d": "kompas", ".frw": "kompas",
   ".grb": "tflex", ".grs": "tflex",

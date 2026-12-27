@@ -3,12 +3,9 @@ import type { Listing } from "../apiTypes/ListingTypes";
 
 export type ModelItemProps = {
     model: Conversation
-    isDownloading: boolean
     onOpen: (model: Conversation) => void
-    /** Нет — скачивание закрыто тарифом (T118) */
-    onDownload?: (model: Conversation) => void
-    /** Тарифы v2: скачать купленную на FREE версию (формат stl | step) */
-    onPurchasedDownload?: (model: Conversation, format: string) => void
+    /** false — скачивание закрыто тарифом (T118); на FREE — покупка версии (тарифы v2) */
+    canDownload: boolean
     onDelete: (model: Conversation) => void
     /** Заявка в Моделплейс по этому объекту (последняя), если есть */
     listing?: Listing | null

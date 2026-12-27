@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { useDialogFocus } from "../../components/useDialogFocus";
 import { HERO_BELOW_HEADER, PAGE_HERO_TOP, PAGE_SEARCH_WIDTH } from "../../components/pageLayout";
 import { ChevronLeft, ChevronRight, Flame, Gift, Plus, Search, ServerOff, SlidersHorizontal, Store, X } from "lucide-react";
 import Layout from "../../components/Layout";
@@ -61,13 +62,28 @@ function Filters({ v, set, facets, labels }: { v: Record<Key, string>; set: (p: 
   const technologies = Object.keys(facets?.technology ?? {});
   const [pmin, setPmin] = useState(v.price_min);
   const [pmax, setPmax] = useState(v.price_max);
-  // Цена из адреса (сброс фильтров, «назад») заменяет введённую
-  const [seen, setSeen] = useState(`${v.price_min}|${v.price_max}`);
-  if (seen !== `${v.price_min}|${v.price_max}`) {
-    setSeen(`${v.price_min}|${v.price_max}`);
-    setPmin(v.price_min);
-    setPmax(v.price_max);
+  // Цена из адреса (сброс фильтров, «назад», ссылка) заменяет введённую — но только в том поле, чьё значение
+  // в адресе изменилось, и только если это не то число, которое поле само туда записало: уход фокуса с «от»
+  // меняет адрес, и запоздавшая перерисовка не должна стирать то, что уже набрано в «до» (Д11)
+  const [seenMin, setSeenMin] = useState(v.price_min);
+  const [seenMax, setSeenMax] = useState(v.price_max);
+  const [sentMin, setSentMin] = useState<string | null>(null);
+  const [sentMax, setSentMax] = useState<string | null>(null);
+  if (seenMin !== v.price_min) {
+    setSeenMin(v.price_min);
+    if (v.price_min !== sentMin) setPmin(v.price_min);
+    setSentMin(null);
   }
+  if (seenMax !== v.price_max) {
+    setSeenMax(v.price_max);
+    if (v.price_max !== sentMax) setPmax(v.price_max);
+    setSentMax(null);
+  }
+  const applyPrice = (patch: { price_min?: string; price_max?: string }) => {
+    if (patch.price_min !== undefined && patch.price_min !== v.price_min) setSentMin(patch.price_min);
+    if (patch.price_max !== undefined && patch.price_max !== v.price_max) setSentMax(patch.price_max);
+    set({ ...patch, page: "" });
+  };
   const priceHint = facets?.price && facets.price.max != null ? t("от {min} до {max} ₽", { min: (facets.price.min ?? 0).toLocaleString(getLocale()), max: facets.price.max.toLocaleString(getLocale()) }) : null;
 
   return (
@@ -109,12 +125,12 @@ function Filters({ v, set, facets, labels }: { v: Record<Key, string>; set: (p: 
           className="flex items-center gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            set({ price_min: pmin, price_max: pmax, page: "" });
+            applyPrice({ price_min: pmin, price_max: pmax });
           }}
         >
-          <input aria-label={t("Цена от")} inputMode="numeric" placeholder={t("от")} value={pmin} onChange={(e) => setPmin(e.target.value.replace(/[^\d]/g, ""))} onBlur={() => set({ price_min: pmin, page: "" })} className={`${input} min-w-0`} />
+          <input aria-label={t("Цена от")} inputMode="numeric" placeholder={t("от")} value={pmin} onChange={(e) => setPmin(e.target.value.replace(/[^\d]/g, ""))} onBlur={() => applyPrice({ price_min: pmin })} className={`${input} min-w-0`} />
           <span className="text-muted">—</span>
-          <input aria-label={t("Цена до")} inputMode="numeric" placeholder={t("до")} value={pmax} onChange={(e) => setPmax(e.target.value.replace(/[^\d]/g, ""))} onBlur={() => set({ price_max: pmax, page: "" })} className={`${input} min-w-0`} />
+          <input aria-label={t("Цена до")} inputMode="numeric" placeholder={t("до")} value={pmax} onChange={(e) => setPmax(e.target.value.replace(/[^\d]/g, ""))} onBlur={() => applyPrice({ price_max: pmax })} className={`${input} min-w-0`} />
           <button type="submit" className="sr-only">{t("Применить")}</button>
         </form>
         {priceHint && <p className="mt-1.5 text-xs text-muted">{priceHint}</p>}
@@ -169,7 +185,7 @@ export default function Catalog() {
   const anyQuery = activeFilters > 0 || !!v.q;
 
   const placeCta = (
-    <Link to="/profile" className="flex shrink-0 items-center gap-1.5 rounded-full bg-accent-strong px-3.5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-accent-strong-hover active:bg-accent-strong-active">
+    <Link to="/profile" aria-label={t("Разместить модель")} title={t("Разместить модель")} className="flex shrink-0 items-center gap-1.5 rounded-full bg-accent-strong px-3.5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-accent-strong-hover active:bg-accent-strong-active">
       <Plus className="h-4 w-4" strokeWidth={1.8} />
       <span className="hidden sm:inline">{t("Разместить модель")}</span>
     </Link>
@@ -298,22 +314,33 @@ export default function Catalog() {
       </main>
 
       {filtersOpen && (
-        <div className="fixed inset-0 z-[60] xl:hidden">
-          <div className="absolute inset-0 bg-black/35" onClick={() => setFiltersOpen(false)} />
-          <div role="dialog" aria-modal="true" aria-labelledby="filters-title" className="thin-scroll absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-card p-5 shadow-[0_-12px_40px_rgb(0_0_0/0.18)]">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 id="filters-title" className="text-lg font-medium text-ink">{t("Фильтры")}</h2>
-              <button type="button" onClick={() => setFiltersOpen(false)} aria-label={t("Закрыть")} className="flex h-8 w-8 items-center justify-center rounded-full bg-ink-2 text-surface hover:bg-ink">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <Filters v={v} set={set} facets={data?.facets} labels={data?.facet_labels} />
-            <button type="button" onClick={() => setFiltersOpen(false)} className="mt-5 w-full rounded-full bg-accent-strong py-3 text-sm font-medium text-white enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active">
-              {data ? t("Показать {n}", { n: total }) : t("Показать")}
+        <FiltersSheet onClose={() => setFiltersOpen(false)}>
+          <div className="mb-4 flex items-center justify-between">
+            <h2 id="filters-title" className="text-lg font-medium text-ink">{t("Фильтры")}</h2>
+            <button type="button" onClick={() => setFiltersOpen(false)} aria-label={t("Закрыть")} className="flex h-8 w-8 items-center justify-center rounded-full bg-ink-2 text-surface hover:bg-ink">
+              <X className="h-4 w-4" />
             </button>
           </div>
-        </div>
+          <Filters v={v} set={set} facets={data?.facets} labels={data?.facet_labels} />
+          <button type="button" onClick={() => setFiltersOpen(false)} className="mt-5 w-full rounded-full bg-accent-strong py-3 text-sm font-medium text-white enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active">
+            {data ? t("Показать {n}", { n: total }) : t("Показать")}
+          </button>
+        </FiltersSheet>
       )}
     </Layout>
+  );
+}
+
+/** Фильтры на телефоне и планшете — окно снизу: фокус внутри, Escape закрывает, фокус возвращается на кнопку «Фильтры» */
+function FiltersSheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useDialogFocus(ref, onClose);
+  return (
+    <div className="fixed inset-0 z-[60] xl:hidden">
+      <div className="absolute inset-0 bg-black/35" onClick={onClose} />
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="filters-title" className="thin-scroll absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-card p-5 shadow-[0_-12px_40px_rgb(0_0_0/0.18)] focus:outline-none">
+        {children}
+      </div>
+    </div>
   );
 }

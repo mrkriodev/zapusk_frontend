@@ -9,7 +9,7 @@ import DownloadPurchase from "../billing/DownloadPurchase";
  */
 export default function PlanDownloadNote({ compact, purchase }: {
   compact?: boolean;
-  purchase?: { conversationId: string; version: number; onDownload: (format: string) => void };
+  purchase?: { conversationId: string; version: number };
 }) {
   return (
     <div>

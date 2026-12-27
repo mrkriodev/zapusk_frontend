@@ -14,6 +14,7 @@ import { collect, httpStatus, type DocItem } from "../userFiles/docItems";
 import { FoldedValues } from "../userFiles/FoldedValues";
 import { refText } from "../userFiles/refText";
 import { DocRemarks } from "../userFiles/DocRemarks";
+import { KompasModelCard } from "../userFiles/KompasModelCard";
 import { formatSize, percent, toLabErrorText } from "../userFiles/texts";
 import { attachErrorText, isActive, phaseBar, phaseLabel, type AttachPhase } from "./progress";
 
@@ -128,10 +129,13 @@ function Understood({ fileId, projectId, conversationId, ext, name, draftRevisio
   const applicable = chosen.filter((item) => item.key);
   const main = items.filter((item) => !item.folded);
   const folded = items.filter((item) => item.folded);
-  const low = main.filter((item) => item.needsConfirm);
+  // «сверить с чертежом» (item.check, напр. обозначение со скана без дообученной модели) — не низкая уверенность, считаем отдельно
+  const low = main.filter((item) => item.needsConfirm && !item.check);
+  const toCheck = main.filter((item) => item.needsConfirm && item.check);
   const shown = all ? main : main.slice(0, FIRST_ROWS);
   const canApply = Boolean(conversationId) && items.some((item) => item.key);
-  const has3d = Boolean(ext && STUDIO_EXTS.has(ext.toLowerCase())) || data.kind === "model3d";
+  // Модель КОМПАС читается без геометрии — открывать в Студии нечего
+  const has3d = !data.model3d && (Boolean(ext && STUDIO_EXTS.has(ext.toLowerCase())) || data.kind === "model3d");
 
   const onApply = async () => {
     if (!conversationId) return;
@@ -160,12 +164,12 @@ function Understood({ fileId, projectId, conversationId, ext, name, draftRevisio
     const field: ConfirmCardField = {
       key: item.id, label: item.label, value: item.display, unit: item.unit, si_value: null, si_unit: null,
       display: item.display, source_text: null, origin: null, level: item.needsConfirm ? "atypical" : "ok",
-      message: lowNow ? t("Низкая уверенность — проверьте по файлу") : null, glossary_key: item.key,
+      message: lowNow ? item.check ?? t("Низкая уверенность — проверьте по файлу") : null, glossary_key: item.key,
     };
     const where = refText(item.ref);
     return (
       <ConfirmRow key={item.id} field={field}
-        note={<span data-ref>{where ? `${where} · ` : ""}<span data-confidence={item.confidence}>{t("уверенность {p}", { p: percent(item.confidence) })}</span>{item.needsConfirm ? <> · <span data-low className="font-medium text-warning">{t("низкая")}</span></> : null}</span>}>
+        note={<span data-ref>{where ? `${where} · ` : ""}<span data-confidence={item.confidence}>{t("уверенность {p}", { p: percent(item.confidence) })}</span>{item.needsConfirm && !item.check ? <> · <span data-low className="font-medium text-warning">{t("низкая")}</span></> : null}</span>}>
         <label className="mt-1 flex cursor-pointer items-center gap-2 text-xs text-ink-2">
           <input type="checkbox" data-value={item.id} checked={Boolean(picked[item.id])} disabled={toLabState.isLoading}
             onChange={(event) => setOverrides((prev) => ({ ...prev, [item.id]: event.target.checked }))}
@@ -190,7 +194,7 @@ function Understood({ fileId, projectId, conversationId, ext, name, draftRevisio
       </p>
       <DocRemarks doc={data} limit={3} />
       <GeometrySummary doc={data} />
-      {items.length === 0 ? (
+      {data.model3d ? <KompasModelCard model={data.model3d} /> : items.length === 0 ? (
         <p className="mt-3 text-sm text-muted">{t("Числовых значений в файле не нашлось. Спросите о нём в чате — отвечу по тексту файла.")}</p>
       ) : (
         main.length > 0 && <ul className="mt-3 grid grid-cols-1 gap-1 sm:grid-cols-2 sm:gap-x-2">{shown.map(row)}</ul>
@@ -205,6 +209,12 @@ function Understood({ fileId, projectId, conversationId, ext, name, draftRevisio
         <p data-low-count={low.length} className="mt-2 flex items-start gap-2 text-[13px] text-warning">
           <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
           {t("С низкой уверенностью: {n}. Они не отмечены — отметьте, если проверили по файлу.", { n: low.length })}
+        </p>
+      )}
+      {toCheck.length > 0 && (
+        <p data-check-count={toCheck.length} className="mt-2 flex items-start gap-2 text-[13px] text-warning">
+          <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+          {t("Нужно сверить с чертежом: {n}. Они не отмечены — отметьте, если сверили.", { n: toCheck.length })}
         </p>
       )}
       <div className="mt-3 flex flex-wrap gap-2">

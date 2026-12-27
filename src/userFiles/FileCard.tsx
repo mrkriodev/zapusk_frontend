@@ -13,8 +13,10 @@ import type { ConfirmCardField } from "../types/apiTypes/DialogTypes";
 import type { EngineeringDocument, UserFile } from "../types/apiTypes/UserFilesTypes";
 import { refText } from "./refText";
 import { collect, httpStatus, type DocItem } from "./docItems";
+import { DocExtras } from "./DocExtras";
 import { DocRemarks } from "./DocRemarks";
 import { FoldedValues } from "./FoldedValues";
+import { KompasModelCard } from "./KompasModelCard";
 import { formatNumber, percent, toLabErrorText } from "./texts";
 import SelectBox from "../components/SelectBox";
 
@@ -25,7 +27,8 @@ export function GeometrySummary({ doc }: { doc: EngineeringDocument }) {
   if (g.bbox_mm?.length === 3) rows.push([t("Габариты"), `${g.bbox_mm.map((v) => formatNumber(Math.round(v * 10) / 10)).join(" × ")} ${t("мм")}`]);
   if (g.volume_mm3 != null) rows.push([t("Объём"), `${formatNumber(Math.round(g.volume_mm3))} ${t("мм³")}`]);
   if (g.area_mm2 != null) rows.push([t("Площадь поверхности"), `${formatNumber(Math.round(g.area_mm2))} ${t("мм²")}`]);
-  if (g.mass_kg != null) rows.push([t("Масса"), `${formatNumber(Math.round(g.mass_kg * 1000) / 1000)} ${t("кг")}${g.material_code ? ` (${g.material_code})` : ""}`]);
+  // У родного файла САПР масса — в его свойствах ниже, второй раз не показываем
+  if (g.mass_kg != null && doc.model3d?.mass_kg == null) rows.push([t("Масса"), `${formatNumber(Math.round(g.mass_kg * 1000) / 1000)} ${t("кг")}${g.material_code ? ` (${g.material_code})` : ""}`]);
   if (g.watertight != null) rows.push([t("Замкнутая сетка"), g.watertight ? t("да") : t("нет")]);
   if (g.min_wall_mm != null) rows.push([t("Минимальная стенка"), `${formatNumber(g.min_wall_mm)} ${t("мм")}`]);
   if (g.overhang_area_mm2 != null) rows.push([t("Нависания > {angle}° по оси {axis}", { angle: g.overhang_angle_deg ?? 45, axis: g.build_axis ?? "Z" }), `${formatNumber(Math.round(g.overhang_area_mm2))} ${t("мм²")}`]);
@@ -126,7 +129,7 @@ export default function FileCard({ file, canEdit }: Props) {
     const field: ConfirmCardField = {
       key: item.id, label: item.label, value: item.display, unit: item.unit, si_value: null, si_unit: null,
       display: item.display, source_text: null, origin: null, level: low ? "atypical" : "ok",
-      message: low ? t("Низкая уверенность чтения — проверьте по файлу и подтвердите") : null, glossary_key: item.key,
+      message: low ? item.check ?? t("Низкая уверенность чтения — проверьте по файлу и подтвердите") : null, glossary_key: item.key,
     };
     const where = refText(item.ref);
     const note = (
@@ -152,11 +155,6 @@ export default function FileCard({ file, canEdit }: Props) {
       </ConfirmRow>
     );
   };
-  const extras = [
-    data.tables.length ? t("таблиц: {n}", { n: data.tables.length }) : null,
-    data.formulas.length ? t("формул: {n}", { n: data.formulas.length }) : null,
-    data.text_chunks.length ? t("фрагментов текста: {n}", { n: data.text_chunks.length }) : null,
-  ].filter(Boolean);
 
   return (
     <section role="group" aria-labelledby={titleId} data-file-card={file.id} data-confirm-card data-status={waiting.length ? "atypical" : "ok"}
@@ -167,13 +165,13 @@ export default function FileCard({ file, canEdit }: Props) {
       </div>
       <DocRemarks doc={data} />
       <GeometrySummary doc={data} />
-      {items.length === 0 ? (
+      {data.model3d ? <KompasModelCard model={data.model3d} file={file} /> : items.length === 0 ? (
         <p className="mt-3 text-sm text-muted">{t("Числовых значений в файле не нашлось. Текст файла доступен в поиске.")}</p>
       ) : (
         main.length > 0 && <ul className="mt-3 grid grid-cols-1 gap-1 sm:grid-cols-2 sm:gap-x-2">{main.map(row)}</ul>
       )}
       <FoldedValues items={folded} open={foldedOpen} onToggle={() => setFoldedOpen((v) => !v)} row={row} />
-      {extras.length > 0 && <p className="mt-2 text-xs text-muted">{t("Ещё в файле: {list}", { list: extras.join(", ") })}</p>}
+      <DocExtras doc={data} />
       {waiting.length > 0 && (
         <p data-waiting={waiting.length} className="mt-3 flex items-start gap-2 text-sm text-warning">
           <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />

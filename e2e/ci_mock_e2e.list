@@ -20,10 +20,13 @@ site_notifications_bell.py
 site_studio.py
 site_studio_3mf.py
 site_studio_step.py
+site_cad_download.py
+site_studio_plan.py
 site_studio_dimensions.py
 site_studio_fields.py
 site_studio_props_material.py
 site_studio_compare.py
+site_studio_hang.py
 site_knowledge_layout.py
 site_knowledge_refresh.py
 site_chat_actions_390.py
@@ -43,6 +46,9 @@ admin/e2e/ideas_single_field.py
 site_user_files.py
 site_user_files_scroll.py
 site_user_files_formats.py
+site_user_files_labels.py
+site_user_files_kompas3d.py
+site_user_files_cad.py
 site_user_files_race.py
 site_user_files_to_lab.py
 site_user_files_reread.py
@@ -55,6 +61,7 @@ site_user_files_to_lab_hint.py
 site_chat_attach.py
 site_fix_after190.py
 site_doc_notes.py
+site_scan_ocr.py
 site_doc_cards.py
 site_modelplace_spec_labels.py
 site_open_source.py
@@ -92,6 +99,7 @@ site_spravochnik_i18n.py
 site_lab_p2.py
 site_help_toc.py
 site_modelplace_filters_panel.py
+site_modelplace_smooth.py
 site_landing.py
 site_lab_start.py
 site_landing_prompt.py
@@ -115,6 +123,8 @@ site_trial_free.py
 site_lab_launch_estimate.py
 site_credits.py
 site_part_passport.py
+site_studio_sheets.py
+site_doc_dims.py
 site_sidebar_fit.py
 site_designer_pages.py
 site_c6_export.py
@@ -137,3 +147,7 @@ site_t218_longjob.py
 site_small_fixes.py
 site_task_files.py
 site_selectbox.py
+site_ui_a11y.py
+site_dollar_price.py
+site_ui_factory.py
+site_design_series.py

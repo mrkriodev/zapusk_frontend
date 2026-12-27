@@ -1,23 +1,24 @@
 import { useEffect, useId, type CSSProperties } from "react";
 import DownloadPurchase from "../../../../../billing/DownloadPurchase";
 import { Download, FileText, Package, Rotate3d, X } from "lucide-react";
-import type { CadModel, CadModalListProps } from "../../../../../types/UITypes/creatingTypes";
+import type { CadModalListProps } from "../../../../../types/UITypes/creatingTypes";
+import type { CadDownloadFormat } from "../../../../../types/apiTypes/CadTypes";
+import CadDownloadButton from "../../../../../cadDownload/CadDownloadButton";
+import type { CadTarget } from "../../../../../cadDownload/cadDownloads";
 import { t, getLocale } from "../../../../../i18n/i18n";
 import ModelThumbnail from "../../../../../viewer/ModelThumbnail";
 import RestoreVersion from "../../../../../lab/dna/RestoreVersion";
 import { hasLabDna, sameInputAs, shortChecksum } from "../../../../../lab/dna/dnaUi";
 
-const downloadModel = (model: CadModalListProps["models"][number], format: "stl" | "step" | "3mf" | "model_params"): CadModel => ({
-  id: `${model.id}-${format}`,
+/** Файл версии для скачивания; имя — запасное, если сервер не прислал своё */
+const target = (model: CadModalListProps["models"][number], format: CadDownloadFormat): CadTarget => ({
   conversationId: model.conversationId,
   version: model.version,
   format,
   fileName: format === "model_params" ? `model_v${model.version}_params.json` : `model_v${model.version}.${format}`,
-  name: t("Версия {version}", { version: model.version }),
-  time: format.toUpperCase(),
 });
 
-export default function CadModalList({ models, isLoading, isDownloadingId, onDownload, canDownload = true, onReport, onView, onClose, popoverRef, anchorTop, canRestore = false }: CadModalListProps) {
+export default function CadModalList({ models, isLoading, canDownload = true, onReport, onView, onClose, popoverRef, anchorTop, canRestore = false }: CadModalListProps) {
   const latest = models.reduce((max, model) => Math.max(max, model.version), 0);
   const cads = models.map((model) => model.cad);
   const btn = "inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium transition-colors disabled:opacity-50";
@@ -63,16 +64,15 @@ export default function CadModalList({ models, isLoading, isDownloadingId, onDow
               <div className="flex flex-wrap gap-1.5">
                 <button type="button" onClick={() => onReport(model)} className={`${btn} bg-card text-ink ring-1 ring-line hover:bg-panel-2`}><FileText className="h-3 w-3" />{t("Отчёт")}</button>
                 {model.hasStl && <button type="button" onClick={() => onView(model)} className={`${btn} bg-card text-ink ring-1 ring-line hover:bg-panel-2`}><Rotate3d className="h-3 w-3" />{t("3D")}</button>}
-                {canDownload && model.hasStl && <button type="button" onClick={() => onDownload(downloadModel(model, "stl"))} disabled={isDownloadingId === `${model.id}-stl`} className={`${btn} bg-accent-strong text-white enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active`}><Download className="h-3 w-3" />STL</button>}
-                {canDownload && model.hasStep && <button type="button" onClick={() => onDownload(downloadModel(model, "step"))} disabled={isDownloadingId === `${model.id}-step`} className={`${btn} bg-accent-strong text-white enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active`}><Download className="h-3 w-3" />STEP</button>}
-                {canDownload && model.has3mf && <button type="button" onClick={() => onDownload(downloadModel(model, "3mf"))} disabled={isDownloadingId === `${model.id}-3mf`} className={`${btn} bg-accent-strong text-white enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active`}><Download className="h-3 w-3" />3MF</button>}
-                {model.hasModelParams && <button type="button" onClick={() => onDownload(downloadModel(model, "model_params"))} disabled={isDownloadingId === `${model.id}-model_params`} className={`${btn} bg-panel-3 text-ink hover:bg-line-strong`}><Download className="h-3 w-3" />JSON</button>}
+                {canDownload && model.hasStl && <CadDownloadButton target={target(model, "stl")} ariaLabel={t("Скачать {format} версии {version}", { format: "STL", version: model.version })} className={`${btn} bg-accent-strong text-white enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active`}><Download className="h-3 w-3" />STL</CadDownloadButton>}
+                {canDownload && model.hasStep && <CadDownloadButton target={target(model, "step")} ariaLabel={t("Скачать {format} версии {version}", { format: "STEP", version: model.version })} className={`${btn} bg-accent-strong text-white enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active`}><Download className="h-3 w-3" />STEP</CadDownloadButton>}
+                {canDownload && model.has3mf && <CadDownloadButton target={target(model, "3mf")} ariaLabel={t("Скачать {format} версии {version}", { format: "3MF", version: model.version })} className={`${btn} bg-accent-strong text-white enabled:hover:bg-accent-strong-hover enabled:active:bg-accent-strong-active`}><Download className="h-3 w-3" />3MF</CadDownloadButton>}
+                {model.hasModelParams && <CadDownloadButton target={target(model, "model_params")} className={`${btn} bg-panel-3 text-ink hover:bg-line-strong`}><Download className="h-3 w-3" />JSON</CadDownloadButton>}
                 {canRestore && hasLabDna(model.cad) && model.version !== latest && <RestoreVersion cad={model.cad} latest={latest} />}
               </div>
               {/* Тарифы v2: на FREE версию можно купить для скачивания (за флагом оплаты) */}
               {!canDownload && (model.hasStl || model.hasStep) && (
-                <DownloadPurchase compact conversationId={model.conversationId} version={model.version}
-                  onDownload={(f) => onDownload(downloadModel(model, f === "step" ? "step" : "stl"))} />
+                <DownloadPurchase compact conversationId={model.conversationId} version={model.version} />
               )}
               </div>
             </section>

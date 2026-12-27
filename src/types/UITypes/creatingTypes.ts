@@ -97,8 +97,6 @@ export type CreateModalProps = {
 export type CadModalListProps = {
   models: CadVersionModel[]
   isLoading: boolean
-  isDownloadingId: string | null
-  onDownload: (model: CadModel) => void
   /** false — файлы модели не скачиваются (тариф FREE, T118) */
   canDownload?: boolean
   onReport: (model: CadVersionModel) => void

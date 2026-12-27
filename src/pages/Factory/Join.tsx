@@ -59,7 +59,7 @@ function Stepper({ step, org, go }: { step: number; org?: Org; go: (n: number) =
                 <span className={`hidden h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold sm:flex ${current ? "bg-accent-strong text-white" : ok ? "bg-success-soft text-success" : "bg-panel-2 text-muted"}`}>
                   {ok && !current ? <Check className="h-4 w-4" /> : n}
                 </span>
-                <span className={`hidden w-full min-w-0 break-words text-xs leading-tight sm:block lg:text-[13px] ${current ? "font-medium text-ink" : "text-ink-2"}`}>{t(s)}</span>
+                <span className={`sr-only w-full min-w-0 break-words text-xs leading-tight sm:not-sr-only sm:block lg:text-[13px] ${current ? "font-medium text-ink" : "text-ink-2"}`}>{t(s)}</span>
               </button>
             </li>
           );
@@ -217,6 +217,8 @@ export default function FactoryJoin() {
     <Layout title={t("Стать фабрикантом")}>
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-10 sm:px-6">
         <div className="mx-auto max-w-3xl pt-2 sm:pt-4">
+          {/* Название видно в шапке; заголовок страницы — для экранного диктора */}
+          <h1 className="sr-only">{t("Стать фабрикантом")}</h1>
           {loading ? (
             <p className="py-10 text-center text-sm text-muted">{t("Загружаем…")}</p>
           ) : error ? (
