@@ -403,9 +403,21 @@ def run_stl(p):
     browser.close()
 
 
+def kompas_extra(fid, n):
+    """Подписи основной надписи КОМПАС от сервера (EXTRA_PARAMS читателя): без словаря остаются по-русски"""
+    def item(i, label, value):
+        return {"value_id": f"params/{n + i}", "value": value, "unit": None, "extracted": {"value": value, "unit": None},
+                "confidence": 0.79, "needs_confirm": True, "method": "kompas_reader", "source": {"file_id": fid, "block": "title_block:0"},
+                "label": label, "status": "extracted", "confirmed_by": None, "confirmed_at": None}
+    return [item(0, "Формат листа", "A3"), item(1, "Листов", 2)]
+
+
 def run_lang(p, lang):
     mock = StudioMock()
     mock.docs[F_DXF]["read"] = {"parsed": 15, "unparsed": 3, "reasons": ["dims_unparsed"]}
+    for fid in (F_CDW, F_SPW):
+        mock.docs[fid]["groups"]["params"] += kompas_extra(fid, 100)
+        mock.recount(fid)
     browser, ctx = context(p, lang, "light", 1440)
     page = ctx.new_page()
     mock.install(page)
@@ -418,6 +430,8 @@ def run_lang(p, lang):
             expect(win(page).locator(f"[data-value-card='{pp.dia_id()}']")).to_be_visible()
         if fid == F_SPW:
             expect(win(page).locator("[data-spec] table")).to_be_visible()
+        if fid in (F_CDW, F_SPW):
+            expect(win(page).locator("[data-studio-list]")).to_contain_text({"en": "Sheet size", "zh": "图纸幅面"}[lang])
         text = win(page).inner_text().replace("ШТАМП_ГОСТ", "")
         for s in sorted(FILE_TEXT, key=len, reverse=True):
             text = text.replace(s, "")
