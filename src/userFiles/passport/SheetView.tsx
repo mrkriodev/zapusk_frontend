@@ -96,6 +96,8 @@ export default function SheetView({ fileId, sheet, items, selected, onSelect, ov
   };
   // Пока лист не трогали — вписываем при открытии и при смене размера окна
   const [manual, setManual] = useState(false);
+  /** «Вписать» (кнопка, клавиша 0): вписать и снова следить за размером окна, как при первом открытии */
+  const refit = () => { setManual(false); setView(fitView()); };
   const fitKey = drawn !== undefined && fit && !manual ? `${size.w}x${size.h}|${content?.join(",")}` : null;
   const [fitted, setFitted] = useState<string | null>(null);
   if (fitKey && fitKey !== fitted) {
@@ -163,7 +165,7 @@ export default function SheetView({ fileId, sheet, items, selected, onSelect, ov
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.key === "+" || event.key === "=") zoomAt(1.4);
     else if (event.key === "-" || event.key === "_") zoomAt(1 / 1.4);
-    else if (event.key === "0") setView(fitView());
+    else if (event.key === "0") refit();
     else if (pan[event.key]) {
       const [dx, dy] = pan[event.key];
       setManual(true);
@@ -224,7 +226,7 @@ export default function SheetView({ fileId, sheet, items, selected, onSelect, ov
       <div className="absolute right-2 top-2 flex gap-1 rounded-full bg-card/90 p-1 shadow ring-1 ring-line">
         <button type="button" data-zoom-in onClick={() => zoomAt(1.4)} aria-label={t("Крупнее")} className="rounded-full p-1.5 text-ink-2 hover:bg-panel-3"><ZoomIn aria-hidden="true" className="h-4 w-4" /></button>
         <button type="button" data-zoom-out onClick={() => zoomAt(1 / 1.4)} aria-label={t("Мельче")} className="rounded-full p-1.5 text-ink-2 hover:bg-panel-3"><ZoomOut aria-hidden="true" className="h-4 w-4" /></button>
-        <button type="button" data-zoom-fit onClick={() => setView(fitView())} aria-label={t("Вписать")} className="rounded-full p-1.5 text-ink-2 hover:bg-panel-3"><Maximize2 aria-hidden="true" className="h-4 w-4" /></button>
+        <button type="button" data-zoom-fit onClick={refit} aria-label={t("Вписать")} className="rounded-full p-1.5 text-ink-2 hover:bg-panel-3"><Maximize2 aria-hidden="true" className="h-4 w-4" /></button>
       </div>
     </div>
   );

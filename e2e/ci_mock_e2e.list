@@ -124,6 +124,7 @@ site_lab_launch_estimate.py
 site_credits.py
 site_part_passport.py
 site_studio_sheets.py
+site_studio_pair.py
 site_doc_dims.py
 site_sidebar_fit.py
 site_designer_pages.py
