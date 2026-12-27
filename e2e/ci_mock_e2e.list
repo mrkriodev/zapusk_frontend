@@ -127,6 +127,7 @@ site_trial_free.py
 site_lab_launch_estimate.py
 site_credits.py
 site_part_passport.py
+site_kompas_sheet_partial.py
 site_studio_sheets.py
 site_ui_dialogs_files.py
 site_studio_pair.py
