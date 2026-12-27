@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Loader2, Lock, Plus, Store, Trash2, X } from "lucide-react";
 import { getLang, t } from "../../../i18n/i18n";
+import { focusFirst, useDialogFocus } from "../../../components/useDialogFocus";
 import { LICENSES } from "../../../modelplace/listingStore";
 import { CATEGORIES, defaultDistribution } from "../../../modelplace/catalog";
 import { useGetListingDraftQuery } from "../../../api/repository/ModelplaceApi";
@@ -203,6 +204,7 @@ function PublishForm({ initialTitle, version, conversationId, initial, draft, fi
   return (
     <form
       role="dialog"
+      aria-modal="true"
       aria-labelledby="publish-model-title"
       noValidate
       onSubmit={handleSubmit}
@@ -466,10 +468,19 @@ export default function PublishModelModal(props: PublishModelModalProps) {
     { conversation_id: props.conversationId ?? "", version: props.version, lang: getLang() },
     { skip: !needDraft },
   );
+  // Окно и его заставка «Готовим карточку…» — одна область фокуса: Tab не уходит под окно, Escape закрывает
+  const ref = useRef<HTMLDivElement>(null);
+  useDialogFocus(ref, props.onCancel);
+  const loading = needDraft && isLoading;
+  // Заставка сменилась формой — фокус из заставки переходит в форму
+  useEffect(() => {
+    const root = ref.current;
+    if (!loading && root && document.activeElement === root) focusFirst(root);
+  }, [loading]);
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+    <div ref={ref} tabIndex={-1} className="fixed inset-0 z-[60] flex items-center justify-center p-4 focus:outline-none">
       <div className="absolute inset-0 bg-black/35" onClick={props.onCancel} />
-      {needDraft && isLoading ? (
+      {loading ? (
         <div role="status" className="relative flex items-center gap-2 rounded-3xl bg-card px-6 py-5 text-sm text-muted shadow-[0_24px_64px_rgb(0_0_0/0.18)]">
           <Loader2 className="h-5 w-5 animate-spin" />
           {t("Готовим карточку по параметрам модели…")}

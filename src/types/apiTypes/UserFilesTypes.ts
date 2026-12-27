@@ -354,6 +354,8 @@ export type PassportGroup = "identification" | "material" | "mass" | "geometry" 
 export interface PassportSource extends DocRef {
   file_id: string;
   sheet_n?: number | null;
+  /** Пара .cdw+PDF: рамка стоит на листе PDF */
+  sheet_source?: "pdf" | null;
 }
 
 export interface PassportItem {
@@ -381,6 +383,33 @@ export interface PassportItem {
   source: PassportSource;
   confirmed_by: string | null;
   confirmed_at: string | null;
+  /** Пара .cdw+PDF: прежний источник в .cdw, когда рамка взята из PDF */
+  source_cdw?: PassportSource | null;
+  /** Пара .cdw+PDF: в PDF значение записано иначе — «проверьте»; value не подменяется */
+  pdf_mismatch?: { pdf_text: string } | null;
+}
+
+/** Пара «.cdw + PDF» (флаг сервера USER_FILES_CDW_PDF_PAIR): лист из PDF, значения из .cdw */
+export interface CdwPdfPair {
+  pdf_file_id: string;
+  pdf_name: string;
+  status: "auto" | "chosen";
+  sheets_from: "pdf";
+  label: string;
+}
+
+export interface CdwPdfCandidate {
+  file_id: string;
+  name: string;
+  designation: string | null;
+  sheets: number | null;
+}
+
+export interface CdwPdfPairState {
+  pair: CdwPdfPair | null;
+  pair_candidates: CdwPdfCandidate[];
+  pair_broken: boolean;
+  can_download?: boolean;
 }
 
 export interface PassportSheet {
@@ -415,6 +444,13 @@ export interface PartPassport {
   read?: { parsed: number; unparsed: number; reasons: string[] } | null;
   /** .cdw/.frw/.spw: в файле есть миниатюра — GET /user-files/{id}/thumbnail (PNG) */
   has_thumbnail?: boolean;
+  /** Пара .cdw+PDF: поля есть только у .cdw и только при флаге сервера */
+  pair?: CdwPdfPair | null;
+  pair_candidates?: CdwPdfCandidate[];
+  pair_broken?: boolean;
+  can_download?: boolean;
+  sheets_from?: "pdf";
+  pdf_file_id?: string;
 }
 
 export type SheetsHint = "reread" | "not_built" | "failed" | "quota" | "not_supported";

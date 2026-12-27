@@ -11,6 +11,7 @@ import { clearIntent, requireAuth, takeIntent } from "../../auth/guard";
 import { getAuthUser } from "../../auth/authStore";
 import { ideaTitleFrom } from "./ideaTitle";
 import { stripHandoff } from "../../exportPackage/handoffUrl";
+import { trapTab } from "../useDialogFocus";
 
 // title — только у черновиков до входа, сохранённых до объединения полей
 type IdeaDraft = { title?: string; description: string; section: IdeaSection; type: IdeaType; shareContext: boolean; contactAllowed: boolean };
@@ -222,7 +223,7 @@ export default function IdeaPanel() {
   return (
     <div className="fixed inset-0 z-[60] flex justify-end">
       <div className="absolute inset-0 bg-black/35" onClick={ideasUi.close} />
-      <div ref={boxRef} role="dialog" aria-modal="true" aria-labelledby="idea-panel-title" tabIndex={-1} className="relative flex outline-none h-full w-full max-w-md flex-col bg-card shadow-[0_24px_64px_rgb(0_0_0/0.18)]">
+      <div ref={boxRef} role="dialog" aria-modal="true" aria-labelledby="idea-panel-title" tabIndex={-1} onKeyDown={(e) => boxRef.current && trapTab(e, boxRef.current)} className="relative flex outline-none h-full w-full max-w-md flex-col bg-card shadow-[0_24px_64px_rgb(0_0_0/0.18)]">
         <div className="flex items-start justify-between gap-3 px-5 pb-3 pt-5">
           <div>
             <h2 id="idea-panel-title" className="text-xl font-medium tracking-tight text-ink">{t("Предложить идею")}</h2>
