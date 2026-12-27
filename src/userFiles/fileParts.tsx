@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
-import { AlertTriangle, Box, CheckCircle2, ChevronDown, ClipboardList, Clock, DraftingCompass, FileText, ImageIcon, Loader2, Paperclip, RotateCw, Table2, Trash2, X } from "lucide-react";
+import { AlertTriangle, Box, CheckCircle2, ChevronDown, ClipboardList, Clock, DraftingCompass, FileText, ImageIcon, Loader2, Paperclip, RotateCw, Table2, Trash2, X, Grid3x3 } from "lucide-react";
 import { t } from "../i18n/i18n";
 import { useDeleteUserFileMutation } from "../api/repository/UserFilesApi";
 import type { UserFile } from "../types/apiTypes/UserFilesTypes";
 import FileCard from "./FileCard";
 import { useNearScreen, useThumbnailUrl } from "./fileBlob";
-import { isPropertiesOnly, KOMPAS_MODELS } from "./formats";
+import { CAE_FILES, isPropertiesOnly, isScanImage, KOMPAS_MODELS, PARASOLID_FILES } from "./formats";
 import type { Upload } from "./uploads";
 import { trapTab } from "./focusTrap";
 import { errorText, formatDate, formatSize, STATUS_LABEL } from "./texts";
@@ -34,9 +34,10 @@ export function StatusIcon({ status }: { status: UserFile["status"] }) {
 
 export function KindIcon({ file }: { file: UserFile }) {
   const cls = "h-5 w-5";
-  if (file.kind === "model3d" || [".step", ".stp", ".stl", ".3mf", ".obj", ".igs", ".iges", ...KOMPAS_MODELS, ".prt", ".sldprt", ".sldasm"].includes(file.ext)) return <Box aria-hidden="true" className={cls} strokeWidth={1.6} />;
+  if (file.kind === "model3d" || [".step", ".stp", ".stl", ".3mf", ".obj", ".igs", ".iges", ...KOMPAS_MODELS, ...PARASOLID_FILES, ".prt", ".sldprt", ".sldasm"].includes(file.ext)) return <Box aria-hidden="true" className={cls} strokeWidth={1.6} />;
+  if (file.kind === "mesh" || (CAE_FILES as readonly string[]).includes(file.ext)) return <Grid3x3 aria-hidden="true" className={cls} strokeWidth={1.6} data-kind-mesh />;
   if (file.kind === "table" || [".xlsx", ".csv"].includes(file.ext)) return <Table2 aria-hidden="true" className={cls} strokeWidth={1.6} />;
-  if (file.kind === "image" || [".jpg", ".jpeg", ".png"].includes(file.ext)) return <ImageIcon aria-hidden="true" className={cls} strokeWidth={1.6} />;
+  if (file.kind === "image" || isScanImage(file.ext)) return <ImageIcon aria-hidden="true" className={cls} strokeWidth={1.6} />;
   return <FileText aria-hidden="true" className={cls} strokeWidth={1.6} />;
 }
 
@@ -210,13 +211,14 @@ export function FileRow({ file, canEdit, canDelete = canEdit, meta, open, onTogg
   // Вложение без чтения (stored_only): ни карточки «Как я понял», ни подтверждения значений
   const readable = (file.status === "ready" || file.status === "partial") && !file.stored_only;
   // У карточки свойств (модели КОМПАС, NX, SolidWorks, T-FLEX) числовых значений для подтверждения нет — счётчик «значений: 0» только сбивает
-  const noValues = isPropertiesOnly(file.ext);
+  const noValues = isPropertiesOnly(file.ext) || file.kind === "mesh";
   const counts = [
+    file.kind === "mesh" ? t("Расчётная модель") : null,
     file.chunks != null ? t("фрагментов: {n}", { n: file.chunks }) : null,
     readable && !noValues ? t("значений: {n}", { n: file.values_total }) : null,
     // values_confirm — сколько прочитано с низкой уверенностью (счёт сервера при чтении, подтверждения его не меняют);
     // сколько ещё ждут подтверждения — в карточке «Как я понял»
-    readable && file.values_confirm > 0 ? t("с низкой уверенностью: {n}", { n: file.values_confirm }) : null,
+    readable && file.kind !== "mesh" && file.values_confirm > 0 ? t("с низкой уверенностью: {n}", { n: file.values_confirm }) : null,
   ].filter(Boolean);
   return (
     <li data-file={file.id} data-status={file.status} className="rounded-2xl bg-panel ring-1 ring-line/70">

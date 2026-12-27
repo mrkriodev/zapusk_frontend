@@ -6,7 +6,7 @@
 export type UserFileStatus = "queued" | "reading" | "ready" | "partial" | "error";
 
 /** image и text — вложения без чтения (JPG, PNG, TXT; project_files.md, §5) */
-export type DocKind = "model3d" | "drawing" | "note" | "table" | "fields" | "image" | "text";
+export type DocKind = "model3d" | "drawing" | "note" | "table" | "fields" | "image" | "text" | "mesh";
 
 export interface UserFile {
   id: string;
@@ -103,6 +103,17 @@ export interface UserFileFormat {
   enabled: boolean;
   /** Вложение без чтения (JPG, PNG, TXT): хранится и скачивается, но не читается */
   stored_only?: boolean;
+  /** Картинка читается как скан чертежа (JPG, PNG, TIFF) */
+  scan?: boolean;
+  /** Читаемую картинку можно сохранить и вложением (as_attachment=1); нет признака — нельзя */
+  attachment_allowed?: boolean;
+  /** Предел для цветных картинок; для чёрно-белых и серых — max_pixels_bw */
+  max_pixels?: number | null;
+  max_pixels_bw?: number | null;
+  max_pages?: number | null;
+  /** Сколько страниц принимается и сколько первых распознаётся */
+  accept_max_pages?: number | null;
+  ocr_max_pages?: number | null;
   kind?: string | null;
   max_bytes?: number | null;
   /** Только при enabled:false — тот же текст, что POST /user-files отдаёт при отказе */
@@ -152,6 +163,8 @@ export interface DocRef {
   block?: string | null;
   face?: number | "all" | null;
   bbox?: number[] | null;
+  /** ocr — распознано со скана */
+  origin?: "ocr" | null;
 }
 
 /** Поля, которые сервер добавляет каждому значению в GET /document */
@@ -234,6 +247,8 @@ export interface DocTitleBlock extends ServerValue {
   sheet?: string | null;
   ref: DocRef;
   confidence: number;
+  /** Место и уверенность каждой графы (сейчас — только со скана) */
+  cells?: Partial<Record<"designation" | "name" | "material" | "mass_kg" | "scale" | "sheet", { ref: DocRef; confidence: number }>> | null;
 }
 
 export interface DocTable {
@@ -253,6 +268,19 @@ export interface Model3dPart {
 }
 
 /** Свойства файла САПР (.m3d, .a3d, .prt, .sldprt, .sldasm, .slddrw, .grb): геометрия не читается */
+/** Откуда модель: заголовок файла Parasolid. У остальных форматов source — null */
+export interface Model3dSource {
+  format: "parasolid";
+  encoding: "text" | "neutral_binary" | "bare_binary" | null;
+  application: string | null;
+  kernel_version: string | null;
+  schema_name: string | null;
+  /** YYYY-MM-DD; null — дату не разобрали, тогда она как в файле лежит в date_raw */
+  date: string | null;
+  date_raw: string | null;
+  units: "m" | null;
+}
+
 export interface DocModel3d {
   designation: string | null;
   name: string | null;
@@ -263,6 +291,9 @@ export interface DocModel3d {
   composition: Model3dPart[];
   /** Состав длиннее, чем отдал сервер */
   composition_truncated?: boolean;
+  source?: Model3dSource | null;
+  /** Коды подсказок («send_step_for_3d»), не ошибки */
+  hints?: string[];
 }
 
 export interface EngineeringDocument {
@@ -323,6 +354,8 @@ export type PassportGroup = "identification" | "material" | "mass" | "geometry" 
 export interface PassportSource extends DocRef {
   file_id: string;
   sheet_n?: number | null;
+  /** Пара .cdw+PDF: рамка стоит на листе PDF */
+  sheet_source?: "pdf" | null;
 }
 
 export interface PassportItem {
@@ -350,6 +383,33 @@ export interface PassportItem {
   source: PassportSource;
   confirmed_by: string | null;
   confirmed_at: string | null;
+  /** Пара .cdw+PDF: прежний источник в .cdw, когда рамка взята из PDF */
+  source_cdw?: PassportSource | null;
+  /** Пара .cdw+PDF: в PDF значение записано иначе — «проверьте»; value не подменяется */
+  pdf_mismatch?: { pdf_text: string } | null;
+}
+
+/** Пара «.cdw + PDF» (флаг сервера USER_FILES_CDW_PDF_PAIR): лист из PDF, значения из .cdw */
+export interface CdwPdfPair {
+  pdf_file_id: string;
+  pdf_name: string;
+  status: "auto" | "chosen";
+  sheets_from: "pdf";
+  label: string;
+}
+
+export interface CdwPdfCandidate {
+  file_id: string;
+  name: string;
+  designation: string | null;
+  sheets: number | null;
+}
+
+export interface CdwPdfPairState {
+  pair: CdwPdfPair | null;
+  pair_candidates: CdwPdfCandidate[];
+  pair_broken: boolean;
+  can_download?: boolean;
 }
 
 export interface PassportSheet {
@@ -384,6 +444,13 @@ export interface PartPassport {
   read?: { parsed: number; unparsed: number; reasons: string[] } | null;
   /** .cdw/.frw/.spw: в файле есть миниатюра — GET /user-files/{id}/thumbnail (PNG) */
   has_thumbnail?: boolean;
+  /** Пара .cdw+PDF: поля есть только у .cdw и только при флаге сервера */
+  pair?: CdwPdfPair | null;
+  pair_candidates?: CdwPdfCandidate[];
+  pair_broken?: boolean;
+  can_download?: boolean;
+  sheets_from?: "pdf";
+  pdf_file_id?: string;
 }
 
 export type SheetsHint = "reread" | "not_built" | "failed" | "quota" | "not_supported";

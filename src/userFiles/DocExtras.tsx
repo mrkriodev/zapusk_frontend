@@ -32,13 +32,13 @@ function cell(v: DocTable["rows"][number][number], lang: ReturnType<typeof getLa
   return READER_LABELS.has(text) ? t(text) : text;
 }
 
-function TableView({ table }: { table: DocTable }) {
+export function TableView({ table, limit, total = table.rows.length }: { table: DocTable; limit?: number; total?: number }) {
   const lang = getLang();
-  const rows = table.rows.slice(0, ROWS);
+  const rows = table.rows.slice(0, limit ?? ROWS);
   const unitCol = table.header.indexOf("Ед.");
   return (
     <figure className="mt-2" data-doc-table={table.title ?? ""}>
-      {table.title && <figcaption className="text-xs font-medium text-ink-2">{t(table.title)} · {t("строк: {n}", { n: table.rows.length })}</figcaption>}
+      {table.title && <figcaption className="text-xs font-medium text-ink-2">{t(table.title)} · {t("строк: {n}", { n: total })}</figcaption>}
       <div className="mt-1 max-h-80 overflow-auto rounded-lg ring-1 ring-line" tabIndex={0} role="region" aria-label={table.title ? t(table.title) : t("Таблица")}>
         <table className="min-w-full border-collapse text-left text-xs">
           <thead className="sticky top-0 bg-panel-2 text-ink-2">
@@ -58,7 +58,8 @@ function TableView({ table }: { table: DocTable }) {
           </tbody>
         </table>
       </div>
-      {table.rows.length > ROWS && <p className="mt-1 text-xs text-muted">{t("Показаны первые {n} строк из {total}", { n: ROWS, total: table.rows.length })}</p>}
+      {limit != null && total > rows.length && <p data-rows-more className="mt-1 text-xs text-muted">{t("Ещё строк: {n}", { n: total - rows.length })}</p>}
+      {limit == null && table.rows.length > ROWS && <p className="mt-1 text-xs text-muted">{t("Показаны первые {n} строк из {total}", { n: ROWS, total: table.rows.length })}</p>}
     </figure>
   );
 }
