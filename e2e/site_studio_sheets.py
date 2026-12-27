@@ -9,7 +9,8 @@ GET /thumbnail, таблица «Спецификация» с последни�
 
 Сценарии:
   A. Кнопка «В Студии» у DXF и STL, у записки DOCX — нет. DXF открывается на «Листе» без переключателя (3D у чертежа нет).
-  B. Рамка ⌀50 H7 → карточка: номинал, посадка, источник, уверенность; «Подтвердить» → POST /values {value_id}.
+  B. Рамка ⌀50 H7 → карточка: номинал, посадка, источник, уверенность; «Подтвердить» → POST /values {value_id},
+     surface: "studio_sheet" (паспорт поле не шлёт — site_part_passport.py сверяет тело целиком).
      Карточка размера с допуском: «+0,1 / −0,2». «Исправить» массу → POST {value: 1.3, unit: "kg"}.
   C. «Только неподтверждённые» прячет проверенные (кроме выбранного). J/K и ↓/↑ — следующее и предыдущее значение.
   D. Лист с клавиатуры: фокус на листе, «+» — крупнее, «0» — весь лист. Tab не уходит из окна, Esc закрывает.
@@ -218,7 +219,7 @@ def run_main(p, theme, width, full):
         return
     card.locator("[data-card-confirm]").click()
     expect(card).to_have_attribute("data-card-status", "confirmed")
-    assert mock.passport_posts[-1] == {"values": [{"value_id": pp.dia_id()}]}, mock.passport_posts
+    assert mock.passport_posts[-1] == {"values": [{"value_id": pp.dia_id()}], "surface": "studio_sheet"}, mock.passport_posts
     expect(win(page).locator("[data-studio-counts]")).to_have_text("Подтверждено 1 из 15")
     # допуск
     tol = next(i["value_id"] for i in pp.PASSPORT["groups"]["dimensions"] if i.get("shown") == "30 +0,1 -0,2")
@@ -232,7 +233,8 @@ def run_main(p, theme, width, full):
     shot(page, f"03_edit_{tag}")
     win(page).locator("[data-edit-save]").click()
     expect(win(page).locator(f"[data-value-card='{pp.mass_id()}']")).to_have_attribute("data-card-status", "corrected")
-    assert mock.passport_posts[-1] == {"values": [{"value_id": pp.mass_id(), "value": 1.3, "unit": "kg"}]}, mock.passport_posts
+    assert mock.passport_posts[-1] == {"values": [{"value_id": pp.mass_id(), "value": 1.3, "unit": "kg"}],
+                                       "surface": "studio_sheet"}, mock.passport_posts
     # C: фильтр — выбранная масса остаётся, ⌀50 H7 (подтверждён) скрыт
     win(page).locator("[data-only-todo]").check()
     expect(win(page).locator(f"[data-row='{pp.dia_id()}']")).to_have_count(0)

@@ -118,7 +118,7 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
     if (!canWrite) return;
     setError(null);
     try {
-      await confirm({ id: file.id, values: [values] }).unwrap();
+      await confirm({ id: file.id, values: [values], surface: "studio_sheet" }).unwrap();
       setEditing(false);
     } catch (e) {
       const detail = (e as { data?: { detail?: { message?: string } } }).data?.detail;
