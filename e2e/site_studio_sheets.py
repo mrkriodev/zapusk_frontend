@@ -418,6 +418,9 @@ def run_lang(p, lang):
     for fid in (F_CDW, F_SPW):
         mock.docs[fid]["groups"]["params"] += kompas_extra(fid, 100)
         mock.recount(fid)
+    for f in mock.files:
+        if f["id"] == F_CDW:
+            f["has_preview_mesh"] = True   # переключатель «3D | Лист»: режим и подпись «Лист» переводятся по-разному
     browser, ctx = context(p, lang, "light", 1440)
     page = ctx.new_page()
     mock.install(page)
@@ -432,6 +435,9 @@ def run_lang(p, lang):
             expect(win(page).locator("[data-spec] table")).to_be_visible()
         if fid in (F_CDW, F_SPW):
             expect(win(page).locator("[data-studio-list]")).to_contain_text({"en": "Sheet size", "zh": "图纸幅面"}[lang])
+        if fid == F_CDW:
+            expect(win(page).locator("[data-studio-list]")).to_contain_text({"en": "Sheet", "zh": "张次"}[lang])
+            expect(win(page).locator("[data-studio-mode='sheet']")).to_have_text({"en": "Sheet", "zh": "图幅"}[lang])
         text = win(page).inner_text().replace("ШТАМП_ГОСТ", "")
         for s in sorted(FILE_TEXT, key=len, reverse=True):
             text = text.replace(s, "")
