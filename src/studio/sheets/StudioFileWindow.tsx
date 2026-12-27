@@ -1,6 +1,6 @@
 import { Suspense, useState } from "react";
 import { Box, FileImage } from "lucide-react";
-import { t } from "../../i18n/i18n";
+import { t, tc } from "../../i18n/i18n";
 import type { UserFile } from "../../types/apiTypes/UserFilesTypes";
 import StudioSheetMode from "./StudioSheetMode";
 import { defaultMode, studioModes, type StudioMode } from "./studioSheetsFlag";
@@ -37,7 +37,7 @@ function ModeSwitch({ mode, onMode }: { mode: StudioMode; onMode: (m: StudioMode
     return (
       <button key={m} type="button" role="radio" aria-checked={mode === m} data-studio-mode={m} onClick={() => onMode(m)}
         className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent ${mode === m ? "bg-card text-ink shadow-sm" : "text-muted hover:text-ink"}`}>
-        <Icon aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.8} />{t(label)}
+        <Icon aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.8} />{tc("Режим Студии", label)}
       </button>
     );
   };
