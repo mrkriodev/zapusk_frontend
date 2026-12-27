@@ -23,7 +23,7 @@ GET /thumbnail, таблица «Спецификация» с последни�
   L. Ссылка ?project=…&file=…&studio=1|3d|sheet открывает файл в Студии; параметр studio убирается из адреса.
   M. «3D» — по признаку сервера has_preview_mesh: false прячет кнопку у STL, true даёт её файлу .grb.
   N. Тариф — только plan из /users/me (нет плана — FREE), studio.lightweight_only и enforce не учитываются: FREE видит лист, рамки и карточку,
-     вместо «Подтвердить»/«Исправить» — «Доступно на платных тарифах» со ссылкой, записи нет; платный — кнопки есть;
+     вместо «Подтвердить»/«Исправить» — «Подтверждать и исправлять значения можно на платных тарифах» (ссылка), записи нет; платный — кнопки есть;
      пока /users/me не ответил — ни кнопок, ни строки. Паспорт в «Моих файлах» на FREE по-прежнему подтверждает (site_part_passport).
   K. Только чтение (viewer): кнопок подтверждения нет, лист и карточка есть (как у паспорта; так же FREE).
 Скриншоты: 1440 и 1024 светлая и тёмная, 390 светлая и тёмная; КОМПАС и спецификация — 1440 светлая.
@@ -245,16 +245,17 @@ def run_main(p, theme, width, full):
     rows = win(page).locator("[data-row]")
     ids = [rows.nth(i).get_attribute("data-row") for i in range(rows.count())]
     at = ids.index(pp.mass_id())
+    # Выбор и фокус меняются после отрисовки — ждём их через expect, а не читаем сразу (на Playwright 1.65 читалось раньше)
+    card = win(page).locator("[data-value-card]")
     page.keyboard.press("j")
-    assert selected(page) == ids[at + 1], (selected(page), ids)
+    expect(card).to_have_attribute("data-value-card", ids[at + 1])
     page.keyboard.press("ArrowDown")
-    assert selected(page) == ids[at + 2], (selected(page), ids)
+    expect(card).to_have_attribute("data-value-card", ids[at + 2])
     page.keyboard.press("k")
-    assert selected(page) == ids[at + 1], (selected(page), ids)
+    expect(card).to_have_attribute("data-value-card", ids[at + 1])
     page.keyboard.press("ArrowUp")
-    assert selected(page) == ids[at], (selected(page), ids)
-    focused = page.evaluate("document.activeElement.getAttribute('data-row')")
-    assert focused == ids[at], focused
+    expect(card).to_have_attribute("data-value-card", ids[at])
+    expect(win(page).locator(f"[data-row='{ids[at]}']")).to_be_focused()
     # D: лист с клавиатуры
     win(page).locator("[data-zoom-fit]").click()
     vp = win(page).locator("[data-sheet-viewport]")
@@ -508,6 +509,26 @@ def run_mesh_flag(p):
     browser.close()
 
 
+def run_refit(p):
+    """«0» после ручного масштаба снова вписывает и следит за размером окна (ревью #362)"""
+    mock = StudioMock()
+    browser, ctx = context(p, "ru", "light", 1440)
+    page = ctx.new_page()
+    mock.install(page)
+    page.goto(f"{BASE}/account/knowledge")
+    open_studio(page, F_DXF)
+    expect(page.locator(f"[data-box='{pp.dia_id()}']")).to_be_visible()
+    win(page).locator("[data-zoom-in]").click()
+    win(page).locator("[data-zoom-in]").click()
+    win(page).locator("[data-sheet-viewport]").focus()
+    page.keyboard.press("0")
+    page.set_viewport_size({"width": 1024, "height": 900})
+    page.wait_for_timeout(500)
+    fr = fill_ratio(page)
+    assert fr[2] and max(fr[0], fr[1]) > 0.75, f"после «0» и смены размера лист не вписан: {fr}"
+    browser.close()
+
+
 WRITE_BUTTONS = "[data-card-confirm], [data-card-edit], [data-card-remove]"
 
 
@@ -529,7 +550,10 @@ def run_free(p, theme, width, lang="ru"):
     page.goto(f"{BASE}/account/knowledge")
     card = open_dia(page)
     note = card.locator("[data-card-plan] a")
-    expect(note).to_have_text({"ru": "Доступно на платных тарифах", "en": "Available on paid plans", "zh": "付费套餐可用"}[lang])
+    expect(card.locator("[data-card-plan]")).to_have_text({"ru": "Подтверждать и исправлять значения можно на платных тарифах",
+                                                           "en": "Confirming and correcting values is available on paid plans",
+                                                           "zh": "付费套餐可确认和修改数值"}[lang])
+    expect(note).to_have_text({"ru": "платных тарифах", "en": "paid plans", "zh": "付费套餐"}[lang])
     expect(note).to_have_attribute("href", "/account/plan")
     expect(win(page).locator(WRITE_BUTTONS)).to_have_count(0)
     expect(win(page).locator("[data-card-field]").first).to_be_visible()
@@ -614,4 +638,5 @@ if __name__ == "__main__":
         run_free(p, "light", 1440, "zh")
         run_plan_source(p)
         run_plan_loading(p)
+        run_refit(p)
     print("site_studio_sheets: ok", OUT)

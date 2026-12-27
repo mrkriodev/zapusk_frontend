@@ -1,6 +1,8 @@
+import { Info } from "lucide-react";
 import type { DocModel3d, UserFile } from "../types/apiTypes/UserFilesTypes";
 import { t } from "../i18n/i18n";
 import { useThumbnailUrl } from "./fileBlob";
+import { modelHints, parasolidRows } from "./parasolidLabels";
 import { formatNumber } from "./texts";
 
 /** Масса — четыре значащие цифры: у мелкой детали 0,0004 кг не превращается в ноль */
@@ -28,6 +30,10 @@ export function KompasModelCard({ model, file }: { model: DocModel3d; file?: Use
   const empty = rows.length === 0;
   // Чертёж или файл T-FLEX: деталь это или сборка, из файла не узнать — строки нет
   if (model.is_assembly != null) rows.unshift([t("Тип модели"), model.is_assembly ? t("Сборка") : t("Деталь")]);
+  // Parasolid: свойств детали в файле нет, есть сведения о самом файле
+  const source = model.source?.format === "parasolid" ? model.source : null;
+  if (source) rows.push(...parasolidRows(source));
+  const hints = modelHints(model);
   const parts = model.composition ?? [];
   return (
     <div data-kompas-model className="mt-3">
@@ -41,7 +47,12 @@ export function KompasModelCard({ model, file }: { model: DocModel3d; file?: Use
               </div>
             ))}
           </dl>
-          {empty && <p className="mt-2 text-sm text-muted">{t("Свойства в файле не заполнены")}</p>}
+          {empty && <p className="mt-2 text-sm text-muted">{source ? t("Обозначение, материал и масса не определены") : t("Свойства в файле не заполнены")}</p>}
+          {hints.map((hint) => (
+            <p key={hint.code} data-model-hint={hint.code} className="mt-2 flex items-start gap-1.5 text-[13px] text-ink-2">
+              <Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-accent" /><span className="min-w-0">{hint.text}</span>
+            </p>
+          ))}
         </div>
       </div>
       {parts.length > 0 && (

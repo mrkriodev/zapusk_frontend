@@ -98,6 +98,7 @@ site_page_hero.py 62
 site_pair_check.py 47
 site_part_passport.py 75
 site_studio_sheets.py 90
+site_studio_pair.py 60
 site_plan_over_limit.py 25
 site_pricing_about.py 31
 site_pricing_plans.py 21
@@ -135,12 +136,15 @@ site_task_files.py 91
 site_trial_free.py 43
 site_user_files.py 64
 site_user_files_cad.py 8
+site_user_files_cae.py 16
 site_user_files_formats.py 38
 site_user_files_kompas3d.py 14
 site_user_files_labels.py 5
 site_user_files_project_delete.py 20
 site_user_files_race.py 14
 site_user_files_reread.py 16
+site_user_files_scan.py 25
+site_user_files_parasolid.py 12
 site_user_files_scroll.py 6
 site_user_files_to_lab.py 11
 site_user_files_to_lab_hint.py 11
