@@ -115,7 +115,7 @@ export type UploadHandle<T = UserFile> = { promise: Promise<T>; abort: () => voi
 
 /** T184: куда загружать. Без projectId сервер кладёт файл в проект «Файлы из чатов»; с conversationId —
  *  создаёт сообщение-вложение и ответ «Читаю файл…» в этом диалоге. */
-export type UploadTarget = { projectId?: string | null; conversationId?: string | null; taskId?: string | null };
+export type UploadTarget = { projectId?: string | null; conversationId?: string | null; taskId?: string | null; asAttachment?: boolean };
 
 export class UploadError extends Error {
   status: number;
@@ -131,7 +131,7 @@ export class UploadError extends Error {
 export function uploadUserFile(
   file: File, target: string | UploadTarget, onProgress: (loaded: number, total: number) => void, material?: string | null,
 ): UploadHandle<ChatUploadResult> {
-  const { projectId, conversationId, taskId } = typeof target === "string" ? { projectId: target, conversationId: null, taskId: null } : target;
+  const { projectId, conversationId, taskId, asAttachment }: UploadTarget = typeof target === "string" ? { projectId: target } : target;
   const xhr = new XMLHttpRequest();
   const promise = (async () => {
     const headers = await authHeaders();
@@ -158,6 +158,8 @@ export function uploadUserFile(
       if (conversationId) body.append("conversation_id", conversationId);
       // project_files.md, §3: файл и связь с задачей создаются в одной транзакции
       if (taskId) body.append("task_id", taskId);
+      // Картинка — просто фото: сохранить без чтения
+      if (asAttachment) body.append("as_attachment", "1");
       if (material) body.append("material", material);
       body.append("file", file, file.name);
       xhr.send(body);

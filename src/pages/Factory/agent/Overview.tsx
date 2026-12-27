@@ -65,6 +65,7 @@ export default function Overview({ org, agent, go }: { org: Org; agent: Agent; g
   const m = agent.metrics;
   const f = agent.freshness;
   const expired = f.expired ?? (f.expired_certificates ?? 0) + (f.expired_rates ?? 0);
+  const expiring = f.expiring_14d ?? 0;
   const src = agent.counts.sources;
   const facts = agent.counts.facts;
   // weight 1 — «улучшит точность»; 2 и 0 (расхождения, истёкшие сроки, пустой паспорт) — нужно для оценки
@@ -109,12 +110,16 @@ export default function Overview({ org, agent, go }: { org: Org; agent: Agent; g
         <Tile
           label={t("Свежесть")}
           warn={expired > 0}
-          value={expired > 0 ? <span className="text-warning">{t("{n} просрочено", { n: String(expired) })}</span> : <span className="text-success">{t("Всё в сроке")}</span>}
+          value={
+            expired > 0 ? <span className="text-warning">{t("{n} просрочено", { n: String(expired) })}</span>
+            : expiring > 0 ? <span className="text-warning" title={t("Истекают за 14 дней: {n}", { n: String(expiring) })}>{t("Скоро истечёт: {n}", { n: String(expiring) })}</span>
+            : <span className="text-success">{t("Всё в сроке")}</span>
+          }
           hint={
             <>
               {f.expired_certificates > 0 && <>{t("Сертификатов: {n}", { n: String(f.expired_certificates) })} · </>}
               {f.expired_rates > 0 && <>{t("Ставок: {n}", { n: String(f.expired_rates) })} · </>}
-              {(f.expiring_14d ?? 0) > 0 && <>{t("Истекают за 14 дней: {n}", { n: String(f.expiring_14d) })} · </>}
+              {expired > 0 && expiring > 0 && <>{t("Истекают за 14 дней: {n}", { n: String(expiring) })} · </>}
               {t("Ядро изменено {date}", { date: fmtDate(f.last_change_at) })}
             </>
           }
@@ -156,7 +161,8 @@ export default function Overview({ org, agent, go }: { org: Org; agent: Agent; g
           <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
             {[
               [t("Нашёл нужный фрагмент"), pct(m.hit_at_k), t("в первых {k} результатах", { k: String(m.eval_top_k ?? 5) })],
-              [t("Средняя позиция"), m.mrr == null ? "—" : m.mrr.toLocaleString(getLocale(), { maximumFractionDigits: 2 }), t("MRR: 1 — нужный фрагмент первый")],
+              // MRR — метрика для админки; владельцу — место нужного фрагмента в выдаче (≈ 1 / MRR)
+              [t("Средняя позиция"), m.mrr ? (1 / m.mrr).toLocaleString(getLocale(), { maximumFractionDigits: 1 }) : "—", m.mrr && 1 / m.mrr < 1.5 ? t("нужный фрагмент первый") : t("место нужного фрагмента в выдаче")],
               [t("Тестовых заказов"), num(m.synthetic_orders ?? null), t("собраны из паспорта")],
               [t("Пересчитано"), fmtDate(m.computed_at), t("после каждого изменения ядра")],
             ].map(([k, v, h]) => (

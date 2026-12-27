@@ -19,6 +19,8 @@ const ERRORS: Record<string, string> = {
   invalid_extension: "Этот формат не читается",
   signature_mismatch: "Содержимое файла не совпадает с его расширением",
   iges_unsupported: "Сжатый или двоичный IGES не читается. Сохраните IGES в текстовом виде или пришлите STEP",
+  header_invalid: "Заголовок Parasolid повреждён или обрывается. Сохраните файл заново или пришлите STEP",
+  xml_dtd_not_allowed: "Файл VTU с объявлением DTD не принимается. Сохраните его заново без DTD",
   macro_not_allowed: "Файлы с макросами не принимаются",
   feature_disabled: "Загрузка файлов пока выключена на сервере",
   forbidden: "Нет прав на загрузку в этот проект",
@@ -30,6 +32,9 @@ const ERRORS: Record<string, string> = {
   project_archived: "Проект в архиве: файлы можно только открыть",
   file_not_found: "Файл уже удалён или недоступен",
   image_too_large: "Картинка слишком большая по числу пикселей",
+  image_unreadable: "Картинка повреждена или не читается",
+  tiff_unsupported: "Такой вид TIFF не читается. Сохраните файл в PNG или PDF",
+  tiff_pages_too_many: "В TIFF слишком много страниц. Разделите файл на части",
   invalid_text: "Текстовый файл должен быть в кодировке UTF-8 или Windows-1251",
   network: "Нет связи с сервером. Проверьте подключение и попробуйте ещё раз",
   reader_not_available: "Для этого формата пока нет читателя",
@@ -92,6 +97,10 @@ const INFO_CODES = new Set([
   "macros_ignored", "embedded_objects_ignored", "hidden_ignored", "dwg_converted", "units_guess",
   // фрагмент КОМПАС .frw: фамилии с инициалами скрыты намеренно — это примечание, а не потеря данных
   "persons_hidden",
+  // расчётный файл: Abaqus и Nastran единиц не хранят
+  "units_not_in_file",
+  // расчётный файл: длинная таблица передана не целиком; в .vtu несколько частей Piece
+  "table_truncated", "pieces",
   // скан: обозначение прочитано без дообученной модели — сверить с чертежом (поле «Обозначение» помечено, docItems)
   "scan_ocr_check_designation",
 ]);
@@ -100,6 +109,7 @@ const INFO_TEXTS: Record<string, string> = {
   macro_ignored: "Макросы не выполнялись",
   formula_computed: "Формулы пересчитаны",
   hidden_sheet: "В файле есть скрытый лист",
+  units_not_in_file: "Единицы в файле не указаны",
   persons_hidden: "Фамилии из файла не показываются",
   scan_ocr_check_designation: "Прочитано без дообученной модели: сверьте обозначение с чертежом",
 };
