@@ -436,6 +436,10 @@ export interface PassportSheet {
   unit: "mm" | "pt" | "unit";
   page?: number;
   layout?: string;
+  /** Лист показан не полностью (сейчас — лист КОМПАС): часть объектов чертежа на картинку не попала */
+  partial?: boolean;
+  /** Сколько объектов не показано; 0 или нет поля — число неизвестно */
+  not_shown?: number;
 }
 
 export interface PartPassport {

@@ -98,6 +98,7 @@ site_p_metrika.py 10
 site_page_hero.py 62
 site_pair_check.py 47
 site_part_passport.py 75
+site_kompas_sheet_partial.py 20
 site_studio_sheets.py 90
 site_studio_pair.py 60
 site_plan_over_limit.py 25

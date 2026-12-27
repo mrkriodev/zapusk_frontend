@@ -88,7 +88,8 @@ export default function PartPassportModal({ file, canEdit, onClose, onReread }: 
           <p role="alert" data-passport-error className="flex flex-1 items-center justify-center p-6 text-center text-sm text-danger">{apiError(passport.error)}</p>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-            <div className="flex h-[42vh] shrink-0 flex-col gap-2 p-3 sm:p-4 lg:h-auto lg:min-w-0 lg:flex-1">
+            {/* Строка «лист показан не полностью» над листом: на узком экране блок растёт, а не сжимает лист под легенду */}
+            <div className={`flex shrink-0 flex-col gap-2 p-3 sm:p-4 lg:h-auto lg:min-w-0 lg:flex-1 ${sheet?.partial ? "h-auto" : "h-[42vh]"}`}>
               {data.sheets.length > 1 && (
                 <div role="tablist" aria-label={t("Листы")} className="flex flex-wrap gap-1">
                   {data.sheets.map((s) => (

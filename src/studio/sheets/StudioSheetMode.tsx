@@ -145,7 +145,7 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
           <p role="alert" data-studio-error className="flex flex-1 items-center justify-center p-6 text-center text-sm text-danger">{apiError(passport.error)}</p>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-            <div className={`flex flex-col gap-2 p-3 sm:p-4 lg:min-w-0 lg:flex-1 ${empty ? "min-h-0 flex-1" : "h-[46vh] shrink-0 lg:h-auto"}`}>
+            <div className={`flex flex-col gap-2 p-3 sm:p-4 lg:min-w-0 lg:flex-1 ${empty ? "min-h-0 flex-1" : sheet?.partial ? "shrink-0 lg:h-auto" : "h-[46vh] shrink-0 lg:h-auto"}`}>
               {ext === ".cdw" && <PdfPairBar fileId={file.id} data={data} canEdit={canEdit} />}
               {data.sheets.length > 1 && (
                 <div role="tablist" aria-label={t("Листы")} className="flex flex-wrap gap-1">
