@@ -10,7 +10,7 @@ import MetrikaRouteTracker from '../analytics/MetrikaRouteTracker';
 import CookieBanner from '../analytics/CookieBanner';
 import RouteFallback from './RouteFallback';
 import { HelpArticle, HelpIndex, SpravochnikIndex, SpravochnikPage } from './routeChunks';
-import { PROJECTS } from '../config/features';
+import { FACTORY_AGENT_ENABLED, PROJECTS } from '../config/features';
 
 // S17: редко открываемые разделы грузятся по требованию, отдельными чанками.
 // Кабинет и разделы-заглушки — отдельными чанками (T75): в главном остаются лендинг «/», Лаборатория и 404.
@@ -100,6 +100,7 @@ export default function AppRouter(){
                     <Route path="/factory" element={<FactoryPage />} />
                     <Route path="/factory/join" element={<FactoryJoin />} />
                     <Route path="/factory/vendor" element={<FactoryVendor />} />
+                    {FACTORY_AGENT_ENABLED && <Route path="/factory/vendor/agent" element={<FactoryVendor />} />}
                     <Route path="/factory/vendor/invite" element={<FactoryInvite />} />
                     {/* T151-10: у отдельной Студии и Заказов нет API — разделы скрыты. Студия открывается у модели (Мои объекты, Лаборатория),
                         заказы на производство — следующий шаг Фабрики */}
