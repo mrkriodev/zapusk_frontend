@@ -52,9 +52,24 @@ export function SourceLinks({ source, className }: { source: SourceInfo; classNa
   );
 }
 
+type ExcerptProps = { sources: SourceInfo[]; index: number; scope: string; className: string; keepEmpty?: boolean };
+
+/** Фрагмент и под ним пометка сервера (notice), если она есть: мелкий спокойный текст, как пришёл — сервер уже
+ *  выбрал язык. Без notice вид прежний. */
+export function SourceExcerpt(props: ExcerptProps) {
+  const notice = clean(props.sources[props.index].notice);
+  if (!notice) return <ExcerptBody {...props} />;
+  return (
+    <>
+      <ExcerptBody {...props} />
+      <p data-testid="source-notice" className="mt-1 text-[11px] leading-snug text-ink-2 [overflow-wrap:anywhere]">{notice}</p>
+    </>
+  );
+}
+
 /** Фрагмент: цитата в кавычках с подписью «Цитата», «сокращено» у полного текста, отсылка «Цитата приведена в [k]» */
 /** keepEmpty — как раньше в чате Лаборатории: пустой фрагмент остаётся пустым абзацем */
-export function SourceExcerpt({ sources, index, scope, className, keepEmpty = false }: { sources: SourceInfo[]; index: number; scope: string; className: string; keepEmpty?: boolean }) {
+function ExcerptBody({ sources, index, scope, className, keepEmpty = false }: ExcerptProps) {
   const source = sources[index];
   const excerpt = source.excerpt;
   const ref = quotedIn(sources, index);
