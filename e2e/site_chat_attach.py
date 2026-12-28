@@ -1,4 +1,4 @@
-"""T184: загрузка файлов через чат Лаборатории и чат ядра /knowledge, на мок-API по контракту бэкенда T184
+"""T184: загрузка файлов через чат Лаборатории (в поиске /knowledge загрузки нет), на мок-API по контракту бэкенда T184
 (mrkriodev/zapusk, ветка feature/t184-chat-attach: POST /user-files с conversation_id, GET /conversations/{id}/attachments,
 progress {stage, percent, eta_s, overdue}, POST /user-files/{id}/to-lab с value_ids → draft_revision, GET /user-files/{id}/preview-mesh).
 
@@ -17,7 +17,7 @@ SITE_E2E_URL_USER_FILES переопределяет адрес сборки с 
   150 МБ   — прогресс загрузки виден, поле ввода и кнопки чата доступны, пока файл грузится;
   ошибки   — 250 МБ → «больше 180 МБ» (предел сервера из /user-files/formats) без запроса; .sldprt → подсказка про STEP; 5xx → «Повторить»;
   гость    — скрепка на пустом экране → окно «Зарегистрируйтесь или войдите», POST /user-files не уходит;
-  /knowledge — скрепка → файл читается → вопрос уходит с file_ids, подпись «Отвечаю по приложенным файлам: 1»;
+  /knowledge — скрепки и перетаскивания нет, вложение из прежней истории не видно, вопрос уходит без file_ids;
   старый сервер — /capabilities без features.chat_attach: скрепки нет в Лаборатории, /knowledge и у гостя, к /user-files ни одного запроса;
   сирота   — пустой экран: .sldprt → объект не создаётся; 422 signature_mismatch и 422 валидации → объект удалён (DELETE), понятный
              текст на пустом экране; 5xx → «Повторить» создаёт объект заново.
@@ -476,22 +476,26 @@ def run_knowledge(p, theme, width):
     mock = AttachMock()
     browser, ctx = context(p, theme, width)
     page = ctx.new_page()
-    errors = []
+    errors, files_requests = [], []
     page.on("pageerror", lambda e: errors.append(str(e)))
     mock.install(page)
+    # История прежней версии: рядом с вопросом лежит вложение
+    old = [{"id": "o1", "role": "file", "fileId": "f-d01", "projectId": CHATS_PROJECT, "name": "D01.docx", "size": 4096, "ext": ".docx"},
+           {"id": "o2", "role": "user", "text": "Прежний вопрос", "domain": "all"}]
+    page.add_init_script("sessionStorage.setItem('knowledge-chat', %s)" % json.dumps(json.dumps(old, ensure_ascii=False), ensure_ascii=False))
+    page.on("request", lambda r: "/user-files" in r.url and files_requests.append(r.url))
     page.goto(BASE + "/knowledge")
-    expect(page.locator("form [data-attach]")).to_be_visible(timeout=15000)
-    pick(page, ["D01.docx"])
-    d01 = bubble(page, "D01.docx")
-    expect(d01.locator("[data-attach-status]")).to_contain_text("Прочитан", timeout=30000)
-    cid, project, _ = mock.uploads[-1]
-    assert cid is None and project is None, mock.uploads  # без проекта → «Файлы из чатов» на сервере
-    expect(page.locator("[data-file-scope='1']")).to_contain_text("Отвечаю по приложенным файлам: 1")
     field = page.get_by_role("textbox", name="Поиск по ядру знаний")
+    expect(field).to_be_visible(timeout=15000)
+    expect(page.get_by_text("Прежний вопрос")).to_be_visible()
+    page.wait_for_timeout(1000)  # /capabilities с chat_attach уже пришёл
+    for gone in ("[data-attach]", "input[type=file]", "[data-chat-dropzone]", "li[data-attachment]"):
+        assert page.locator(gone).count() == 0, f"загрузка файлов в /knowledge: {gone}"
     field.fill("Какая тяга в записке?")
     field.press("Enter")
     expect(page.get_by_text("По вашей записке тяга 50 кН")).to_be_visible(timeout=10000)
-    assert mock.rag[-1].get("file_ids") == ["f-d01"], mock.rag
+    assert "file_ids" not in mock.rag[-1], mock.rag
+    assert not files_requests and not mock.uploads, (files_requests, mock.uploads)
     if width < 600:
         no_overflow(page)
     shot(page, f"knowledge_{width}_{theme}")
