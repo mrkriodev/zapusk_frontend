@@ -37,6 +37,7 @@ site_chunk_reload.py 38
 site_confirm_card.py 23
 site_confirm_card_dedup.py 13
 site_credits.py 28
+site_design_series.py 87
 site_designer_pages.py 103
 site_doc_cards.py 49
 site_doc_dims.py 13
@@ -97,6 +98,7 @@ site_p_metrika.py 10
 site_page_hero.py 62
 site_pair_check.py 47
 site_part_passport.py 75
+site_kompas_sheet_partial.py 20
 site_studio_sheets.py 90
 site_studio_pair.py 60
 site_plan_over_limit.py 25
@@ -105,6 +107,7 @@ site_pricing_plans.py 21
 site_profile_edit.py 7
 site_project_assemblies.py 32
 site_project_files.py 101
+site_file_dedup.py 60
 site_project_links.py 63
 site_project_tasks.py 36
 site_projects.py 60
@@ -134,6 +137,9 @@ site_t218_poll.py 173
 site_t222_warnings.py 38
 site_task_files.py 91
 site_trial_free.py 43
+site_ui_account.py 42
+site_ui_routes.py 91
+site_ui_dialogs_files.py 30
 site_user_files.py 64
 site_user_files_cad.py 8
 site_user_files_cae.py 16

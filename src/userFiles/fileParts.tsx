@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import { AlertTriangle, Box, CheckCircle2, ChevronDown, ClipboardList, Clock, DraftingCompass, FileText, ImageIcon, Loader2, Paperclip, RotateCw, Table2, Trash2, X, Grid3x3 } from "lucide-react";
 import { t } from "../i18n/i18n";
 import { useDeleteUserFileMutation } from "../api/repository/UserFilesApi";
-import type { UserFile } from "../types/apiTypes/UserFilesTypes";
+import type { DuplicateRef, FileInUse, UserFile } from "../types/apiTypes/UserFilesTypes";
 import FileCard from "./FileCard";
 import { useNearScreen, useThumbnailUrl } from "./fileBlob";
 import { CAE_FILES, isPropertiesOnly, isScanImage, KOMPAS_MODELS, PARASOLID_FILES } from "./formats";
@@ -52,10 +52,25 @@ export function FileIcon({ file }: { file: UserFile }) {
   );
 }
 
+// Окно дубля нужно редко (USER_FILES_DEDUP, тот же файл второй раз) — отдельным чанком
+const DuplicateFileDialog = lazy(() => import("./DuplicateFileDialog"));
+
 /** Ход загрузки по каждому файлу: процент и отмена; ошибка — текстом, скрывается крестиком */
-export function UploadList({ uploads, onHide, className = "mt-3 space-y-2", notes = false }: { uploads: Upload[]; onHide: (uid: string) => void; className?: string; notes?: boolean }) {
+export function UploadList({ uploads, onHide, className = "mt-3 space-y-2", notes = false, onOpenFile }: {
+  uploads: Upload[]; onHide: (uid: string) => void; className?: string; notes?: boolean;
+  /** «Открыть» в окне дубля; без него — переход в «Мои файлы» к найденному файлу */
+  onOpenFile?: (ref: DuplicateRef) => void;
+}) {
   if (!uploads.length) return null;
+  // Дубли спрашиваем по одному: окно — для первого, остальные ждут в списке
+  const dup = uploads.find((u): u is Upload & { duplicate: DuplicateRef } => u.state === "duplicate" && Boolean(u.duplicate));
   return (
+    <>
+    {dup && (
+      <Suspense fallback={null}>
+        <DuplicateFileDialog key={dup.uid} upload={dup} onOpen={onOpenFile} onCancel={() => onHide(dup.uid)} />
+      </Suspense>
+    )}
     <ul className={className} aria-label={t("Загрузки")}>
     {uploads.map((u) => {
       const pct = u.size ? Math.round((u.loaded / u.size) * 100) : 0;
@@ -81,11 +96,14 @@ export function UploadList({ uploads, onHide, className = "mt-3 space-y-2", note
               <div className={`h-full rounded-full transition-[width] ${phase === "checking" ? "animate-pulse bg-accent-strong/70" : "bg-accent-strong"}`}
                 style={{ width: phase === "queued" ? "0%" : phase === "checking" ? "100%" : `${pct}%` }} />
             </div>
+          ) : u.state === "duplicate" ? (
+            <p data-upload-duplicate className="mt-1 text-xs text-muted">{u.duplicate ? t("Такой файл уже есть — «{name}»", { name: u.duplicate.name }) : t("Такой файл уже есть")}</p>
           ) : <p role="alert" className="mt-1 text-xs text-danger">{u.error}</p>}
         </li>
       );
     })}
     </ul>
+    </>
   );
 }
 
@@ -122,11 +140,13 @@ function focusAfterDelete(back: HTMLElement) {
 export function DeleteFileModal({ file, title, text, onCancel, onDone }: { file: UserFile; title?: string; text?: string; onCancel: () => void; onDone: () => void }) {
   const [remove, state] = useDeleteUserFileMutation();
   const [error, setError] = useState<string | null>(null);
+  // 409 file_in_use (USER_FILES_DEDUP): файл прикреплён другими участниками; владелец может удалить с их привязками
+  const [inUse, setInUse] = useState<FileInUse | null>(null);
   const busy = state.isLoading;
   const confirm = async () => {
     setError(null);
     try {
-      await remove(file.id).unwrap();
+      await remove(inUse?.can_force ? { id: file.id, force: true } : file.id).unwrap();
       deleted.current = true;
       onDone();
     } catch (e) {
@@ -135,7 +155,9 @@ export function DeleteFileModal({ file, title, text, onCancel, onDone }: { file:
         deleted.current = true;
         return onDone();
       }
-      const code = (err.data as { detail?: { code?: string } } | undefined)?.detail?.code;
+      const detail = (err.data as { detail?: FileInUse & { code?: string } } | undefined)?.detail;
+      const code = detail?.code;
+      if (err.status === 409 && code === "file_in_use" && detail && !inUse) return setInUse(detail);
       setError(code === "file_busy" || code === "forbidden" || code === "project_archived" ? errorText(code === "forbidden" ? "delete_forbidden" : code) : t("Не удалось удалить файл. Попробуйте ещё раз."));
     }
   };
@@ -174,16 +196,36 @@ export function DeleteFileModal({ file, title, text, onCancel, onDone }: { file:
         <p id="delete-file-text" className="mb-6 text-sm leading-relaxed text-muted [overflow-wrap:anywhere]">
           {text ?? t("Файл «{name}» будет удалён безвозвратно. Удалятся и фрагменты из поиска, и подтверждённые значения.", { name: file.name })}
         </p>
+        {inUse && <FileInUseNote inUse={inUse} />}
         {error && <p role="alert" data-delete-error className="-mt-3 mb-4 text-sm text-danger">{error}</p>}
-        <div className="flex gap-2">
+        <div className={inUse ? "flex flex-col-reverse gap-2 sm:flex-row" : "flex gap-2"}>
           <button ref={cancelRef} type="button" data-cancel-delete onClick={onCancel} disabled={busy} className="flex-1 rounded-full bg-panel-2 py-3 text-sm font-medium text-ink transition-colors hover:bg-panel-3 disabled:opacity-60">{t("Отмена")}</button>
-          <button type="button" data-confirm-delete onClick={confirm} disabled={busy} className="flex-1 rounded-full bg-danger-strong py-3 text-sm font-medium text-white transition-colors enabled:hover:bg-danger-strong-hover enabled:active:bg-danger-strong-active disabled:opacity-60">
-            {busy ? t("Удаление…") : t("Удалить")}
-          </button>
+          {(!inUse || inUse.can_force) && <button type="button" data-confirm-delete data-force={inUse ? "" : undefined} onClick={confirm} disabled={busy} className="flex-1 rounded-full bg-danger-strong py-3 text-sm font-medium text-white transition-colors enabled:hover:bg-danger-strong-hover enabled:active:bg-danger-strong-active disabled:opacity-60">
+            {busy ? t("Удаление…") : inUse ? t("Удалить с привязками") : t("Удалить")}
+          </button>}
         </div>
       </div>
     </div>,
     document.body,
+  );
+}
+
+/** Кто ещё пользуется файлом: число задач и диалогов других участников, задачи — по номерам (диалоги — только числом) */
+function FileInUseNote({ inUse }: { inUse: FileInUse }) {
+  const tasks = inUse.links?.tasks ?? inUse.tasks?.length ?? 0;
+  const dialogs = inUse.links?.dialogs ?? 0;
+  return (
+    <div role="alert" data-file-in-use className="-mt-3 mb-5 rounded-2xl bg-warning-soft px-3 py-2 text-sm text-ink">
+      <p>{t("Файл прикреплён другими участниками: задач — {tasks}, диалогов — {dialogs}.", { tasks, dialogs })}</p>
+      {inUse.tasks && inUse.tasks.length > 0 && (
+        <p className="mt-1 text-xs text-muted [overflow-wrap:anywhere]">{inUse.tasks.map((x) => `#${x.number} ${x.title}`).join(", ")}</p>
+      )}
+      <p className="mt-1">
+        {inUse.can_force
+          ? t("Удаление снимет привязки других участников.")
+          : t("Удалить его может только владелец проекта. Свою привязку можно снять в задаче или диалоге — файл останется в проекте.")}
+      </p>
+    </div>
   );
 }
 

@@ -46,6 +46,21 @@ export interface UserFile {
 
 export type FileTaskRef = { id: string; number: number; title: string };
 
+/** Дубль файла (project_files.md, §3, USER_FILES_DEDUP): найденный файл того же проекта с тем же содержимым и расширением.
+ *  material_differs — в загрузке был передан другой материал (он в material_requested), у найденного он не меняется. */
+export type DuplicateRef = {
+  id: string; name: string; created_at: string; project_id: string;
+  material?: string | null; material_differs?: boolean; material_requested?: string | null;
+};
+
+/** 409 file_in_use при удалении: файл прикреплён другими участниками; can_force — только у владельца проекта */
+export type FileInUse = {
+  message?: string;
+  links?: { tasks?: number; dialogs?: number };
+  tasks?: FileTaskRef[];
+  can_force?: boolean;
+};
+
 /** Файл в задаче (project_files.md, §2): прикрепил, когда и можно ли открепить — права из ответа */
 export interface TaskFile extends UserFile {
   attached_by: { id: string; handle: string; name: string | null } | null;
@@ -74,7 +89,8 @@ export interface ChatAttachmentLink {
   message_id: string | null;
 }
 
-export type ChatUploadResult = UserFile & { attachment?: ChatAttachmentLink | null; created?: boolean };
+/** 200 с duplicate_of (загрузка в задачу или диалог при USER_FILES_DEDUP): прикреплён найденный файл, чтение не запускалось */
+export type ChatUploadResult = UserFile & { attachment?: ChatAttachmentLink | null; created?: boolean; duplicate_of?: DuplicateRef | null };
 
 /** T184: GET /conversations/{id}/attachments */
 export interface ConversationAttachment {
@@ -94,7 +110,7 @@ export interface UserFileList {
   items: UserFile[];
   /** project_files.md v1: можно ли загружать в проект (нет поля — старый сервер) */
   can_upload?: boolean;
-  features?: { task_files?: boolean; download?: boolean; stored_formats?: boolean };
+  features?: { task_files?: boolean; download?: boolean; stored_formats?: boolean; dedup?: boolean };
 }
 
 /** T177: GET /user-files/formats — какие форматы сервер читает сейчас */
@@ -420,6 +436,10 @@ export interface PassportSheet {
   unit: "mm" | "pt" | "unit";
   page?: number;
   layout?: string;
+  /** Лист показан не полностью (сейчас — лист КОМПАС): часть объектов чертежа на картинку не попала */
+  partial?: boolean;
+  /** Сколько объектов не показано; 0 или нет поля — число неизвестно */
+  not_shown?: number;
 }
 
 export interface PartPassport {

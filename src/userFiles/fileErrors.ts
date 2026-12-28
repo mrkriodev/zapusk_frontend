@@ -14,6 +14,8 @@ const MORE: Record<string, string> = {
   files_busy: "Сервер занят проверкой других файлов. Попробуйте через минуту",
   stored_only: "Файл хранится без чтения: читать в нём нечего",
   view_not_supported: "Посмотреть можно только картинки JPG и PNG",
+  duplicate_file: "Такой файл уже есть в проекте",
+  file_in_use: "Файл прикреплён другими участниками",
 };
 
 export function fileErrorText(code: string | null | undefined, message?: string | null): string {

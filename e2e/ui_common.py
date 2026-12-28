@@ -57,14 +57,26 @@ def ui_page(browser, mock, user=True, width=1440, theme="light", lang="ru", allo
 
 
 @contextlib.contextmanager
-def known_defect(code, text):
-    """Ожидаемое падение: дефект из docs/spec_notes/ui_tests_tz_note.md. Исправили — тест попросит убрать пометку."""
+def known_defect(code, text, error):
+    """Ожидаемое падение: дефект из docs/spec_notes/ui_tests_tz_note.md. Исправили — тест попросит убрать пометку.
+    error — регулярное выражение для текста ошибки: другая ошибка внутри блока остаётся падением теста."""
     try:
         yield
     except (AssertionError, PlaywrightError) as e:
+        if not re.search(error, str(e)):
+            raise AssertionError(f"вместо дефекта {code} ({text}) другая ошибка: {e}") from e
         print(f"     известный дефект {code}: {text} — {str(e)[:120]!r}")
     else:
-        raise AssertionError(f"дефект {code} исправлен: уберите known_defect и строку из списка ({text})")
+        raise AssertionError(f"дефект {code} исправлен: уберите known_defect, его skip в check_layout, если он есть, и строку из списка ({text})")
+
+
+def focus_inside(page, dialog, timeout=1500):
+    """Фокус клавиатуры внутри окна dialog."""
+    for _ in range(timeout // 100):
+        if dialog.evaluate("(d) => d.contains(document.activeElement)"):
+            return
+        page.wait_for_timeout(100)
+    raise AssertionError("фокус вне окна: " + page.evaluate("() => document.activeElement?.outerHTML.slice(0, 120) || ''"))
 
 
 def check_layout(page, where, skip=""):
