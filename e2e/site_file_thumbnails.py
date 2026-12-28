@@ -60,7 +60,8 @@ def pictures(p):
     """Маленькая картинка из файла (305×216) и «фото»"""
     browser = p.chromium.launch()
     page = browser.new_page(viewport={"width": 305, "height": 216})
-    page.set_content(f"<body style='margin:0'>{SHEET.replace('width=\"420\" height=\"297\"', 'width=\"305\" height=\"216\"')}")
+    small = SHEET.replace('width="420" height="297"', 'width="305" height="216"')
+    page.set_content("<body style='margin:0'>" + small)
     small = page.screenshot()
     page.set_viewport_size({"width": 1200, "height": 800})
     page.set_content("<body style='margin:0;height:100vh;background:linear-gradient(135deg,#567,#cba)'>")
