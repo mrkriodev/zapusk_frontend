@@ -4,7 +4,7 @@ import type { DictPart } from ".";
 const chatFiles: DictPart = {
   en: {
     "Приложить файл": "Attach file",
-    "Приложить файл: PDF, DOCX, XLSX, STEP, STL… до 200 МБ": "Attach a file: PDF, DOCX, XLSX, STEP, STL… up to 200 MB",
+    "Приложить файл: PDF, DOCX, XLSX, STEP, STL… до {size}": "Attach a file: PDF, DOCX, XLSX, STEP, STL… up to {size}",
     "Отпустите, чтобы приложить файл": "Drop to attach the file",
     "Загружается {p}%": "Uploading {p}%",
     "Проверка": "Checking",
@@ -49,7 +49,7 @@ const chatFiles: DictPart = {
     "Сервер не принял файл. Попробуйте ещё раз чуть позже": "The server did not accept the file. Try again a little later",
     "Приложенный файл удалён из «Моих файлов». Уберите его из диалога или приложите заново.": "The attached file was deleted from My files. Remove it from the conversation or attach it again.",
     "Отвечаю по приложенным файлам: {n}": "Answering from attached files: {n}",
-    "Расчётная записка, таблица, чертёж PDF или модель STEP — до 200 МБ": "A design report, spreadsheet, PDF drawing or STEP model — up to 200 MB",
+    "Расчётная записка, таблица, чертёж PDF или модель STEP — до {size}": "A design report, spreadsheet, PDF drawing or STEP model — up to {size}",
     "Файл пустой — в нём нет данных. Проверьте, что сохранили его до конца": "The file is empty — it has no data. Make sure it was saved completely",
     "Содержимое файла не совпадает с расширением. Сохраните файл заново в нужном формате и приложите ещё раз": "The file content does not match its extension. Save it again in the right format and attach it once more",
     "В файле есть макросы — такие файлы не принимаются. Сохраните его без макросов (например, XLSX вместо XLSM)": "The file contains macros and cannot be accepted. Save it without macros (for example, XLSX instead of XLSM)",
@@ -64,7 +64,7 @@ const chatFiles: DictPart = {
   },
   zh: {
     "Приложить файл": "附加文件",
-    "Приложить файл: PDF, DOCX, XLSX, STEP, STL… до 200 МБ": "附加文件：PDF、DOCX、XLSX、STEP、STL…… 最大 200 MB",
+    "Приложить файл: PDF, DOCX, XLSX, STEP, STL… до {size}": "附加文件：PDF、DOCX、XLSX、STEP、STL…… 最大 {size}",
     "Отпустите, чтобы приложить файл": "松开以附加文件",
     "Загружается {p}%": "正在上传 {p}%",
     "Проверка": "正在检查",
@@ -109,7 +109,7 @@ const chatFiles: DictPart = {
     "Сервер не принял файл. Попробуйте ещё раз чуть позже": "服务器未接收文件。请稍后重试",
     "Приложенный файл удалён из «Моих файлов». Уберите его из диалога или приложите заново.": "附加的文件已从“我的文件”中删除。请将其从对话中移除或重新附加。",
     "Отвечаю по приложенным файлам: {n}": "根据附加文件回答：{n}",
-    "Расчётная записка, таблица, чертёж PDF или модель STEP — до 200 МБ": "计算说明书、表格、PDF 图纸或 STEP 模型——最大 200 MB",
+    "Расчётная записка, таблица, чертёж PDF или модель STEP — до {size}": "计算说明书、表格、PDF 图纸或 STEP 模型——最大 {size}",
     "Файл пустой — в нём нет данных. Проверьте, что сохранили его до конца": "文件为空，没有数据。请确认文件已完整保存",
     "Содержимое файла не совпадает с расширением. Сохраните файл заново в нужном формате и приложите ещё раз": "文件内容与扩展名不符。请以正确格式重新保存后再附加",
     "В файле есть макросы — такие файлы не принимаются. Сохраните его без макросов (например, XLSX вместо XLSM)": "文件包含宏，无法接收。请另存为不含宏的格式（例如用 XLSX 代替 XLSM）",

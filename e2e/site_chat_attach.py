@@ -15,7 +15,7 @@ SITE_E2E_URL_USER_FILES переопределяет адрес сборки с 
   X02.xlsx — перетаскивание в чат → значения применены, метка «ваш файл», ссылка на ячейку;
   STEP     — «Как я понял» с габаритами и объёмом → «Открыть в Студии»: preview-mesh сначала 409 mesh_not_ready, затем сетка;
   150 МБ   — прогресс загрузки виден, поле ввода и кнопки чата доступны, пока файл грузится;
-  ошибки   — 250 МБ → «больше 200 МБ» без запроса; .sldprt → подсказка про STEP; 5xx → «Повторить»;
+  ошибки   — 250 МБ → «больше 180 МБ» (предел сервера из /user-files/formats) без запроса; .sldprt → подсказка про STEP; 5xx → «Повторить»;
   гость    — скрепка на пустом экране → окно «Зарегистрируйтесь или войдите», POST /user-files не уходит;
   /knowledge — скрепка → файл читается → вопрос уходит с file_ids, подпись «Отвечаю по приложенным файлам: 1»;
   старый сервер — /capabilities без features.chat_attach: скрепки нет в Лаборатории, /knowledge и у гостя, к /user-files ни одного запроса;
@@ -138,8 +138,8 @@ class AttachMock(CardMock):
         if path.startswith("/user-files") and not authed:
             return self.err(route, 401, "auth_required")
         if path == "/user-files/formats":
-            return self.ok(route, {"items": [{"ext": e, "enabled": True, "max_bytes": 200 * MB} for e in (".pdf", ".docx", ".xlsx", ".csv", ".step", ".stp", ".stl")],
-                                   "max_bytes": 200 * MB})
+            return self.ok(route, {"items": [{"ext": e, "enabled": True, "max_bytes": 180 * MB} for e in (".pdf", ".docx", ".xlsx", ".csv", ".step", ".stp", ".stl")],
+                                   "max_bytes": 180 * MB})
         if path == "/user-files" and req.method == "POST":
             raw = (req.post_data_buffer or b"").decode("utf-8", "replace")
             fields = dict(re.findall(r'name="([a-z_]+)"\r\n\r\n(.*?)\r\n--', raw, re.S))
@@ -342,6 +342,8 @@ def run_lab(p, theme, width):
     box = page.locator("#lab-chat-input")
     expect(box).to_be_visible(timeout=15000)
     expect(page.locator("[data-attach]")).to_be_visible()
+    # подпись скрепки — предел сервера, а не число из кода
+    expect(page.locator("[data-attach]")).to_have_attribute("title", re.compile(r"до 180 МБ$"))
 
     # 1. D01: скрепка → статусы → «Как я понял»
     pick(page, ["D01.docx"])
@@ -427,11 +429,11 @@ def run_lab(p, theme, width):
     mock.release("Камера в сборе.step")
     box.fill("")
 
-    # 5. Ошибки: больше 200 МБ — без запроса; закрытый формат; 5xx → «Повторить»
+    # 5. Ошибки: больше предела сервера (180 МБ) — без запроса; закрытый формат; 5xx → «Повторить»
     n = len(mock.uploads)
     pick(page, ["Огромный.step"], size=250 * MB)
     huge = bubble(page, "Огромный.step")
-    expect(huge.locator("[data-attach-error]")).to_contain_text("200 МБ")
+    expect(huge.locator("[data-attach-error]")).to_contain_text("180 МБ")
     assert len(mock.uploads) == n, "файл больше лимита ушёл на сервер"
     pick(page, ["Корпус.sldprt"])
     expect(bubble(page, "Корпус.sldprt").locator("[data-attach-error]")).to_contain_text("STEP")

@@ -2,6 +2,8 @@ import { useRef, useState, type DragEvent, type ReactNode } from "react";
 import { Paperclip } from "lucide-react";
 import { requireAuth } from "../auth/guard";
 import { t } from "../i18n/i18n";
+import { formatSize } from "../userFiles/texts";
+import { MAX_FILE_BYTES } from "../userFiles/formats";
 
 type AttachButtonProps = {
   /** Расширения для системного окна выбора (.pdf,.docx,…) */
@@ -13,17 +15,19 @@ type AttachButtonProps = {
   className?: string;
   /** Подпись рядом со скрепкой (пустой экран Лаборатории) */
   label?: string;
+  /** Предел файла от сервера (useChatUploads().limit); без него — запасной */
+  limit?: number;
 };
 
 const BASE = "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-panel-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-accent";
 
 /** Скрепка в строке ввода (T184): гостю — окно входа, в аккаунте — системный выбор файлов */
-export default function AttachButton({ accept, onFiles, disabled, path, className, label }: AttachButtonProps) {
+export default function AttachButton({ accept, onFiles, disabled, path, className, label, limit }: AttachButtonProps) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
       <button type="button" data-attach aria-label={label ? undefined : t("Приложить файл")}
-        title={t("Приложить файл: PDF, DOCX, XLSX, STEP, STL… до 200 МБ")} disabled={disabled}
+        title={t("Приложить файл: PDF, DOCX, XLSX, STEP, STL… до {size}", { size: formatSize(limit ?? MAX_FILE_BYTES) })} disabled={disabled}
         onClick={() => { if (requireAuth("chat_attach", null, path)) input.current?.click(); }}
         className={className ?? BASE}>
         <Paperclip aria-hidden="true" className="h-[18px] w-[18px] shrink-0" strokeWidth={1.8} />
