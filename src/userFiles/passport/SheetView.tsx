@@ -248,7 +248,7 @@ export function SheetPartialNote({ sheet }: { sheet: PassportSheet }) {
       className="mb-2 flex items-start gap-1.5 rounded-xl bg-warning-soft px-3 py-1.5 text-xs text-ink ring-1 ring-warning/40 [overflow-wrap:anywhere]">
       <Info aria-hidden="true" className="mt-px h-3.5 w-3.5 shrink-0 text-warning" strokeWidth={1.8} />
       <span>{n
-        ? t("Лист показан не полностью: не показано объектов\u00a0—\u00a0{n}. Сверяйте с исходным чертежом.", { n })
+        ? t("Лист показан не полностью: не показано объектов\u00A0—\u00A0{n}. Сверяйте с исходным чертежом.", { n })
         : t("Лист показан не полностью. Сверяйте с исходным чертежом.")}</span>
     </p>
   );

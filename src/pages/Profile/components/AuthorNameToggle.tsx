@@ -13,8 +13,10 @@ export default function AuthorNameToggle({ listing }: { listing: Listing }) {
   const { user } = useAuth();
   const [setName, { isLoading }] = useSetListingAuthorNameMutation();
   const [error, setError] = useState<string | null>(null);
-  // Пока ответ не пришёл — показываем выбранное значение
+  // Выбранное значение держим, пока оно не придёт в обновлённом списке: иначе после ответа переключатель
+  // на мгновение возвращается назад, и быстрый второй щелчок отправляет не то, что видел человек
   const [pending, setPending] = useState<boolean | null>(null);
+  if (pending !== null && !isLoading && pending === !!listing.show_author_name) setPending(null);
   const on = pending ?? !!listing.show_author_name;
   const noName = !user?.name?.trim();
 
@@ -25,12 +27,11 @@ export default function AuthorNameToggle({ listing }: { listing: Listing }) {
       // Включение — согласие на распространение имени текущей редакции; отзыв — без версии
       await setName({ id: listing.id, show_author_name: next, ...(next ? { author_name_consent_version: LEGAL_MODELPLACE_CONSENT_VERSION } : {}) }).unwrap();
     } catch (err) {
+      setPending(null);
       const e = err as FetchBaseQueryError | undefined;
       const code = (e?.data as { detail?: { code?: string } } | undefined)?.detail?.code;
       setError(code === "legal_version_outdated" ? t("Текст согласия обновился. Обновите страницу и прочитайте новую редакцию.")
         : e?.status === 404 || e?.status === 405 ? t("Настройка пока не подключена на сервере.") : t("Не удалось сохранить. Попробуйте ещё раз."));
-    } finally {
-      setPending(null);
     }
   };
 

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { UploadError, uploadUserFile, useGetUserFileFormatsQuery, type UploadTarget } from "../api/repository/UserFilesApi";
 import type { ChatUploadResult } from "../types/apiTypes/UserFilesTypes";
-import { CLOSED_EXTENSIONS, acceptedNow, checkFile, readableExts } from "../userFiles/formats";
+import { CLOSED_EXTENSIONS, MAX_FILE_BYTES, acceptedNow, checkFile, readableExts } from "../userFiles/formats";
 import { createUUID } from "../utils/uuid";
 import { useAuth } from "../auth/authStore";
 
-/** Лимит файла в чате по 12.11, если сервер не прислал свой (GET /user-files/formats → max_bytes) */
-export const CHAT_MAX_BYTES = 200 * 1024 * 1024;
+/** Лимит файла в чате, пока сервер не прислал свой (GET /user-files/formats → max_bytes). Чат грузит в тот же
+ *  POST /user-files, что и «Мои файлы», с тем же пределом сервера — запасное значение у них общее */
+export const CHAT_MAX_BYTES = MAX_FILE_BYTES;
 
 /** Загрузка, у которой ещё нет сообщения на сервере: прогресс отправки и ошибки до ответа 202 */
 export type LocalUpload = {
