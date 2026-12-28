@@ -57,7 +57,11 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
   }, []);
   // Фокус внутри окна, Tab по кругу и Escape — общим хуком: работают и когда фокус ушёл со страницы
   // (нажатая кнопка пропала после действия). Escape сначала закрывает правку, потом окно.
-  useDialogFocus(dialog, () => (editing ? setEditing(false) : onClose()));
+  // Ошибка записи относится к последней попытке: новое «Исправить», «Отмена», Esc и другое значение её убирают
+  const startEditing = () => { setError(null); setEditing(true); };
+  const stopEditing = () => { setError(null); setEditing(false); };
+
+  useDialogFocus(dialog, () => (editing ? stopEditing() : onClose()));
 
   const data = passport.data;
   const sheetNs = useMemo(() => data?.sheets.map((s) => s.n) ?? [], [data]);
@@ -76,6 +80,7 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
   const select = (valueId: string, focusRow = false) => {
     setSelected(valueId);
     setEditing(false);
+    setError(null);
     const item = items.find((i) => i.value_id === valueId);
     if (item && framed(item, sheetNs) && item.source.sheet_n !== sheet?.n) setSheetN(item.source.sheet_n ?? null);
     window.setTimeout(() => {
@@ -190,7 +195,7 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
                 </label>
               </div>
               <ValueCard item={current} canEdit={canWrite} planNote={canEdit && write === "free"} busy={confirmState.isLoading} editing={editing}
-                onEdit={() => setEditing(true)} onCancel={() => setEditing(false)} onSend={send} />
+                onEdit={startEditing} onCancel={stopEditing} onSend={send} />
               {error && <p role="alert" data-studio-save-error className="px-4 pt-2 text-sm text-danger">{error}</p>}
               <div ref={list} onKeyDown={onListKey} className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-6" data-studio-list>
                 {onlyTodo && !shown.length && <p className="mt-4 text-sm text-muted" data-all-done>{t("Все значения проверены")}</p>}

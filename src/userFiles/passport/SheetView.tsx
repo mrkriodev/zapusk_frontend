@@ -185,7 +185,7 @@ export default function SheetView({ fileId, sheet, items, selected, onSelect, ov
         <div ref={box} onWheel={onWheel} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
           tabIndex={0} onKeyDown={onKey} role="group" data-sheet-viewport aria-roledescription={t("лист чертежа")}
           aria-label={t("Лист {n}: масштаб + и −, вписать 0, сдвиг стрелками", { n: sheet.n })}
-          className="relative min-h-[260px] flex-1 cursor-grab touch-none overflow-hidden rounded-2xl bg-white ring-1 ring-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:cursor-grabbing">
+          className={`relative flex-1 cursor-grab touch-none overflow-hidden rounded-2xl bg-white ring-1 ring-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:cursor-grabbing ${sheet.partial ? "min-h-[340px] lg:min-h-[260px]" : "min-h-[260px]"}`}>
           {failed ? (
             <p role="alert" className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-danger">{t("Не удалось загрузить лист")}</p>
           ) : !url ? (
@@ -245,7 +245,7 @@ export function SheetPartialNote({ sheet }: { sheet: PassportSheet }) {
       className="mb-2 flex items-start gap-1.5 rounded-xl bg-warning-soft px-3 py-1.5 text-xs text-ink ring-1 ring-warning/40 [overflow-wrap:anywhere]">
       <Info aria-hidden="true" className="mt-px h-3.5 w-3.5 shrink-0 text-warning" strokeWidth={1.8} />
       <span>{n
-        ? t("Лист показан не полностью: не показано объектов — {n}. Сверяйте с исходным чертежом.", { n })
+        ? t("Лист показан не полностью: не показано объектов\u00A0—\u00A0{n}. Сверяйте с исходным чертежом.", { n })
         : t("Лист показан не полностью. Сверяйте с исходным чертежом.")}</span>
     </p>
   );

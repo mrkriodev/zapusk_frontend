@@ -1,6 +1,7 @@
 import { t } from "../i18n/i18n";
 import type { ReadProgress } from "../types/apiTypes/UserFilesTypes";
 import { errorText as fileErrorText, formatSize } from "../userFiles/texts";
+import { MAX_FILE_BYTES } from "../userFiles/formats";
 
 // T184: статус сообщения-вложения «Загружается → Проверка → Читается ≈N% → Прочитан / Ошибка».
 // Процент чтения — оценка сервера по размеру и формату (не по страницам), поэтому подпись «≈N%».
@@ -62,7 +63,7 @@ export function attachErrorText(code: string, limit?: number | null, message?: s
   switch (code) {
     case "file_too_large":
     case "too_big":
-      return t("Файл больше {size}. Сожмите его или разделите на части", { size: formatSize(limit ?? 200 * 1024 * 1024) });
+      return t("Файл больше {size}. Сожмите его или разделите на части", { size: formatSize(limit ?? MAX_FILE_BYTES) });
     case "empty":
     case "empty_file":
       return t("Файл пустой — в нём нет данных. Проверьте, что сохранили его до конца");
@@ -95,7 +96,7 @@ export function attachErrorText(code: string, limit?: number | null, message?: s
       return t("Войдите, чтобы прикладывать файлы");
     case "aborted": return t("Загрузка отменена");
     case "network": return t("Связь прервалась во время загрузки. Проверьте подключение и попробуйте ещё раз");
-    case "http_413": return t("Файл больше {size}. Сожмите его или разделите на части", { size: formatSize(limit ?? 200 * 1024 * 1024) });
+    case "http_413": return t("Файл больше {size}. Сожмите его или разделите на части", { size: formatSize(limit ?? MAX_FILE_BYTES) });
     case "http_429":
     case "rate_limited":
       return t("Слишком много загрузок подряд. Попробуйте через минуту");

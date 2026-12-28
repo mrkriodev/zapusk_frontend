@@ -117,6 +117,7 @@ class StudioMock(pp.PassportMock):
         self.spw = spw_doc(sections)
         self.thumb_gets = 0
         self.mesh_gets = 0
+        self.fail_values = 0  # сколько следующих POST /values ответить 500
 
     def handle(self, route):
         req = route.request
@@ -135,6 +136,9 @@ class StudioMock(pp.PassportMock):
             return self.err(route, 404, "thumbnail_missing")
         if path == f"/user-files/{F_SPW}/document":
             return self.ok(route, self.spw)
+        if path.endswith("/values") and req.method == "POST" and self.fail_values > 0:
+            self.fail_values -= 1
+            return self.err(route, 500, "internal_error")
         if path == f"/user-files/{F_STL}/preview-mesh":
             self.mesh_gets += 1
             return route.fulfill(status=200, content_type="model/stl", body=STL)
@@ -233,6 +237,27 @@ def run_main(p, theme, width, full):
     win(page).locator("[data-edit-save]").click()
     expect(win(page).locator(f"[data-value-card='{pp.mass_id()}']")).to_have_attribute("data-card-status", "corrected")
     assert mock.passport_posts[-1] == {"values": [{"value_id": pp.mass_id(), "value": 1.3, "unit": "kg"}]}, mock.passport_posts
+    # ошибка записи относится к последней попытке: «Отмена», новое «Исправить» и другое значение её убирают
+    save_error = win(page).locator("[data-studio-save-error]")
+    mock.fail_values = 1
+    win(page).locator("[data-card-edit]").click()
+    win(page).locator("[data-edit-value]").fill("1,4")
+    win(page).locator("[data-edit-save]").click()
+    expect(save_error).to_be_visible()
+    win(page).get_by_role("button", name="Отмена").click()
+    expect(save_error).to_have_count(0)
+    mock.fail_values = 1
+    win(page).locator("[data-card-edit]").click()
+    win(page).locator("[data-edit-value]").fill("1,4")
+    win(page).locator("[data-edit-save]").click()
+    expect(save_error).to_be_visible()
+    win(page).locator(f"[data-row='{tol}']").click()
+    expect(save_error).to_have_count(0)
+    win(page).locator(f"[data-row='{pp.mass_id()}']").click()
+    win(page).locator("[data-card-edit]").click()
+    expect(save_error).to_have_count(0)
+    win(page).get_by_role("button", name="Отмена").click()
+    expect(win(page).locator(f"[data-value-card='{pp.mass_id()}']")).to_have_attribute("data-card-status", "corrected")
     # C: фильтр — выбранная масса остаётся, ⌀50 H7 (подтверждён) скрыт
     win(page).locator("[data-only-todo]").check()
     expect(win(page).locator(f"[data-row='{pp.dia_id()}']")).to_have_count(0)
