@@ -59,6 +59,7 @@ import SpecPanel from "./components/spec/SpecPanel";
 import { MathScope } from "../../../math/MathText";
 import type { stripConfirmCardText } from "./utils/confirmCardText";
 import AttachButton, { DropZone } from "../../../chatFiles/AttachButton";
+import { formatSize } from "../../../userFiles/texts";
 import { useLabAttachments } from "../../../chatFiles/useLabAttachments";
 import { jobStartedAt, savedJobStartedAt, saveJobStartedAt } from "./utils/jobClock";
 import { serverAgeMs } from "../../../api/serverClock";
@@ -843,11 +844,11 @@ export default function Creating() {
           </button>
           {/* T184: скрепка видна и гостю — по клику окно входа; в аккаунте объект создаётся под файл */}
           {attachments.enabled && (
-            <AttachButton accept={attachments.accept} onFiles={onAttachFiles} label={t("Приложить файл")}
+            <AttachButton accept={attachments.accept} onFiles={onAttachFiles} limit={attachments.limit} label={t("Приложить файл")}
               className="flex items-center gap-2 rounded-full bg-card px-5 py-2.5 text-sm font-medium text-ink ring-1 ring-line transition-colors hover:bg-panel focus-visible:outline-2 focus-visible:outline-accent" />
           )}
           </div>
-          {attachments.enabled && <p className="mt-3 max-w-md text-xs text-muted">{t("Расчётная записка, таблица, чертёж PDF или модель STEP — до 200 МБ")}</p>}
+          {attachments.enabled && <p className="mt-3 max-w-md text-xs text-muted">{t("Расчётная записка, таблица, чертёж PDF или модель STEP — до {size}", { size: formatSize(attachments.limit) })}</p>}
           {/* Файл не принят — объект не создан (или удалён), ошибка видна здесь */}
           {attachments.enabled && attachments.localFor(null).length > 0 && (
             <div data-empty-uploads className="mt-4 w-full max-w-md text-left">{renderLocalUploads(attachments.localFor(null))}</div>
@@ -968,7 +969,7 @@ export default function Creating() {
               isStartingFem={fem.starting}
               onStartFem={() => void fem.start()}
               onOpenModelParams={handleOpenModelParams}
-              attach={attachments.enabled ? <AttachButton accept={attachments.accept} onFiles={onAttachFiles} disabled={Boolean(token) && (isInputBusy || !selection.canEnter)} /> : undefined}
+              attach={attachments.enabled ? <AttachButton accept={attachments.accept} onFiles={onAttachFiles} limit={attachments.limit} disabled={Boolean(token) && (isInputBusy || !selection.canEnter)} /> : undefined}
             />
           </div>
           </DropZone>

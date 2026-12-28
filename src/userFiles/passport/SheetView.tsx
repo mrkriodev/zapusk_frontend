@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type WheelEvent } from "react";
-import { Loader2, Maximize2, ZoomIn, ZoomOut } from "lucide-react";
+import { Info, Loader2, Maximize2, ZoomIn, ZoomOut } from "lucide-react";
 import { fetchBinary } from "../../studio/formats";
 import { t } from "../../i18n/i18n";
 import type { PassportItem, PassportSheet } from "../../types/apiTypes/UserFilesTypes";
@@ -20,6 +20,9 @@ type Props = {
   onSelect: (valueId: string) => void;
   /** Слои наложения поверх рамок (С2: измерения, привязки) — в координатах листа, viewBox 0 0 width height */
   overlay?: (sheet: PassportSheet, zoom: number) => ReactNode;
+  /** Лист показан не полностью: строка над листом. Блок родителя на узком экране тогда растёт по содержимому, а эта
+   *  минимальная высота области листа (класс Tailwind) держит лист того же размера, что и без строки */
+  partialMinH?: string;
 };
 
 /** Шаг сдвига стрелками, px окна */
@@ -37,7 +40,7 @@ const MAX_ZOOM = 12;
  * Родитель меняет key при смене листа — состояние (картинка, масштаб) начинается заново. Состояние только своё
  * (без id и общих хранилищ), поэтому два листа можно показать рядом.
  */
-export default function SheetView({ fileId, sheet, items, selected, onSelect, overlay }: Props) {
+export default function SheetView({ fileId, sheet, items, selected, onSelect, overlay, partialMinH }: Props) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [view, setView] = useState({ zoom: 1, x: 0, y: 0 });
@@ -179,56 +182,75 @@ export default function SheetView({ fileId, sheet, items, selected, onSelect, ov
   const selBox = onSheet.find((i) => i.value_id === selected)?.source.bbox ?? null;
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col" data-sheet-view={sheet.n}>
-      <div ref={box} onWheel={onWheel} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
-        tabIndex={0} onKeyDown={onKey} role="group" data-sheet-viewport aria-roledescription={t("лист чертежа")}
-        aria-label={t("Лист {n}: масштаб + и −, вписать 0, сдвиг стрелками", { n: sheet.n })}
-        className="relative min-h-[260px] flex-1 cursor-grab touch-none overflow-hidden rounded-2xl bg-white ring-1 ring-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:cursor-grabbing">
-        {failed ? (
-          <p role="alert" className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-danger">{t("Не удалось загрузить лист")}</p>
-        ) : !url ? (
-          <p role="status" className="absolute inset-0 flex items-center justify-center gap-2 text-sm text-muted"><Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />{t("Загружаем лист…")}</p>
-        ) : (
-          <div className="absolute left-0 top-0 origin-top-left" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}>
-            <div className="absolute" style={{ left: offset(size.w, sheet.width * fit), top: offset(size.h, sheet.height * fit), width: sheet.width * fit, height: sheet.height * fit }}>
-              <img src={url} alt={t("Лист {n}", { n: sheet.n })} draggable={false} className="absolute inset-0 h-full w-full select-none" />
-              <svg data-sheet-boxes viewBox={`0 0 ${sheet.width} ${sheet.height}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
-                {boxes.map((item) => {
-                  const [x0, y0, x1, y1] = item.source.bbox as number[];
-                  const on = item.value_id === selected;
-                  const pad = stroke * 1.5;
-                  return (
-                    <rect key={item.value_id} data-box={item.value_id} data-box-status={item.status} data-selected={on || undefined}
-                      x={x0 - pad} y={y0 - pad} width={Math.max(x1 - x0, 0) + pad * 2} height={Math.max(y1 - y0, 0) + pad * 2}
-                      rx={stroke} fill={BOX_TONE[item.status]} fillOpacity={on ? 0.3 : 0.12} stroke={BOX_TONE[item.status]}
-                      strokeWidth={(on ? 2.5 : 1.2) / view.zoom} vectorEffect="non-scaling-stroke"
-                      className="cursor-pointer" onClick={() => { if (!drag.current?.moved) onSelect(item.value_id); }}>
-                      <title>{item.shown ?? String(item.value ?? "")}</title>
-                    </rect>
-                  );
-                })}
-                {/* Выбранная рамка — поверх остальных, с обводкой акцентом */}
-                {selBox && (
-                  <rect data-box-focus x={selBox[0] - stroke * 4} y={selBox[1] - stroke * 4} width={selBox[2] - selBox[0] + stroke * 8}
-                    height={selBox[3] - selBox[1] + stroke * 8} rx={stroke * 2} fill="none" stroke="var(--color-accent)"
-                    strokeWidth={2 / view.zoom} strokeDasharray={`${6 / view.zoom} ${4 / view.zoom}`} vectorEffect="non-scaling-stroke" pointerEvents="none" />
-                )}
-              </svg>
-              {overlay && (
-                <svg data-sheet-overlay viewBox={`0 0 ${sheet.width} ${sheet.height}`} preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full">
-                  {overlay(sheet, view.zoom)}
+    <div className="flex min-h-0 flex-1 flex-col" data-sheet-view={sheet.n}>
+      <SheetPartialNote sheet={sheet} />
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div ref={box} onWheel={onWheel} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+          tabIndex={0} onKeyDown={onKey} role="group" data-sheet-viewport aria-roledescription={t("лист чертежа")}
+          aria-label={t("Лист {n}: масштаб + и −, вписать 0, сдвиг стрелками", { n: sheet.n })}
+          className={`relative min-h-[260px] flex-1 cursor-grab touch-none overflow-hidden rounded-2xl bg-white ring-1 ring-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:cursor-grabbing ${sheet.partial ? partialMinH ?? "" : ""}`}>
+          {failed ? (
+            <p role="alert" className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-danger">{t("Не удалось загрузить лист")}</p>
+          ) : !url ? (
+            <p role="status" className="absolute inset-0 flex items-center justify-center gap-2 text-sm text-muted"><Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />{t("Загружаем лист…")}</p>
+          ) : (
+            <div className="absolute left-0 top-0 origin-top-left" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}>
+              <div className="absolute" style={{ left: offset(size.w, sheet.width * fit), top: offset(size.h, sheet.height * fit), width: sheet.width * fit, height: sheet.height * fit }}>
+                <img src={url} alt={t("Лист {n}", { n: sheet.n })} draggable={false} className="absolute inset-0 h-full w-full select-none" />
+                <svg data-sheet-boxes viewBox={`0 0 ${sheet.width} ${sheet.height}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
+                  {boxes.map((item) => {
+                    const [x0, y0, x1, y1] = item.source.bbox as number[];
+                    const on = item.value_id === selected;
+                    const pad = stroke * 1.5;
+                    return (
+                      <rect key={item.value_id} data-box={item.value_id} data-box-status={item.status} data-selected={on || undefined}
+                        x={x0 - pad} y={y0 - pad} width={Math.max(x1 - x0, 0) + pad * 2} height={Math.max(y1 - y0, 0) + pad * 2}
+                        rx={stroke} fill={BOX_TONE[item.status]} fillOpacity={on ? 0.3 : 0.12} stroke={BOX_TONE[item.status]}
+                        strokeWidth={(on ? 2.5 : 1.2) / view.zoom} vectorEffect="non-scaling-stroke"
+                        className="cursor-pointer" onClick={() => { if (!drag.current?.moved) onSelect(item.value_id); }}>
+                        <title>{item.shown ?? String(item.value ?? "")}</title>
+                      </rect>
+                    );
+                  })}
+                  {/* Выбранная рамка — поверх остальных, с обводкой акцентом */}
+                  {selBox && (
+                    <rect data-box-focus x={selBox[0] - stroke * 4} y={selBox[1] - stroke * 4} width={selBox[2] - selBox[0] + stroke * 8}
+                      height={selBox[3] - selBox[1] + stroke * 8} rx={stroke * 2} fill="none" stroke="var(--color-accent)"
+                      strokeWidth={2 / view.zoom} strokeDasharray={`${6 / view.zoom} ${4 / view.zoom}`} vectorEffect="non-scaling-stroke" pointerEvents="none" />
+                  )}
                 </svg>
-              )}
+                {overlay && (
+                  <svg data-sheet-overlay viewBox={`0 0 ${sheet.width} ${sheet.height}`} preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full">
+                    {overlay(sheet, view.zoom)}
+                  </svg>
+                )}
+              </div>
             </div>
-          </div>
-        )}
-      </div>
-      <div className="absolute right-2 top-2 flex gap-1 rounded-full bg-card/90 p-1 shadow ring-1 ring-line">
-        <button type="button" data-zoom-in onClick={() => zoomAt(1.4)} aria-label={t("Крупнее")} className="rounded-full p-1.5 text-ink-2 hover:bg-panel-3"><ZoomIn aria-hidden="true" className="h-4 w-4" /></button>
-        <button type="button" data-zoom-out onClick={() => zoomAt(1 / 1.4)} aria-label={t("Мельче")} className="rounded-full p-1.5 text-ink-2 hover:bg-panel-3"><ZoomOut aria-hidden="true" className="h-4 w-4" /></button>
-        <button type="button" data-zoom-fit onClick={refit} aria-label={t("Вписать")} className="rounded-full p-1.5 text-ink-2 hover:bg-panel-3"><Maximize2 aria-hidden="true" className="h-4 w-4" /></button>
+          )}
+        </div>
+        <div className="absolute right-2 top-2 flex gap-1 rounded-full bg-card/90 p-1 shadow ring-1 ring-line">
+          <button type="button" data-zoom-in onClick={() => zoomAt(1.4)} aria-label={t("Крупнее")} className="rounded-full p-1.5 text-ink-2 hover:bg-panel-3"><ZoomIn aria-hidden="true" className="h-4 w-4" /></button>
+          <button type="button" data-zoom-out onClick={() => zoomAt(1 / 1.4)} aria-label={t("Мельче")} className="rounded-full p-1.5 text-ink-2 hover:bg-panel-3"><ZoomOut aria-hidden="true" className="h-4 w-4" /></button>
+          <button type="button" data-zoom-fit onClick={refit} aria-label={t("Вписать")} className="rounded-full p-1.5 text-ink-2 hover:bg-panel-3"><Maximize2 aria-hidden="true" className="h-4 w-4" /></button>
+        </div>
       </div>
     </div>
+  );
+}
+
+/** Лист показан не полностью (partial у листа КОМПАС): обычный текст над листом, вне области масштаба — виден при любом
+ *  увеличении и на узком экране. Число — только когда сервер его знает (not_shown > 0). */
+export function SheetPartialNote({ sheet }: { sheet: PassportSheet }) {
+  if (!sheet.partial) return null;
+  const n = typeof sheet.not_shown === "number" && sheet.not_shown > 0 ? Math.floor(sheet.not_shown) : 0;
+  return (
+    <p data-sheet-partial={n || "unknown"}
+      className="mb-2 flex items-start gap-1.5 rounded-xl bg-warning-soft px-3 py-1.5 text-xs text-ink ring-1 ring-warning/40 [overflow-wrap:anywhere]">
+      <Info aria-hidden="true" className="mt-px h-3.5 w-3.5 shrink-0 text-warning" strokeWidth={1.8} />
+      <span>{n
+        ? t("Лист показан не полностью: не показано объектов\u00A0—\u00A0{n}. Сверяйте с исходным чертежом.", { n })
+        : t("Лист показан не полностью. Сверяйте с исходным чертежом.")}</span>
+    </p>
   );
 }
 

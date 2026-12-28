@@ -13,7 +13,7 @@ import type { CadTarget } from "../../../../../cadDownload/cadDownloads";
 import ErrorMessage from "./ErrorMessage";
 import { seriesLinks } from "../../../../../designSeries/seriesLinks";
 import { noEvidenceSourcesNote } from "../../../../../utils/noEvidenceNote";
-import { CITE_TARGET, citationAnchor, sourceAuthors, sourceName } from "../../../../../knowledge/sourceInfo";
+import { CITE_TARGET, citationAnchor, pagesLabel, sourceAuthors, sourceName } from "../../../../../knowledge/sourceInfo";
 import { SourceExcerpt, SourceLinks, SourceOcrBadge } from "../../../../../knowledge/SourceParts";
 
 /** Параметр из «Нужно уточнить»: `options` — допустимые значения из каталога полей (/capabilities) */
@@ -149,7 +149,7 @@ export default function MessageItem({
                 </summary>
                 <ol className="mt-3 space-y-3">
                     {knowledge.sources.map((source, index) => {
-                        const where = [sourceAuthors(source), source.chapter, source.page != null && source.origin !== "user_file" ? t("стр. {page}", { page: source.page }) : null].filter(Boolean);
+                        const where = [sourceAuthors(source), source.chapter, source.page != null && source.origin !== "user_file" ? pagesLabel(source.page, source.page_end) : null].filter(Boolean);
                         return (
                         <li key={`${source.citation_id}-${source.chunk_id}`} id={citationAnchor(scope, source.citation_id)} tabIndex={-1} className={`border-t border-line pt-3 first:border-t-0 first:pt-0 ${CITE_TARGET}`}>
                             <p className="font-medium text-ink [overflow-wrap:anywhere]">[{source.citation_id}] {sourceName(source)} <SourceBadge source={source} /> <SourceOcrBadge source={source} /></p>
