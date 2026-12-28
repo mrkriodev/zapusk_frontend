@@ -32,6 +32,14 @@ export const canDownload = (file: UserFile) => Boolean(file.download_url);
 /** TIFF браузер не показывает: сервер отвечает 409, смотреть — миниатюрой и листами */
 export const canView = (file: UserFile) => Boolean(file.view_url) && !isTiff(file.ext.toLowerCase());
 
+/** Лист, построенный сервером: PDF, DXF, DWG, КОМПАС, сканы. Поля has_sheet у прежнего сервера нет — тогда пробуем
+ *  форматы, у которых лист бывает, и при отказе показываем картинку из файла */
+const TRY_SHEET = new Set([".cdw", ".frw", ".tif", ".tiff"]);
+const hasSheet = (file: UserFile) => file.has_sheet ?? (Boolean(file.has_thumbnail) && TRY_SHEET.has(file.ext.toLowerCase()));
+
+/** Есть что показать картинкой: сам файл (JPG, PNG), лист или картинка, сохранённая в файле САПР */
+export const canPreview = (file: UserFile) => canView(file) || Boolean(file.has_thumbnail) || Boolean(file.has_sheet);
+
 /** Скачать оригинал под его именем: временная ссылка на Blob, сразу освобождается */
 export async function downloadUserFile(file: UserFile): Promise<void> {
   const blob = await fetchBlob(file.id, "download");
@@ -81,9 +89,11 @@ function acquire(id: string, mode: ImageMode, version: string): Entry {
     hit.users += 1;
     return hit;
   }
-  // Для просмотра — только JPG и PNG: иной ответ (HTML, SVG) не превращаем в картинку, показываем «Не удалось показать»
+  // Для просмотра — только JPG и PNG: иной ответ (HTML, SVG) не превращаем в картинку, показываем «Не удалось показать».
+  // Лист строит сам сервер, у КОМПАС это SVG; показываем его только через <img>, где скрипты не выполняются
+  const types = mode.startsWith("sheets/") ? [...VIEW_TYPES, "image/svg+xml"] : VIEW_TYPES;
   const url = fetchBlob(id, mode).then((blob) => {
-    if (!VIEW_TYPES.includes(blob.type.split(";")[0].trim().toLowerCase())) throw new UploadError(0, "view_bad_type", "");
+    if (!types.includes(blob.type.split(";")[0].trim().toLowerCase())) throw new UploadError(0, "view_bad_type", "");
     return URL.createObjectURL(blob);
   });
   const entry: Entry = { url, users: 1 };
@@ -98,9 +108,22 @@ function release(entry: Entry) {
   trim();
 }
 
-/** Картинка файла как objectURL (или ошибка); null — пока грузится, просмотра нет или active = false */
-export function useImageUrl(file: UserFile | null, active = true): { url: string | null; failed: boolean } {
-  return useBlobUrl(active && file && canView(file) ? file.id : null, "view");
+/** Плашка в списке: маленькая картинка сервера, если она есть, — оригинал фото ради 48 px не тянем; у PDF, DXF и DWG — лист */
+export function useSmallImage(file: UserFile, active: boolean): { url: string | null; failed: boolean } {
+  const mode: ImageMode = file.has_thumbnail ? "thumbnail" : canView(file) ? "view" : "sheets/1";
+  return useBlobUrl(active && canPreview(file) ? file.id : null, mode, mode === "view" ? "" : file.read_at ?? "");
+}
+
+/** Просмотр: сам файл → лист → картинка из файла. source — что показано: от него зависит пояснение под картинкой */
+export function usePreviewImage(file: UserFile): { url: string | null; failed: boolean; source: "file" | "sheet" | "embedded" } {
+  const view = canView(file);
+  const wantSheet = !view && hasSheet(file);
+  const original = useBlobUrl(view ? file.id : null, "view");
+  const sheet = useBlobUrl(wantSheet ? file.id : null, "sheets/1", file.read_at ?? "");
+  const small = useBlobUrl(!view && file.has_thumbnail && (!wantSheet || sheet.failed) ? file.id : null, "thumbnail", file.read_at ?? "");
+  if (view) return { ...original, source: "file" };
+  if (wantSheet && !(sheet.failed && file.has_thumbnail)) return { ...sheet, source: "sheet" };
+  return { ...small, source: "embedded" };
 }
 
 /** Картинка, сохранённая в самом файле САПР. После перечитывания (read_at) запрашивается заново */

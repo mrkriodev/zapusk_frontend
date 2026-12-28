@@ -12,9 +12,10 @@ import { deleteText, taskFileError, taskUploadError } from "../../../projects/fi
 import { secondary } from "../../../projects/styles";
 import { CLOSED_EXTENSIONS, acceptedNow } from "../../../userFiles/formats";
 import ClosedFormatHint from "../../../userFiles/ClosedFormatHint";
-import { DeleteFileModal, FileIcon, KindIcon, StatusIcon, UploadList } from "../../../userFiles/fileParts";
+import { DeleteFileModal, FileIcon, StatusIcon, UploadList } from "../../../userFiles/fileParts";
+import { KindIcon } from "../../../userFiles/KindIcon";
 import { DownloadButton, FileThumb, ImagePreview } from "../../../userFiles/ImagePreview";
-import { canView } from "../../../userFiles/fileBlob";
+import { canPreview } from "../../../userFiles/fileBlob";
 import { trapTab } from "../../../userFiles/focusTrap";
 import { useFileUploads, useUploadLimits } from "../../../userFiles/uploads";
 import { formatSize, STATUS_LABEL } from "../../../userFiles/texts";
@@ -139,7 +140,7 @@ export default function TaskFiles({ project, task }: { project: Project; task: T
         <ul data-task-files-list className="divide-y divide-line rounded-2xl bg-panel ring-1 ring-line/70">
           {items.map((file) => (
             <li key={file.id} data-task-file={file.id} data-status={file.status} className="flex items-start gap-3 px-3 py-2.5">
-              {canView(file) ? <FileThumb file={file} onOpen={() => setPreview(file)} />
+              {canPreview(file) ? <FileThumb file={file} onOpen={() => setPreview(file)} />
                 : <FileIcon file={file} />}
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-ink [overflow-wrap:anywhere]">{file.name}</p>
