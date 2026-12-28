@@ -174,6 +174,8 @@ const shell: DictPart = {
     "© 2026 {brand}. Все права защищены.": "© 2026 {brand}. All rights reserved.",
     "Открыть панель": "Open sidebar",
     "Развернуть панель": "Expand sidebar",
+    "На весь экран": "Full screen",
+    "Выйти из полного экрана": "Exit full screen",
     /* Заголовки и описания страниц (S15, src/seo/PageMeta.tsx) */
     /* Ключи — дословно description из src/seo/pages.json и PageMeta.tsx (проверка: e2e/site_seo_i18n.py) */
     "Ядро инженерных знаний ЗАПУСК: источники по CAD/CAE, SLM-печати, тепловым, гидравлическим и прочностным расчётам и рост базы.": "ZAPUSK engineering knowledge core: sources on CAD/CAE, SLM printing, thermal, hydraulic and structural analysis, and how the base grows.",
@@ -365,6 +367,8 @@ const shell: DictPart = {
     "© 2026 {brand}. Все права защищены.": "© 2026 {brand}。保留所有权利。",
     "Открыть панель": "打开侧边栏",
     "Развернуть панель": "展开侧边栏",
+    "На весь экран": "全屏",
+    "Выйти из полного экрана": "退出全屏",
     /* Заголовки и описания страниц (S15, src/seo/PageMeta.tsx) */
     /* Ключи — дословно description из src/seo/pages.json и PageMeta.tsx (проверка: e2e/site_seo_i18n.py) */
     "Ядро инженерных знаний ЗАПУСК: источники по CAD/CAE, SLM-печати, тепловым, гидравлическим и прочностным расчётам и рост базы.": "ZAPUSK 工程知识核心：CAD/CAE、SLM 打印、热、液压和强度计算方面的来源，以及知识库的增长。",

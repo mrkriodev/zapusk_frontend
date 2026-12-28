@@ -1,3 +1,4 @@
+import { FullscreenImage } from "../../components/Fullscreen";
 import { Suspense, useState } from "react";
 import { lazyChunk } from "../../utils/lazyChunk";
 import { Link, useParams } from "react-router-dom";
@@ -182,7 +183,7 @@ export default function ListingPage() {
                   ) : (
                     <div className="relative flex aspect-[16/10] items-center justify-center overflow-hidden rounded-2xl bg-[radial-gradient(circle_at_50%_40%,var(--color-card),var(--color-panel-3))] ring-1 ring-line/70">
                       {apiUrl(card.preview?.png_url ?? card.preview_png_url) ? (
-                        <img src={apiUrl(card.preview?.png_url ?? card.preview_png_url)!} alt={card.title} className="h-full w-full object-contain p-6" />
+                        <FullscreenImage className="h-full w-full"><img src={apiUrl(card.preview?.png_url ?? card.preview_png_url)!} alt={card.title} className="h-full w-full object-contain p-6" /></FullscreenImage>
                       ) : (
                         <div className="flex flex-col items-center gap-2 text-sm text-muted"><Box className="h-14 w-14 text-subtle" strokeWidth={1.2} />{card.preview?.status === "failed" ? t("3D-превью пока недоступно") : t("Превью готовится")}</div>
                       )}

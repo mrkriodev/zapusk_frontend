@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { FileImage, Loader2 } from "lucide-react";
+import { FullscreenImage } from "../../components/Fullscreen";
 import { fetchBinary } from "../formats";
 import { getLang, t } from "../../i18n/i18n";
 import type { DocTable, EngineeringDocument } from "../../types/apiTypes/UserFilesTypes";
@@ -45,11 +46,11 @@ export function KompasThumbnail({ fileId, has }: { fileId: string; has: boolean 
   }
   return (
     <figure data-kompas-thumb={url ? "ok" : "loading"} className="flex min-h-[220px] flex-1 flex-col gap-1.5">
-      <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-2xl bg-white p-3 ring-1 ring-line">
+      <FullscreenImage tone="white" className="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-2xl bg-white p-3 ring-1 ring-line">
         {url
           ? <img src={url} alt={t("Миниатюра чертежа из файла")} className="max-h-full max-w-full select-none object-contain" draggable={false} />
           : <p role="status" className="flex items-center gap-2 text-sm text-muted"><Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />{t("Загружаем миниатюру…")}</p>}
-      </div>
+      </FullscreenImage>
       <figcaption className="text-[11px] text-muted" data-kompas-thumb-caption>{t("Миниатюра, сохранённая в файле КОМПАС: без рамок значений и в низком разрешении")}</figcaption>
     </figure>
   );

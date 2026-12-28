@@ -40,10 +40,10 @@ export function CheckDots({ checks }: { checks: Partial<Record<CheckKind, CheckR
   );
 }
 
-export function OrgDue({ due, status, overdue, hideEmpty }: { due: string | null; status: OrgStatus; overdue?: boolean; hideEmpty?: boolean }) {
+export function OrgDue({ due, status, overdue, workdays, hideEmpty }: { due: string | null; workdays?: number | null; status: OrgStatus; overdue?: boolean; hideEmpty?: boolean }) {
   const now = useNow();
   if (status !== "submitted" || !due) return hideEmpty ? null : <span className="text-subtle">—</span>;
-  const d = dueLabel(due, now, undefined, true);
+  const d = dueLabel(due, now, workdays, true);
   const late = overdue ?? d.overdue;
   return (
     <span className={`inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium ${late ? "text-danger" : d.soon ? "text-warning" : "text-ink-2"}`} title={`Срок: ${fmtDateTime(due)} — 3 рабочих дня по производственному календарю`}>
@@ -180,7 +180,7 @@ export default function FactoryOrgs() {
                     <td className={`${td} max-w-[220px]`}>{procs(it)}</td>
                     <td className={td}><OrgStatusBadge status={it.status} /></td>
                     <td className={`${td} tabular whitespace-nowrap text-ink-2`}>{fmtDateTime(it.submitted_at)}</td>
-                    <td className={td}><OrgDue due={it.due_at} status={it.status} overdue={it.overdue} /></td>
+                    <td className={td}><OrgDue due={it.due_at} status={it.status} overdue={it.overdue} workdays={it.due_workdays_left} /></td>
                   </tr>
                 ))}
               </Table>

@@ -30,6 +30,8 @@ export interface UserFile {
   read_at?: string | null;
   /** С1: у файла построена сетка просмотра (GET /user-files/{id}/preview-mesh) — открывается «3D» в Студии */
   has_preview_mesh?: boolean;
+  /** Лист 1 построен сервером (GET /user-files/{id}/sheets/1); поля нет — сервер прежней версии */
+  has_sheet?: boolean;
   /** T184: ход чтения с оценкой процента (≤ 95 до конца, 100 — прочитан) */
   progress?: ReadProgress | null;
   /** Файлы проекта и задач (project_files.md v1): вложение без чтения (JPG, PNG, TXT) — без «Как я понял» */

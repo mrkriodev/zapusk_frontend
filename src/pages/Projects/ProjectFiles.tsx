@@ -11,7 +11,7 @@ import { acceptedNow, CLOSED_EXTENSIONS } from "../../userFiles/formats";
 import ClosedFormatHint from "../../userFiles/ClosedFormatHint";
 import { DeleteFileModal, FileRow, UploadList } from "../../userFiles/fileParts";
 import { DownloadButton, FileThumb, ImagePreview } from "../../userFiles/ImagePreview";
-import { canView } from "../../userFiles/fileBlob";
+import { canPreview } from "../../userFiles/fileBlob";
 import { useFileFeatures } from "../../userFiles/fileFeatures";
 import { extList, useFileUploads, useUploadLimits } from "../../userFiles/uploads";
 import { updateScoped, useScopedUploads } from "../../userFiles/uploadStore";
@@ -182,7 +182,7 @@ export default function ProjectFiles({ project, myId }: { project: Project; myId
           {items.map((file) => (
             <FileRow key={file.id} file={file} canEdit={canUpload} canDelete={canDelete(file)} open={openId === file.id}
               meta={<>{formatSize(file.size)} · {byline(file)}</>}
-              icon={canView(file) ? <FileThumb file={file} onOpen={() => setPreview(file)} /> : undefined}
+              icon={canPreview(file) ? <FileThumb file={file} onOpen={() => setPreview(file)} /> : undefined}
               actions={features.download && <DownloadButton file={file} compact onError={(text) => setRowErrors((prev) => ({ ...prev, [file.id]: text }))} />}
               extra={<>
                 {features.taskFiles && <FileTasks projectId={project.id} file={file} />}
