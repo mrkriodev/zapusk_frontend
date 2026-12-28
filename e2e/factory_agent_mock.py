@@ -409,8 +409,22 @@ with sync_playwright() as p:
     shot(page, "s05_facts_pending_conflict")
     page.get_by_role("button", name="Исправить").first.click()
     expect(page.get_by_role("dialog")).to_be_visible()
+    material = page.get_by_role("dialog").get_by_label("Материал")
+    assert material.evaluate("e => e.tagName") == "SELECT", "материал выбирают из справочника, код руками не вводят"
     shot(page, "s06_fact_edit", full=False)
     page.keyboard.press("Escape")
+    # Ставка: в окне рубли, на сервер уходят копейки
+    page.locator("li").filter(has_text="Машино-час").get_by_role("button", name="Исправить").click()
+    dlg = page.get_by_role("dialog")
+    amount = dlg.get_by_label("Сумма, ₽")
+    expect(amount).to_have_value("4500")
+    amount.fill("5000,50")
+    shot(page, "s06b_rate_edit", full=False)
+    with page.expect_request(lambda r: r.method == "POST" and r.url.endswith("/confirm")) as sent:
+        dlg.get_by_role("button", name="Сохранить и подтвердить").click()
+    value = sent.value.post_data_json["value"]
+    assert value["amount_kop"] == 500050 and value["kind"] == "machine_hour", value
+    expect(dlg).to_have_count(0)
     page.get_by_role("button", name="Отклонить").first.click()
     expect(page.get_by_role("dialog")).to_be_visible()
     shot(page, "s07_fact_reject", full=False)

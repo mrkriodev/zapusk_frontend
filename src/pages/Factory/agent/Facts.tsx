@@ -9,7 +9,7 @@ import type { Agent, AgentFact, FactType } from "../../../types/apiTypes/Factory
 import { fmtDate } from "../util";
 import { Btn, Chip, Dialog, Notice, Panel, Pill, Select, TextArea, TextInput } from "../ui";
 import { FACT_STATUS, FACT_TYPE, FACT_TYPES_UI, agentCan, agentErrorText, canConfirmFact } from "./agent";
-import { editLabel, editableFields, factDetails, factTitle, fieldText, setFactCatalog, setPath } from "./factValue";
+import { codeOptions, editLabel, editNumber, editableFields, factDetails, factTitle, fieldText, setFactCatalog, setPath } from "./factValue";
 
 type Filter = "active" | "pending" | "conflicts" | "expired" | "rejected";
 const FILTERS: { id: Filter; label: string }[] = [
@@ -27,6 +27,7 @@ const match = (f: AgentFact, flt: Filter) =>
           : f.status !== "rejected" && f.status !== "superseded";
 
 function EditDialog({ org, fact, onClose }: { org: Org; fact: AgentFact; onClose: () => void }) {
+  const { data: catalog } = useGetFactoryCatalogQuery();
   const fields = useMemo(() => editableFields(fact), [fact]);
   const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(fields.map((f) => [f.key, f.value])));
   const [confirm, { isLoading }] = useConfirmFabFactMutation();
@@ -39,7 +40,7 @@ function EditDialog({ org, fact, onClose }: { org: Org; fact: AgentFact; onClose
       if (f.numeric) {
         const x = Number(raw.replace(",", "."));
         if (!raw || !Number.isFinite(x)) return setError(t("«{field}» — нужно число.", { field: editLabel(f.path) }));
-        value = setPath(value, f.path, x);
+        value = setPath(value, f.path, editNumber(f, x));
       } else value = setPath(value, f.path, raw);
     }
     try {
@@ -63,8 +64,12 @@ function EditDialog({ org, fact, onClose }: { org: Org; fact: AgentFact; onClose
       <div className="space-y-3">
         <p className="text-sm text-ink-2">{factTitle(fact)}</p>
         <div className="grid gap-3 sm:grid-cols-2">
-          {fields.map((f) => (
-            <TextInput key={f.key} label={editLabel(f.path)} value={vals[f.key] ?? ""} inputMode={f.numeric ? "decimal" : undefined} onChange={(e) => setVals((v) => ({ ...v, [f.key]: e.target.value }))} />
+          {fields.map((f) => f.kind === "code" ? (
+            <Select key={f.key} label={editLabel(f.path)} value={vals[f.key] ?? ""} onChange={(e) => setVals((v) => ({ ...v, [f.key]: e.target.value }))}>
+              {codeOptions(f, fact.fact_type, catalog).map((o) => <option key={o.code} value={o.code}>{o.label}</option>)}
+            </Select>
+          ) : (
+            <TextInput key={f.key} label={editLabel(f.path)} type={f.kind === "date" ? "date" : "text"} value={vals[f.key] ?? ""} inputMode={f.numeric ? "decimal" : undefined} onChange={(e) => setVals((v) => ({ ...v, [f.key]: e.target.value }))} />
           ))}
         </div>
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
