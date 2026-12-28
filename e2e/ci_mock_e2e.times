@@ -66,6 +66,7 @@ site_kb_cluster_graph.py 6
 site_kb_no_evidence.py 38
 site_kb_ocr_label.py 31
 site_kb_quote_notice.py 30
+site_kb_page_range.py 30
 site_kb_search.py 29
 site_kb_source_info.py 59
 site_knowledge_layout.py 93

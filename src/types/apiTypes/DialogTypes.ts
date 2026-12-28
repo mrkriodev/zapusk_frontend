@@ -104,6 +104,8 @@ export interface KnowledgeSource {
   chunk_id: string;
   source: string;
   page: number;
+  /** Последняя страница, если фрагмент (или цитата) идёт через несколько страниц: «стр. page–page_end» */
+  page_end?: number | null;
   chapter: string;
   excerpt: string;
   /** T146: «user» — файл пользователя (user_kb), «core» или нет поля — общее ядро ZAPUSK */

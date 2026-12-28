@@ -52,6 +52,14 @@ export const licenseName = (license: string) => {
   return known ? t(known) : license;
 };
 
+/** Страница фрагмента: «стр. 5»; фрагмент через несколько страниц (page_end больше page) — «стр. 5–7».
+ *  У цитаты сервер присылает страницы самой цитаты. Нет page_end — вид прежний. */
+export function pagesLabel(page: number, pageEnd?: number | null) {
+  return typeof pageEnd === "number" && pageEnd > page
+    ? t("стр. {page}–{page_end}", { page, page_end: pageEnd })
+    : t("стр. {page}", { page });
+}
+
 /** Автор — перед разделом и страницей в строке сведений */
 export const sourceAuthors = (s: SourceInfo) => clean(s.authors);
 
