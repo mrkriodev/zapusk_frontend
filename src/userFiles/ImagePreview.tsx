@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Download, ImageIcon, Loader2, X } from "lucide-react";
+import { Download, Loader2, X } from "lucide-react";
 import { t } from "../i18n/i18n";
 import type { UserFile } from "../types/apiTypes/UserFilesTypes";
-import { canDownload, downloadUserFile, useImageUrl, useNearScreen } from "./fileBlob";
+import { canDownload, canView, downloadUserFile, useNearScreen, usePreviewImage, useSmallImage } from "./fileBlob";
+import { KindIcon } from "./KindIcon";
+import { isTiff } from "./formats";
 import { formatSize } from "./texts";
 import { fileErrorText } from "./fileErrors";
 import { trapTab } from "./focusTrap";
@@ -11,17 +13,24 @@ import { FullscreenImage } from "../components/Fullscreen";
 import { isFullscreen } from "../components/fullscreenState";
 import type { UploadError } from "../api/repository/UserFilesApi";
 
-/** Миниатюра картинки 40×40 вместо значка формата; пока грузится или не вышло — значок */
+/** Миниатюра 48×48 вместо значка формата; пока грузится или не вышло — значок. Чертёж и модель — целиком на белом, фото — с обрезкой */
 export function FileThumb({ file, onOpen }: { file: UserFile; onOpen?: () => void }) {
   const [ref, near] = useNearScreen();
-  const { url } = useImageUrl(file, near);
-  const box = "flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-panel-2 text-ink-2";
-  const inner = url ? <img src={url} alt="" className="h-full w-full object-cover" /> : <ImageIcon aria-hidden="true" className="h-5 w-5" strokeWidth={1.6} />;
+  const { url } = useSmallImage(file, near);
+  const box = "flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-panel-2 text-ink-2 ring-1 ring-line";
+  const inner = url ? <img src={url} alt="" data-file-thumbnail className={`h-full w-full ${file.has_thumbnail || !canView(file) ? "bg-white object-contain" : "object-cover"}`} /> : <KindIcon file={file} />;
   if (!onOpen) return <span ref={ref} data-thumb className={box}>{inner}</span>;
   return (
     <button ref={ref} type="button" data-thumb data-open-preview onClick={onOpen} aria-label={t("Посмотреть «{name}»", { name: file.name })}
       className={`${box} transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-accent`}>{inner}</button>
   );
+}
+
+/** Миниатюра строки файла вместе с просмотром по нажатию */
+export function RowThumb({ file }: { file: UserFile }) {
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  return <><FileThumb file={file} onOpen={() => setOpen(true)} />{open && <ImagePreview file={file} onClose={close} />}</>;
 }
 
 /** Кнопка «Скачать»: fetch с токеном → Blob → сохранение под именем файла; ошибка — под кнопкой через onError */
@@ -51,7 +60,12 @@ export function DownloadButton({ file, onError, compact = false }: { file: UserF
 
 /** Просмотр картинки поверх страницы: Esc и крестик закрывают, фокус возвращается на кнопку, с которой открыли */
 export function ImagePreview({ file, onClose }: { file: UserFile; onClose: () => void }) {
-  const { url, failed } = useImageUrl(file);
+  const { url, failed, source } = usePreviewImage(file);
+  const kompas = [".cdw", ".frw"].includes(file.ext.toLowerCase());
+  const note = !url ? null
+    : source === "embedded" && !isTiff(file.ext.toLowerCase()) ? t("Картинка сохранена в самом файле, мелкий текст на ней может не читаться.")
+    : source === "sheet" && kompas ? t("Лист построен без КОМПАС, часть линий и обозначений может быть не показана.")
+    : null;
   const [error, setError] = useState<string | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -87,11 +101,13 @@ export function ImagePreview({ file, onClose }: { file: UserFile; onClose: () =>
           </button>
         </div>
         {error && <p role="alert" className="px-4 pt-2 text-xs text-danger">{error}</p>}
-        <FullscreenImage className="flex min-h-[240px] flex-1 items-center justify-center overflow-auto bg-panel-2 p-2 sm:p-4">
-          {url && <img src={url} alt={file.name} data-preview-img className="max-h-[calc(var(--app-h,100dvh)-9rem)] max-w-full object-contain" />}
+        <FullscreenImage tone={source === "file" ? "card" : "white"} className="flex min-h-[240px] flex-1 items-center justify-center overflow-auto bg-panel-2 p-2 sm:p-4">
+          {url && <img src={url} alt={file.name} data-preview-img={source}
+            className={`max-h-[calc(var(--app-h,100dvh)-11rem)] object-contain ${source === "file" ? "max-w-full" : `w-full bg-white ${source === "embedded" ? "max-w-[640px]" : ""}`}`} />}
           {!url && !failed && <Loader2 aria-label={t("Загрузка…")} className="h-6 w-6 animate-spin text-muted" />}
           {failed && <p role="alert" className="text-sm text-ink-2">{t("Не удалось показать картинку. Попробуйте скачать файл.")}</p>}
         </FullscreenImage>
+        {note && <p data-preview-note className="border-t border-line px-4 py-2 text-xs text-muted">{note}</p>}
       </div>
     </div>,
     document.body,
