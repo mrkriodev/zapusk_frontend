@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type WheelEvent } from "react";
-import { Info, Loader2, Maximize2, ZoomIn, ZoomOut } from "lucide-react";
+import { Frame, Info, Loader2, ZoomIn, ZoomOut } from "lucide-react";
+import { FullscreenButton } from "../../components/Fullscreen";
+import { useFullscreen } from "../../components/fullscreenState";
 import { fetchBinary } from "../../studio/formats";
 import { t } from "../../i18n/i18n";
 import type { PassportItem, PassportSheet } from "../../types/apiTypes/UserFilesTypes";
@@ -36,6 +38,7 @@ const MAX_ZOOM = 12;
  * Рамки — SVG с viewBox листа (width × height в его единицах), поэтому совпадают с картинкой при любом масштабе.
  * Масштаб — колесо или кнопки, сдвиг — перетаскивание; выбранная в списке рамка выводится в центр.
  * Первое открытие и «Вписать» (кнопка, клавиша 0) вписывают нарисованное и рамки с полем 5 %, а не всю область листа.
+ * «На весь экран» раскрывает лист на весь экран и вписывает его целиком; Esc или та же кнопка возвращают обратно.
  * С клавиатуры (фокус на листе): + и − — масштаб, 0 — вписать, стрелки — сдвиг.
  * Родитель меняет key при смене листа — состояние (картинка, масштаб) начинается заново. Состояние только своё
  * (без id и общих хранилищ), поэтому два листа можно показать рядом.
@@ -108,13 +111,27 @@ export default function SheetView({ fileId, sheet, items, selected, onSelect, ov
     setView(fitView());
   }
 
+  // Полный экран: при входе и выходе лист вписан целиком — выбранная раньше рамка его не увеличивает
+  const root = useRef<HTMLDivElement>(null);
+  const full = useFullscreen(root);
+  const [wasFull, setWasFull] = useState(false);
+  const [whole, setWhole] = useState(false);
+  if (full.on !== wasFull) {
+    setWasFull(full.on);
+    setWhole(true);
+    setManual(false);
+    setView(fitView());
+  }
+
   // Выбранная рамка — в центр окна, с увеличением, если она мелкая. Считаем при смене выбора (не после каждого
   // подтверждения): производное состояние во время рендера, без эффекта.
   const target = items.find((i) => i.value_id === selected && i.source.sheet_n === sheet.n && i.source.bbox);
   const targetKey = target && fit ? `${target.value_id}|${target.source.bbox?.join(",")}|${size.w}x${size.h}` : null;
   const [centered, setCentered] = useState<string | null>(null);
-  if (targetKey && targetKey !== centered && target?.source.bbox) {
+  const sameTarget = whole && target && centered?.startsWith(`${target.value_id}|`);
+  if (targetKey && targetKey !== centered && !sameTarget && target?.source.bbox) {
     setCentered(targetKey);
+    setWhole(false);
     setManual(true);
     const b = target.source.bbox;
     const bw = Math.max(b[2] - b[0], sheet.width / 200) * fit;
@@ -182,7 +199,8 @@ export default function SheetView({ fileId, sheet, items, selected, onSelect, ov
   const selBox = onSheet.find((i) => i.value_id === selected)?.source.bbox ?? null;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col" data-sheet-view={sheet.n}>
+    <div ref={root} data-sheet-view={sheet.n} data-fullscreen={full.on ? "on" : "off"}
+      className={full.on ? "fixed inset-0 z-[90] flex h-full w-full flex-col bg-card p-2" : "flex min-h-0 flex-1 flex-col"}>
       <SheetPartialNote sheet={sheet} />
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div ref={box} onWheel={onWheel} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
@@ -229,9 +247,10 @@ export default function SheetView({ fileId, sheet, items, selected, onSelect, ov
           )}
         </div>
         <div className="absolute right-2 top-2 flex gap-1 rounded-full bg-card/90 p-1 shadow ring-1 ring-line">
-          <button type="button" data-zoom-in onClick={() => zoomAt(1.4)} aria-label={t("Крупнее")} className="rounded-full p-1.5 text-ink-2 hover:bg-panel-3"><ZoomIn aria-hidden="true" className="h-4 w-4" /></button>
-          <button type="button" data-zoom-out onClick={() => zoomAt(1 / 1.4)} aria-label={t("Мельче")} className="rounded-full p-1.5 text-ink-2 hover:bg-panel-3"><ZoomOut aria-hidden="true" className="h-4 w-4" /></button>
-          <button type="button" data-zoom-fit onClick={refit} aria-label={t("Вписать")} className="rounded-full p-1.5 text-ink-2 hover:bg-panel-3"><Maximize2 aria-hidden="true" className="h-4 w-4" /></button>
+          <button type="button" data-zoom-in onClick={() => zoomAt(1.4)} aria-label={t("Крупнее")} title={t("Крупнее")} className="rounded-full p-1.5 text-ink-2 hover:bg-panel-3"><ZoomIn aria-hidden="true" className="h-4 w-4" /></button>
+          <button type="button" data-zoom-out onClick={() => zoomAt(1 / 1.4)} aria-label={t("Мельче")} title={t("Мельче")} className="rounded-full p-1.5 text-ink-2 hover:bg-panel-3"><ZoomOut aria-hidden="true" className="h-4 w-4" /></button>
+          <button type="button" data-zoom-fit onClick={refit} aria-label={t("Вписать")} title={t("Вписать")} className="rounded-full p-1.5 text-ink-2 hover:bg-panel-3"><Frame aria-hidden="true" className="h-4 w-4" /></button>
+          <FullscreenButton on={full.on} onClick={full.toggle} />
         </div>
       </div>
     </div>

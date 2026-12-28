@@ -3,7 +3,9 @@ const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]):not([t
 
 export function trapTab(event: { key: string; shiftKey: boolean; preventDefault: () => void }, box: HTMLElement | null) {
   if (event.key !== "Tab" || !box) return;
-  const list = Array.from(box.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => !el.hidden && el.getClientRects().length > 0);
+  // Блок на весь экран закрывает остальное окно: Tab ходит только по нему
+  const area = box.querySelector<HTMLElement>("[data-fullscreen='on']") ?? box;
+  const list = Array.from(area.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => !el.hidden && el.getClientRects().length > 0);
   if (!list.length) {
     event.preventDefault();
     return;
@@ -11,7 +13,7 @@ export function trapTab(event: { key: string; shiftKey: boolean; preventDefault:
   const first = list[0];
   const last = list[list.length - 1];
   const active = document.activeElement;
-  const outside = !active || !box.contains(active);
+  const outside = !active || !area.contains(active);
   if (event.shiftKey ? outside || active === first : outside || active === last) {
     event.preventDefault();
     (event.shiftKey ? last : first).focus();

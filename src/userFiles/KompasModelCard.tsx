@@ -1,6 +1,7 @@
 import { Info } from "lucide-react";
 import type { DocModel3d, UserFile } from "../types/apiTypes/UserFilesTypes";
 import { t } from "../i18n/i18n";
+import { FullscreenImage } from "../components/Fullscreen";
 import { useThumbnailUrl } from "./fileBlob";
 import { modelHints, parasolidRows } from "./parasolidLabels";
 import { formatNumber } from "./texts";
@@ -14,7 +15,7 @@ function Picture({ file }: { file: UserFile }) {
   return (
     <div data-model-picture={url ? "ready" : failed ? "failed" : "loading"} aria-busy={!url && !failed ? true : undefined}
       className={`flex w-full shrink-0 items-center justify-center overflow-hidden rounded-xl p-2 ring-1 ring-line sm:h-44 sm:w-52 ${failed ? "" : "h-44"} ${url ? "bg-white" : "bg-panel-2"}`}>
-      {url && <img src={url} alt={t("Картинка из файла «{name}»", { name: file.name })} title={t("Картинка сохранена в самом файле")} className="max-h-full max-w-full object-contain" />}
+      {url && <FullscreenImage tone="white" className="flex h-full w-full items-center justify-center"><img src={url} alt={t("Картинка из файла «{name}»", { name: file.name })} title={t("Картинка сохранена в самом файле")} className="max-h-full max-w-full object-contain" /></FullscreenImage>}
       {failed && <p role="status" className="text-center text-xs text-muted">{t("Не удалось загрузить картинку из файла")}</p>}
     </div>
   );

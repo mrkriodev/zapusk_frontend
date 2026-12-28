@@ -129,6 +129,7 @@ site_credits.py
 site_part_passport.py
 site_kompas_sheet_partial.py
 site_studio_sheets.py
+site_fullscreen.py
 site_ui_dialogs_files.py
 site_studio_pair.py
 site_doc_dims.py

@@ -7,6 +7,8 @@ import { canDownload, downloadUserFile, useImageUrl, useNearScreen } from "./fil
 import { formatSize } from "./texts";
 import { fileErrorText } from "./fileErrors";
 import { trapTab } from "./focusTrap";
+import { FullscreenImage } from "../components/Fullscreen";
+import { isFullscreen } from "../components/fullscreenState";
 import type { UploadError } from "../api/repository/UserFilesApi";
 
 /** Миниатюра картинки 40×40 вместо значка формата; пока грузится или не вышло — значок */
@@ -58,7 +60,7 @@ export function ImagePreview({ file, onClose }: { file: UserFile; onClose: () =>
     closeRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Tab") return trapTab(e, boxRef.current);  // окно модальное: Tab не уходит на страницу под ним
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || isFullscreen()) return;  // Esc сначала выходит из полного экрана
       e.stopPropagation();
       onClose();
     };
@@ -85,11 +87,11 @@ export function ImagePreview({ file, onClose }: { file: UserFile; onClose: () =>
           </button>
         </div>
         {error && <p role="alert" className="px-4 pt-2 text-xs text-danger">{error}</p>}
-        <div className="flex min-h-[240px] flex-1 items-center justify-center overflow-auto bg-panel-2 p-2 sm:p-4">
+        <FullscreenImage className="flex min-h-[240px] flex-1 items-center justify-center overflow-auto bg-panel-2 p-2 sm:p-4">
           {url && <img src={url} alt={file.name} data-preview-img className="max-h-[calc(var(--app-h,100dvh)-9rem)] max-w-full object-contain" />}
           {!url && !failed && <Loader2 aria-label={t("Загрузка…")} className="h-6 w-6 animate-spin text-muted" />}
           {failed && <p role="alert" className="text-sm text-ink-2">{t("Не удалось показать картинку. Попробуйте скачать файл.")}</p>}
-        </div>
+        </FullscreenImage>
       </div>
     </div>,
     document.body,
