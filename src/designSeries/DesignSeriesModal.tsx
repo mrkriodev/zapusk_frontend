@@ -4,6 +4,7 @@ import { getLang, t } from "../i18n/i18n";
 import CadDownloadButton from "../cadDownload/CadDownloadButton";
 import PlanDownloadNote from "../studio/PlanDownloadNote";
 import AuthImage from "./AuthImage";
+import { FullscreenImage } from "../components/Fullscreen";
 import { seriesPath, type DesignSeries, type SeriesCandidate } from "./designSeriesApi";
 import type { SeriesAction } from "./seriesActions";
 import { errorStatus, useSeriesPoll } from "./seriesPoll";
@@ -133,8 +134,10 @@ function SeriesBody({ series, action, canDownload, comparisonRef, pick, pickDisa
   const comparison = series.comparison && (
     <section ref={comparisonRef} data-series-comparison data-series-order={compareFirst ? "first" : "last"} aria-labelledby="series-cmp" className="scroll-mt-2">
       <h3 id="series-cmp" className="mb-2 text-sm font-medium text-ink">{t("Сравнение")}</h3>
+      <FullscreenImage>
       <AuthImage path={`${base}/comparison`} alt={t("Сравнение вариантов серии")} testId="series-comparison-image"
         className={`${compareFirst ? "max-h-[70vh]" : "max-h-[50vh]"} w-full rounded-2xl object-contain ring-1 ring-line`} />
+      </FullscreenImage>
     </section>
   );
   return (
@@ -170,8 +173,10 @@ function Candidate({ c, base, action, canDownload, chosen, pick, pickDisabled }:
     <li data-candidate={c.number} data-status={c.status}
       className={`flex flex-col gap-2 rounded-2xl p-3 ring-1 ${chosen ? "bg-accent-soft ring-accent" : "bg-panel ring-line/70"}`}>
       {ready && c.files.preview && (
+        <FullscreenImage>
         <AuthImage path={file("preview")} alt={t("Вариант {n}", { n: c.number })} testId="series-preview"
           className="aspect-[4/3] w-full rounded-xl object-contain" />
+        </FullscreenImage>
       )}
       <div className="flex items-start justify-between gap-2">
         <p className="min-w-0 text-sm font-medium text-ink [overflow-wrap:anywhere]">{t("Вариант {n}", { n: c.number })} · {title}</p>
