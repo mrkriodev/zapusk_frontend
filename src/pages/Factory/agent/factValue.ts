@@ -49,6 +49,8 @@ const KEY_LABEL: Record<string, string> = {
   queue_days: "Очередь",
   free_from: "Свободна с",
   load_pct: "Загруженность",
+  value: "Значение",
+  zone: "Зона",
 };
 
 const PARAM: Record<string, string> = {
@@ -176,17 +178,44 @@ export function factDetails(f: AgentFact): [string, string][] {
   return out;
 }
 
-/** Редактируемые простые поля значения (числа и строки) — для «Исправить» */
-export function editableFields(f: AgentFact): { key: string; path: string[]; value: string; numeric: boolean }[] {
-  const out: { key: string; path: string[]; value: string; numeric: boolean }[] = [];
+export type EditField = { key: string; path: string[]; value: string; numeric: boolean; kind: "text" | "number" | "rub" | "code" | "date" };
+
+/** Служебное и то, что задаёт сам факт (вид ставки, параметр, единица): уже в заголовке окна, правке не подлежит */
+const NOT_EDITABLE = new Set(["machine_id", "machine_label", "currency", "op", "param", "kind", "unit"]);
+const CODE_FIELDS = new Set(["process", "process_code", "material_code"]);
+const DATE_FIELDS = new Set(["valid_until", "free_from"]);
+
+/** Редактируемые простые поля значения — для «Исправить». Деньги показываем в рублях, хранятся они в копейках. */
+export function editableFields(f: AgentFact): EditField[] {
+  const out: EditField[] = [];
   const walk = (obj: Record<string, unknown>, path: string[]) => {
     for (const [k, v] of Object.entries(obj)) {
-      if (k === "machine_id" || k === "currency" || k === "op") continue;
-      if (isNum(v) || typeof v === "string") out.push({ key: path.length ? `${path.join(".")}.${k}` : k, path: [...path, k], value: String(v), numeric: isNum(v) });
-      else if (v && typeof v === "object" && !Array.isArray(v) && path.length === 0) walk(v as Record<string, unknown>, [k]);
+      if (NOT_EDITABLE.has(k)) continue;
+      const at = [...path, k];
+      const key = at.join(".");
+      if (isNum(v)) {
+        if (k === "amount_kop") out.push({ key, path: at, value: String(v / 100), numeric: true, kind: "rub" });
+        else out.push({ key, path: at, value: String(v), numeric: true, kind: "number" });
+      } else if (typeof v === "string") {
+        const code = CODE_FIELDS.has(k) || (k === "code" && path.length === 0);
+        const kind = code ? "code" : DATE_FIELDS.has(k) ? "date" : "text";
+        out.push({ key, path: at, value: kind === "date" ? v.slice(0, 10) : v, numeric: false, kind });
+      } else if (v && typeof v === "object" && !Array.isArray(v) && path.length === 0) walk(v as Record<string, unknown>, [k]);
     }
   };
   walk(f.value, []);
+  return out;
+}
+
+/** Число из поля правки → значение для сервера: рубли переводим в целые копейки */
+export const editNumber = (f: EditField, x: number): number => (f.kind === "rub" ? Math.round(x * 100) : x);
+
+/** Варианты для поля-кода из справочника Фабрики; текущий код остаётся в списке, даже если в справочнике его нет */
+export function codeOptions(f: EditField, factType: string, c: FactoryCatalog | undefined): { code: string; label: string }[] {
+  const last = f.path[f.path.length - 1];
+  const list = !c ? [] : last === "material_code" ? c.materials : last === "code" ? (factType === "inspection" ? c.inspection : c.post_processing) ?? [] : c.processes;
+  const out = list.map((x) => ({ code: x.code, label: cname(x, x.code) }));
+  if (f.value && !out.some((x) => x.code === f.value)) out.unshift({ code: f.value, label: fieldText(last, f.value) });
   return out;
 }
 
@@ -198,4 +227,10 @@ export function setPath(obj: Record<string, unknown>, path: string[], v: unknown
   return copy;
 }
 
-export const editLabel = (path: string[]) => path.map((p) => (p === "x" || p === "y" || p === "z" ? p.toUpperCase() : keyLabel(p))).join(" · ");
+export const editLabel = (path: string[]) => {
+  const shown = path[0] === "scope" ? path.slice(1) : path;
+  const label = shown.map((p) => (p === "x" || p === "y" || p === "z" ? p.toUpperCase() : keyLabel(p))).join(" · ");
+  const last = path[path.length - 1];
+  const unit = last === "amount_kop" ? "₽" : unitFor(path[0] === "envelope_mm" ? "envelope_mm" : last);
+  return unit ? `${label}, ${unit}` : label;
+};

@@ -1,4 +1,4 @@
-import { getLocale, t } from "../../../i18n/i18n";
+import { getLang, getLocale, t } from "../../../i18n/i18n";
 import type { OrgRole } from "../../../types/apiTypes/FactoryTypes";
 import type { Agent, AgentAction, AgentFact, AgentStatus, FactStatus, FactType, JobStage, RightsBasis, ShareConsent, SourceKind, SourceStatus } from "../../../types/apiTypes/FactoryAgentTypes";
 
@@ -147,7 +147,7 @@ export function agentErrorText(code: string | undefined, fallback?: string): str
     case "org_quota": return t("Место для файлов организации закончилось (1 ГБ). Удалите старые источники.");
     case "disk_low": return t("На сервере мало места — загрузка временно недоступна. Попробуйте позже.");
     case "invalid_field": return t("Проверьте поля формы.");
-    case "invalid_fact": return t("Проверьте значения: что-то заполнено не так.");
+    case "invalid_fact": return (getLang() === "ru" && fallback) || t("Проверьте значения: что-то заполнено не так.");
     case "valid_until_required": return t("Срок истёк — укажите новую дату «действует до».");
     case "reason_required": return t("Напишите причину.");
     case "owner_only": return t("Это может сделать только владелец организации.");

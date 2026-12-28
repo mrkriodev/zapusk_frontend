@@ -397,7 +397,7 @@ export default function FactoryOrgCard() {
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <OrgStatusBadge status={org.status} />
             {org.requisites_pending && <Badge tone="warning"><WalletCards className="mr-0.5 h-3 w-3" /> Новые реквизиты — перепроверить</Badge>}
-            <OrgDue due={org.due_at} status={org.status} overdue={org.overdue} hideEmpty />
+            <OrgDue due={org.due_at} status={org.status} overdue={org.overdue} workdays={org.due_workdays_left} hideEmpty />
             <span className="tabular">ИНН {org.inn ?? "—"}</span>
             {org.city && <span>{org.city}</span>}
             {org.submitted_at && <span>Подана {fmtDateTime(org.submitted_at)}</span>}
