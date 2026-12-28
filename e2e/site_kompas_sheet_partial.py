@@ -27,9 +27,9 @@ OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e/out/kompas_sheet_partial")
 OUT.mkdir(parents=True, exist_ok=True)
 
 TEXT = {
-    "ru": ("Лист показан не полностью: не показано объектов — 7. Сверяйте с исходным чертежом.",
+    "ru": ("Лист показан не полностью: не показано объектов\u00a0—\u00a07. Сверяйте с исходным чертежом.",
            "Лист показан не полностью. Сверяйте с исходным чертежом."),
-    "en": ("The sheet is not shown in full. Objects not shown: 7. Check against the original drawing.",
+    "en": ("The sheet is not shown in full. Objects not shown:\u00a07. Check against the original drawing.",
            "The sheet is not shown in full. Check against the original drawing."),
     "zh": ("图纸显示不完整：有 7 个对象未显示。请与原始图纸核对。", "图纸显示不完整。请与原始图纸核对。"),
 }
@@ -74,6 +74,11 @@ def run_partial(p, lang, theme="light", width=1440, shot=None):
     expect(note(page)).to_have_count(1)
     expect(note(page)).to_have_text(TEXT[lang][0])
     expect(note(page)).to_have_attribute("data-sheet-partial", "7")
+    if lang != "zh":  # число не отрывается от тире или двоеточия при переносе
+        assert "\u00a07" in note(page).text_content(), note(page).text_content()
+    if width < 600:  # строка над листом не съедает область листа на телефоне
+        h = page.locator("[data-sheet-viewport]").bounding_box()["height"]
+        assert h >= VIEWPORT_390 - 2, f"область листа {h} < {VIEWPORT_390}"
     assert note(page).get_attribute("role") is None  # обычный текст, не тревога
     not_covered(page)
     no_overflow(page)
@@ -87,9 +92,15 @@ def run_partial(p, lang, theme="light", width=1440, shot=None):
     browser.close()
 
 
+VIEWPORT_390 = 0
+
+
 def run_absent(p, width):
+    global VIEWPORT_390
     browser, page = open_page(p, PassportMock(), "ru", "light", width)
     expect(page.locator("[data-sheet-partial]")).to_have_count(0)
+    if width < 600:
+        VIEWPORT_390 = page.locator("[data-sheet-viewport]").bounding_box()["height"]
     browser.close()
 
 
@@ -102,12 +113,12 @@ def run_unknown(p, lang, **fields):
 
 if __name__ == "__main__":
     with sync_playwright() as p:
+        run_absent(p, 390)  # высота области листа без строки — эталон для телефона
         run_partial(p, "ru", "light", 1440, shot="partial_ru_light_1440")
         run_partial(p, "ru", "dark", 390, shot="partial_ru_dark_390")
         run_partial(p, "en")
         run_partial(p, "zh")
         run_absent(p, 1440)
-        run_absent(p, 390)
         for lang in ("ru", "en", "zh"):
             run_unknown(p, lang, not_shown=0)
         run_unknown(p, "ru")
