@@ -13,9 +13,10 @@ export function focusFirst(root: HTMLElement) {
   (first ?? root).focus({ preventScroll: true });
 }
 
-/** Tab и Shift+Tab по кругу внутри root */
-export function trapTab(e: KeyboardEvent | { key: string; shiftKey: boolean; preventDefault: () => void }, root: HTMLElement) {
+/** Tab и Shift+Tab по кругу внутри root; если внутри раскрыт блок на весь экран — только по нему */
+export function trapTab(e: KeyboardEvent | { key: string; shiftKey: boolean; preventDefault: () => void }, dialog: HTMLElement) {
   if (e.key !== "Tab") return;
+  const root = dialog.querySelector<HTMLElement>("[data-fullscreen='on']") ?? dialog;
   const items = focusables(root);
   if (!items.length) {
     e.preventDefault();

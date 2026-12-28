@@ -22,6 +22,8 @@ export type AdminOrgItem = {
   status_label?: string;
   submitted_at: string | null;
   due_at: string | null;
+  /** рабочих дней до срока по производственному календарю; старый сервер не присылает — считаем будни */
+  due_workdays_left?: number | null;
   overdue: boolean;
   processes: string[];
   members_count: number;
@@ -71,6 +73,8 @@ export type AdminOrg = {
   created_at: string;
   submitted_at: string | null;
   due_at: string | null;
+  /** рабочих дней до срока по производственному календарю; старый сервер не присылает — считаем будни */
+  due_workdays_left?: number | null;
   overdue?: boolean;
   verified_at: string | null;
   suspended_at?: string | null;

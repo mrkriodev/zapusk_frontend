@@ -1,3 +1,4 @@
+import { FullscreenImage } from "../../components/Fullscreen";
 import { Suspense, useEffect, useState } from "react";
 import { lazyChunk } from "../../utils/lazyChunk";
 import { useParams } from "react-router-dom";
@@ -67,7 +68,7 @@ function PublicThumb({ url, title }: { url: string; title: string }) {
     };
   }, [url, key]);
   const current = state?.key === key ? state : null;
-  if (current?.src) return <img src={current.src} alt={title} className="h-full w-full object-contain p-2" draggable={false} />;
+  if (current?.src) return <FullscreenImage className="h-full w-full"><img src={current.src} alt={title} className="h-full w-full object-contain p-2" draggable={false} /></FullscreenImage>;
   if (current?.failed) return (
     <span role="img" aria-label={t("Превью недоступно")} className="flex flex-col items-center gap-2 text-subtle">
       <Box className="h-10 w-10" strokeWidth={1.2} /><span className="text-xs">{t("Превью недоступно")}</span>
