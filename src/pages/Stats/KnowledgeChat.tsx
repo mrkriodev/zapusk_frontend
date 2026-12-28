@@ -18,7 +18,7 @@ import { useGetUserFileQuery } from '../../api/repository/UserFilesApi';
 import { useChatAttachSupported } from '../../chatFiles/support';
 import { ATTACH_POLL_MS } from '../../chatFiles/useLabAttachments';
 import { noEvidenceSourcesNote } from '../../utils/noEvidenceNote';
-import { CITE_TARGET, citationAnchor, sourceAuthors, sourceName } from '../../knowledge/sourceInfo';
+import { CITE_TARGET, citationAnchor, pagesLabel, sourceAuthors, sourceName } from '../../knowledge/sourceInfo';
 import { SourceExcerpt, SourceLinks, SourceOcrBadge } from '../../knowledge/SourceParts';
 
 // T184: сообщение-вложение и карточка «Как я понял» — отдельный чанк
@@ -101,7 +101,7 @@ function Sources({ sources, selectedOnly = false }: { sources: RagSource[]; sele
       </summary>
       <ol className="mt-3 space-y-3">
         {sources.map((source, index) => {
-          const where = [sourceAuthors(source), source.chapter, source.page != null && source.origin !== 'user_file' ? t('стр. {page}', { page: source.page }) : null].filter(Boolean);
+          const where = [sourceAuthors(source), source.chapter, source.page != null && source.origin !== 'user_file' ? pagesLabel(source.page, source.page_end) : null].filter(Boolean);
           return (
           <li key={source.chunk_id ?? index} id={citationAnchor(scope, source.citation_id ?? index + 1)} tabIndex={-1} className={`border-t border-line pt-3 first:border-t-0 first:pt-0 ${CITE_TARGET}`}>
             <p className="font-medium text-ink [overflow-wrap:anywhere]">
@@ -336,7 +336,7 @@ export default function KnowledgeChat() {
       ) : null}
 
       <form onSubmit={handleSubmit} className={`${PAGE_SEARCH_WIDTH} mt-6 flex items-center gap-1 rounded-full bg-card py-1.5 ${attachOn ? 'pl-1.5' : 'pl-5'} pr-1.5 ring-1 ring-line focus-within:ring-accent`}>
-        {attachOn && <AttachButton accept={uploads.accept} onFiles={uploads.start} />}
+        {attachOn && <AttachButton accept={uploads.accept} onFiles={uploads.start} limit={uploads.limit} />}
         <div className={`relative min-w-0 flex-1 ${attachOn ? 'pl-1' : ''}`}>
           {/* Пример вопроса — свой слой над полем: у ::placeholder нет плавного перехода. Сам placeholder тот же текст, но прозрачный */}
           {!question && (

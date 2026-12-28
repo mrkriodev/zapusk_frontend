@@ -57,7 +57,11 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
   }, []);
   // Фокус внутри окна, Tab по кругу и Escape — общим хуком: работают и когда фокус ушёл со страницы
   // (нажатая кнопка пропала после действия). Escape сначала закрывает правку, потом окно.
-  useDialogFocus(dialog, () => (editing ? setEditing(false) : onClose()));
+  // Ошибка записи относится к последней попытке: новое «Исправить», «Отмена», Esc и другое значение её убирают
+  const startEditing = () => { setError(null); setEditing(true); };
+  const stopEditing = () => { setError(null); setEditing(false); };
+
+  useDialogFocus(dialog, () => (editing ? stopEditing() : onClose()));
 
   const data = passport.data;
   const sheetNs = useMemo(() => data?.sheets.map((s) => s.n) ?? [], [data]);
@@ -76,6 +80,7 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
   const select = (valueId: string, focusRow = false) => {
     setSelected(valueId);
     setEditing(false);
+    setError(null);
     const item = items.find((i) => i.value_id === valueId);
     if (item && framed(item, sheetNs) && item.source.sheet_n !== sheet?.n) setSheetN(item.source.sheet_n ?? null);
     window.setTimeout(() => {
@@ -145,7 +150,7 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
           <p role="alert" data-studio-error className="flex flex-1 items-center justify-center p-6 text-center text-sm text-danger">{apiError(passport.error)}</p>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-            <div className={`flex flex-col gap-2 p-3 sm:p-4 lg:min-w-0 lg:flex-1 ${empty ? "min-h-0 flex-1" : "h-[46vh] shrink-0 lg:h-auto"}`}>
+            <div className={`flex flex-col gap-2 p-3 sm:p-4 lg:min-w-0 lg:flex-1 ${empty ? "min-h-0 flex-1" : sheet?.partial ? "shrink-0 lg:h-auto" : "h-[46vh] shrink-0 lg:h-auto"}`}>
               {ext === ".cdw" && <PdfPairBar fileId={file.id} data={data} canEdit={canEdit} />}
               {data.sheets.length > 1 && (
                 <div role="tablist" aria-label={t("Листы")} className="flex flex-wrap gap-1">
@@ -158,7 +163,8 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
                 </div>
               )}
               {sheet ? (
-                <SheetView key={`${data.pdf_file_id ?? file.id}:${sheet.n}`} fileId={file.id} sheet={sheet} items={shown} selected={selected} onSelect={(id) => select(id)} />
+                <SheetView key={`${data.pdf_file_id ?? file.id}:${sheet.n}`} fileId={file.id} sheet={sheet} items={shown} selected={selected} onSelect={(id) => select(id)}
+                  partialMinH="max-lg:min-h-[calc(46vh-3rem)]" />
               ) : ext === ".spw" ? (
                 <SpecTable doc={doc.data} loading={doc.isLoading} failed={doc.isError} />
               ) : kompas ? (
@@ -190,7 +196,7 @@ export default function StudioSheetMode({ file, canEdit, onClose, onReread, swit
                 </label>
               </div>
               <ValueCard item={current} canEdit={canWrite} planNote={canEdit && write === "free"} busy={confirmState.isLoading} editing={editing}
-                onEdit={() => setEditing(true)} onCancel={() => setEditing(false)} onSend={send} />
+                onEdit={startEditing} onCancel={stopEditing} onSend={send} />
               {error && <p role="alert" data-studio-save-error className="px-4 pt-2 text-sm text-danger">{error}</p>}
               <div ref={list} onKeyDown={onListKey} className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-6" data-studio-list>
                 {onlyTodo && !shown.length && <p className="mt-4 text-sm text-muted" data-all-done>{t("Все значения проверены")}</p>}

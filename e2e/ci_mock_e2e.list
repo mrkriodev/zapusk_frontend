@@ -127,6 +127,7 @@ site_trial_free.py
 site_lab_launch_estimate.py
 site_credits.py
 site_part_passport.py
+site_kompas_sheet_partial.py
 site_studio_sheets.py
 site_ui_dialogs_files.py
 site_studio_pair.py
@@ -149,6 +150,8 @@ admin/e2e/objects_preview.py
 site_kb_no_evidence.py
 site_kb_source_info.py
 site_kb_ocr_label.py
+site_kb_quote_notice.py
+site_kb_page_range.py
 site_t218_longjob.py
 site_small_fixes.py
 site_task_files.py

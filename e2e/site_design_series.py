@@ -95,11 +95,11 @@ SERIES = {
 
 TEXT = {
     "ru": {"open": "Открыть серию", "cmp": "Сравнить варианты", "tpl": "Собран по шаблону: модель не ответила", "rej": "Детали пересекаются",
-           "pick": "Сохрани вариант 3", "nf": "Не найдено", "title": "Серия вариантов", "status": "Готово вариантов: 2 из 3"},
+           "pick": "Сохрани вариант 3", "nf": "Не найдено", "title": "Серия вариантов", "cmp_title": "Сравнение вариантов", "status": "Готово вариантов: 2 из 3"},
     "en": {"open": "Open series", "cmp": "Compare variants", "tpl": "Built from a template: the model did not respond", "rej": "Parts intersect",
-           "pick": "Save variant 3", "nf": "Not found", "title": "Variant series", "status": "Variants ready: 2 of 3"},
+           "pick": "Save variant 3", "nf": "Not found", "title": "Variant series", "cmp_title": "Variant comparison", "status": "Variants ready: 2 of 3"},
     "zh": {"open": "打开系列", "cmp": "比较方案", "tpl": "按模板生成：模型未响应", "rej": "零件相交",
-           "pick": "Save variant 3", "nf": "未找到", "title": "方案系列", "status": "已完成方案：2/3"},
+           "pick": "Save variant 3", "nf": "未找到", "title": "方案系列", "cmp_title": "方案比较", "status": "已完成方案：2/3"},
 }
 
 # видимость вкладки: document.visibilityState и событие visibilitychange
@@ -247,6 +247,10 @@ def run(p, theme, width, lang):
     h2 = modal.locator("[data-candidate='2']").bounding_box()["height"]
     assert h2 < h1 * 0.6, f"отклонённый растянут: {h2} из {h1}"
     expect(modal.locator("img[data-blob]")).to_have_count(3, timeout=10000)  # сравнение + два превью
+    # «Открыть серию» — сначала варианты, сравнение под ними (не то же окно, что у «Сравнить варианты»)
+    expect(modal.locator("[data-series-comparison]")).to_have_attribute("data-series-order", "last")
+    assert modal.locator("[data-series-comparison]").bounding_box()["y"] > modal.locator("[data-candidate='1']").bounding_box()["y"], \
+        "в серии сравнение выше вариантов"
     for src in modal.locator("img[data-blob]").evaluate_all("els => els.map(e => e.src)"):
         assert src.startswith("blob:"), src
     assert all(a for (_m, pth, a) in mock.series_log), "запрос серии без токена"
@@ -281,6 +285,10 @@ def run(p, theme, width, lang):
     summary.locator("[data-series-action='comparison']").click()
     expect(modal).to_be_visible()
     expect(modal.locator("[data-series-comparison] img[data-blob]")).to_be_visible(timeout=10000)
+    expect(modal.locator("#series-title")).to_have_text(tx["cmp_title"])
+    expect(modal.locator("[data-series-comparison]")).to_have_attribute("data-series-order", "first")
+    assert modal.locator("[data-series-comparison]").bounding_box()["y"] < modal.locator("[data-candidate='1']").bounding_box()["y"], \
+        "в сравнении варианты выше картинки сравнения"
     page.wait_for_timeout(300)
     box = modal.locator("[data-series-comparison]").bounding_box()
     assert box and box["y"] < (844 if width < 600 else 960), "сравнение не в видимой области"

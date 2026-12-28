@@ -76,7 +76,7 @@ export default function DesignSeriesModal({ action, canDownload, onClose, select
             <Layers aria-hidden="true" className="h-5 w-5 text-accent-text" strokeWidth={1.8} />
           </span>
           <div className="min-w-0 flex-1">
-            <h2 id="series-title" className="text-xl font-medium tracking-tight text-ink">{t("Серия вариантов")}</h2>
+            <h2 id="series-title" className="text-xl font-medium tracking-tight text-ink">{action.kind === "comparison" ? t("Сравнение вариантов") : t("Серия вариантов")}</h2>
             <p className="text-sm text-muted">
               {t("Версия {v}", { v: action.version })}
               {series && <> · <span data-series-status={series.status}>{t(seriesStatus(series), { ready: series.candidates.filter((c) => c.status === "ready").length, total: series.candidates.length })}</span></>}
@@ -128,26 +128,29 @@ function SeriesBody({ series, action, canDownload, comparisonRef, pick, pickDisa
   const base = seriesPath({ conversationId: action.conversationId, version: action.version, seriesId: action.seriesId });
   const chosen = selectedNumber(series);
   const anyStep = series.candidates.some((c) => c.status === "ready" && c.files.step);
+  // «Открыть серию» — сначала варианты, сравнение под ними; «Сравнить варианты» — сравнение первым и крупнее
+  const compareFirst = action.kind === "comparison";
+  const comparison = series.comparison && (
+    <section ref={comparisonRef} data-series-comparison data-series-order={compareFirst ? "first" : "last"} aria-labelledby="series-cmp" className="scroll-mt-2">
+      <h3 id="series-cmp" className="mb-2 text-sm font-medium text-ink">{t("Сравнение")}</h3>
+      <AuthImage path={`${base}/comparison`} alt={t("Сравнение вариантов серии")} testId="series-comparison-image"
+        className={`${compareFirst ? "max-h-[70vh]" : "max-h-[50vh]"} w-full rounded-2xl object-contain ring-1 ring-line`} />
+    </section>
+  );
   return (
     <div className="space-y-4">
       {chosen !== null && (
         <p data-series-hint="selected" className="rounded-xl bg-success-soft px-3 py-2 text-sm text-ink">{t("Выбран вариант {n}.", { n: chosen })}</p>
       )}
 
-      {series.comparison && (
-        <section ref={comparisonRef} data-series-comparison aria-labelledby="series-cmp" className="scroll-mt-2">
-          <h3 id="series-cmp" className="mb-2 text-sm font-medium text-ink">{t("Сравнение")}</h3>
-          <AuthImage path={`${base}/comparison`} alt={t("Сравнение вариантов серии")} testId="series-comparison-image"
-            className="max-h-[50vh] w-full rounded-2xl object-contain ring-1 ring-line" />
-        </section>
-      )}
-
+      {compareFirst && comparison}
       <ul className="grid items-start gap-3 sm:grid-cols-2" aria-label={t("Варианты")}>
         {series.candidates.map((c) => (
           <Candidate key={c.id} c={c} base={base} action={action} canDownload={canDownload} chosen={chosen === c.number}
             pick={chosen === null ? pick : undefined} pickDisabled={pickDisabled} />
         ))}
       </ul>
+      {!compareFirst && comparison}
       {!canDownload && anyStep && <PlanDownloadNote compact purchase={{ conversationId: action.conversationId, version: action.version }} />}
     </div>
   );
