@@ -88,7 +88,8 @@ export default function PartPassportModal({ file, canEdit, onClose, onReread }: 
           <p role="alert" data-passport-error className="flex flex-1 items-center justify-center p-6 text-center text-sm text-danger">{apiError(passport.error)}</p>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-            {/* Строка «лист показан не полностью» над листом: на узком экране блок растёт, а не сжимает лист под легенду */}
+            {/* Строка «лист показан не полностью» над листом: на узком экране блок растёт по содержимому,
+                а область листа — не ниже, чем без строки (42vh за вычетом полей и легенды) */}
             <div className={`flex shrink-0 flex-col gap-2 p-3 sm:p-4 lg:h-auto lg:min-w-0 lg:flex-1 ${sheet?.partial ? "h-auto" : "h-[42vh]"}`}>
               {data.sheets.length > 1 && (
                 <div role="tablist" aria-label={t("Листы")} className="flex flex-wrap gap-1">
@@ -101,7 +102,8 @@ export default function PartPassportModal({ file, canEdit, onClose, onReread }: 
                 </div>
               )}
               {sheet ? (
-                <SheetView key={sheet.n} fileId={file.id} sheet={sheet} items={items} selected={selected} onSelect={(id) => select(id, true)} />
+                <SheetView key={sheet.n} fileId={file.id} sheet={sheet} items={items} selected={selected} onSelect={(id) => select(id, true)}
+                  partialMinH="max-lg:min-h-[calc(42vh-4.25rem)]" />
               ) : (
                 <SheetsHintBox hint={data.sheets_hint} reason={data.sheets_reason}
                   onReread={onReread ? () => { onClose(); onReread(); } : undefined} />
