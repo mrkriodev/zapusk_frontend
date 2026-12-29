@@ -92,5 +92,3 @@ Compare D16T (\(\sigma_{0.2}\) = 290 MPa, \(\rho\) = 2770, \(E\) = 72 GPa) and 0
 8. Steel and alloy grade guide, D16, for reference — https://splav-kharkov.com/mat_start.php?name_id=1438
 9. ASM / MatWeb, Aluminum 2024-T3 (equivalent), for reference — https://asm.matweb.com/search/SpecificMaterial.asp?bassnum=ma2024t3
 10. metallalloy.info, aluminium alloys (welding, service temperature), for reference — https://www.metallalloy.info/14spr_alum.php
-11. ZAPUSK knowledge core GOST reference, grade AL-01 (spec/material_data/gost_wave1, PR #157, not merged yet)
-12. ZAPUSK knowledge core, nodes "Aluminium alloys" (233 sources), "AlSi10Mg" — https://zapusk.io/api/knowledge/graph

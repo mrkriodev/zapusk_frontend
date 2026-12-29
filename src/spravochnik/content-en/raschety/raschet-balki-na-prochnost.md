@@ -85,4 +85,3 @@ Platform and floor beams, spreader beams and monorails, equipment frames; for ma
 1. SP 16.13330.2017 "Steel Structures", clause 8.2.1, Tables 1, V.5, B.1 — https://internet-law.ru/documents/prod/pravila/0/sp_16.html
 2. GOST 8239-89 "Hot-rolled steel I-beams" — https://www.metall-energy.ru/data/file/gosty/balka/gost_8239-89.pdf
 3. Khokhlov V. A. et al. Strength of Materials (in Russian). TPU, 2011 — https://portal.tpu.ru/files/departments/publish/YuTI_Hohlov.pdf
-4. ZAPUSK knowledge core, node "Structural steels" — https://zapusk.io/api/knowledge/graph

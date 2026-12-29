@@ -89,4 +89,3 @@ GOST 8239-89 的 20 号工字钢，简支，跨度 \(L = 4\) m，标准均布荷
 3. SP 20.13330.2016《荷载与作用》，表 D.1（俄文）— https://mchs.gov.ru/uploads/document/2025-04-18/8816d4293b285b2e72e149f6cea13cf2.pdf
 4. GOST 8239-89《热轧钢工字钢》（俄文）— https://www.metall-energy.ru/data/file/gosty/balka/gost_8239-89.pdf
 5. Omni Calculator，Beam Deflection — https://www.omnicalculator.com/construction/beam-deflection
-6. ZAPUSK 知识核心：图谱中没有单独的"梁的挠度"节点；最接近的是"结构钢"（273 个来源）— https://zapusk.io/api/knowledge/graph

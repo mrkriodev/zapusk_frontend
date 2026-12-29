@@ -83,4 +83,3 @@ pV = nRT = \frac{m}{M}RT, \qquad p = \rho R_{sp} T, \qquad R_{sp} = \frac{R}{M}
 3. 鲍曼莫斯科国立技术大学学报·自然科学，2004（标准大气、空气 R）— https://vestniken.bmstu.ru/articles/425/425.pdf
 4. US Standard Atmosphere 1976，常数（C. D. Griffin）— https://cdgriffin.me/stdatm.php
 5. GOST 4401-81《标准大气 参数》（俄文）— https://docs.cntd.ru/document/1200009588
-6. ZAPUSK 知识核心，节点"理想气体状态方程"：140 个来源，1929 个片段 — https://zapusk.io/api/knowledge/graph

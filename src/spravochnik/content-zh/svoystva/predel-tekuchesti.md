@@ -87,5 +87,3 @@ GOST 1497-2023 保留符号 \(\sigma_y\) 和 \(\sigma_{0.2}\)；在 ISO 6892-1:2
 6. GOST 4543-2016，表 8（Garant，俄文）— https://base.garant.ru/71808866/
 7. GOST 7350-77，表 2（Garant，俄文）— https://base.garant.ru/3924237/
 8. SP 16.13330.2017（俄文）— https://internet-law.ru/documents/prod/pravila/0/sp_16.html
-9. ZAPUSK 知识核心，节点"结构钢"、"残余应力"— https://zapusk.io/api/knowledge/graph
-10. ZAPUSK 知识核心 GOST 参考资料，牌号 ST-01…AL-01（spec/material_data/gost_wave1，PR #157，尚未合并）

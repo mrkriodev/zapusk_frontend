@@ -85,4 +85,3 @@ S245 钢 20 号工字钢，简支梁 \(L = 4\) m，设计荷载 \(q = 10\) kN/m�
 1. SP 16.13330.2017《钢结构》，第 8.2.1 条，表 1、V.5、B.1（俄文）— https://internet-law.ru/documents/prod/pravila/0/sp_16.html
 2. GOST 8239-89《热轧钢工字钢》（俄文）— https://www.metall-energy.ru/data/file/gosty/balka/gost_8239-89.pdf
 3. Khokhlov V. A. 等《材料力学》。托木斯克理工大学，2011（俄文）— https://portal.tpu.ru/files/departments/publish/YuTI_Hohlov.pdf
-4. ZAPUSK 知识核心，节点"结构钢"— https://zapusk.io/api/knowledge/graph

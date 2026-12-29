@@ -95,7 +95,5 @@ A 57×3 mm pipe of 12Kh18N10T, 6 m long.
 7. Steel and alloy grade guide, 12Kh18N10T, for reference — http://www.splav-kharkov.com/mat_start.php?name_id=329
 8. ASM / MatWeb, AISI 321 annealed (equivalent), for reference — https://asm.matweb.com/search/specificmaterial.asp?bassnum=mq321c
 9. PMC, AISI 321 study (ν = 0.3), for reference — https://pmc.ncbi.nlm.nih.gov/articles/PMC12348492/
-10. ZAPUSK knowledge core GOST reference, grade ST-03 (spec/material_data/gost_wave1, PR #157, not merged yet)
-11. Steel 12Kh18N10T, inner.su — https://inner.su/services/stal-12h18n10t/
-12. Steel 12Kh18N10T, Spektr Stal — https://spektrstal.ru/baza-znaniy/stal-12h18n10t/
-13. ZAPUSK knowledge core: the materials table includes SS316L (8000 kg/m³), a similar austenitic steel for SLM — https://zapusk.io/api/materials?lang=ru
+10. Steel 12Kh18N10T, inner.su — https://inner.su/services/stal-12h18n10t/
+11. Steel 12Kh18N10T, Spektr Stal — https://spektrstal.ru/baza-znaniy/stal-12h18n10t/

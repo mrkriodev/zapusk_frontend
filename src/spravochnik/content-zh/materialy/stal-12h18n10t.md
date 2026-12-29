@@ -95,7 +95,5 @@ ask: "12Kh18N10T 和 08Kh18N10T 有什么区别？"
 7. 钢和合金牌号手册，12Kh18N10T，参考 — http://www.splav-kharkov.com/mat_start.php?name_id=329
 8. ASM / MatWeb，AISI 321 退火态（对应牌号），参考 — https://asm.matweb.com/search/specificmaterial.asp?bassnum=mq321c
 9. PMC，AISI 321 研究（ν = 0.3），参考 — https://pmc.ncbi.nlm.nih.gov/articles/PMC12348492/
-10. ZAPUSK 知识核心 GOST 参考资料，牌号 ST-03（spec/material_data/gost_wave1，PR #157，尚未合并）
-11. 12Kh18N10T 钢，inner.su（俄文）— https://inner.su/services/stal-12h18n10t/
-12. 12Kh18N10T 钢，Spektr Stal（俄文）— https://spektrstal.ru/baza-znaniy/stal-12h18n10t/
-13. ZAPUSK 知识核心：材料表包含 SS316L（8000 kg/m³），一种用于 SLM 的类似奥氏体钢 — https://zapusk.io/api/materials?lang=ru
+10. 12Kh18N10T 钢，inner.su（俄文）— https://inner.su/services/stal-12h18n10t/
+11. 12Kh18N10T 钢，Spektr Stal（俄文）— https://spektrstal.ru/baza-znaniy/stal-12h18n10t/

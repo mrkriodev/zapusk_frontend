@@ -87,5 +87,3 @@ Static strength calculations of parts, selection of grade and heat treatment, ac
 6. GOST 4543-2016, Table 8 (Garant) — https://base.garant.ru/71808866/
 7. GOST 7350-77, Table 2 (Garant) — https://base.garant.ru/3924237/
 8. SP 16.13330.2017 — https://internet-law.ru/documents/prod/pravila/0/sp_16.html
-9. ZAPUSK knowledge core, nodes "Structural steels", "Residual stresses" — https://zapusk.io/api/knowledge/graph
-10. ZAPUSK knowledge core GOST reference, grades ST-01…AL-01 (spec/material_data/gost_wave1, PR #157, not merged yet)

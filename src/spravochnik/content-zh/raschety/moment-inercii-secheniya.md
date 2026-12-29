@@ -84,4 +84,3 @@ ask: "同样质量下，圆管和工字钢哪个刚度更大？"
 1. Demin O. V., Bulanov V. E.《力学：静强度计算基础》。坦波夫国立技术大学，2009（俄文）— https://www.tstu.ru/book/elib/pdf/2009/bulanov-a.pdf
 2. 平面图形几何特性的确定，指导书（俄文）— https://nizrp.narod.ru/opreggeomxar.pdf
 3. GOST 8239-89《热轧钢工字钢》（俄文）— https://www.metall-energy.ru/data/file/gosty/balka/gost_8239-89.pdf
-4. ZAPUSK 知识核心：图谱中没有"惯性矩"节点；最接近的是"拓扑优化"（42 个来源）— https://zapusk.io/api/knowledge/graph
