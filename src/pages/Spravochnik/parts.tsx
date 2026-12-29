@@ -7,14 +7,14 @@ import type { LabVars } from "./calculators/types";
 import { Inline } from "../../spravochnik/markdown";
 import { fillPrompt } from "./ld";
 
-/** Плашка на страницах, которые ещё не проверил инженер (reviewed: false) */
+/** Плашка на страницах, которые ещё не смотрел инженер (reviewed: false): что сверено и что проверить самому */
 export function ReviewBanner({ className = "" }: { className?: string }) {
   return (
     <div role="note" data-testid="sprav-review-banner" className={`flex items-start gap-2.5 rounded-xl bg-warning-soft px-3.5 py-3 text-sm text-ink-2 ring-1 ring-warning/30 ${className}`}>
       <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" strokeWidth={1.8} />
       <span>
-        <span className="font-medium text-ink">{t("Материал проходит инженерную проверку.")}</span>{" "}
-        {t("Значения и формулы сверяются с источниками; перед применением в проекте проверьте их по действующим нормам.")}
+        <span className="font-medium text-ink">{t("Справочный материал.")}</span>{" "}
+        {t("Источники указаны в статье. Перед применением в проекте проверьте значения и формулы по действующим нормам.")}
       </span>
     </div>
   );
