@@ -15,6 +15,13 @@ const EMPTY: CompanyDraft = {
 const fromOrg = (org?: Org | null): CompanyDraft =>
   org ? (Object.fromEntries(Object.keys(EMPTY).map((k) => [k, (org[k as keyof CompanyDraft] as string | null) ?? ""])) as CompanyDraft) : EMPTY;
 
+/** Поля, которые относятся к конкретному ИНН: при смене ИНН в сохранённой заявке прежние не остаются. */
+const REGISTRY_KEYS = ["legal_name", "short_name", "ogrn", "kpp", "region", "city", "legal_address"] as const;
+const registryFields = (org?: Org | null): Partial<CompanyDraft> => {
+  const saved = fromOrg(org);
+  return org ? Object.fromEntries(REGISTRY_KEYS.filter((k) => saved[k]).map((k) => [k, saved[k]])) : {};
+};
+
 /** Новая заявка: компания, почта и технология из формы на лендинге «/» (src/pages/Factory/lead.ts) */
 const fromLead = (): CompanyDraft => {
   const lead = peekLead();
@@ -54,7 +61,7 @@ export function CompanyForm({ org, onSaved, submitLabel }: { org?: Org | null; o
   // Заполнение по ИНН (ЕГРЮЛ/ЕГРИП). Введённое вручную не трогаем: меняем только пустое и подставленное ранее.
   const [lookupInn] = useLookupInnMutation();
   const [lookup, setLookup] = useState<Lookup>({ state: "idle" });
-  const auto = useRef<Partial<CompanyDraft>>({});
+  const auto = useRef<Partial<CompanyDraft>>(registryFields(org));
   const leadName = useRef(!org ? d.legal_name : "");
   const lastInn = useRef(d.inn);
   const lookupId = useRef(0);
@@ -89,10 +96,12 @@ export function CompanyForm({ org, onSaved, submitLabel }: { org?: Org | null; o
     }
   };
   // Другой ИНН: подставленное для прежней компании убираем сразу, ответ прежнего поиска не ждём.
-  const resetLookup = () => {
+  // Вернули ИНН сохранённой заявки: возвращаем её реквизиты, поиск не нужен.
+  const resetLookup = (inn: string) => {
+    const saved = !!org?.inn && inn === org.inn;
     lookupId.current += 1;
-    lastInn.current = "";
-    applyFound({});
+    lastInn.current = saved ? inn : "";
+    applyFound(saved ? registryFields(org) : {});
     setLookup({ state: "idle" });
   };
 
@@ -151,7 +160,8 @@ export function CompanyForm({ org, onSaved, submitLabel }: { org?: Org | null; o
           label={t("ИНН")}
           value={d.inn}
           onChange={(e) => {
-            if (e.target.value.replace(/\D/g, "") !== d.inn) resetLookup();
+            const v = e.target.value.replace(/\D/g, "");
+            if (v !== d.inn) resetLookup(v);
             set("inn")(e);
           }}
           onBlur={() => {
