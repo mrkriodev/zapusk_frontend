@@ -10,8 +10,8 @@ import { t } from '../../../../../i18n/i18n';
 import SelectBox from '../../../../../components/SelectBox';
 import { booleanLabel, formatNumber, optionLabel, unitLabel } from '../../../../../utils/units';
 import ParamLabel from '../../../../../glossary/ParamLabel';
-import { buildSpecView, clarificationText, numberProblem } from './specModel';
-import type { GroupId, SpecRow, SpecStatus, ValueStatus } from './specModel';
+import { blockReason, buildSpecView, clarificationText, numberProblem, RESET_CONDITIONS_TEXT } from './specModel';
+import type { BlockReason, GroupId, SpecRow, SpecStatus, ValueStatus } from './specModel';
 
 interface Props {
   product?: ProductCapability;
@@ -46,7 +46,22 @@ const VALUE_STATUS: Record<ValueStatus, { label: string; dot: string }> = {
   confirmed: { label: 'подтверждено', dot: 'bg-success' },
   proposed: { label: 'предложено системой', dot: 'bg-accent' },
   unset: { label: 'не задано', dot: 'bg-warning' },
+  optional: { label: 'необязательно', dot: 'bg-subtle' },
+  derived: { label: 'рассчитает система', dot: 'bg-accent' },
+  not_applicable: { label: 'не требуется: деталь задана размерами', dot: 'bg-subtle' },
 };
+
+function reasonText(reason: BlockReason) {
+  switch (reason.kind) {
+    case 'fields': {
+      const shown = reason.labels.slice(0, 4).join(', ');
+      return reason.labels.length > 4 ? t('Не задано: {fields} и ещё {count}', { fields: shown, count: reason.labels.length - 4 }) : t('Не задано: {fields}', { fields: shown });
+    }
+    case 'question': return reason.text ? t('Ответьте на вопрос в диалоге: {question}', { question: reason.text }) : t('Ответьте на вопрос в диалоге');
+    case 'style': return t('Выберите вариант формы в диалоге');
+    case 'unknown': return t('Заполните недостающие параметры в диалоге или в списке');
+  }
+}
 
 function statusLabel(status: SpecStatus) {
   switch (status.kind) {
@@ -175,8 +190,9 @@ export default function SpecPanel({ product, engine, draft, generation, started,
   const percent = view.required ? Math.round((view.filled / view.required) * 100) : 100;
   const canLaunch = Boolean(draft.ready_to_generate) && !activeTask && !busy && !launchEstimate?.blocked;
   const builtFromModel = view.status.kind === 'confirmed' && draft.base_version != null && draft.base_version === latestVersion && !activeTask;
+  const blocked = blockReason(draft, product.fields ?? []);
   const reason = activeTask ? t('Дождитесь завершения текущей генерации')
-    : !draft.ready_to_generate ? t('Заполните недостающие параметры в диалоге или в списке') : null;
+    : blocked ? reasonText(blocked) : null;
 
   return <div className="flex min-h-0 flex-1 flex-col">
     <header className="shrink-0 border-b border-line px-4 pb-3 pr-12 pt-3">
@@ -203,8 +219,17 @@ export default function SpecPanel({ product, engine, draft, generation, started,
     </header>
 
     <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 py-3">
+      {view.mode && <div className="mb-3 rounded-xl bg-panel px-3 py-2.5 text-xs text-ink-2" data-spec-mode={view.mode}>
+        <p className="text-[13px] font-medium text-ink">{view.mode === 'dimensions' ? t('Деталь задана размерами') : t('Деталь задана условиями двигателя')}</p>
+        <p className="mt-0.5 leading-relaxed">{view.mode === 'dimensions'
+          ? t('Чтобы система посчитала размеры, задайте любое из условий двигателя: набор обязательных полей изменится.')
+          : t('Обязательны условия двигателя; размеры, которые вы не указали, посчитает система.')}</p>
+        {view.mode === 'conditions' && <button type="button" disabled={busy} onClick={() => onClarify(RESET_CONDITIONS_TEXT)}
+          title={t('Условия двигателя и материал будут сброшены, размеры останутся')}
+          className="mt-1.5 rounded-full bg-panel-2 px-3 py-1.5 font-medium text-ink ring-1 ring-line hover:bg-panel-3 disabled:opacity-50">{t('Задать размерами')}</button>}
+      </div>}
       {view.groups.map((group) => <section key={group.id} className="mb-4 last:mb-1">
-        <h3 className="mb-2 text-sm font-medium text-ink">{t(GROUP_TITLES[group.id])}</h3>
+        <h3 className="mb-2 text-sm font-medium text-ink">{t(view.mode === 'dimensions' && group.id === 'additional' ? 'Материал' : GROUP_TITLES[group.id])}</h3>
         <ul className="space-y-1.5">
           {group.rows.map((row) => <Row key={row.field.key} row={row} product={product.id} busy={busy} editing={editing === row.field.key}
             onEdit={() => setEditing(row.field.key)} onCancel={() => setEditing(null)}
