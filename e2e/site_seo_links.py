@@ -9,10 +9,13 @@
   1. robots.txt: строка «Sitemap: https://zapusk.io/sitemap.xml».
   2. sitemap.xml: валидный XML в пространстве имён sitemaps.org, адреса абсолютные https://zapusk.io, без повторов, lastmod — дата.
      Есть /, /lab, /pricing, /about, /knowledge, /legal, /help, все документы со страницы /legal и все статьи со страницы /help.
-     Страница справочника в карте тогда и только тогда, когда у неё нет robots=noindex.
+     Страница справочника в карте тогда и только тогда, когда у неё нет robots=noindex; списки разделов — «noindex, follow»
+     и в карту не попадают. xhtml:link hreflang: у «/» и страниц справочника — ru, x-default и те en/zh, для которых
+     в сборке есть index.<lang>.html (у статьи — только языки с переводом); у остальных адресов alternates нет.
+  1а. Файл подтверждения Яндекс Вебмастера /yandex_c9ce53a71b41cf6d.html: 200, код в теле, не в sitemap, не закрыт в robots.txt.
   3. Хлебные крошки на /help/<статья>, /legal/<документ>, /spravochnik/<раздел>/<страница> (ru и en): видимая цепочка и ровно
      один BreadcrumbList — @context schema.org, позиции 1..n, абсолютные item, названия совпадают с видимыми, последний —
-     текущая страница. В статическом HTML (пререндер) BreadcrumbList тоже есть.
+     текущая страница = canonical страницы. В статическом HTML (пререндер) BreadcrumbList тоже есть.
   4. «См. также»: статьи «Инструкции» laboratory, knowledge, factory ссылаются на страницы справочника, каждая ссылка
      открывает страницу справочника, а на ней есть обратная ссылка на статью. Блок — внутри статьи, не в меню и не в футере.
 Скриншоты: OUT_DIR/seo-<страница>-<width>.png
@@ -37,6 +40,8 @@ STL = str(Path(__file__).parent / "fixtures/test_chamber.stl")
 DIST = Path(os.environ.get("DIST_DIR", Path(__file__).parent.parent / "dist"))
 ORIGIN = "https://zapusk.io"
 NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+XHTML = "{http://www.w3.org/1999/xhtml}"
+YANDEX = "/yandex_c9ce53a71b41cf6d.html"
 CRUMB_PAGES = ["/help/laboratory", "/help/getting-started", "/legal/privacy", "/legal/offer", "/spravochnik/raschety/progib-balki", "/spravochnik/materialy/stal-40h"]
 SEE_ALSO = ["laboratory", "knowledge", "factory"]
 
@@ -69,12 +74,12 @@ def ld_crumbs(html):
     return out
 
 
-def valid_crumbs(ld, path, visible, tag):
+def valid_crumbs(ld, canon, visible, tag):
     items = ld.get("itemListElement") or []
     check(ld.get("@context") == "https://schema.org", f"{tag}: @context schema.org")
     check([i.get("position") for i in items] == list(range(1, len(items) + 1)) and len(items) >= 2, f"{tag}: позиции 1..{len(items)}")
     check(all(i.get("@type") == "ListItem" and str(i.get("item", "")).startswith(ORIGIN + "/") and (i.get("name") or "").strip() for i in items), f"{tag}: ListItem с абсолютным item и названием")
-    check(items and items[-1]["item"] == ORIGIN + path, f"{tag}: последний пункт — {path}")
+    check(items and items[-1]["item"] == canon, f"{tag}: последний пункт {items[-1]['item'] if items else None} = canonical {canon}")
     if visible is not None:
         check([i["name"] for i in items] == visible, f"{tag}: названия как в видимой цепочке {visible}")
 
@@ -94,6 +99,31 @@ paths = {loc[len(ORIGIN):] for loc in locs}
 for need in ["/", "/lab", "/pricing", "/about", "/knowledge", "/legal", "/help"]:
     check(need in paths, f"sitemap: {need}")
 check(not any(p.startswith(("/account", "/profile", "/studio", "/factory/vendor", "/admin")) for p in paths), "sitemap: без закрытых в robots.txt разделов")
+check(not any(re.fullmatch(r"/spravochnik/[^/]+", p) for p in paths), "sitemap: без списков разделов справочника (noindex, follow)")
+
+# xhtml:link hreflang: у «/» и справочника — по пререндерам index.<lang>.html, у остальных — нет
+for u in root.findall(NS + "url"):
+    loc = u.findtext(NS + "loc")
+    path = loc[len(ORIGIN):] or "/"
+    alt = {x.get("hreflang"): x.get("href") for x in u.findall(XHTML + "link") if x.get("rel") == "alternate"}
+    if path == "/" or path.startswith("/spravochnik"):
+        folder = DIST / path.strip("/")
+        langs = [lang for lang in ("en", "zh") if (folder / f"index.{lang}.html").exists()]
+        base = ORIGIN + ("/" if path == "/" else path)
+        want = {"ru": base, "x-default": base} | {lang: f"{base}?lang={lang}" for lang in langs}
+        check(alt == want, f"sitemap: hreflang {path} {sorted(alt)} = {sorted(want)}")
+        check(loc == base, f"sitemap: loc {loc} без параметров")
+    else:
+        check(not alt, f"sitemap: у {path} нет hreflang")
+check(any(loc == ORIGIN + "/" for loc in locs), "sitemap: главная /")
+
+# 1а. подтверждение Яндекс Вебмастера
+with urllib.request.urlopen(BASE + YANDEX, timeout=20) as r:
+    body = r.read().decode("utf-8")
+    check(r.status == 200 and "Verification: c9ce53a71b41cf6d" in body, f"{YANDEX}: 200 и код подтверждения")
+check(YANDEX not in paths, f"{YANDEX}: не в sitemap")
+disallow = [line.split(":", 1)[1].strip() for line in robots.splitlines() if line.lower().startswith("disallow:")]
+check(not any(d and YANDEX.startswith(d) for d in disallow), f"{YANDEX}: не закрыт в robots.txt ({disallow})")
 
 with sync_playwright() as p:
     browser = p.chromium.launch()
@@ -125,14 +155,18 @@ with sync_playwright() as p:
             continue
         noindex = re.search(r'<meta name="robots" content="[^"]*noindex', html) is not None
         check((sp in paths) == (not noindex), f"sitemap: {sp} {'нет (noindex)' if noindex else 'есть (индексируется)'}")
+    for section in ("raschety", "svoystva", "formuly", "materialy"):
+        html = static(f"/spravochnik/{section}") or ""
+        check('<meta name="robots" content="noindex, follow"' in html and 'rel="canonical"' not in html, f"/spravochnik/{section}: «noindex, follow» без canonical")
 
     # 3. хлебные крошки: статический HTML и живая страница, ru и en
     for path in CRUMB_PAGES:
         html = static(path)
         pre = ld_crumbs(html or "")
         check(len(pre) == 1, f"{path}: BreadcrumbList в статическом HTML")
+        m = re.search(r'<link rel="canonical" href="([^"]+)"', html or "")
         if pre:
-            valid_crumbs(pre[0], path, None, f"{path} статический")
+            valid_crumbs(pre[0], m.group(1) if m else ORIGIN + path, None, f"{path} статический")
         for lang in ("ru", "en"):
             page.evaluate(f"localStorage.setItem('zapusk.lang','{lang}')")
             page.goto(BASE + path)
@@ -146,8 +180,12 @@ with sync_playwright() as p:
             crumbs = [d for d in lds if d.get("@type") == "BreadcrumbList"]
             check(len(crumbs) == 1, f"{path} {lang}: ровно один BreadcrumbList ({len(crumbs)})")
             # и в справочнике (smoke #229): JSON-LD совпадает с видимой цепочкой на языке страницы
+            canon = page.eval_on_selector('link[rel="canonical"]', "e => e.href") if page.locator('link[rel="canonical"]').count() else ORIGIN + path
+            if path.startswith("/spravochnik/"):
+                # язык из localStorage, адрес без ?lang= — canonical и крошки на этот же чистый адрес (?lang=en — site_spravochnik_i18n)
+                check(canon == ORIGIN + path, f"{path} {lang}: canonical {canon}")
             if crumbs:
-                valid_crumbs(crumbs[0], path, visible, f"{path} {lang}")
+                valid_crumbs(crumbs[0], canon, visible, f"{path} {lang}")
         page.evaluate("localStorage.setItem('zapusk.lang','ru')")
 
     # 4. «См. также»: статья → справочник → обратно

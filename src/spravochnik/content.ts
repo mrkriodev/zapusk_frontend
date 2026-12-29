@@ -4,7 +4,9 @@ import { SECTIONS, type SectionId } from "./sections";
 /**
  * Страницы справочника: src/spravochnik/content/<раздел>/<slug>.md (данные, не код).
  * Пометки [проверить …] остаются в исходнике для инженера и вырезаются здесь.
- * reviewed: false — страница видна, но закрыта от индексации (noindex) и не попадает в sitemap.
+ * indexable (по умолчанию true, только в русском оригинале): false — страница видна, но закрыта от индексации (noindex)
+ * и не попадает в sitemap. reviewed — только плашка «Материал проходит инженерную проверку» (false — плашка видна),
+ * на индексацию не влияет.
  */
 export type CalculatorId = "deflection" | "strength" | "pipe" | "section";
 
@@ -20,6 +22,8 @@ export type SpravPage = {
   h1: string;
   updated: string;
   reviewed: boolean;
+  /** Открыта для поисковиков: без noindex, canonical на себя, в sitemap. Поле indexable: false закрывает статью */
+  indexable: boolean;
   calculator?: CalculatorId;
   labPrompt: string;
   labNote: string;
@@ -41,7 +45,7 @@ export function extractFaq(body: string): FaqItem[] {
     .map((x) => ({ q: x[1].trim(), a: x[2].trim() }));
 }
 
-/** Тексты страницы — то, что переводится (content-en, content-zh); остальное (раздел, порядок, reviewed…) — из русского файла */
+/** Тексты страницы — то, что переводится (content-en, content-zh); остальное (раздел, порядок, reviewed, indexable…) — из русского файла */
 export type SpravText = Pick<SpravPage, "title" | "description" | "h1" | "labPrompt" | "labNote" | "ask" | "body" | "faq">;
 
 export function textOf(raw: string): SpravText {
@@ -76,6 +80,7 @@ function toPage(file: string, raw: string): SpravPage {
     h1: data.h1 ?? data.title ?? slug,
     updated: data.updated ?? "",
     reviewed: data.reviewed === "true",
+    indexable: data.indexable !== "false",
     calculator,
     labPrompt: stripReviewMarks(data.lab_prompt ?? ""),
     labNote: stripReviewMarks(data.lab_note ?? ""),
@@ -92,8 +97,6 @@ export const findPage = (section: string | undefined, slug: string | undefined) 
 
 export const pagesOf = (section: SectionId) => SPRAV_PAGES.filter((p) => p.section === section);
 
-/** Хотя бы одна страница проверена инженером: тогда главная справочника открыта для индексации */
-export const anyReviewed = () => SPRAV_PAGES.some((p) => p.reviewed);
 
 // T224: texToPlain и mdToPlain — в ./plain (без import.meta.glob, проверяются в node)
 export { mdToPlain, texToPlain } from "./plain";
