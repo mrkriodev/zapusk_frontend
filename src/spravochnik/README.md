@@ -36,7 +36,7 @@ ask: "…"
   (`content/`), значение — `true` или `false`. `indexable: false` закрывает статью на всех языках: `robots noindex`,
   без canonical, og:url и hreflang, статьи нет в `sitemap.xml` и в `hasPart` главной справочника.
   В переводах (`content-en/`, `content-zh/`) поле запрещено — сборка падает.
-- `reviewed` — только плашка «Материал проходит инженерную проверку» (`reviewed: false` — плашка есть). К индексации
+- `reviewed` — только плашка «Справочный материал» (`reviewed: false` — плашка есть). К индексации
   не относится.
 - Индексируемая статья и главная `/spravochnik`: без noindex, canonical и og:url на саму страницу (на en/zh — с `?lang=en|zh`,
   если у статьи есть перевод), hreflang ru/en/zh/x-default только на языки с переводом. Неизвестный `?lang=` и `utm_*`
