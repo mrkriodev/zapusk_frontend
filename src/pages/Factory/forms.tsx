@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { t } from "../../i18n/i18n";
 import { errorDetail, useCreateOrgMutation, useLookupInnMutation, usePutBankMutation, useUpdateOrgMutation } from "../../api/repository/FactoryApi";
 import type { InnRequisites, Org, OrgRequisites } from "../../types/apiTypes/FactoryTypes";
@@ -36,7 +36,6 @@ function validateCompany(d: CompanyDraft): Partial<Record<keyof CompanyDraft, st
   return e;
 }
 
-const LOOKUP_DELAY_MS = 600; // 10 верных цифр могут быть началом ИНН из 12
 type Lookup = { state: "idle" | "loading" | "failed" } | { state: "done"; data: InnRequisites };
 
 /** Шаг «Компания»: создаёт черновик (POST) или сохраняет изменения (PATCH) */
@@ -58,6 +57,7 @@ export function CompanyForm({ org, onSaved, submitLabel }: { org?: Org | null; o
   const auto = useRef<Partial<CompanyDraft>>({});
   const leadName = useRef(!org ? d.legal_name : "");
   const lastInn = useRef(d.inn);
+  const lookupId = useRef(0);
   const applyFound = (fields: InnRequisites["fields"]) => {
     const prev = auto.current;
     const next = Object.fromEntries(Object.entries(fields).filter(([k, v]) => k in EMPTY && v)) as Partial<CompanyDraft>;
@@ -72,30 +72,29 @@ export function CompanyForm({ org, onSaved, submitLabel }: { org?: Org | null; o
     });
     setErrors((p) => ({ ...p, ...Object.fromEntries(Object.keys(next).map((k) => [k, undefined])) }));
   };
-  useEffect(() => {
-    if (locked || d.inn === lastInn.current) return;
-    let live = true;
+  // Поиск — по уходу с поля, а не во время набора: 10 верных цифр могут быть началом ИНН предпринимателя.
+  const runLookup = async () => {
+    const inn = d.inn;
+    if (locked || inn === lastInn.current || !innValid(inn)) return;
+    lastInn.current = inn;
+    const id = ++lookupId.current;
+    setLookup({ state: "loading" });
+    try {
+      const data = await lookupInn({ inn }).unwrap();
+      if (id !== lookupId.current) return;
+      applyFound(data.found ? data.fields : {});
+      setLookup({ state: "done", data });
+    } catch {
+      if (id === lookupId.current) setLookup({ state: "failed" });
+    }
+  };
+  // Другой ИНН: подставленное для прежней компании убираем сразу, ответ прежнего поиска не ждём.
+  const resetLookup = () => {
+    lookupId.current += 1;
+    lastInn.current = "";
+    applyFound({});
     setLookup({ state: "idle" });
-    if (!innValid(d.inn)) return;
-    const timer = setTimeout(async () => {
-      lastInn.current = d.inn;
-      setLookup({ state: "loading" });
-      try {
-        const data = await lookupInn({ inn: d.inn }).unwrap();
-        if (!live) return;
-        applyFound(data.found ? data.fields : {});
-        setLookup({ state: "done", data });
-      } catch {
-        if (!live) return;
-        applyFound({}); // данные прежней компании к новому ИНН не относятся
-        setLookup({ state: "failed" });
-      }
-    }, LOOKUP_DELAY_MS);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [d.inn, locked, lookupInn]);
+  };
 
   const set = (k: keyof CompanyDraft) => (e: { target: { value: string } }) => {
     const v = ["inn", "ogrn"].includes(k) ? e.target.value.replace(/\D/g, "") : k === "kpp" ? e.target.value.toUpperCase().replace(/[^\dA-Z]/g, "") : e.target.value;
@@ -104,6 +103,7 @@ export function CompanyForm({ org, onSaved, submitLabel }: { org?: Org | null; o
   };
 
   const save = async () => {
+    if (lookup.state === "loading") return; // ответ ещё не подставлен
     setFormError(null);
     const e = validateCompany(d);
     setErrors(e);
@@ -147,7 +147,25 @@ export function CompanyForm({ org, onSaved, submitLabel }: { org?: Org | null; o
       {locked && <Notice tone="info">{t("В этом статусе данные изменить нельзя.")}</Notice>}
       {fromLanding && <Notice tone="info">{t("Подставили компанию, почту и технологию из заявки на главной. Проверьте и дополните реквизиты.")}</Notice>}
       <div className="grid gap-4 sm:grid-cols-2">
-        {inp("inn", t("ИНН"), { required: true, inputMode: "numeric", maxLength: 12, autoComplete: "off", hint: t("10 цифр у юрлица, 12 у ИП. Реквизиты юрлица заполним из ЕГРЮЛ через сервис «Чекко».") })}
+        <TextInput
+          label={t("ИНН")}
+          value={d.inn}
+          onChange={(e) => {
+            if (e.target.value.replace(/\D/g, "") !== d.inn) resetLookup();
+            set("inn")(e);
+          }}
+          onBlur={() => {
+            runLookup();
+            blur("inn")();
+          }}
+          error={errors.inn}
+          disabled={locked || busy}
+          required
+          inputMode="numeric"
+          maxLength={12}
+          autoComplete="off"
+          hint={t("10 цифр у юрлица, 12 у ИП. Реквизиты юрлица заполним из ЕГРЮЛ через сервис «Чекко».")}
+        />
         {inp("ogrn", isIp ? t("ОГРНИП") : t("ОГРН"), { required: true, inputMode: "numeric", maxLength: 15, autoComplete: "off" })}
         {lookup.state !== "idle" && (
           <div className="sm:col-span-2" data-testid="inn-lookup" aria-live="polite">
@@ -172,7 +190,7 @@ export function CompanyForm({ org, onSaved, submitLabel }: { org?: Org | null; o
       {formError && <Notice tone="danger">{formError}</Notice>}
       {!locked && (
         <div className="flex justify-end">
-          <Btn type="submit" variant="primary" disabled={busy} className="w-full sm:w-auto">
+          <Btn type="submit" variant="primary" disabled={busy || lookup.state === "loading"} className="w-full sm:w-auto">
             {busy ? t("Сохраняем…") : (submitLabel ?? t("Сохранить"))}
           </Btn>
         </div>

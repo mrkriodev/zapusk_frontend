@@ -34,6 +34,7 @@ NONE = {"found": False, "kind": "company", "registry": "ЕГРЮЛ", "warnings":
 class Mock(SiteMock):
     lookups = ()
     down = False
+    hold = None
 
     def handle(self, route):
         path = re.sub(r"^/api", "", urlparse(route.request.url).path)
@@ -44,6 +45,8 @@ class Mock(SiteMock):
         if path == "/factory/requisites":
             inn = route.request.post_data_json["inn"]
             self.lookups = (*self.lookups, inn)
+            if self.hold is not None:              # ответ придержан, тест отпустит его сам
+                return self.hold.append(route)
             if self.down:
                 return route.fulfill(status=503, content_type="application/json",
                                      body='{"detail":{"code":"requisites_unavailable","message":"x"}}')
@@ -81,6 +84,9 @@ def run(browser, lang, viewport, theme, name):
     city_f.fill("Королёв")
     note = page.get_by_test_id("inn-lookup")
     inn.fill("7707083893")
+    page.wait_for_timeout(900)
+    assert mock.lookups == (), mock.lookups          # во время набора и на паузе запроса нет
+    inn.press("Tab")
     expect(name_f).to_have_value(COMPANY["fields"]["legal_name"])
     expect(ogrn_f).to_have_value("1027700132195")
     expect(kpp_f).to_have_value("773601001")
@@ -94,18 +100,44 @@ def run(browser, lang, viewport, theme, name):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     # другой ИНН: подставленное меняется или очищается, исправленное вручную остаётся
     short_f.fill("Моё название")
+    # стёрли и вернули цифру: чужое убрано сразу, поиск повторяется
+    inn.press("End")
+    inn.press("Backspace")
+    expect(name_f).to_have_value("")
+    expect(ogrn_f).to_have_value("")
+    inn.press("3")
+    inn.press("Tab")
+    expect(ogrn_f).to_have_value("1027700132195")
+    assert mock.lookups == ("7707083893",) * 2, mock.lookups
     inn.fill("500100732259")
+    inn.press("Tab")
     expect(name_f).to_have_value(IP["fields"]["legal_name"])
     expect(short_f).to_have_value("Моё название")
     expect(page.get_by_text("117312")).to_have_count(0)
     if lang == "ru":
         expect(note).to_contain_text("деятельность прекращена 02.01.2025")
     inn.fill("4027148080")
+    inn.press("Tab")
     expect(name_f).to_have_value("")
     if lang == "ru":
         expect(note).to_contain_text("нет записи")
+    # ИНН заменили, пока идёт поиск: сохранить нельзя, опоздавший ответ ничего не подставляет
+    mock.hold = []
+    inn.fill("7707083893")
+    inn.press("Tab")
+    page.wait_for_timeout(300)
+    assert len(mock.hold) == 1, mock.hold
+    expect(form.locator("button[type=submit]")).to_be_disabled()
+    inn.fill("77070838")
+    mock.ok(mock.hold[0], COMPANY)
+    mock.hold = None
+    page.wait_for_timeout(300)
+    expect(name_f).to_have_value("")
+    expect(ogrn_f).to_have_value("")
+    expect(form.locator("button[type=submit]")).to_be_enabled()
     mock.down = True
     inn.fill("7736050003")
+    inn.press("Tab")
     if lang == "ru":
         expect(note).to_contain_text("сейчас недоступны")
     expect(short_f).to_have_value("Моё название")
