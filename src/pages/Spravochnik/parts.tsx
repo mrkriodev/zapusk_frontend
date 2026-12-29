@@ -1,24 +1,11 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Atom, Languages, Loader2, MessageSquareText, ShieldAlert } from "lucide-react";
+import { Atom, Languages, Loader2, MessageSquareText } from "lucide-react";
 import { getLang, t } from "../../i18n/i18n";
 import type { SpravPage } from "../../spravochnik/content";
 import type { LabVars } from "./calculators/types";
 import { Inline } from "../../spravochnik/markdown";
 import { fillPrompt } from "./ld";
-
-/** Плашка на страницах, которые ещё не смотрел инженер (reviewed: false): что сверено и что проверить самому */
-export function ReviewBanner({ className = "" }: { className?: string }) {
-  return (
-    <div role="note" data-testid="sprav-review-banner" className={`flex items-start gap-2.5 rounded-xl bg-warning-soft px-3.5 py-3 text-sm text-ink-2 ring-1 ring-warning/30 ${className}`}>
-      <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" strokeWidth={1.8} />
-      <span>
-        <span className="font-medium text-ink">{t("Справочный материал.")}</span>{" "}
-        {t("Источники указаны в статье. Перед применением в проекте проверьте значения и формулы по действующим нормам.")}
-      </span>
-    </div>
-  );
-}
 
 /** На en/zh, если перевода страницы (или части страниц списка) ещё нет: материал показан по-русски */
 export function RussianOnly({ className = "" }: { className?: string }) {
