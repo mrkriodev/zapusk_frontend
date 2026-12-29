@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useParams } from "react-router-dom";
-import { AlertTriangle, BadgeCheck, CheckCircle2, Download, FileUp, History, Lock, ShieldCheck, WalletCards } from "lucide-react";
+import { useNavigate, useParams } from "react-router-dom";
+import { AlertTriangle, BadgeCheck, CheckCircle2, Download, FileUp, History, Lock, ShieldCheck, Trash2, WalletCards } from "lucide-react";
 import { API_BASE, ApiError, api, apiPath, downloadFile } from "../../api";
 import { session, useSession } from "../../session";
 import { useApi } from "../../useApi";
@@ -11,6 +11,7 @@ import {
   type Capability, type CheckKind, type CheckResult, type Decision, type FactoryReason, type OrgCardData, type OrgFile,
 } from "../../factory";
 import BackLink from "../../components/BackLink";
+import DeleteOrgModal from "../../components/DeleteOrgModal";
 import { selectCls } from "../../components/selectCls";
 import { Badge, Button, Card, Empty, ErrorBox, Field, KV, Modal, PageHeader, Spinner, inputCls } from "../../components/ui";
 import { OrgDue, OrgStatusBadge } from "./Orgs";
@@ -351,6 +352,8 @@ export default function FactoryOrgCard() {
   const [decision, setDecision] = useState<Decision | null>(null);
   const [historyKind, setHistoryKind] = useState<CheckKind | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const navigate = useNavigate();
   const [fileErr, setFileErr] = useState<string | null>(null);
   const [staffKind, setStaffKind] = useState("other");
   const [staffBusy, setStaffBusy] = useState(false);
@@ -402,6 +405,13 @@ export default function FactoryOrgCard() {
             {org.city && <span>{org.city}</span>}
             {org.submitted_at && <span>Подана {fmtDateTime(org.submitted_at)}</span>}
           </span>
+        }
+        actions={
+          roles.includes("superadmin") ? (
+            <Button variant="danger" onClick={() => setDeleting(true)} data-testid="org-delete">
+              <Trash2 className="h-4 w-4" /> Удалить организацию
+            </Button>
+          ) : undefined
         }
       />
 
@@ -691,6 +701,16 @@ export default function FactoryOrgCard() {
             setDecision(null);
             setNotice(msg);
             void refreshFactoryCounts();
+          }}
+        />
+      )}
+      {deleting && (
+        <DeleteOrgModal
+          orgId={org.id}
+          onClose={() => setDeleting(false)}
+          onDeleted={(name) => {
+            void refreshFactoryCounts();
+            navigate("/factory?tab=orgs", { replace: true, state: { notice: `Организация «${name}» удалена.` } });
           }}
         />
       )}
