@@ -4,7 +4,7 @@
     python3 e2e/site_spravochnik.py [OUT_DIR]
 
 Проверяет: формулы отрисованы KaTeX (и в пререндере), пометок [проверить] на странице нет,
-плашка «Справочный материал» есть (reviewed — только плашка), индексация по indexable (sprav_seo.py):
+плашки «Справочный материал» нет, индексация по indexable (sprav_seo.py):
 статьи и главная без noindex с canonical/og:url/hreflang, разделы «noindex, follow»; sitemap — главная и indexable-статьи;
 JSON-LD Article/FAQPage/BreadcrumbList валидны, адреса = canonical, даты = updated (в сыром HTML и в браузере),
 значения калькуляторов по умолчанию (примеры из материалов), запрос из CTA попадает в строку ввода Лаборатории,
@@ -71,8 +71,7 @@ def static_checks():
             assert "katex-error" not in html, f"{slug}: ошибка KaTeX"
             assert "[проверить" not in html, f"{slug}: пометка [проверить] в HTML"
             assert "Проверка расчёта" not in html, f"{slug}: блок «Проверка расчёта» в HTML"
-            if sprav_seo.front(path).get("reviewed") != "true":
-                assert 'data-testid="sprav-review-banner"' in html, f"{slug}: нет плашки"
+            assert "sprav-review-banner" not in html and "Справочный материал" not in html, f"{slug}: плашка убрана 29.12"
             sprav_seo.check_head(sprav_seo.head_of_html(html), path, "ru", f"{slug} HTML")
             sprav_seo.check_ld(sprav_seo.lds_of_html(html), path, "ru", f"{slug} HTML")
     sitemap = urllib.request.urlopen(f"{BASE}/sitemap.xml").read().decode()
@@ -125,7 +124,7 @@ def open_page(page, path):
 
 def check_article(page, path, mobile):
     open_page(page, path)
-    expect(page.get_by_test_id("sprav-review-banner")).to_contain_text("Справочный материал")
+    expect(page.get_by_test_id("sprav-review-banner")).to_have_count(0)
     expect(page.locator(".katex").first).to_be_visible()
     assert page.locator(".katex-error").count() == 0
     body = page.locator("main").inner_text()
@@ -151,7 +150,7 @@ def run(p, theme, width):
     # главная справочника: 4 раздела, 15 материалов, индексируется (canonical на себя)
     open_page(page, "/spravochnik")
     expect(page.get_by_role("heading", level=1)).to_have_text("Инженерный справочник")
-    expect(page.get_by_test_id("sprav-review-banner")).to_be_visible()
+    expect(page.get_by_test_id("sprav-review-banner")).to_have_count(0)
     sprav_seo.check_head(sprav_seo.head_of_page(page), "/spravochnik", "ru", "/spravochnik браузер")
     for section, slugs in PAGES.items():
         for slug in slugs:
