@@ -131,6 +131,19 @@ export type OrgCardData = {
   history: OrgHistory[];
 };
 
+/** GET /admin/factory/orgs/{id}/deletion-preview (superadmin) */
+export type OrgDeletionIssue = { code: string; message: string; details?: Record<string, unknown> | null };
+export type OrgDeletionPreview = {
+  org: { id: string; legal_name: string; short_name: string | null; inn: string | null; status: OrgStatus };
+  confirm: { kind: "inn" | "name"; value: string };
+  counts: Record<string, number>;
+  kept: Record<string, number>;
+  blockers: OrgDeletionIssue[];
+  warnings: OrgDeletionIssue[];
+  can_delete: boolean;
+};
+export type OrgDeleteResult = { deleted: boolean; removed: Record<string, number>; notified: number };
+
 export type FactoryReason = { code: string; kind: "factory_changes" | "factory_reject" | "factory_suspend"; text_ru: string; text_en?: string; text_zh?: string; rule_ref: string | null; active: boolean; sort: number };
 
 type Named = { code: string; name: string; name_en?: string };

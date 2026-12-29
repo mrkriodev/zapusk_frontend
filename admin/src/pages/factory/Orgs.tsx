@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AlertTriangle, Clock, RefreshCw, WalletCards } from "lucide-react";
 import { buildPath } from "../../api";
 import { useApi } from "../../useApi";
@@ -98,6 +98,8 @@ export default function FactoryOrgs() {
   const offset = Number(qs.offset) || 0;
   const catalog = useCatalog();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [notice] = useState<string | null>(() => (location.state as { notice?: string } | null)?.notice ?? null);
   const status = tab === "queue" ? qs.status || "submitted" : qs.status;
   const path = buildPath("/admin/factory/orgs", {
     status: status === "all" ? undefined : status || undefined,
@@ -124,6 +126,11 @@ export default function FactoryOrgs() {
     </div>
   );
 
+  useEffect(() => {
+    // после обновления страницы сообщение не повторяется
+    if (notice) window.history.replaceState({ ...window.history.state, usr: null }, "");
+  }, [notice]);
+
   return (
     <>
       <PageHeader
@@ -135,6 +142,8 @@ export default function FactoryOrgs() {
           </Button>
         }
       />
+
+      {notice && <div role="status" className="mb-4 rounded-xl bg-success-soft px-4 py-2.5 text-sm text-success" data-testid="orgs-notice">{notice}</div>}
 
       <FactoryTabs active={tab} onSelect={(id) => set({ tab: id === "queue" ? "" : id, status: "", overdue: "" })} />
 

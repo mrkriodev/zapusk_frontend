@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlertTriangle, ArrowUpRight, Box, Boxes, Eye, Plus, X } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Box, Boxes, Eye, Pencil, Plus, X } from "lucide-react";
 import { useGetConversationsQuery } from "../../api/repository/ConversationsApi";
-import { useAddProjectObjectMutation, flatPages, isLabObject, useGetProjectObjectsInfiniteQuery, useRemoveProjectObjectMutation, type Project, type ProjectObject } from "../../api/repository/ProjectsApi";
+import { useAddProjectObjectMutation, flatPages, isLabObject, useGetProjectObjectsInfiniteQuery, useRemoveProjectObjectMutation, useSetProjectObjectAccessMutation, type ObjectAccess, type Project, type ProjectObject } from "../../api/repository/ProjectsApi";
+import { useGetCapabilitiesQuery } from "../../api/repository/FemApi";
 import { can, errorText, fmtDate } from "../../projects/roles";
 import { assemblyRights } from "../../projects/assembly";
 import { MorePages, UserDot } from "../../projects/ProjectBits";
@@ -11,13 +12,14 @@ import { t } from "../../i18n/i18n";
 import { sameUserId } from "../../utils/userId";
 
 // P2: вкладка «Объекты». Объект — диалог Лаборатории (conversations.id). Включает объект только его автор (9.3);
-// остальные участники видят карточку из ProjectObject только на чтение: открыть чужой диалог в P1 нельзя.
+// остальные участники видят карточку. Работать с чужим объектом можно, если автор открыл «Редактирование» (access = edit).
 // P3: в том же списке — сборки (kind = "assembly"); они открываются карточкой сборки /projects/:id/assemblies/:aid.
 
 function PickObject({ project, inProject, onClose }: { project: Project; inProject: Set<string>; onClose: () => void }) {
   const { data, isLoading } = useGetConversationsQuery({ limit: 100, offset: 0 });
   const [add, adding] = useAddProjectObjectMutation();
   const [error, setError] = useState<string | null>(null);
+  const sharing = useGetCapabilitiesQuery().data?.features?.project_object_sharing === true;
   const free = (data?.items ?? []).filter((c) => !inProject.has(c.id));
 
   const pick = async (id: string) => {
@@ -36,7 +38,9 @@ function PickObject({ project, inProject, onClose }: { project: Project; inProje
         <h3 className="text-sm font-medium text-ink">{t("Мои объекты")}</h3>
         <button type="button" onClick={onClose} aria-label={t("Закрыть")} className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-panel-3"><X className="h-4 w-4" /></button>
       </div>
-      <p className="mb-3 text-xs text-muted">{t("В проект можно добавить только свои объекты. Участники увидят название и автора, открыть объект сможет только автор.")}</p>
+      <p className="mb-3 text-xs text-muted">{sharing
+        ? t("В проект можно добавить только свои объекты. Сначала участники только смотрят; открыть редактирование можно в списке объектов.")
+        : t("В проект можно добавить только свои объекты. Участники увидят название и автора, открыть объект сможет только автор.")}</p>
       {isLoading && <p className="py-4 text-center text-sm text-muted">{t("Загрузка…")}</p>}
       {!isLoading && free.length === 0 && <p className="py-2 text-sm text-ink-2">{t("Все ваши объекты уже в проекте или объектов ещё нет.")}</p>}
       <ul className="thin-scroll max-h-72 space-y-1 overflow-y-auto">
@@ -91,9 +95,26 @@ function ObjectRow({ project, object, myId }: { project: Project; object: Projec
   const rights = can(project.my_role, project.status === "archived");
   const [ask, setAsk] = useState(false);
   const [remove, removing] = useRemoveProjectObjectMutation();
+  const [setAccess, saving] = useSetProjectObjectAccessMutation();
+  const sharing = useGetCapabilitiesQuery().data?.features?.project_object_sharing === true;
   const [error, setError] = useState<string | null>(null);
   const title = object.title?.trim() || t("Без названия");
   const mine = sameUserId(object.author?.id, myId);
+
+  const access: ObjectAccess = sharing && object.access === "edit" ? "edit" : "view";
+  const archived = project.status === "archived";
+  // Закрыть доступ автор может всегда, открыть — только в действующем проекте с правом добавлять объекты
+  const canChoose = sharing && mine && (rights.addObjects || access === "edit");
+  const openLab = () => navigate("/lab", { state: { chatId: object.object_id } });
+
+  const changeAccess = async (next: ObjectAccess) => {
+    setError(null);
+    try {
+      await setAccess({ projectId: project.id, objectId: object.object_id, access: next }).unwrap();
+    } catch (err) {
+      setError(errorText(err, "Не удалось изменить доступ. Попробуйте ещё раз."));
+    }
+  };
 
   const doRemove = async () => {
     try {
@@ -105,7 +126,7 @@ function ObjectRow({ project, object, myId }: { project: Project; object: Projec
   };
 
   return (
-    <li data-testid="project-object" data-object={object.object_id} className={`${card} flex flex-col gap-3 sm:flex-row sm:items-center`}>
+    <li data-testid="project-object" data-object={object.object_id} className={`${card} flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center`}>
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[radial-gradient(circle_at_50%_40%,var(--color-card),var(--color-panel-3))] text-muted">
           <Box className="h-5 w-5" strokeWidth={1.5} />
@@ -119,8 +140,20 @@ function ObjectRow({ project, object, myId }: { project: Project; object: Projec
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-        {mine ? (
-          <button type="button" data-action="open" onClick={() => navigate("/lab", { state: { chatId: object.object_id } })} className={secondary}>
+        {canChoose && (
+          <span role="group" data-testid="object-access" aria-label={t("Доступ участников к «{title}»", { title })} className="inline-flex rounded-full bg-panel-2 p-0.5 text-xs ring-1 ring-line">
+            {([["view", t("Просмотр")], ["edit", t("Редактирование")]] as const).map(([id, label]) => (
+              <button key={id} type="button" data-access={id} aria-pressed={access === id} disabled={saving.isLoading || (id === "edit" && !rights.addObjects)}
+                onClick={() => access !== id && void changeAccess(id)}
+                className={`rounded-full px-2.5 py-1 font-medium transition-colors disabled:cursor-not-allowed ${access === id ? "bg-card text-ink shadow-sm ring-1 ring-line" : "text-ink-2 enabled:hover:text-ink disabled:opacity-50"}`}>{label}</button>
+            ))}
+          </span>
+        )}
+        {!mine && access === "edit" && rights.editObjects && (
+          <span data-can-edit className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-xs text-accent-text"><Pencil className="h-3.5 w-3.5" />{t("Редактирование")}</span>
+        )}
+        {mine || (access === "edit" && rights.editObjects) ? (
+          <button type="button" data-action="open" onClick={openLab} className={secondary}>
             <ArrowUpRight className="h-3.5 w-3.5" />{t("Открыть в Лаборатории")}
           </button>
         ) : (
@@ -139,6 +172,7 @@ function ObjectRow({ project, object, myId }: { project: Project; object: Projec
           </span>
         )}
       </div>
+      {canChoose && access === "edit" && !archived && <p data-access-hint className="text-xs text-muted sm:basis-full">{t("Владелец, архитекторы и инженеры проекта могут менять объект. Генерации и кредиты списываются с того, кто запустил.")}</p>}
       {error && <p role="alert" className="text-sm text-danger sm:basis-full">{error}</p>}
     </li>
   );

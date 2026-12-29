@@ -28,6 +28,8 @@ const ACTIONS: Record<string, string> = {
   "invite.revoked": "отозвал(а) приглашение {email}",
   "invite.accepted": "принял(а) приглашение",
   "object.added": "добавил(а) объект «{title}»",
+  "object.access.edit": "открыл(а) участникам редактирование объекта «{title}»",
+  "object.access.view": "оставил(а) участникам только просмотр объекта «{title}»",
   "object.removed": "убрал(а) объект «{title}»",
   "object.removed.author": "отозвал(а) свой объект «{title}»",
   "object.removed.outside": "отозвал(а) свой объект «{title}» (уже не участник)",
@@ -153,6 +155,7 @@ function describe(e: AuditEntry, names: Names): string {
   if (e.action === "member.added" && d.via === "invite") return t(ACTIONS["member.joined"], vars);
   if (e.action === "object.removed" && d.by === "author") return t(ACTIONS["object.removed.author"], vars);
   if (e.action === "object.removed" && d.by === "author_outside") return t(ACTIONS["object.removed.outside"], vars);
+  if (e.action === "object.access_changed") return t(ACTIONS[d.after === "edit" ? "object.access.edit" : "object.access.view"], vars);
   if (e.action === "member.removed" && vars.role) return t(ACTIONS["member.removed.role"], vars);
   if (e.action === "project.updated") {
     const fields = Object.keys(d).filter((k) => FIELDS[k]).map((k) => t(FIELDS[k]));
