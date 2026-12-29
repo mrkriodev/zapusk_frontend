@@ -36,7 +36,7 @@ In calculations the density of steel is taken as 7850 kg/m³, or 7.85 g/cm³. Th
 | For comparison: aluminium alloy D16 | 2770 | [GOST 4784-2019, Table 2](https://base.garant.ru/73542582/) |
 | Pure iron α-Fe | ≈ 7874 | [uralpipe.ru](https://uralpipe.ru/metallopedia/plotnost-i-ves-stali) [проверить] |
 
-Density decreases on heating due to thermal expansion: for 40Kh, from 7820 at 20 °C to 7670 kg/m³ at 500 °C, for reference ([promkrepez.ru](https://promkrepez.ru/info/steel-grades/stal-marki-40kh/)) [проверить].
+Density decreases on heating due to thermal expansion: for 40Kh, from 7820 at 20 °C to 7670 kg/m³ at 500 °C, for reference ([promkrepez.ru](https://promkrepez.ru/info/steel-grades/stal-marki-40kh/), [splav-kharkov steel database](http://www.splav-kharkov.com/mat_start.php?name_id=32)).
 
 ## Worked example
 

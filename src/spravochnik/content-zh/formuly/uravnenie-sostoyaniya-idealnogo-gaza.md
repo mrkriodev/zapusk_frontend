@@ -34,13 +34,13 @@ pV = nRT = \frac{m}{M}RT, \qquad p = \rho R_{sp} T, \qquad R_{sp} = \frac{R}{M}
 |---|---|---|
 | \(R\)，CODATA 2018/2022（精确值） | 8.314 462 618… J/(mol·K) | [NIST CODATA](https://physics.nist.gov/cgi-bin/cuu/Value?r) |
 | 标准大气模型中的 \(R^*\)（US Standard Atmosphere 1976） | 8.31432 J/(mol·K) | [C. D. Griffin，依据 US Std Atm 1976](https://cdgriffin.me/stdatm.php)，[鲍曼莫斯科国立技术大学学报，2004](https://vestniken.bmstu.ru/articles/425/425.pdf) |
-| 干空气 \(M\) | 0.0289644 kg/mol | [C. D. Griffin](https://cdgriffin.me/stdatm.php) [проверить по ГОСТ 4401-81] |
+| 干空气 \(M\) | 0.0289644 kg/mol | [C. D. Griffin](https://cdgriffin.me/stdatm.php)；[GOST 4401-81 表 1：28.964420 kg/kmol](https://meganorm.ru/mega_doc/norm/gost_gosudarstvennyj-standart/24/gost_4401-81_mezhgosudarstvennyy_standart_atmosfera.html) |
 | 干空气 \(R_{sp}\) | 287.05 J/(kg·K) | [鲍曼莫斯科国立技术大学学报，式 6](https://vestniken.bmstu.ru/articles/425/425.pdf)；[Wikipedia：287.052874](https://en.wikipedia.org/wiki/Gas_constant) |
-| 101 325 Pa、15 °C 时的空气密度 | 1.225 kg/m³ | 见下文计算；标准大气 [GOST 4401-81](https://docs.cntd.ru/document/1200009588) [проверить по таблице] |
+| 101 325 Pa、15 °C 时的空气密度 | 1.225 kg/m³ | 见下文计算；标准大气 [GOST 4401-81](https://docs.cntd.ru/document/1200009588)：海平面 1.2250 kg/m³（[标准文本，俄文](https://meganorm.ru/mega_doc/norm/gost_gosudarstvennyj-standart/24/gost_4401-81_mezhgosudarstvennyy_standart_atmosfera.html)） |
 
 ## 计算示例
 
-1. 空气的比气体常数：\( R_{sp} = 8.314462618/0.0289644 = 287.06 \) J/(kg·K)。采用"大气"常数 \(R^* = 8.31432\) 时结果为 287.05：0.005 % 的差异不影响工程计算。
+1. 空气的比气体常数：\( R_{sp} = 8.314462618/0.0289644 = 287.06 \) J/(kg·K)。采用"大气"常数 \(R^* = 8.31432\) 时结果为 287.05：0.002 % 的差异不影响工程计算。
 2. 海平面空气密度：\( \rho = \dfrac{101\,325}{287.06\cdot288.15} = 1.2250 \) kg/m³，与标准大气值一致。
 3. 0 °C、101 325 Pa 时的摩尔体积：\( V_m = RT/p = 22.414 \) L/mol。
 4. 40 L 气瓶在 15 MPa、20 °C 时的空气质量：\( m = \dfrac{15\cdot10^6\cdot0.040}{287.06\cdot293.15} = 7.13 \) kg。在 15 MPa 下空气已不是理想气体；精确结果需要压缩因子 \(Z\) [проверить величину поправки у инженера]。

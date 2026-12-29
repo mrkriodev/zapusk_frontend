@@ -27,8 +27,8 @@ Sheets, solution-treated and naturally aged, minimum values according to the cur
 | D16T | 0.5–1.5 | 440 | 290 | 13 |
 | D16T | over 1.5 to 6.0 | 440 | 290 | 11 |
 | D16T | over 6.0 to 10.5 | 440 | 290 | 10 |
-| D16AT (clad) | 0.5–1.5 | 405 | 270 | 13 |
-| D16AT (clad) | over 1.5 to 6.0 | 425 | 275 | 11 |
+| D16AT (clad) | 0.5–1.9 | 405 | 270 | 13 |
+| D16AT (clad) | over 1.9 to 6.0 | 425 | 275 | 11 |
 | D16AT (clad) | over 6.0 to 10.5 | 425 | 275 | 10 |
 
 Status of the standard: GOST 21631-2019 was suspended by Rosstandart order No. 1374-st of 23.12.2020 ([Garant](https://base.garant.ru/74696970/)), and from that date the reinstated GOST 21631-76 applied ([Garant](https://base.garant.ru/6177631/)). Since 01.02.2024 GOST 21631-2023 has been in force, order No. 1251-st ([Rosstandart](https://protect.gost.ru/gost/details/68bcabaa-fe23-4a9b-b7cc-adcefbd02702)). Bars, plates and tubes have their own requirements (GOST 51834, GOST 17232, GOST 18482) [проверить актуальные редакции].

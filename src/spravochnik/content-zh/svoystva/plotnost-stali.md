@@ -36,7 +36,7 @@ ask: "SLM 成形后 316L 钢的密度是多少？"
 | 对比：铝合金 D16 | 2770 | [GOST 4784-2019，表 2](https://base.garant.ru/73542582/) |
 | 纯铁 α-Fe | ≈ 7874 | [uralpipe.ru](https://uralpipe.ru/metallopedia/plotnost-i-ves-stali) [проверить] |
 
-由于热膨胀，密度随温度升高而降低：40Kh 在 20 °C 时为 7820，在 500 °C 时为 7670 kg/m³（参考，[promkrepez.ru](https://promkrepez.ru/info/steel-grades/stal-marki-40kh/)）[проверить]。
+由于热膨胀，密度随温度升高而降低：40Kh 在 20 °C 时为 7820，在 500 °C 时为 7670 kg/m³（参考，[promkrepez.ru](https://promkrepez.ru/info/steel-grades/stal-marki-40kh/)、[splav-kharkov 牌号手册](http://www.splav-kharkov.com/mat_start.php?name_id=32)）。
 
 ## 计算示例
 

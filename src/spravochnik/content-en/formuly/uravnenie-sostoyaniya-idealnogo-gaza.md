@@ -34,13 +34,13 @@ pV = nRT = \frac{m}{M}RT, \qquad p = \rho R_{sp} T, \qquad R_{sp} = \frac{R}{M}
 |---|---|---|
 | \(R\), CODATA 2018/2022 (exact) | 8.314 462 618… J/(mol·K) | [NIST CODATA](https://physics.nist.gov/cgi-bin/cuu/Value?r) |
 | \(R^*\) in standard atmosphere models (US Standard Atmosphere 1976) | 8.31432 J/(mol·K) | [C. D. Griffin, after US Std Atm 1976](https://cdgriffin.me/stdatm.php), [Vestnik of BMSTU, 2004](https://vestniken.bmstu.ru/articles/425/425.pdf) |
-| \(M\) of dry air | 0.0289644 kg/mol | [C. D. Griffin](https://cdgriffin.me/stdatm.php) [проверить по ГОСТ 4401-81] |
+| \(M\) of dry air | 0.0289644 kg/mol | [C. D. Griffin](https://cdgriffin.me/stdatm.php); [GOST 4401-81, Table 1: 28.964420 kg/kmol](https://meganorm.ru/mega_doc/norm/gost_gosudarstvennyj-standart/24/gost_4401-81_mezhgosudarstvennyy_standart_atmosfera.html) |
 | \(R_{sp}\) of dry air | 287.05 J/(kg·K) | [Vestnik of BMSTU, eq. 6](https://vestniken.bmstu.ru/articles/425/425.pdf); [Wikipedia: 287.052874](https://en.wikipedia.org/wiki/Gas_constant) |
-| Air density at 101 325 Pa and 15 °C | 1.225 kg/m³ | calculated below; standard atmosphere [GOST 4401-81](https://docs.cntd.ru/document/1200009588) [проверить по таблице] |
+| Air density at 101 325 Pa and 15 °C | 1.225 kg/m³ | calculated below; standard atmosphere [GOST 4401-81](https://docs.cntd.ru/document/1200009588): 1.2250 kg/m³ at sea level ([text of the standard](https://meganorm.ru/mega_doc/norm/gost_gosudarstvennyj-standart/24/gost_4401-81_mezhgosudarstvennyy_standart_atmosfera.html)) |
 
 ## Worked example
 
-1. Specific gas constant of air: \( R_{sp} = 8.314462618/0.0289644 = 287.06 \) J/(kg·K). With the "atmospheric" \(R^* = 8.31432\) the result is 287.05: a 0.005 % difference that does not affect engineering calculations.
+1. Specific gas constant of air: \( R_{sp} = 8.314462618/0.0289644 = 287.06 \) J/(kg·K). With the "atmospheric" \(R^* = 8.31432\) the result is 287.05: a 0.002 % difference that does not affect engineering calculations.
 2. Air density at sea level: \( \rho = \dfrac{101\,325}{287.06\cdot288.15} = 1.2250 \) kg/m³, which matches the standard atmosphere value.
 3. Molar volume at 0 °C and 101 325 Pa: \( V_m = RT/p = 22.414 \) L/mol.
 4. Mass of air in a 40 L cylinder at 15 MPa and 20 °C: \( m = \dfrac{15\cdot10^6\cdot0.040}{287.06\cdot293.15} = 7.13 \) kg. At 15 MPa air is no longer an ideal gas; an exact answer requires the compressibility factor \(Z\) [проверить величину поправки у инженера].
