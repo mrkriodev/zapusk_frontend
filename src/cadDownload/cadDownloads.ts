@@ -18,6 +18,8 @@ export type CadTarget = {
   conversationId: string; version: number; format: CadDownloadFormat; fileName?: string;
   /** Другой файл той же версии (путь от API_BASE_URL, напр. вариант серии); без него — …/cad/{version}/download?format= */
   path?: string;
+  /** Имя — из fileName, а не из ответа: у частей сборки сервер даёт всем одно имя part_v{n} */
+  ownName?: boolean;
 };
 
 export type CadDownloadState =
@@ -60,12 +62,12 @@ function errorText(status: number | null, code: string | null): string {
   return t("Не удалось скачать файл.");
 }
 
-async function detailCode(res: Response): Promise<string | null> {
+async function errorDetail(res: Response): Promise<{ code: string | null; message: string | null }> {
   try {
-    const code = ((await res.json()) as { detail?: { code?: unknown } } | null)?.detail?.code;
-    return typeof code === "string" ? code : null;
+    const d = ((await res.json()) as { detail?: { code?: unknown; message?: unknown } } | null)?.detail;
+    return { code: typeof d?.code === "string" ? d.code : null, message: typeof d?.message === "string" ? d.message : null };
   } catch {
-    return null;
+    return { code: null, message: null };
   }
 }
 
@@ -101,6 +103,7 @@ export async function startCadDownload(target: CadTarget): Promise<void> {
   set(key, { phase: "preparing" });
   let status: number | null = null;
   let code: string | null = null;
+  let reason: string | null = null;
   // Состояние меняет только своё скачивание: после смены аккаунта (abort) или нового запуска того же файла — нет
   const current = () => aborts.get(key) === ctrl;
   const sentToken = getAuthToken();
@@ -110,7 +113,10 @@ export async function startCadDownload(target: CadTarget): Promise<void> {
     const res = await fetch(url, { headers: await authHeaders(), signal: ctrl.signal });
     if (!res.ok) {
       status = res.status;
-      code = await detailCode(res);
+      const detail = await errorDetail(res);
+      code = detail.code;
+      // Отказ по части сборки сервер объясняет сам, на языке запроса
+      if (code?.startsWith("part_")) reason = detail.message;
       throw new Error(`http_${res.status}`);
     }
     // Размер для хода. X-File-Size — размер файла после распаковки: при сжатой отдаче STEP (Content-Encoding: gzip)
@@ -148,7 +154,7 @@ export async function startCadDownload(target: CadTarget): Promise<void> {
       blob = await res.blob();
     }
     if (!current()) return;
-    save(blob, fileNameOf(res, target.fileName ?? `model_v${target.version}.${target.format === "model_params" ? "json" : target.format}`));
+    save(blob, target.ownName && target.fileName ? target.fileName : fileNameOf(res, target.fileName ?? `model_v${target.version}.${target.format === "model_params" ? "json" : target.format}`));
     set(key, IDLE);
   } catch (e) {
     // Отмена (выход из аккаунта, смена пользователя) — без сообщения; состояние уже сброшено
@@ -169,7 +175,7 @@ export async function startCadDownload(target: CadTarget): Promise<void> {
       return;
     }
     if (status === null && !(e instanceof TypeError) && !(e instanceof Error && e.message === "short_body")) status = 0;
-    set(key, { phase: "error", message: errorText(status, code) });
+    set(key, { phase: "error", message: reason ?? errorText(status, code) });
   } finally {
     if (aborts.get(key) === ctrl) aborts.delete(key);
   }
