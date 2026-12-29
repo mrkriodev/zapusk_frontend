@@ -18,6 +18,9 @@
      входа /factory/join с подставленными компанией, почтой и технологией; на сервер до заявки ничего не уходит;
   4а. FAQ: «Оставьте заявку» — ссылка на /factory (ru/en/zh); бренд в сайдбаре на en/zh — ZAPUSK;
   4б. футер главной: ссылки из сайдбара по колонкам, © АО «ЗАПУСК», без дублей в сайдбаре на «/»; на /pricing сайдбар прежний;
+  4в. индексация «/» по языкам: hreflang ru/en/zh/x-default, canonical и og:url на свой язык по ?lang= (ru — https://zapusk.io/,
+     en/zh — /?lang=en|zh), неизвестный язык и utm_* — canonical на https://zapusk.io/; в сыром HTML сборки (DIST_DIR)
+     index.html, index.en.html и index.zh.html — html lang, переведённые title/description, canonical, og:url и hreflang;
   5. цели Метрики (сборка с VITE_YM_ID, :4175): «Попробовать бесплатно» → signup_start; форма «Производителям» →
      factory_join_click.
 Скриншоты: OUT_DIR/landing-<width>-<theme>.png (полная страница), lab-guest-1440.png, factory-join-prefill.png.
@@ -38,6 +41,10 @@ from site_mock_api import USER, SiteMock  # noqa: E402
 BASE = os.environ.get("BASE", "http://localhost:4173")
 BASE_YM = os.environ.get("SITE_E2E_URL_YM", "")
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e/out/landing")
+DIST = Path(os.environ.get("DIST_DIR", Path(__file__).resolve().parent.parent / "dist"))
+HOME = "https://zapusk.io/"
+HOME_ALT = {"ru": HOME, "en": HOME + "?lang=en", "zh": HOME + "?lang=zh", "x-default": HOME}
+CYR = re.compile(r"[А-Яа-яЁё]")
 OUT.mkdir(parents=True, exist_ok=True)
 STL = "/tmp/test_chamber.stl" if Path("/tmp/test_chamber.stl").exists() else str(Path(__file__).parent / "fixtures" / "test_chamber.stl")
 PAGES = json.loads((Path(__file__).parent.parent / "src" / "seo" / "pages.json").read_text(encoding="utf-8"))
@@ -103,6 +110,51 @@ def new_page(browser, base=BASE, *, width=1440, theme="light", lang="ru", authed
     return ctx, page
 
 
+def home_head(page):
+    return page.evaluate("""() => {
+        const a = (s, n) => document.head.querySelector(s)?.getAttribute(n) ?? null;
+        const alt = {};
+        document.head.querySelectorAll('link[rel="alternate"][hreflang]').forEach((e) => { alt[e.getAttribute('hreflang')] = e.getAttribute('href'); });
+        return { robots: a('meta[name="robots"]', 'content'), canonical: a('link[rel="canonical"]', 'href'), og: a('meta[property="og:url"]', 'content'),
+                 alt, n: document.head.querySelectorAll('link[rel="canonical"]').length };
+    }""")
+
+
+def home_i18n(browser):
+    """4в. «/» на ru/en/zh: canonical на свой язык, hreflang, чистый canonical для неизвестного языка и utm_*"""
+    for q, lang in (("", "ru"), ("?lang=en", "en"), ("?lang=zh", "zh"), ("?lang=de&utm_source=x", "ru"), ("?utm_source=x&yclid=1", "ru"),
+                    ("?lang=en&utm_source=x", "en")):
+        ctx, page = new_page(browser)
+        page.goto("/" + q)
+        expect(page.get_by_test_id("landing-page")).to_be_visible(timeout=20000)
+        expect(page.locator("html")).to_have_attribute("lang", re.compile(f"^{lang}"))
+        page.wait_for_timeout(300)
+        h = home_head(page)
+        check(h["robots"] is None and h["n"] == 1 and h["canonical"] == HOME_ALT[lang] and h["og"] == HOME_ALT[lang],
+              f"/{q}: canonical и og:url {HOME_ALT[lang]} ({h['canonical']}, {h['og']}, robots {h['robots']})")
+        check(h["alt"] == HOME_ALT, f"/{q}: hreflang ru/en/zh/x-default ({h['alt']})")
+        if lang != "ru":
+            check(not CYR.search(page.title()), f"/{q}: title переведён ({page.title()})")
+        ctx.close()
+    # Сырой HTML без JS: пререндер «/» на трёх языках
+    for lang, name in (("ru", "index.html"), ("en", "index.en.html"), ("zh", "index.zh.html")):
+        f = DIST / name
+        check(f.exists(), f"сборка: {name} есть")
+        if not f.exists():
+            continue
+        html = f.read_text(encoding="utf-8")
+        canon = re.findall(r'<link rel="canonical" href="([^"]+)"', html)
+        og = re.search(r'<meta property="og:url" content="([^"]+)"', html)
+        alt = {m.group(2): m.group(1) for m in re.finditer(r'<link rel="alternate" href="([^"]+)" hreflang="([^"]+)"', html)}
+        title = re.search(r"<title>(.*?)</title>", html, re.S).group(1)
+        desc = re.search(r'<meta name="description" content="([^"]*)"', html).group(1)
+        check(re.search(rf'<html[^>]*\blang="{lang}"', html) is not None, f"{name}: html lang={lang}")
+        check(canon == [HOME_ALT[lang]] and og and og.group(1) == HOME_ALT[lang], f"{name}: canonical/og:url {HOME_ALT[lang]} ({canon}, {og and og.group(1)})")
+        check(alt == HOME_ALT, f"{name}: hreflang ({alt})")
+        check('name="robots"' not in html, f"{name}: без robots noindex")
+        check((lang == "ru") == bool(CYR.search(title + desc)), f"{name}: title/description на языке ({title!r})")
+
+
 def login_in_dialog(page):
     """Окно регистрации открыто — переключаемся на «Войти» (у мока один и тот же ответ) и входим"""
     dialog = page.get_by_role("dialog")
@@ -125,6 +177,7 @@ def page_checks(page, width, theme):
     desc = page.locator("meta[name=description]").get_attribute("content")
     check(desc == SEO["description"], f"{tag}: description из pages.json")
     check(page.locator("link[rel=canonical]").get_attribute("href") == "https://zapusk.io/", f"{tag}: canonical https://zapusk.io/")
+    check(home_head(page)["alt"] == HOME_ALT, f"{tag}: hreflang ru/en/zh/x-default")
     types = page.evaluate("""() => [...document.querySelectorAll('script[type="application/ld+json"]')]
         .flatMap((s) => { try { const j = JSON.parse(s.textContent); return (Array.isArray(j) ? j : j['@graph'] || [j]).map((x) => x['@type']); } catch { return []; } })""")
     check("Organization" in types and "SoftwareApplication" in types, f"{tag}: JSON-LD Organization и SoftwareApplication ({types})")
@@ -226,6 +279,8 @@ def run(p):
             page_checks(page, width, theme)
             check(not page.errors, f"{width} {theme}: без ошибок JS ({page.errors[:2]})")
             ctx.close()
+
+    home_i18n(browser)
 
     # 09.12: на других страницах этих ссылок нет ни в меню, ни в футере — только в футере главной
     ctx, page = new_page(browser)

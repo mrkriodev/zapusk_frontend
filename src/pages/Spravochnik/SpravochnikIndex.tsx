@@ -4,25 +4,26 @@ import Layout from "../../components/Layout";
 import Seo from "../../seo/Seo";
 import JsonLd from "../../seo/JsonLd";
 import { brandName, getLang, t } from "../../i18n/i18n";
-import { anyReviewed, pagesOf, SPRAV_PAGES } from "../../spravochnik/content";
+import { pagesOf, SPRAV_PAGES } from "../../spravochnik/content";
 import { SECTIONS, sectionById } from "../../spravochnik/sections";
-import { hubName, SITE, type Crumb } from "./ld";
+import { hubName, langQuery, SITE, type Crumb } from "./ld";
 import { useSpravLocalize } from "../../spravochnik/translations";
 import { Breadcrumbs, ReviewBanner, RussianOnly } from "./parts";
 
 // /spravochnik — главная справочника: разделы и страницы. /spravochnik/:section — то же для одного раздела.
 // Заголовки совпадают со scripts/spravochnik-pages.mjs (пререндер сверяет <title>).
-// Пока ни одна страница не проверена инженером, главная закрыта noindex; списки разделов закрыты всегда.
+// Главная открыта для индексации всегда (canonical на себя, hreflang ru/en/zh); списки разделов — «noindex, follow»:
+// сами не в выдаче, ссылки на статьи с них обходятся. Плашка «проходит инженерную проверку» — по reviewed, к индексации не относится.
 
 const HUB_DESCRIPTION = "Инженерный справочник ЗАПУСК: калькуляторы прогиба и прочности балки, потерь давления, момента инерции; свойства материалов, формулы и марки сталей.";
 
 export default function SpravochnikIndex({ section }: { section?: string }) {
   const one = sectionById(section);
   const list = one ? [one] : SECTIONS;
-  const crumbs: Crumb[] = [{ name: "Справочник", path: "/spravochnik" }, ...(one ? [{ name: one.title, path: `/spravochnik/${one.id}` }] : [])];
   const { localize, lang } = useSpravLocalize();
+  const query = langQuery(lang);
+  const crumbs: Crumb[] = [{ name: "Справочник", path: `/spravochnik${query}` }, ...(one ? [{ name: one.title, path: `/spravochnik/${one.id}${query}` }] : [])];
   const pages = SPRAV_PAGES.map(localize);
-  const query = lang === "ru" ? "" : `?lang=${lang}`;
   const untranslated = pages.some((p) => !p.translated && (!one || p.section === one.id));
   const unreviewed = SPRAV_PAGES.some((p) => !p.reviewed && (!one || p.section === one.id));
   // На ru — SEO-заголовки для поиска (как в пререндере, scripts/spravochnik-pages.mjs); на en/zh — переведённые
@@ -34,10 +35,10 @@ export default function SpravochnikIndex({ section }: { section?: string }) {
   const description = t(one ? one.description : HUB_DESCRIPTION);
   return (
     <Layout>
-      <Seo title={title} description={description} noindex={one ? true : !anyReviewed()} alternates />
+      <Seo title={title} description={description} noindex={one ? "follow" : false} alternates />
       {!one && <JsonLd id="collection" data={{
         "@context": "https://schema.org", "@type": "CollectionPage", name: hubName(lang), url: `${SITE}/spravochnik${query}`, inLanguage: lang,
-        hasPart: pages.map((p) => ({ "@type": "Article", headline: p.h1, url: SITE + p.path + (p.translated ? query : "") })),
+        hasPart: pages.filter((p) => p.indexable).map((p) => ({ "@type": "Article", headline: p.h1, url: SITE + p.path + (p.translated ? query : "") })),
       }} />}
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-6">
         <div data-testid="sprav-index" className="mx-auto max-w-5xl pt-5 sm:pt-8">
@@ -57,13 +58,13 @@ export default function SpravochnikIndex({ section }: { section?: string }) {
             <section key={s.id} aria-labelledby={`sec-${s.id}`} className="mt-8">
               <div className="flex items-baseline justify-between gap-3">
                 <h2 id={`sec-${s.id}`} className="text-[20px] font-medium tracking-tight text-ink">
-                  {one ? t("Материалы раздела") : <Link to={`/spravochnik/${s.id}`} className="hover:underline">{t(s.title)}</Link>}
+                  {one ? t("Материалы раздела") : <Link to={`/spravochnik/${s.id}${query}`} className="hover:underline">{t(s.title)}</Link>}
                 </h2>
               </div>
               <ul className="mt-3 grid gap-3 sm:grid-cols-2" data-testid={`sprav-section-${s.id}`}>
                 {pagesOf(s.id).map(localize).map((p) => (
                   <li key={p.slug}>
-                    <Link to={p.path} className="group flex h-full items-start gap-3.5 rounded-2xl bg-panel p-4 ring-1 ring-line/70 transition-colors hover:bg-panel-2 sm:p-5">
+                    <Link to={p.path + (p.translated ? query : "")} className="group flex h-full items-start gap-3.5 rounded-2xl bg-panel p-4 ring-1 ring-line/70 transition-colors hover:bg-panel-2 sm:p-5">
                       {p.calculator && (
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-card text-accent ring-1 ring-line/70" title={t("Есть калькулятор")}>
                           <Calculator className="h-[18px] w-[18px]" strokeWidth={1.7} />

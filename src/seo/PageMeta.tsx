@@ -45,5 +45,8 @@ function localizedMeta(meta: Meta): Meta {
 export default function PageMeta() {
   const { pathname } = useLocation();
   const meta = localizedMeta(metaFor(pathname));
-  return <Seo title={meta.title} description={meta.description} noindex={meta.noindex} />;
+  // Главная «/» — на ru/en/zh (?lang=en|zh, пререндер index.en.html и index.zh.html): hreflang и canonical на свой язык,
+  // как у справочника. Остальные разделы — без hreflang
+  const home = (pathname.replace(/\/+$/, "") || "/") === "/";
+  return <Seo title={meta.title} description={meta.description} noindex={meta.noindex} alternates={home} />;
 }

@@ -18,6 +18,7 @@ description: "Калькулятор прогиба балки онлайн: …
 h1: "Прогиб балки: калькулятор и формулы расчёта"
 updated: 2026-12-06
 reviewed: false
+indexable: true
 calculator: deflection
 lab_prompt: "Рассчитай прогиб балки: …"
 lab_note: "…"
@@ -29,6 +30,22 @@ ask: "…"
 `h1` обязателен и в русских статьях, хотя код страницы при его отсутствии подставил бы `title`: заголовок страницы
 задаётся явно, а пропуск поля считается ошибкой.
 
+## Индексация и плашка проверки
+
+- `indexable` — открыта ли статья поисковикам. По умолчанию `true`; поле задаётся только в русском оригинале
+  (`content/`), значение — `true` или `false`. `indexable: false` закрывает статью на всех языках: `robots noindex`,
+  без canonical, og:url и hreflang, статьи нет в `sitemap.xml` и в `hasPart` главной справочника.
+  В переводах (`content-en/`, `content-zh/`) поле запрещено — сборка падает.
+- `reviewed` — только плашка «Материал проходит инженерную проверку» (`reviewed: false` — плашка есть). К индексации
+  не относится.
+- Индексируемая статья и главная `/spravochnik`: без noindex, canonical и og:url на саму страницу (на en/zh — с `?lang=en|zh`,
+  если у статьи есть перевод), hreflang ru/en/zh/x-default только на языки с переводом. Неизвестный `?lang=` и `utm_*`
+  дают canonical на чистый адрес.
+- Списки разделов `/spravochnik/<раздел>`: `noindex, follow`, без canonical и hreflang, в sitemap их нет.
+- `sitemap.xml`: главная справочника и все indexable-статьи, `lastmod` — `updated`, `xhtml:link` hreflang — языки с переводом.
+- JSON-LD статьи: `Article` (`url` и `mainEntityOfPage` = canonical, даты = `updated`), `FAQPage`, `BreadcrumbList`
+  (последний пункт = canonical). Всё это есть в пререндере (сырой HTML без JS). Проверки — `e2e/sprav_seo.py`.
+
 ## Проверка при сборке
 
 `vite build` и `vite` (dev-сервер) проверяют все файлы (плагин `zapusk-sprav-meta` в `vite.config.ts`) и падают
@@ -39,7 +56,8 @@ ask: "…"
 - многострочный YAML: `|`, `>`, продолжение строки с отступом, списки;
 - кавычки не закрыты или неверное экранирование;
 - поле повторяется;
-- нет `title`, `description` или `h1`, либо поле пустое.
+- нет `title`, `description` или `h1`, либо поле пустое;
+- `indexable` в оригинале не `true`/`false`, или `indexable` есть в переводе.
 
 ## Таблицы и формулы
 

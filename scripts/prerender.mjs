@@ -6,8 +6,9 @@
 //   /            → dist/index.html
 //   /factory     → dist/factory/index.html  (nginx: try_files $uri $uri/index.html)
 //   неизвестный  → dist/404.html            (nginx: error_page 404)
+//   /?lang=en|zh  → dist/index.en.html, dist/index.zh.html — главная на языке (title, description, canonical, hreflang)
 //   /spravochnik/…?lang=en|zh → dist/spravochnik/…/index.en.html, index.zh.html — версии справочника на языке
-//                  (html lang, title, canonical, hreflang, JSON-LD на этом языке; nginx: map $arg_lang в nginx.conf)
+//                  (html lang, title, canonical, hreflang, JSON-LD на этом языке; nginx: map $arg_lang и location = / в nginx.conf)
 // Исходная оболочка SPA без контента сохраняется как dist/spa.html — её nginx отдаёт приватным маршрутам
 // (/profile, /account/*, /studio, /factory/vendor*) и карточкам /modelplace/:id (они рендерятся в браузере).
 // dist/p.html — та же оболочка с meta referrer=no-referrer и robots=noindex для /p/{token} (P5).
@@ -26,7 +27,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
 const seo = JSON.parse(await readFile(path.join(root, "src/seo/pages.json"), "utf8"));
 const NOT_FOUND = "/__prerender-404__";
-// Справочник: все страницы из src/spravochnik/content (и проверенные инженером, и reviewed: false — те с noindex)
+// Справочник: все страницы из src/spravochnik/content (и индексируемые, и indexable: false — те с noindex)
 const { spravochnikPages } = await import("./spravochnik-pages.mjs");
 const sprav = await spravochnikPages();
 const NOT_FOUND_TITLE = `Страница не найдена | ${seo.brand}`;
@@ -161,6 +162,8 @@ try {
   const jobs = [...seo.pages, ...help, ...sprav].map((p) => [p.path, p.title, "ru"]).concat([[NOT_FOUND, NOT_FOUND_TITLE, "ru"]]);
   // Справочник на en/zh: только страницы с переводом (как hreflang); заголовок проверяем на отсутствие кириллицы
   for (const p of sprav) for (const lang of p.langs) jobs.push([p.path, null, lang]);
+  // Главная «/» на en/zh — как статьи справочника
+  for (const lang of ["en", "zh"]) jobs.push(["/", null, lang]);
   for (const [route, expected, lang] of jobs) {
     try {
       results.push({ route, expected, lang, ...(await render(lang === "ru" ? route : `${route}?lang=${lang}`, expected, lang)) });
@@ -180,7 +183,7 @@ for (const r of results) {
   const ok = h1 >= 1 && (r.lang === "ru" ? r.title === r.expected : !CYRILLIC.test(r.title + h1Text.replace(/<[^>]+>/g, "")));
   if (!ok) failed = true;
   const index = r.lang === "ru" ? "index.html" : `index.${r.lang}.html`;
-  const file = r.route === NOT_FOUND ? "404.html" : r.route === "/" ? "index.html" : path.join(r.route.slice(1), index);
+  const file = r.route === NOT_FOUND ? "404.html" : r.route === "/" ? index : path.join(r.route.slice(1), index);
   const target = path.join(dist, file);
   await mkdir(path.dirname(target), { recursive: true });
   await writeFile(target, r.html);

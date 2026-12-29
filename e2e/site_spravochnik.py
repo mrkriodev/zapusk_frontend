@@ -4,7 +4,9 @@
     python3 e2e/site_spravochnik.py [OUT_DIR]
 
 Проверяет: формулы отрисованы KaTeX (и в пререндере), пометок [проверить] на странице нет,
-плашка «Материал проходит инженерной проверку» есть, robots noindex (reviewed: false), JSON-LD Article/FAQPage/BreadcrumbList,
+плашка «Материал проходит инженерную проверку» есть (reviewed — только плашка), индексация по indexable (sprav_seo.py):
+статьи и главная без noindex с canonical/og:url/hreflang, разделы «noindex, follow»; sitemap — главная и indexable-статьи;
+JSON-LD Article/FAQPage/BreadcrumbList валидны, адреса = canonical, даты = updated (в сыром HTML и в браузере),
 значения калькуляторов по умолчанию (примеры из материалов), запрос из CTA попадает в строку ввода Лаборатории,
 нет горизонтальной прокрутки на 390. Скриншоты страницы и калькулятора: 1440 и 390, светлая и тёмная.
 """
@@ -20,6 +22,7 @@ from playwright.sync_api import expect, sync_playwright
 sys.path.insert(0, str(Path(__file__).parent))
 from selectbox_pick import pick as sb_pick  # noqa: E402
 from site_mock_api import USER, SiteMock  # noqa: E402
+import sprav_seo  # noqa: E402
 
 BASE = os.environ.get("BASE", "http://localhost:4173")
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e/out/spravochnik")
@@ -55,20 +58,35 @@ def no_overflow(page):
 
 
 def static_checks():
-    """Пререндер: в статическом HTML уже есть KaTeX, плашка, noindex и JSON-LD; пометок нет; sitemap без непроверенных"""
+    """Пререндер (сырой HTML без JS): KaTeX, плашка, правила индексации и JSON-LD; пометок нет; sitemap — главная и indexable"""
+    for path in ["/spravochnik"] + [f"/spravochnik/{s}" for s in PAGES]:
+        html = urllib.request.urlopen(f"{BASE}{path}/").read().decode()
+        sprav_seo.check_head(sprav_seo.head_of_html(html), path, "ru", f"{path} HTML")
+        sprav_seo.check_ld(sprav_seo.lds_of_html(html), path, "ru", f"{path} HTML")
     for section, slugs in PAGES.items():
         for slug in slugs:
-            html = urllib.request.urlopen(f"{BASE}/spravochnik/{section}/{slug}/").read().decode()
+            path = f"/spravochnik/{section}/{slug}"
+            html = urllib.request.urlopen(f"{BASE}{path}/").read().decode()
             assert 'class="katex"' in html, f"{slug}: нет KaTeX в пререндере"
             assert "katex-error" not in html, f"{slug}: ошибка KaTeX"
             assert "[проверить" not in html, f"{slug}: пометка [проверить] в HTML"
             assert "Проверка расчёта" not in html, f"{slug}: блок «Проверка расчёта» в HTML"
-            assert 'data-testid="sprav-review-banner"' in html, f"{slug}: нет плашки"
-            assert re.search(r'<meta name="robots" content="noindex', html), f"{slug}: нет noindex"
-            for kind in ("Article", "FAQPage", "BreadcrumbList"):
-                assert f'"@type":"{kind}"' in html, f"{slug}: нет {kind} в пререндере"
+            if sprav_seo.front(path).get("reviewed") != "true":
+                assert 'data-testid="sprav-review-banner"' in html, f"{slug}: нет плашки"
+            sprav_seo.check_head(sprav_seo.head_of_html(html), path, "ru", f"{slug} HTML")
+            sprav_seo.check_ld(sprav_seo.lds_of_html(html), path, "ru", f"{slug} HTML")
     sitemap = urllib.request.urlopen(f"{BASE}/sitemap.xml").read().decode()
-    assert "/spravochnik" not in sitemap, "непроверенные страницы справочника попали в sitemap"
+    locs = set(re.findall(r"<loc>([^<]+)</loc>", sitemap))
+    sprav = {u for u in locs if "/spravochnik" in u}
+    want = {sprav_seo.ORIGIN + "/spravochnik"} | {sprav_seo.ORIGIN + p for p in sprav_seo.all_articles() if sprav_seo.indexable(p)}
+    assert sprav == want, f"sitemap справочника: лишние {sorted(sprav - want)}, нет {sorted(want - sprav)}"
+    for block in re.findall(r"<url>([\s\S]*?)</url>", sitemap):
+        loc = re.search(r"<loc>([^<]+)</loc>", block).group(1)
+        if "/spravochnik/" in loc:
+            path = loc[len(sprav_seo.ORIGIN):]
+            lastmod = re.search(r"<lastmod>([^<]+)</lastmod>", block).group(1)
+            assert lastmod == sprav_seo.front(path)["updated"], f"{path}: lastmod {lastmod}"
+    print("сырой HTML и sitemap ok:", len(sprav), "адресов справочника")
 
 
 def context(p, width, theme, signed_in=True):
@@ -112,9 +130,10 @@ def check_article(page, path, mobile):
     assert page.locator(".katex-error").count() == 0
     body = page.locator("main").inner_text()
     assert "[проверить" not in body and "Проверка расчёта" not in body and "{{" not in body, body[:400]
-    expect(page.locator('meta[name="robots"]')).to_have_attribute("content", re.compile("noindex"))
+    sprav_seo.check_head(sprav_seo.head_of_page(page), path, "ru", f"{path} браузер")
+    sprav_seo.check_ld(lds(page), path, "ru", f"{path} браузер")
     article = ld(page, "Article")
-    assert article["inLanguage"] == "ru" and article["mainEntityOfPage"]["@id"].endswith(path), article
+    assert article["inLanguage"] == "ru", article
     faq = ld(page, "FAQPage")
     assert len(faq["mainEntity"]) >= 2 and all("\\(" not in q["acceptedAnswer"]["text"] for q in faq["mainEntity"]), faq
     crumbs = ld(page, "BreadcrumbList")["itemListElement"]
@@ -129,11 +148,11 @@ def run(p, theme, width):
     tag = f"{width}_{theme}"
     browser, page, errors = context(p, width, theme)
 
-    # главная справочника: 4 раздела, 15 материалов, noindex
+    # главная справочника: 4 раздела, 15 материалов, индексируется (canonical на себя)
     open_page(page, "/spravochnik")
     expect(page.get_by_role("heading", level=1)).to_have_text("Инженерный справочник")
     expect(page.get_by_test_id("sprav-review-banner")).to_be_visible()
-    expect(page.locator('meta[name="robots"]')).to_have_attribute("content", re.compile("noindex"))
+    sprav_seo.check_head(sprav_seo.head_of_page(page), "/spravochnik", "ru", "/spravochnik браузер")
     for section, slugs in PAGES.items():
         for slug in slugs:
             expect(page.locator(f'a[href="/spravochnik/{section}/{slug}"]').first).to_be_visible()

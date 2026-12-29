@@ -6,7 +6,8 @@
 Язык задаётся ?lang=ru|en|zh (так же его видят поисковики по hreflang) и, отдельно, сохранённым zapusk.lang.
 Проверяет: <html lang>, h1 и <title> на языке страницы; в видимом тексте en (и zh, когда есть content-zh) нет кириллицы,
 кроме имён собственных (ЗАПУСК); нет плашки «доступны на русском»; BreadcrumbList на языке, последний элемент = h1;
-Article.inLanguage и @id с ?lang=; hreflang ru/en/zh/x-default, canonical и og:url с ?lang=; robots noindex не изменился;
+Article.inLanguage и @id с ?lang=; индексация по sprav_seo.py: hreflang ru/en/zh/x-default, canonical и og:url с ?lang=,
+разделы «noindex, follow» без canonical/hreflang; ?lang=de и utm_* — canonical на чистый адрес;
 запрос в Лабораторию из калькулятора без кириллицы. Скриншоты en и zh: 1440 и 390, светлая и тёмная.
 Ревью #236: hreflang статьи — только на языки, где есть перевод; сбой загрузки перевода — повторы и русский текст
 с плашкой, а не пустая статья; пререндер ?lang=en|zh (dist/…/index.<lang>.html) — canonical, hreflang и html lang на языке.
@@ -21,6 +22,7 @@ from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).parent))
 from site_mock_api import SiteMock  # noqa: E402
+import sprav_seo  # noqa: E402
 
 BASE = os.environ.get("BASE", "http://localhost:4173")
 DIST = Path(os.environ.get("DIST_DIR", Path(__file__).resolve().parent.parent / "dist"))
@@ -95,22 +97,10 @@ def check(page, path, lang, article):
         assert page.get_by_test_id("sprav-russian-only").count() == 0, f"{lang} {path}: плашка «доступны на русском»"
     elif lang == "ru":
         assert CYR.search(title), f"ru {path}: h1 {title!r}"
-    # hreflang: ru без параметра, en/zh с ?lang= (только языки с переводом), x-default = ru; canonical — сама страница
-    alt = {el.get_attribute("hreflang"): el.get_attribute("href") for el in page.locator('link[rel="alternate"][hreflang]').all()}
-    assert set(alt) == langs_of(path) | {"x-default"}, f"{path}: hreflang {alt}"
-    for code in langs_of(path):
-        assert alt[code].endswith(url(path, code)), f"{path}: hreflang {code} {alt[code]}"
-    assert alt["x-default"] == alt["ru"], alt
-    # canonical есть только у индексируемых страниц (noindex — без canonical, как в Seo.tsx)
-    own = url(path, lang if lang in langs_of(path) else "ru")
-    canonical = page.locator('link[rel="canonical"]')
-    if canonical.count():
-        assert canonical.get_attribute("href").endswith(own), f"{lang} {path}: canonical {canonical.get_attribute('href')}"
-    og = page.locator('meta[property="og:url"]')
-    if og.count():
-        assert og.get_attribute("content").endswith(own), f"{lang} {path}: og:url {og.get_attribute('content')}"
+    # индексация и JSON-LD: canonical/og:url/hreflang, разделы «noindex, follow» (sprav_seo.py)
+    sprav_seo.check_head(sprav_seo.head_of_page(page), path, lang, f"{lang} {path}")
+    sprav_seo.check_ld(lds(page), path, lang, f"{lang} {path}")
     if article:
-        expect(page.locator('meta[name="robots"]')).to_have_attribute("content", re.compile("noindex"))
         crumbs = ld(page, "BreadcrumbList")["itemListElement"]
         assert crumbs[-1]["name"] == title, f"{lang} {path}: последняя крошка {crumbs[-1]['name']!r} ≠ h1 {title!r}"
         if strict:
@@ -124,6 +114,22 @@ def check(page, path, lang, article):
             if prompt.count():
                 assert not cyrillic(prompt.input_value()), f"{lang} {path}: запрос в Лабораторию {prompt.input_value()!r}"
     return title
+
+
+def check_clean_canonical(browser):
+    """Неизвестный язык и utm_* не создают дублей: canonical — чистый адрес, ?lang=en с utm — адрес с ?lang=en"""
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900}, locale="ru-RU")
+    page = ctx.new_page()
+    SiteMock("/tmp/test_chamber.stl").install(page)
+    cases = [("/spravochnik?lang=de&utm_source=x", "/spravochnik", "ru"), (ARTICLES[0] + "?utm_source=x&utm_medium=y", ARTICLES[0], "ru"),
+             (ARTICLES[0] + "?lang=en&utm_source=x", ARTICLES[0], "en"), ("/spravochnik/raschety?lang=zh&utm_campaign=z", "/spravochnik/raschety", "zh")]
+    for addr, path, lang in cases:
+        page.goto(BASE + addr)
+        expect(page.get_by_test_id("sprav-page" if sprav_seo.kind(path) == "article" else "sprav-index")).to_be_visible(timeout=15000)
+        expect(page.locator("html")).to_have_attribute("lang", re.compile(f"^{lang}"))
+        sprav_seo.check_head(sprav_seo.head_of_page(page), path, lang, addr)
+    ctx.close()
+    print("чистый canonical ok:", len(cases), "адреса")
 
 
 def check_fonts():
@@ -152,12 +158,11 @@ def check_prerender():
             title = re.search(r"<title>(.*?)</title>", html, re.S).group(1)
             h1 = re.sub(r"<[^>]+>", "", re.search(r"<h1[^>]*>(.*?)</h1>", html, re.S).group(1))
             assert not cyrillic(title + "\n" + h1), f"{f}: русский title/h1 {title!r} {h1!r}"
-            alt = dict((m.group(2), m.group(1)) for m in re.finditer(r'<link rel="alternate" href="([^"]+)" hreflang="([^"]+)"', html))
-            assert set(alt) == langs_of(path) | {"x-default"}, f"{f}: hreflang {alt}"
-            for name, attr in (('link rel="canonical"', "href"), ('meta property="og:url"', "content")):
-                m = re.search(rf'<{name} {attr}="([^"]+)"', html)
-                if m:
-                    assert m.group(1).endswith(url(path, lang)), f"{f}: {name} {m.group(1)}"
+            sprav_seo.check_head(sprav_seo.head_of_html(html), path, lang, str(f))
+            # Голые адреса в «Источниках»: ссылка ровно на адрес, «；», «，», «;» и текст за ним в неё не попадают
+            for href, text in re.findall(r'<a href="(https?://[^"]+)"[^>]*>(https?://[^<]*)</a>', html):
+                assert href == text and href.isascii() and href[-1] not in ";,.", f"{f}: автоссылка {href!r} / {text!r}"
+            sprav_seo.check_ld(sprav_seo.lds_of_html(html), path, lang, str(f))
             count += 1
     print("пререндер en/zh ok:", count, "файлов")
 
@@ -357,6 +362,7 @@ def main():
             expect(page2.get_by_role("heading", level=1)).to_have_text(titles[("en", ARTICLES[0])], timeout=15000)
             assert not errors, errors
             ctx.close()
+            check_clean_canonical(browser)
             check_lazy(browser)
             check_layout(browser)
             check_no_blank_frame(browser)

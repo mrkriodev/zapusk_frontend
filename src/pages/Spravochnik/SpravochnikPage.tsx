@@ -14,7 +14,7 @@ import { Markdown } from "../../spravochnik/markdown";
 import { sectionById } from "../../spravochnik/sections";
 import NotFound from "../NotFound/NotFound";
 import SpravochnikIndex from "./SpravochnikIndex";
-import { articleLd, crumbsFor, faqLd } from "./ld";
+import { articleLd, crumbsFor, faqLd, langQuery } from "./ld";
 import { Breadcrumbs, LabCta, ReviewBanner, RussianOnly, TranslationLoading } from "./parts";
 import type { CalcProps, LabVars } from "./calculators/types";
 import DeflectionCalc from "./calculators/DeflectionCalc";
@@ -50,17 +50,18 @@ function Article({ section, slug }: { section?: string; slug: string }) {
   const onLabVars = useCallback((v: LabVars) => setVars(v), []);
   if (!page) return <NotFound />;
   const Calc = page.calculator ? CALCULATORS[page.calculator] : null;
-  const crumbs = crumbsFor(page);
+  const crumbs = crumbsFor(page, lang);
+  const query = langQuery(lang);
   const related = pagesOf(page.section).filter((p) => p.slug !== page.slug).map(localize);
   const updated = page.updated ? new Date(`${page.updated}T00:00:00`).toLocaleDateString(getLocale(), { day: "numeric", month: "long", year: "numeric" }) : "";
 
   return (
     <Layout>
-      <Seo title={`${page.title} | ${brandName()}`} description={page.description} noindex={!page.reviewed} type="article" alternates={spravLangs(page)} />
+      <Seo title={`${page.title} | ${brandName()}`} description={page.description} noindex={!page.indexable} type="article" alternates={spravLangs(page)} />
       <JsonLd id="article" data={articleLd(page, page.translated ? lang : "ru")} />
       {page.faq.length > 0 && <JsonLd id="faq" data={faqLd(page.faq)} />}
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-6">
-        <article data-testid="sprav-page" data-reviewed={page.reviewed} aria-busy={busy} className="mx-auto max-w-4xl pt-5 sm:pt-8">
+        <article data-testid="sprav-page" data-reviewed={page.reviewed} data-indexable={page.indexable} aria-busy={busy} className="mx-auto max-w-4xl pt-5 sm:pt-8">
           {!page.reviewed && <ReviewBanner className="mb-4" />}
           <Breadcrumbs ld items={crumbs} />
           <h1 className="mt-3 text-[26px] font-medium leading-tight tracking-tight text-ink text-balance sm:text-[34px]">{page.h1}</h1>
@@ -85,7 +86,7 @@ function Article({ section, slug }: { section?: string; slug: string }) {
               <ul className="mt-3 grid gap-2 sm:grid-cols-2">
                 {related.map((p) => (
                   <li key={p.slug}>
-                    <Link to={p.path} className="group flex h-full items-start justify-between gap-3 rounded-xl bg-panel p-3.5 ring-1 ring-line/70 transition-colors hover:bg-panel-2">
+                    <Link to={p.path + (p.translated ? query : "")} className="group flex h-full items-start justify-between gap-3 rounded-xl bg-panel p-3.5 ring-1 ring-line/70 transition-colors hover:bg-panel-2">
                       <span className="text-[15px] font-medium text-ink">{p.h1}</span>
                       <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 text-subtle group-hover:text-accent" />
                     </Link>

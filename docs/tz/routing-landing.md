@@ -91,7 +91,15 @@
   на en/zh — ZAPUSK. Заголовки вкладок разделов на ru кончаются на «| ЗАПУСК» (`pages.json` brand, Инструкция,
   Справочник, карточка Моделплейса; 08.12), на en/zh — «Раздел — ZAPUSK».
 - `sitemap.xml` содержит «/» (priority 1.0) и `/lab` (0.9); данные — `src/seo/pages.json`, пререндер — `scripts/prerender.mjs`.
-- Справочник остаётся `noindex`.
+- Справочник открыт для поисковиков (29.12, задача Игоря): индексация по полю `indexable` (по умолчанию true), `reviewed` —
+  только плашка проверки; разделы — `noindex, follow`. Подробно — `src/spravochnik/README.md`.
+- «/» на трёх языках (29.12): hreflang ru/en/zh/x-default и canonical на свой язык по `?lang=` (ru — `https://zapusk.io/`,
+  en/zh — `https://zapusk.io/?lang=en|zh`; неизвестный язык и utm — `https://zapusk.io/`), тот же механизм alternates, что у
+  справочника. Пререндер — `dist/index.en.html` и `dist/index.zh.html`; в sitemap у «/» `xhtml:link` на три языка.
+  Отдачу `?lang=en|zh` настраивает nginx: `map $arg_lang $prerender_lang` и отдельный `location = /` (для «/» `$uri` — каталог,
+  `try_files /index$prerender_lang.html /index.html`), см. `nginx.conf`.
+- `public/yandex_c9ce53a71b41cf6d.html` — подтверждение Яндекс Вебмастера: копируется в dist без изменений, не в sitemap,
+  в robots.txt не закрыт.
 
 ## Изображения и графика
 
