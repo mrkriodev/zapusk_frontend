@@ -4,7 +4,7 @@ import type { DictPart } from ".";
 const factory: DictPart = {
   en: {
     "Изменить": "Edit",
-    "10 цифр у юрлица, 12 у ИП. Остальное заполним по данным ЕГРЮЛ или ЕГРИП.": "10 digits for a company, 12 for a sole trader. We fill in the rest from the state register.",
+    "10 цифр у юрлица, 12 у ИП. Реквизиты юрлица заполним из ЕГРЮЛ через сервис «Чекко».": "10 digits for a company, 12 for a sole trader. Company details are filled in from the EGRUL register via the Checko service.",
     "Ищем данные по ИНН…": "Looking up the INN…",
     "Данные по ИНН сейчас недоступны. Заполните поля вручную.": "INN lookup is unavailable right now. Please fill in the fields manually.",
     "В реестре нет записи с этим ИНН. Проверьте номер или заполните поля вручную.": "The register has no record with this INN. Check the number or fill in the fields manually.",
@@ -323,7 +323,7 @@ const factory: DictPart = {
   },
   zh: {
     "Изменить": "修改",
-    "10 цифр у юрлица, 12 у ИП. Остальное заполним по данным ЕГРЮЛ или ЕГРИП.": "法人为 10 位，个体工商户为 12 位。其余信息将从国家登记册自动填写。",
+    "10 цифр у юрлица, 12 у ИП. Реквизиты юрлица заполним из ЕГРЮЛ через сервис «Чекко».": "法人为 10 位，个体工商户为 12 位。法人信息将通过 Checko 服务从 EGRUL 登记册自动填写。",
     "Ищем данные по ИНН…": "正在按纳税人识别号查询…",
     "Данные по ИНН сейчас недоступны. Заполните поля вручную.": "目前无法按纳税人识别号查询，请手动填写。",
     "В реестре нет записи с этим ИНН. Проверьте номер или заполните поля вручную.": "登记册中没有此纳税人识别号的记录。请核对号码或手动填写。",

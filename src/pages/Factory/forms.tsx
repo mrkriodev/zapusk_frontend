@@ -147,7 +147,7 @@ export function CompanyForm({ org, onSaved, submitLabel }: { org?: Org | null; o
       {locked && <Notice tone="info">{t("В этом статусе данные изменить нельзя.")}</Notice>}
       {fromLanding && <Notice tone="info">{t("Подставили компанию, почту и технологию из заявки на главной. Проверьте и дополните реквизиты.")}</Notice>}
       <div className="grid gap-4 sm:grid-cols-2">
-        {inp("inn", t("ИНН"), { required: true, inputMode: "numeric", maxLength: 12, autoComplete: "off", hint: t("10 цифр у юрлица, 12 у ИП. Остальное заполним по данным ЕГРЮЛ или ЕГРИП.") })}
+        {inp("inn", t("ИНН"), { required: true, inputMode: "numeric", maxLength: 12, autoComplete: "off", hint: t("10 цифр у юрлица, 12 у ИП. Реквизиты юрлица заполним из ЕГРЮЛ через сервис «Чекко».") })}
         {inp("ogrn", isIp ? t("ОГРНИП") : t("ОГРН"), { required: true, inputMode: "numeric", maxLength: 15, autoComplete: "off" })}
         {lookup.state !== "idle" && (
           <div className="sm:col-span-2" data-testid="inn-lookup" aria-live="polite">
