@@ -4,7 +4,7 @@
     python3 e2e/site_spravochnik.py [OUT_DIR]
 
 Проверяет: формулы отрисованы KaTeX (и в пререндере), пометок [проверить] на странице нет,
-плашка «Материал проходит инженерную проверку» есть (reviewed — только плашка), индексация по indexable (sprav_seo.py):
+плашка «Справочный материал» есть (reviewed — только плашка), индексация по indexable (sprav_seo.py):
 статьи и главная без noindex с canonical/og:url/hreflang, разделы «noindex, follow»; sitemap — главная и indexable-статьи;
 JSON-LD Article/FAQPage/BreadcrumbList валидны, адреса = canonical, даты = updated (в сыром HTML и в браузере),
 значения калькуляторов по умолчанию (примеры из материалов), запрос из CTA попадает в строку ввода Лаборатории,
@@ -125,7 +125,7 @@ def open_page(page, path):
 
 def check_article(page, path, mobile):
     open_page(page, path)
-    expect(page.get_by_test_id("sprav-review-banner")).to_contain_text("Материал проходит инженерную проверку")
+    expect(page.get_by_test_id("sprav-review-banner")).to_contain_text("Справочный материал")
     expect(page.locator(".katex").first).to_be_visible()
     assert page.locator(".katex-error").count() == 0
     body = page.locator("main").inner_text()
