@@ -187,7 +187,7 @@ def run(p, theme, width):
     if mobile:
         page.get_by_role("tab", name="Спецификация").tap()
     spec = page.get_by_role("complementary", name="Спецификация")
-    expect(spec.get_by_text("Условия двигателя")).to_be_visible()
+    expect(spec.get_by_text("Условия двигателя", exact=True)).to_be_visible()
     # нет ключа в глоссарии — нет «i»
     expect(spec.get_by_text("Примечание")).to_be_visible()
     assert page.get_by_role("button", name="Что означает «Примечание»").count() == 0
