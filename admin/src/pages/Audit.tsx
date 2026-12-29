@@ -28,6 +28,7 @@ const ACTIONS: Record<string, string> = {
   "conversation.view": "Просмотр объекта",
   "model.download": "Скачивание модели",
   "model.view": "3D-просмотр модели",
+  "assembly.view": "3D-просмотр сборки",
   "factory.org.create": "Создана заявка фабриканта",
   "factory.org.update": "Фабрика: изменены данные",
   "factory.org.bank": "Фабрика: изменены реквизиты",
