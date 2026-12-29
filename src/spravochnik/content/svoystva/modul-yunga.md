@@ -6,7 +6,7 @@ title: "Модуль Юнга: формула и значения для ста�
 description: "Модуль Юнга (модуль упругости) E = σ/ε: формула, единицы, значения для стали, нержавейки, Д16Т, меди, титана. Пример расчёта удлинения стержня."
 h1: "Модуль Юнга: формула, значения для сталей и сплавов"
 keywords: "модуль юнга (9 990 / 1 682); модуль юнга стали (969)"
-updated: 2026-12-06
+updated: 2026-12-29
 # Страница видна в поиске только после проверки инженером: reviewed: true
 reviewed: false
 lab_prompt: "Подбери материал для {деталь} при ограничении прогиба {значение} и массы {значение}; сравни сталь, Д16Т и титан по \\(E\\), \\(E/\\rho\\)"
@@ -46,7 +46,7 @@ E = \frac{\sigma}{\varepsilon} = \frac{F\,L_0}{A\,\Delta L}, \qquad \Delta L = \
 | Титан | 120 | [isopromat.ru](https://isopromat.ru/sopromat/teoria/modul-unga) |
 | Серый чугун | 90–160 | [inner.su, табл. 1](https://inner.su/articles/modul-uprugosti-yunga-materialov-tablitsa/) |
 
-Модуль Юнга падает с нагревом: у 40Х от 214 ГПа при 20 °C до 164 ГПа при 600 °C ([promkrepez.ru](https://promkrepez.ru/info/steel-grades/stal-marki-40kh/)) [проверить].
+Модуль Юнга падает с нагревом: у 40Х от 214 ГПа при 20 °C до 164 ГПа при 600 °C ([promkrepez.ru](https://promkrepez.ru/info/steel-grades/stal-marki-40kh/), [марочник splav-kharkov](http://www.splav-kharkov.com/mat_start.php?name_id=32)).
 
 ## Пример расчёта
 

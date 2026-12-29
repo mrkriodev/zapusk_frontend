@@ -6,11 +6,11 @@ lab_prompt: "Check an assembly of 09G2S, strength class {class}, thickness {t} m
 lab_note: ""
 ask: "Why is 09G2S better than St3 for steel structures in the Far North?"
 ---
-09G2S is a low-alloy high-strength structural steel for welded structures. The designation means: about 0.09 % carbon, up to 2 % manganese (G2) and silicon (S). Products are supplied to GOST 19281-2025 (in force since 01.12.2026, previously GOST 19281-2014): the most common strength class is 345 (yield strength 345 MPa), and there is a class 375; under the 2014 edition, plate also had classes 265–355. There is no class 355 for bars and sections. The steel has good weldability and is used in structures operating at temperatures from −70 to +425 °C.
+09G2S is a low-alloy high-strength structural steel for welded structures. The designation means: about 0.09 % carbon, up to 2 % manganese (G2) and silicon (S). Products are supplied to GOST 19281-2025 (in force since 01.12.2026, previously GOST 19281-2014): the most common strength class is 345 (yield strength 345 MPa), and there is a class 375; plate is also available in classes 265–355, bars and sections in classes 265–375. The steel has good weldability and is used in structures operating at temperatures from −70 to +425 °C.
 
 ## Chemical composition
 
-Mass fraction, %, according to [GOST 19281-2014, Table 7](https://mkm-metal.ru/upload/iblock/f23/19281_2014.pdf); match with [GOST 19281-2025](https://protect.gost.ru/gost/details/285c2ff3-99d2-4255-9ea6-6c9fb32c3c21) [проверить] [проверить право цитирования]:
+Mass fraction, %, according to [GOST 19281-2025, Table 7](https://base.garant.ru/413611208/), the limits are the same as in [GOST 19281-2014, Table 7](https://mkm-metal.ru/upload/iblock/f23/19281_2014.pdf) [проверить право цитирования]:
 
 | C | Si | Mn | Ni | Cr | Cu | S | P | N | V |
 |---|---|---|---|---|---|---|---|---|---|
@@ -20,28 +20,28 @@ Mass fraction, %, according to [GOST 19281-2014, Table 7](https://mkm-metal.ru/u
 
 ## Mechanical properties (summary)
 
-Minimum values according to [GOST 19281-2025](https://protect.gost.ru/gost/details/285c2ff3-99d2-4255-9ea6-6c9fb32c3c21), in force since 01.12.2026 (Rosstandart order No. 1628-st of 04.12.2025); [GOST 19281-2014](https://protect.gost.ru/gost/details/70f2c2d1-8390-4c37-840c-735e0654f3e2) applied until 01.12.2026. Table numbers of the 2025 edition [проверить]; the full tables by thickness are in the standard [проверить право цитирования]:
+Minimum values according to [GOST 19281-2025](https://protect.gost.ru/gost/details/285c2ff3-99d2-4255-9ea6-6c9fb32c3c21), in force since 01.12.2026 (Rosstandart order No. 1628-st of 04.12.2025); [GOST 19281-2014](https://protect.gost.ru/gost/details/70f2c2d1-8390-4c37-840c-735e0654f3e2) applied until 01.12.2026. bars and sections — Table 9, plate — Table 10 ([text of GOST 19281-2025](https://base.garant.ru/413611208/)); the full tables by thickness are in the standard [проверить право цитирования]:
 
 | Product | Class | Thickness, mm | \(\sigma_y\), MPa | \(\sigma_u\), MPa | \(\delta_5\), % |
 |---|---|---|---|---|---|
 | Bars and sections | 345 | up to 140 | 345 | 480 | 21 |
 | Bars and sections | 375 | up to 50 | 375 | 510 | 21 |
 | Plate, wide strip | 345 | up to 100; over 100 to 160 with a footnote of the standard | 345 | 490 | 21 |
-| Plate, wide strip | 375 | up to 160 | 375 | 510 | 20 |
+| Plate, wide strip | 375 | up to 50; over 50 to 160 with a footnote of the standard | 375 | 510 | 20 |
 
-Classes 265, 325 and 355 for 09G2S plate are given per GOST 19281-2014 (Table 10); whether the 2025 edition keeps them with the same values [проверить]:
+Other classes for 09G2S plate ([GOST 19281-2025, Table 10](https://base.garant.ru/413611208/)):
 
 | Product | Class | Thickness, mm | \(\sigma_y\), MPa | \(\sigma_u\), MPa | \(\delta_5\), % |
 |---|---|---|---|---|---|
-| Plate (GOST 19281-2014) | 265 | up to 160 | 265 | 430 | 21 |
-| Plate (GOST 19281-2014) | 325 | over 10 to 20 | 325 | 470 | 21 |
-| Plate (GOST 19281-2014) | 355 | up to 50 | 355 | 490 | 21 |
+| Plate | 265 | up to 160 | 265 | 430 | 21 |
+| Plate | 325 | over 10 to 20 | 325 | 470 | 21 |
+| Plate | 355 | up to 100; over 100 to 160 with a footnote of the standard | 355 | 490 | 21 |
 
-There is no class 355 for 09G2S bars and sections.
+09G2S bars and sections are also available in class 355: up to 140 mm, \(\sigma_y\) 355 MPa, \(\sigma_u\) 480 MPa, \(\delta_5\) 21 % ([GOST 19281-2025, Table 9](https://base.garant.ru/413611208/)).
 
 For class 345 the tensile strength depends on the product type: 480 MPa for bars and sections and 490 MPa for plate. Both values apply and do not contradict each other: 480 MPa ≈ 49 kgf/mm², 490 MPa ≈ 50 kgf/mm².
 
-Impact toughness KCU and KCV is specified by product category in the tables of GOST 19281-2025 [проверить: номера таблиц и значения уточняются у разработки]. Provisionally, according to the knowledge core reference for the 2014 edition: class 345 plate over 12 to 32 mm thick, KCU at −40 °C at least 29 J/cm², KCV at −20 °C at least 39 J/cm² ([GOST 19281-2014](https://base.garant.ru/71032914/)) [проверить по ГОСТ 19281-2025].
+Impact toughness KCU and KCV is specified by delivery category (Table 4) in Tables 11 (bars) and 12 (plate) of GOST 19281-2025. For example, 09G2S class 345 plate from 5 to 50 mm thick: KCU at −40 °C at least 39 J/cm², KCV at −20 °C at least 39 J/cm² ([GOST 19281-2025, Table 12](https://meganorm.ru/mega_doc/norm_update_01042026/gost_gosudarstvennyj-standart/0/gost_19281-2025_mezhgosudarstvennyy_standart_prokat.html)).
 
 ## Physical properties
 
@@ -98,7 +98,7 @@ A 10×100 mm tension strip of 09G2S class 345: \(A = 1000\) mm².
 
 ## Sources
 
-1. GOST 19281-2025 "High-strength rolled steel. General specifications", in force from 01.12.2026, order No. 1628-st of 04.12.2025 (Rosstandart; table numbers [проверить]) — https://protect.gost.ru/gost/details/285c2ff3-99d2-4255-9ea6-6c9fb32c3c21
+1. GOST 19281-2025 "High-strength rolled steel. General specifications", in force from 01.12.2026, order No. 1628-st of 04.12.2025: Rosstandart record — https://protect.gost.ru/gost/details/285c2ff3-99d2-4255-9ea6-6c9fb32c3c21; text (Garant) — https://base.garant.ru/413611208/
 2. GOST 19281-2014 (with Amendment No. 1), applied until 01.12.2026: Rosstandart record — https://protect.gost.ru/gost/details/70f2c2d1-8390-4c37-840c-735e0654f3e2; text (Garant) — https://base.garant.ru/71032914/
 3. GOST 19281-2014, copy of the text (composition, Table 7; for the 2025 edition [проверить]) — https://mkm-metal.ru/upload/iblock/f23/19281_2014.pdf
 4. SP 16.13330.2017, Table B.1 (official copy by FAU FCS) — https://api.faufcc.ru/api/assets/1eca6904-b356-4fa6-8659-9ba0d0b356e1
