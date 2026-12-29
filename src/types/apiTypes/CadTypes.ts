@@ -266,4 +266,6 @@ export type CadCompositionNode = {
 };
 export type CadComposition = { version: number; available: boolean; nodes: CadCompositionNode[];
   /** false — версия собрана до появления отдельных файлов; нет поля — старый сервер */
-  parts_prepared?: boolean | null };
+  parts_prepared?: boolean | null;
+  /** при parts_prepared=false: false — пересборка не поможет, файлы деталей для такой сборки не готовятся */
+  parts_rebuild?: boolean | null };

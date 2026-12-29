@@ -30,6 +30,7 @@ class PartsMock(Mock):
     def __init__(self):
         super().__init__()
         self.fail_list = 0
+        self.rebuild = None  # False — пересборка файлов деталей не даст
         self.prepared = None  # None — поля в ответе нет (старый сервер)
         self.parts = []
 
@@ -42,7 +43,7 @@ class PartsMock(Mock):
             nodes = [{"id": f"part:{i}", "label": label, "type": "component", "built": True, "count": None, "children": [],
                       "files": {"step": "x", "stl": "x", "model_params": "x"}} for i, label in IDS]
             return route.fulfill(status=200, content_type="application/json", body=json.dumps({"version": 1, "available": True,
-                **({} if self.prepared is None else {"parts_prepared": self.prepared}), "nodes": [
+                **({} if self.prepared is None else {"parts_prepared": self.prepared, "parts_rebuild": self.rebuild}), "nodes": [
                 {"id": "group:other", "label": "Прочее", "type": "group", "built": None, "count": None, "files": {}, "children": nodes}]}))
         m = re.search(r"/cad/1/components/([^/]+)/download\?(.+)", url)
         if m:
@@ -120,10 +121,13 @@ def main():
                 assert not re.search("[А-Яа-я]", alert.inner_text()), alert.inner_text()
             close(page)
 
-        for lang, text in (("ru", "Пересоберите модель, чтобы скачать детали отдельно."), ("en", "Rebuild the model to download parts separately."),
-                           ("zh", "请重新构建模型以单独下载零件。")):
+        for lang, rebuild, text in (("ru", True, "Пересоберите модель, чтобы скачать детали отдельно."), ("en", None, "Rebuild the model to download parts separately."),
+                                    ("zh", True, "请重新构建模型以单独下载零件。"),
+                                    ("ru", False, "Для этой модели отдельные детали не готовятся. Скачайте модель целиком."),
+                                    ("en", False, "Separate parts are not prepared for this model. Download the whole model."),
+                                    ("zh", False, "此模型不提供单独零件，请下载完整模型。")):
             mock = PartsMock()
-            mock.prepared = False
+            mock.prepared, mock.rebuild = False, rebuild
             page = new_page(browser, mock, **({} if lang == "ru" else {"lang": lang}))
             dlg = open_list(page)
             expect(dlg.get_by_test_id("parts-rebuild")).to_have_text(text)
@@ -131,7 +135,7 @@ def main():
             expect(dlg.get_by_role("alert")).to_have_count(0)
             assert mock.parts == []
             if lang == "ru":
-                page.screenshot(path=str(OUT / "parts_old_1440.png"))
+                page.screenshot(path=str(OUT / f"parts_old_{rebuild}_1440.png"))
             close(page)
 
         mock = PartsMock()
