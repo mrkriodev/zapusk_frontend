@@ -106,5 +106,3 @@ A 10×100 mm tension strip of 09G2S class 345: \(A = 1000\) mm².
 6. GOST 34233.1-2017, Annex G, Table G.1 (Garant) — https://base.garant.ru/72222584/172a6d689833ce3e42dc0a8a7b3cddf9/
 7. Steel 09G2S, Severstal, for reference — https://market.severstal.com/ru/ru/t/29020
 8. Steel and alloy grade guide, 09G2S, for reference — https://splav-kharkov.com/mat_start.php?name_id=120
-9. ZAPUSK knowledge core GOST reference, grade ST-01 (spec/material_data/gost_wave1, PR #157, not merged yet)
-10. ZAPUSK knowledge core, node "Structural steels" (273 sources, 14 100 fragments) — https://zapusk.io/api/knowledge/graph

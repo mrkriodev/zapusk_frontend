@@ -89,4 +89,3 @@ Calculations of deflections, natural frequencies, stability and thermal stresses
 3. Reference book "Fundamental physical constants", TPU (in Russian) — https://portal.tpu.ru/SHARED/s/SMIT/addition/addition_tab_1/%D0%A1%D0%9F%D0%A0%D0%90%D0%92%D0%9E%D0%A7%D0%9D%D0%98%D0%9A.%D0%A4%D0%A3%D0%9D%D0%94%D0%90%D0%9C%D0%95%D0%9D%D0%A2%D0%90%D0%9B%D0%AC%D0%9D%D0%AB%D0%95%20%D0%A4%D0%98.doc
 4. isopromat.ru, "Young's modulus" (in Russian) — https://isopromat.ru/sopromat/teoria/modul-unga
 5. GOST 34233.1-2017, Annex V, Table V.1 (Garant) — https://base.garant.ru/72222584/3e22e51c74db8e0b182fad67b502e640/; MARKMET, 12Kh18N10T — https://markmet.ru/encyclopedia/12x18n10t
-6. ZAPUSK knowledge core, nodes "Structural steels" (273 sources), "Aluminium alloys" (233) — https://zapusk.io/api/knowledge/graph

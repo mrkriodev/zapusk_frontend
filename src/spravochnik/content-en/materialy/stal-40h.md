@@ -97,5 +97,3 @@ The same shaft made from a normalized forging (245 MPa) carries 3.2 times less: 
 4. SP 16.13330.2017, Table B.1 (official copy by FAU FCS) — https://api.faufcc.ru/api/assets/1eca6904-b356-4fa6-8659-9ba0d0b356e1
 5. Steel 40Kh, inner.su (composition and hardenability, for reference) — https://inner.su/services/stal-40h/
 6. Steel 40Kh, gmzmetal.ru (forgings per GOST 8479, for reference) — https://www.gmzmetal.ru/blog/stal-40h-rasshifrovka-harakteristiki-himicheskiy-sostav
-7. ZAPUSK knowledge core GOST reference, grade ST-02 (spec/material_data/gost_wave1, PR #157, not merged yet)
-8. ZAPUSK knowledge core, nodes "Structural steels", "Fatigue / service life" (201 sources) — https://zapusk.io/api/knowledge/graph

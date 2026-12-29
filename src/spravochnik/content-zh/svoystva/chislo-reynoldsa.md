@@ -79,4 +79,3 @@ ask: "液体火箭发动机燃烧室冷却通道中的雷诺数是多少？"
 2. 水力学，第 5 章"水力阻力"，TIIAME（俄文）— https://staff.tiiame.uz/storage/users/4/books/RxfRVfhxdsFsbZln0bpfvDgfX9OoqVP9y5yz6CQX.pdf
 3. Reynolds number，Wikipedia — https://en.wikipedia.org/wiki/Reynolds_number
 4. ISO/TR 3666:1998 Viscosity of water（引自 NIST）— https://pmc.ncbi.nlm.nih.gov/articles/PMC6463310/pdf/nihms-1506514.pdf
-5. ZAPUSK 知识核心，节点"湍流"（219 个来源）、"黏度"（269 个）、"Dittus–Boelter"、"Gnielinski"— https://zapusk.io/api/knowledge/graph

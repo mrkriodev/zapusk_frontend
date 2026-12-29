@@ -106,5 +106,3 @@ GOST 19281-2014 未规定 09G2S 的 HB 硬度 [проверить редакци
 6. GOST 34233.1-2017，附录 G，表 G.1（Garant，俄文）— https://base.garant.ru/72222584/172a6d689833ce3e42dc0a8a7b3cddf9/
 7. 09G2S 钢，Severstal，参考（俄文）— https://market.severstal.com/ru/ru/t/29020
 8. 钢和合金牌号手册，09G2S，参考 — https://splav-kharkov.com/mat_start.php?name_id=120
-9. ZAPUSK 知识核心 GOST 参考资料，牌号 ST-01（spec/material_data/gost_wave1，PR #157，尚未合并）
-10. ZAPUSK 知识核心，节点"结构钢"（273 个来源，14 100 个片段）— https://zapusk.io/api/knowledge/graph
