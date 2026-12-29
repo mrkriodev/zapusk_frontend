@@ -5,7 +5,7 @@ import { SECTIONS, type SectionId } from "./sections";
  * Страницы справочника: src/spravochnik/content/<раздел>/<slug>.md (данные, не код).
  * Пометки [проверить …] остаются в исходнике для инженера и вырезаются здесь.
  * indexable (по умолчанию true, только в русском оригинале): false — страница видна, но закрыта от индексации (noindex)
- * и не попадает в sitemap. reviewed — только плашка «Материал проходит инженерную проверку» (false — плашка видна),
+ * и не попадает в sitemap. reviewed — только плашка «Справочный материал» (false — плашка видна),
  * на индексацию не влияет.
  */
 export type CalculatorId = "deflection" | "strength" | "pipe" | "section";

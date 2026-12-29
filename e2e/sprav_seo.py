@@ -6,7 +6,7 @@
     hreflang ru/en/zh/x-default только на языки с переводом;
   - indexable: false — robots noindex, без canonical, og:url и hreflang;
   - списки разделов /spravochnik/<раздел> — robots «noindex, follow», без canonical, og:url и hreflang;
-  - reviewed — только плашка «Материал проходит инженерную проверку», к индексации не относится.
+  - reviewed — только плашка «Справочный материал», к индексации не относится.
 JSON-LD: Article (url и mainEntityOfPage.@id = canonical, datePublished = dateModified = updated из frontmatter),
 FAQPage (вопросы и ответы — непустые строки), BreadcrumbList (позиции 1..n, абсолютные item, последний = canonical).
 """
