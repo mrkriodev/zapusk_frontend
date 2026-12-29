@@ -36,6 +36,7 @@ export default function AssemblyParts({ conversationId, version }: { conversatio
   const { data, isFetching, isError, refetch } = useGetCadCompositionQuery({ conversationId, version }, { skip: !open });
   const built = (data?.nodes ?? []).flatMap((g) => g.children).filter((n) => n.files.step && !TOOL.test(partId(n)));
   const parts = built.filter((n) => !CLOSED.test(partId(n)));
+  const old = data?.parts_prepared === false && parts.length > 0; // версия собрана до появления отдельных файлов
   const target = (id: string, name: string, format: "step" | "stl"): CadTarget => ({
     conversationId, version, format, ownName: true, partName: name, fileName: `${id}_v${version}.${format}`,
     path: `/conversations/${encodeURIComponent(conversationId)}/cad/${version}/components/${encodeURIComponent(id)}/download?format=${format}&frame=part&lang=${getLang()}`,
@@ -53,7 +54,8 @@ export default function AssemblyParts({ conversationId, version }: { conversatio
             <button type="button" onClick={() => void refetch()} className="font-medium underline underline-offset-2">{t("Повторить")}</button></p>
         )}
         {!isFetching && data && parts.length === 0 && <p className="py-1 text-muted">{t("У этой версии нет отдельных деталей.")}</p>}
-        {!isFetching && parts.length > 0 && (
+        {!isFetching && old && <p data-testid="parts-rebuild" className="py-1 text-muted">{t("Пересоберите модель, чтобы скачать детали отдельно.")}</p>}
+        {!isFetching && !old && parts.length > 0 && (
           <ul className="divide-y divide-line">
             {parts.map((node) => {
               const id = partId(node);
@@ -72,7 +74,7 @@ export default function AssemblyParts({ conversationId, version }: { conversatio
             })}
           </ul>
         )}
-        {!isFetching && built.length > parts.length && <p className="py-1 text-muted">{t("Части насосного агрегата отдельно пока не отдаются.")}</p>}
+        {!isFetching && !old && built.length > parts.length && <p className="py-1 text-muted">{t("Части насосного агрегата отдельно пока не отдаются.")}</p>}
       </div>
     </div>
   );
