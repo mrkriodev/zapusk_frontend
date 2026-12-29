@@ -2,7 +2,7 @@
    проверка ИИ-инженера Лаборатории и решение человека. Формы — по ответам /admin/spravochnik/…
    Экран ничего не публикует: одобренный черновик выгружается в md для PR сайта. */
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, send } from "./api";
 import { canAccess } from "./roles";
 
@@ -226,24 +226,27 @@ export async function exportDraft(id: string, fallbackName: string): Promise<{ f
 /* Раздел показывается, только если сервер успешно ответил на /topics. 404 (раздел выключен или его ещё нет),
    нет прав, сбой сети — пункта меню и экрана нет. Успех и 404 запоминаются на вкладку для этого набора ролей;
    после сбоя следующая проверка спросит сервер заново. Смена пользователя с другими ролями — новая проверка. */
-let probe: Promise<boolean> | null = null;
+type Probe = "on" | "off" | "fail";
+let probe: Promise<Probe> | null = null;
 let probeKey = "";
-let known: boolean | null = null;
-const listeners = new Set<(v: boolean) => void>();
+let known: Probe | null = null;
+const listeners = new Set<(v: Probe) => void>();
 
-function runProbe(key: string): Promise<boolean> {
+function runProbe(key: string, force = false): Promise<Probe> {
   if (key !== probeKey) {
     probeKey = key;
     probe = null;
     known = null;
   }
+  if (force && known === "fail") probe = null;
   if (!probe) {
-    const p: Promise<boolean> = api<SdTopics>(`${SD_BASE}/topics`)
-      .then(() => true)
-      .catch((e: unknown) => {
+    const p: Promise<Probe> = api<SdTopics>(`${SD_BASE}/topics`)
+      .then((): Probe => "on")
+      .catch((e: unknown): Probe => {
+        if (e instanceof ApiError && (e.status === 404 || e.status === 403 || e.code === "feature_disabled")) return "off";
         // Не запоминаем временный сбой: следующий экран спросит ещё раз
-        if (!(e instanceof ApiError && (e.status === 404 || e.status === 403 || e.code === "feature_disabled")) && probe === p) probe = null;
-        return false;
+        if (probe === p) probe = null;
+        return "fail";
       })
       .then((v) => {
         if (key === probeKey) {
@@ -259,28 +262,39 @@ function runProbe(key: string): Promise<boolean> {
 
 /** Отметить, что раздел выключен (экран получил 404 feature_disabled) */
 export function markDraftsDisabled() {
-  known = false;
-  probe = Promise.resolve(false);
-  listeners.forEach((f) => f(false));
+  known = "off";
+  probe = Promise.resolve("off");
+  listeners.forEach((f) => f("off"));
 }
 
-/** null — ещё проверяем; false — раздела нет или нет прав; true — показать */
-export function useDraftsEnabled(roles: readonly string[] | undefined): boolean | null {
+/** Состояние раздела для экранов: null — проверяем; "fail" — временный сбой, можно повторить */
+export function useDraftsAccess(roles: readonly string[] | undefined): { v: Probe | null; retry: () => void } {
   const allowed = canAccess(roles, "spravochnik_drafts");
   const key = [...(roles ?? [])].sort().join(",");
   // Ответ запоминаем вместе с набором ролей: после смены пользователя старый ответ не показывается
-  const [st, setSt] = useState<{ key: string; v: boolean | null }>(() => ({ key, v: key === probeKey ? known : null }));
+  const [st, setSt] = useState<{ key: string; v: Probe | null }>(() => ({ key, v: key === probeKey ? known : null }));
+  const [tick, setTick] = useState(0);
   useEffect(() => {
     if (!allowed) return;
     let alive = true;
-    const f = (x: boolean) => alive && setSt({ key, v: x });
+    const f = (x: Probe) => alive && setSt({ key, v: x });
     listeners.add(f);
-    runProbe(key).then(f);
+    runProbe(key, tick > 0).then(f);
     return () => {
       alive = false;
       listeners.delete(f);
     };
-  }, [allowed, key]);
+  }, [allowed, key, tick]);
+  const retry = useCallback(() => {
+    setSt({ key, v: null });
+    setTick((t) => t + 1);
+  }, [key]);
   const v = st.key === key ? st.v : null;
-  return allowed ? v : false;
+  return { v: allowed ? v : "off", retry };
+}
+
+/** null — ещё проверяем; false — раздела нет, нет прав или сбой; true — показать */
+export function useDraftsEnabled(roles: readonly string[] | undefined): boolean | null {
+  const { v } = useDraftsAccess(roles);
+  return v === null ? null : v === "on";
 }

@@ -111,9 +111,22 @@ def run(browser, width, dark):
         expect(page.get_by_role("heading", name="Ядро знаний").first).to_be_visible(timeout=15000)
         page.wait_for_timeout(500)
         check(page.get_by_role("link", name="Черновики Справочника").count() == 0, f"{tag}: раздел {label} — нет вкладки «Черновики»")
-        page.goto(BASE + "/knowledge/drafts")
-        page.wait_for_url("**/knowledge", timeout=10000)
-        check(page.url.rstrip("/").endswith("/knowledge"), f"{tag}: раздел {label} — адрес уводит в Ядро знаний")
+        if mode == "error":
+            # Временный сбой: прямой адрес карточки не уводит, а предлагает повторить
+            page.goto(BASE + "/knowledge/drafts/" + sd.D1)
+            alert = page.get_by_role("alert").filter(has_text="Не удалось проверить раздел черновиков")
+            expect(alert).to_be_visible(timeout=10000)
+            check(("/knowledge/drafts/" + sd.D1) in page.url, f"{tag}: {label} — адрес карточки остаётся, есть «Повторить»")
+            shot(page, f"sd-probe-fail-{tag}")
+            sd.STATE["enabled"] = True
+            alert.get_by_role("button", name="Повторить").click()
+            expect(page.get_by_role("button", name="Одобрить").first).to_be_visible(timeout=10000)
+            check(True, f"{tag}: {label} — после «Повторить» карточка открылась")
+            sd.STATE.pop("enabled", None)
+        else:
+            page.goto(BASE + "/knowledge/drafts")
+            page.wait_for_url("**/knowledge", timeout=10000)
+            check(page.url.rstrip("/").endswith("/knowledge"), f"{tag}: раздел {label} — адрес уводит в Ядро знаний")
         check(not errors, f"{tag}: {label} — без ошибок страницы {errors}")
         ctx.close()
 

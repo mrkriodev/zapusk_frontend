@@ -3,6 +3,7 @@
 install(page, me, log, enabled=True) — поверх mock_api.install_mocks (маршрут, добавленный позже, срабатывает первым).
 enabled=False — каждая ручка отвечает 404 feature_disabled, как при выключенном разделе на сервере;
 enabled="error" — 500 (раздел не показывается). STATE["drop_closed"] = id — следующий approve вернёт 409 facts_not_closed.
+STATE["enabled"] — переключить режим на ходу (сбой, затем «Повторить»).
 """
 import copy
 import json
@@ -174,9 +175,10 @@ def install(page, me, log=None, enabled=True):
         def err(status, code, message, **extra):
             route.fulfill(status=status, content_type="application/json", body=json.dumps({"detail": {"code": code, "message": message, **extra}}, ensure_ascii=False))
 
-        if enabled == "error":
+        mode = STATE.get("enabled", enabled)
+        if mode == "error":
             return err(500, "internal", "Внутренняя ошибка")
-        if not enabled:
+        if not mode:
             return err(404, "feature_disabled", "Черновики Справочника пока выключены")
         roles = set(me["roles"])
         if not roles & READERS:

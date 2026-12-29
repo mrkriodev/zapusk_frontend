@@ -28,7 +28,7 @@ import {
   SD_BASE,
   stripFrontmatter,
   summaryText,
-  useDraftsEnabled,
+  useDraftsAccess,
   type SdDraft,
   type SdRow,
 } from "../../spravochnikDrafts";
@@ -567,7 +567,8 @@ function ExportBlock({ d }: { d: SdDraft }) {
 export default function DraftCard() {
   const { id = "" } = useParams();
   const { me } = useSession();
-  const enabled = useDraftsEnabled(me?.roles);
+  const { v: access, retry: retryAccess } = useDraftsAccess(me?.roles);
+  const enabled = access === null ? null : access === "on";
   const { data, error, loading, reload } = useApi<SdDraft>(enabled ? `${SD_BASE}/drafts/${encodeURIComponent(id)}` : null);
   const [fresh, setFresh] = useState<{ d: SdDraft; base: SdDraft | undefined } | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -581,6 +582,7 @@ export default function DraftCard() {
   const d = fresh && fresh.base === data ? fresh.d : data;
 
   const fullCore = canAccess(me?.roles, "knowledge");
+  if (access === "fail" && !off) return <ErrorBox error="Не удалось проверить раздел черновиков. Повторите позже." onRetry={retryAccess} />;
   if (enabled === false || off) return <Navigate to={fullCore ? "/knowledge" : "/"} replace />;
   if (enabled === null) return <Spinner />;
 

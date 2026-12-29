@@ -20,7 +20,7 @@ import {
   SD_BASE,
   summaryText,
   TOPIC_STATE,
-  useDraftsEnabled,
+  useDraftsAccess,
   type SdBrief,
   type SdDraft,
   type SdStatus,
@@ -184,7 +184,8 @@ function Facts({ d }: { d: SdBrief }) {
 export default function Drafts() {
   const { me } = useSession();
   const navigate = useNavigate();
-  const enabled = useDraftsEnabled(me?.roles);
+  const { v: access, retry: retryAccess } = useDraftsAccess(me?.roles);
+  const enabled = access === null ? null : access === "on";
   const [qs, set] = useQueryState(["status", "lab"] as const);
   const path = enabled ? buildPath(`${SD_BASE}/drafts`, { status: qs.status || undefined, lab: qs.lab || undefined, limit: 100 }) : null;
   const { data, error, loading, reload } = useApi<{ items: SdBrief[] }>(path);
@@ -195,6 +196,7 @@ export default function Drafts() {
   useEffect(() => {
     if (off) markDraftsDisabled();
   }, [off]);
+  if (access === "fail" && !off) return <ErrorBox error="Не удалось проверить раздел черновиков. Повторите позже." onRetry={retryAccess} />;
   if (enabled === false || off) return <Navigate to={fullCore ? "/knowledge" : "/"} replace />;
   if (enabled === null) return <Spinner />;
   const items = data?.items ?? [];
