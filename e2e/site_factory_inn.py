@@ -1,9 +1,9 @@
-"""T151: /factory/join, шаг «Компания» — ошибка контрольной суммы ИНН сразу при уходе с поля (Tab), без «Сохранить».
+"""Заполнение заявки по ИНН и T151: /factory/join, шаг «Компания» — ошибка контрольной суммы ИНН сразу при уходе с поля (Tab), без «Сохранить».
 
     BASE=http://localhost:4793 python3 e2e/site_factory_inn.py [OUT_DIR]
 
 1234567890 + Tab → «ИНН не прошёл проверку контрольной суммы.»; 7707083893 (верный) + Tab → ошибки нет,
-реквизиты не подставляются (справочника ЕГРЮЛ у бэкенда нет); короткий ИНН → подсказка о длине; ОГРН и КПП — так же.
+поля заполняются ответом POST /factory/requisites, введённое вручную не меняется; сбой, нет записи, ИП; короткий ИНН → подсказка о длине; ОГРН и КПП — так же.
 """
 import os
 import re
@@ -21,13 +21,33 @@ OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e/out")
 OUT.mkdir(parents=True, exist_ok=True)
 
 
+COMPANY = {"found": True, "kind": "company", "registry": "ЕГРЮЛ", "warnings": [], "ended_at": None, "fields": {
+    "legal_name": "ОБЩЕСТВО С ОГРАНИЧЕННОЙ ОТВЕТСТВЕННОСТЬЮ «ПРИМЕР»", "short_name": "ООО «ПРИМЕР»", "ogrn": "1027700132195",
+    "kpp": "773601001", "region": "Москва", "city": "г. Москва", "legal_address": "117312, г. Москва, ул. Примерная, д. 1",
+    "contact_email": "info@example.com", "contact_phone": "+7 495 000-00-00", "website": "https://example.com"}}
+IP = {"found": True, "kind": "entrepreneur", "registry": "ЕГРИП", "warnings": ["inactive"], "ended_at": "2025-01-02", "fields": {
+    "legal_name": "Индивидуальный предприниматель Пример Пример", "short_name": "ИП Пример Пример", "ogrn": "304500116000157",
+    "kpp": None, "region": "Московская область", "city": "г. Химки", "legal_address": None}}
+NONE = {"found": False, "kind": "company", "registry": "ЕГРЮЛ", "warnings": [], "ended_at": None, "fields": {}}
+
+
 class Mock(SiteMock):
+    lookups = ()
+    down = False
+
     def handle(self, route):
         path = re.sub(r"^/api", "", urlparse(route.request.url).path)
         if path == "/factory/my/orgs":
             return self.ok(route, [])
         if path == "/factory/catalog":
             return self.ok(route, {"technologies": [], "materials": [], "equipment": [], "certificates": []})
+        if path == "/factory/requisites":
+            inn = route.request.post_data_json["inn"]
+            self.lookups = (*self.lookups, inn)
+            if self.down:
+                return route.fulfill(status=503, content_type="application/json",
+                                     body='{"detail":{"code":"requisites_unavailable","message":"x"}}')
+            return self.ok(route, {"7707083893": COMPANY, "500100732259": IP}.get(inn, NONE))
         return super().handle(route)
 
 
@@ -55,7 +75,41 @@ def run(browser, lang, viewport, theme, name):
     inn.scroll_into_view_if_needed()
     page.screenshot(path=str(OUT / f"{name}.png"))
     print("saved", OUT / f"{name}.png")
-    # набор цифр снимает ошибку, верный ИНН после Tab — без ошибки и без подстановки реквизитов
+    # набор цифр снимает ошибку; верный ИНН заполняет остальные поля, введённый город остаётся
+    field = lambda n: form.locator("input").nth(n)                                    # noqa: E731
+    ogrn_f, name_f, short_f, kpp_f, region_f, city_f, addr_f = (field(i) for i in range(1, 8))
+    city_f.fill("Королёв")
+    note = page.get_by_test_id("inn-lookup")
+    inn.fill("7707083893")
+    expect(name_f).to_have_value(COMPANY["fields"]["legal_name"])
+    expect(ogrn_f).to_have_value("1027700132195")
+    expect(kpp_f).to_have_value("773601001")
+    expect(addr_f).to_have_value(COMPANY["fields"]["legal_address"])
+    expect(city_f).to_have_value("Королёв")
+    assert mock.lookups == ("7707083893",), mock.lookups
+    if lang == "ru":
+        expect(note).to_contain_text("Заполнили по данным ЕГРЮЛ")
+    page.evaluate("window.scrollTo(0, 0)")
+    page.screenshot(path=str(OUT / f"{name}-filled.png"), full_page=True)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    # другой ИНН: подставленное меняется или очищается, исправленное вручную остаётся
+    short_f.fill("Моё название")
+    inn.fill("500100732259")
+    expect(name_f).to_have_value(IP["fields"]["legal_name"])
+    expect(short_f).to_have_value("Моё название")
+    expect(page.get_by_text("117312")).to_have_count(0)
+    if lang == "ru":
+        expect(note).to_contain_text("деятельность прекращена 02.01.2025")
+    inn.fill("4027148080")
+    expect(name_f).to_have_value("")
+    if lang == "ru":
+        expect(note).to_contain_text("нет записи")
+    mock.down = True
+    inn.fill("7736050003")
+    if lang == "ru":
+        expect(note).to_contain_text("сейчас недоступны")
+    expect(short_f).to_have_value("Моё название")
+    mock.down = False
     inn.fill("7707083893")
     expect(inn).to_have_attribute("aria-invalid", "false")
     inn.press("Tab")
@@ -79,7 +133,7 @@ def run(browser, lang, viewport, theme, name):
     ogrn.fill("1027700132195")
     ogrn.press("Tab")
     expect(ogrn).to_have_attribute("aria-invalid", "false")
-    posts = [x for x in mock.log if x[0] in ("POST", "PATCH")]
+    posts = [x for x in mock.log if x[0] in ("POST", "PATCH") and "requisites" not in str(x)]
     assert not posts, posts
     assert not errors, errors
     ctx.close()
