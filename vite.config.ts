@@ -24,7 +24,8 @@ function siteVerification(env: Record<string, string>): Plugin {
 const SPRAV_DIR = fileURLToPath(new URL('./src/spravochnik/', import.meta.url))
 const SPRAV_REQUIRED = ['title', 'description', 'h1']
 
-function checkSpravFrontmatter(file: string, raw: string): string[] {
+/** original — русский оригинал (content/): только в нём допустимы флаги страницы reviewed и indexable */
+function checkSpravFrontmatter(file: string, raw: string, original = true): string[] {
   const where = path.relative(process.cwd(), file)
   if (raw.includes('\r')) return [`${where}: переводы строк CRLF (\\r\\n) — сохраните файл с LF`]
   const m = /^---\n([\s\S]*?)\n---(\n|$)/.exec(raw)
@@ -48,6 +49,10 @@ function checkSpravFrontmatter(file: string, raw: string): string[] {
       try { text = JSON.parse(v) as string } catch { errors.push(`${at}: ${key} — кавычки не закрыты или неверное экранирование (значение должно быть одной строкой JSON)`) }
     }
     seen.set(key, text)
+    if (key === 'indexable') {
+      if (!original) errors.push(`${at}: indexable задаётся только в русском оригинале (content/), в переводе его не пишут`)
+      else if (text !== 'true' && text !== 'false') errors.push(`${at}: indexable — только true или false (сейчас «${text}»)`)
+    }
   })
   for (const key of SPRAV_REQUIRED) {
     if (!seen.has(key)) errors.push(`${where}: во frontmatter нет поля ${key}`)
@@ -64,7 +69,7 @@ async function checkSpravContent(): Promise<void> {
       if (!section.isDirectory()) continue
       const dir = path.join(SPRAV_DIR, d.name, section.name)
       for (const f of (await readdir(dir)).filter((n) => n.endsWith('.md'))) {
-        errors.push(...checkSpravFrontmatter(path.join(dir, f), await readFile(path.join(dir, f), 'utf-8')))
+        errors.push(...checkSpravFrontmatter(path.join(dir, f), await readFile(path.join(dir, f), 'utf-8'), d.name === 'content'))
       }
     }
   }
@@ -82,7 +87,7 @@ function spravMeta(): Plugin {
       const [file, query] = id.split('?')
       if (query !== 'meta' || !file.endsWith('.md')) return null
       const raw = await readFile(file, 'utf-8')
-      const errors = checkSpravFrontmatter(file, raw)
+      const errors = checkSpravFrontmatter(file, raw, !/[\\/]content-[a-z]+[\\/]/.test(file))
       if (errors.length) this.error(errors.join('\n'))
       const head = /^---\n([\s\S]*?)\n---/.exec(raw)?.[1] ?? ''
       const lines = head.split('\n').filter((l) => /^(title|description|h1):/.test(l))

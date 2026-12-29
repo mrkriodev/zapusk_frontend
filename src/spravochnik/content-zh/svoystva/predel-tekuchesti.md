@@ -24,19 +24,19 @@ ask: "SLM 成形并时效后 Inconel 718 的屈服强度是多少？"
 | \(A_0\) | 试样原始截面面积 | m² |
 | \([\sigma]\)，\(n_y\) | 许用应力和屈服安全系数 | Pa，— |
 
-新标准使用符号 \(R_e\)（物理屈服）和 \(R_{p0.2}\)（规定延伸）[проверить по тексту ГОСТ 1497-2023]。
+GOST 1497-2023 保留符号 \(\sigma_y\) 和 \(\sigma_{0.2}\)；在 ISO 6892-1:2019 中对应 \(R_{eH}\)、\(R_{eL}\)（上、下屈服强度）和 \(R_{p0.2}\)（[GOST 1497-2023 附录 A 表 A.1](https://base.garant.ru/408519207/53f89421bbdaf741eb2d1ecc4ddb4c33/)）。
 
 ## 数值（最低要求）
 
 | 材料及状态 | 屈服强度，MPa | 来源 |
 |---|---|---|
 | S245，型钢 4–20 mm（\(R_{yn}\)） | 245 | [SP 16.13330.2017，表 V.5](https://internet-law.ru/documents/prod/pravila/0/sp_16.html) |
-| 09G2S，等级 345，钢板厚度不超过 100 mm（100 至 160 mm 见标准脚注） | 345 | [GOST 19281-2025](https://protect.gost.ru/gost/details/285c2ff3-99d2-4255-9ea6-6c9fb32c3c21)，表 [проверить] [проверить право цитирования] |
-| 09G2S，等级 345，棒材和型材不超过 140 mm | 345 | [GOST 19281-2025](https://protect.gost.ru/gost/details/285c2ff3-99d2-4255-9ea6-6c9fb32c3c21)，表 [проверить] |
-| 09G2S，等级 375，钢板不超过 160 mm | 375 | [GOST 19281-2025](https://protect.gost.ru/gost/details/285c2ff3-99d2-4255-9ea6-6c9fb32c3c21) |
-| 09G2S，等级 375，棒材不超过 50 mm | 375 | [GOST 19281-2025](https://protect.gost.ru/gost/details/285c2ff3-99d2-4255-9ea6-6c9fb32c3c21) |
-| 09G2S，等级 355，仅限厚度不超过 50 mm 的钢板（按 GOST 19281-2014；2025 版 [проверить]） | 355 | [GOST 19281-2014，表 10](https://base.garant.ru/71032914/) |
-| 09G2S，等级 265，钢板不超过 160 mm（按 GOST 19281-2014；2025 版 [проверить]） | 265 | [GOST 19281-2014，表 10](https://base.garant.ru/71032914/) |
+| 09G2S，等级 345，钢板厚度不超过 100 mm（100 至 160 mm 见标准脚注） | 345 | [GOST 19281-2025 表 10](https://base.garant.ru/413611208/) [проверить право цитирования] |
+| 09G2S，等级 345，棒材和型材不超过 140 mm | 345 | [GOST 19281-2025 表 9](https://base.garant.ru/413611208/) |
+| 09G2S，等级 375，钢板不超过 50 mm（50 至 160 mm 见标准脚注） | 375 | [GOST 19281-2025 表 10](https://base.garant.ru/413611208/) |
+| 09G2S，等级 375，棒材不超过 50 mm | 375 | [GOST 19281-2025 表 9](https://base.garant.ru/413611208/) |
+| 09G2S，等级 355，钢板不超过 100 mm（100 至 160 mm 见标准脚注），棒材不超过 140 mm | 355 | [GOST 19281-2025 表 9、10](https://base.garant.ru/413611208/) |
+| 09G2S，等级 265，钢板不超过 160 mm | 265 | [GOST 19281-2025 表 10](https://base.garant.ru/413611208/) |
 | 40Kh（相当于 AISI 5140），860 °C 油淬，500 °C 回火（25 mm 毛坯） | 785 | [GOST 4543-2016，表 8](https://base.garant.ru/71808866/) |
 | 12Kh18N10T，棒材不超过 60 mm，1020–1100 °C 淬火（\(\sigma_{0.2}\)） | 196 | [GOST 5949-2018，表 3](https://base.garant.ru/72192300/) |
 | 12Kh18N10T，厚度大于 4 mm 的钢板，热处理态（\(\sigma_{0.2}\)） | 235 | [GOST 7350-77，表 2](https://base.garant.ru/3924237/) |
@@ -69,7 +69,7 @@ ask: "SLM 成形并时效后 Inconel 718 的屈服强度是多少？"
 
 ## FAQ
 
-**09G2S 钢的屈服强度是多少？** 按 2026 年 12 月 1 日起实施的 GOST 19281-2025，常用等级 345 为 345 MPa，等级 375 为 375 MPa（[Rosstandart](https://protect.gost.ru/gost/details/285c2ff3-99d2-4255-9ea6-6c9fb32c3c21)）；此前适用 GOST 19281-2014，其中钢板还有 265–355 等级。
+**09G2S 钢的屈服强度是多少？** 按 2026 年 12 月 1 日起实施的 GOST 19281-2025，常用等级 345 为 345 MPa，等级 375 为 375 MPa（[Rosstandart](https://protect.gost.ru/gost/details/285c2ff3-99d2-4255-9ea6-6c9fb32c3c21)）；此前适用 GOST 19281-2014。钢板还有 265–355 等级。
 
 **普通 St3 钢的屈服强度是多少？** 结构钢 S245 在厚度 4–20 mm 时的标准强度为 245 MPa（[SP 16.13330.2017，表 V.5](https://internet-law.ru/documents/prod/pravila/0/sp_16.html)）。
 

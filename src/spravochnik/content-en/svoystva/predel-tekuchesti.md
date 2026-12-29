@@ -24,19 +24,19 @@ Test methods are given in [GOST 1497-2023 "Metals. Methods of tension test"](htt
 | \(A_0\) | initial cross-sectional area of the specimen | m² |
 | \([\sigma]\), \(n_y\) | allowable stress and safety factor against yielding | Pa, — |
 
-Newer standards use the symbols \(R_e\) (physical) and \(R_{p0.2}\) (offset) [проверить по тексту ГОСТ 1497-2023].
+GOST 1497-2023 keeps the symbols \(\sigma_y\) and \(\sigma_{0.2}\); in ISO 6892-1:2019 they correspond to \(R_{eH}\), \(R_{eL}\) (upper and lower yield strength) and \(R_{p0.2}\) ([GOST 1497-2023, Annex A, Table A.1](https://base.garant.ru/408519207/53f89421bbdaf741eb2d1ecc4ddb4c33/)).
 
 ## Values (minimum requirements)
 
 | Material and condition | Yield strength, MPa | Source |
 |---|---|---|
 | S245, rolled sections 4–20 mm (\(R_{yn}\)) | 245 | [SP 16.13330.2017, Table V.5](https://internet-law.ru/documents/prod/pravila/0/sp_16.html) |
-| 09G2S, class 345, plate up to 100 mm (over 100 to 160 with a footnote) | 345 | [GOST 19281-2025](https://protect.gost.ru/gost/details/285c2ff3-99d2-4255-9ea6-6c9fb32c3c21), table [проверить] [проверить право цитирования] |
-| 09G2S, class 345, bars and sections up to 140 mm | 345 | [GOST 19281-2025](https://protect.gost.ru/gost/details/285c2ff3-99d2-4255-9ea6-6c9fb32c3c21), table [проверить] |
-| 09G2S, class 375, plate up to 160 mm | 375 | [GOST 19281-2025](https://protect.gost.ru/gost/details/285c2ff3-99d2-4255-9ea6-6c9fb32c3c21) |
-| 09G2S, class 375, bars up to 50 mm | 375 | [GOST 19281-2025](https://protect.gost.ru/gost/details/285c2ff3-99d2-4255-9ea6-6c9fb32c3c21) |
-| 09G2S, class 355, plate up to 50 mm only (per GOST 19281-2014; in 2025 [проверить]) | 355 | [GOST 19281-2014, Table 10](https://base.garant.ru/71032914/) |
-| 09G2S, class 265, plate up to 160 mm (per GOST 19281-2014; in 2025 [проверить]) | 265 | [GOST 19281-2014, Table 10](https://base.garant.ru/71032914/) |
+| 09G2S, class 345, plate up to 100 mm (over 100 to 160 with a footnote) | 345 | [GOST 19281-2025, Table 10](https://base.garant.ru/413611208/) [проверить право цитирования] |
+| 09G2S, class 345, bars and sections up to 140 mm | 345 | [GOST 19281-2025, Table 9](https://base.garant.ru/413611208/) |
+| 09G2S, class 375, plate up to 50 mm (over 50 to 160 with a footnote) | 375 | [GOST 19281-2025, Table 10](https://base.garant.ru/413611208/) |
+| 09G2S, class 375, bars up to 50 mm | 375 | [GOST 19281-2025, Table 9](https://base.garant.ru/413611208/) |
+| 09G2S, class 355, plate up to 100 mm (over 100 to 160 with a footnote), bars up to 140 mm | 355 | [GOST 19281-2025, Tables 9, 10](https://base.garant.ru/413611208/) |
+| 09G2S, class 265, plate up to 160 mm | 265 | [GOST 19281-2025, Table 10](https://base.garant.ru/413611208/) |
 | 40Kh (AISI 5140 analog), oil quenching from 860 °C, tempering at 500 °C (25 mm blank) | 785 | [GOST 4543-2016, Table 8](https://base.garant.ru/71808866/) |
 | 12Kh18N10T, bars up to 60 mm, quenched from 1020–1100 °C (\(\sigma_{0.2}\)) | 196 | [GOST 5949-2018, Table 3](https://base.garant.ru/72192300/) |
 | 12Kh18N10T, plate over 4 mm, heat-treated (\(\sigma_{0.2}\)) | 235 | [GOST 7350-77, Table 2](https://base.garant.ru/3924237/) |
@@ -69,7 +69,7 @@ Static strength calculations of parts, selection of grade and heat treatment, ac
 
 ## FAQ
 
-**What is the yield strength of 09G2S steel?** 345 MPa for the common class 345 and 375 MPa for class 375 according to GOST 19281-2025, in force since 01.12.2026 ([Rosstandart](https://protect.gost.ru/gost/details/285c2ff3-99d2-4255-9ea6-6c9fb32c3c21)); before that date GOST 19281-2014 applied, which also had classes 265–355 for plate.
+**What is the yield strength of 09G2S steel?** 345 MPa for the common class 345 and 375 MPa for class 375 according to GOST 19281-2025, in force since 01.12.2026 ([Rosstandart](https://protect.gost.ru/gost/details/285c2ff3-99d2-4255-9ea6-6c9fb32c3c21)); before that date GOST 19281-2014 applied. Plate is also available in classes 265–355.
 
 **What is the yield strength of ordinary St3 steel?** For the structural steel S245 the characteristic resistance is 245 MPa at a thickness of 4–20 mm ([SP 16.13330.2017, Table V.5](https://internet-law.ru/documents/prod/pravila/0/sp_16.html)).
 

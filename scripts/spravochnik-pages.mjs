@@ -1,6 +1,8 @@
 // Страницы справочника для пререндера и sitemap: читаем frontmatter src/spravochnik/content/<раздел>/<slug>.md.
 // Разбор frontmatter — тот же, что в src/spravochnik/frontmatter.ts; заголовок — как у <Seo> на странице.
-// Главная справочника и разделы считаются проверенными, когда проверена хотя бы одна их страница.
+// indexable (по умолчанию true, только в русском оригинале): false — статья закрыта noindex и не идёт в sitemap.
+// reviewed — только плашка «Материал проходит инженерную проверку», на индексацию не влияет.
+// Главная справочника индексируется всегда; разделы — «noindex, follow», в sitemap не идут.
 import { access, readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -43,10 +45,11 @@ export async function spravochnikPages() {
       const slug = f.replace(/\.md$/, "");
       const langs = [];
       for (const l of OTHER_LANGS) if (await exists(path.join(root, `src/spravochnik/content-${l}`, section, f))) langs.push(l);
-      pages.push({ path: `/spravochnik/${section}/${slug}`, section, title: `${data.title} | ${BRAND}`, reviewed: data.reviewed === "true", updated: data.updated || "", indexable: true, langs });
+      pages.push({ path: `/spravochnik/${section}/${slug}`, section, title: `${data.title} | ${BRAND}`, reviewed: data.reviewed === "true", updated: data.updated || "", indexable: data.indexable !== "false", langs });
     }
   }
-  const latest = (list) => list.filter((p) => p.reviewed).map((p) => p.updated).sort().pop() || "";
+  // lastmod главной и раздела — самая свежая дата updated их индексируемых статей
+  const latest = (list) => list.filter((p) => p.indexable).map((p) => p.updated).sort().pop() || "";
   const hub = { path: "/spravochnik", title: hubTitle, reviewed: pages.some((p) => p.reviewed), updated: latest(pages), indexable: true, langs: OTHER_LANGS };
   // Разделы — служебные списки (хлебные крошки), в sitemap не идут: на главной справочника те же ссылки
   const sections = Object.entries(SECTIONS).map(([id, name]) => {

@@ -8,15 +8,17 @@ import { getLang, type Lang } from "../i18n/i18n";
 export type SeoProps = {
   title: string;
   description: string;
-  /** Закрыть страницу от индексации (приватные разделы, 404): robots=noindex, без canonical */
-  noindex?: boolean;
+  /** Закрыть страницу от индексации (приватные разделы, 404): robots=noindex, без canonical, og:url и hreflang.
+   *  "follow" — robots="noindex, follow": сама страница не в выдаче, ссылки с неё обходятся (списки разделов справочника) */
+  noindex?: boolean | "follow";
   /** Абсолютный адрес картинки превью (1200×630). По умолчанию — общий баннер og-image.png */
   image?: string;
   /** og:type, по умолчанию website */
   type?: string;
   /** Страница есть на ru/en/zh по адресам ?lang=: ссылки hreflang (ru — без параметра, он же x-default),
    *  canonical и og:url — на версию текущего языка. Список языков — hreflang только на них (статья справочника без
-   *  перевода на zh — без hreflang zh); если текущего языка в списке нет, canonical — на русскую версию */
+   *  перевода на zh — без hreflang zh); если текущего языка в списке нет, canonical — на русскую версию.
+   *  Прочие параметры адреса (utm_*, неизвестный ?lang=) в canonical не попадают — он всегда на чистый адрес */
   alternates?: boolean | readonly Lang[];
 };
 
@@ -77,10 +79,11 @@ export default function Seo({ title, description, noindex = false, image = DEFAU
     const langs = langsKey ? (langsKey.split(",") as Lang[]) : [];
     const self = canonicalUrl(pathname) + (langs.includes(lang) && lang !== "ru" ? `?lang=${lang}` : "");
     const url = noindex ? null : self;
-    alternateLinks(langsKey ? canonicalUrl(pathname) : null, langs);
+    // hreflang — только у индексируемой страницы: ссылки на закрытые версии поисковик всё равно отбросит
+    alternateLinks(langsKey && !noindex ? canonicalUrl(pathname) : null, langs);
     document.title = title;
     metaName("description", description);
-    metaName("robots", noindex ? "noindex" : null);
+    metaName("robots", noindex === "follow" ? "noindex, follow" : noindex ? "noindex" : null);
     canonical(url);
     metaProperty("og:title", title);
     metaProperty("og:description", description);

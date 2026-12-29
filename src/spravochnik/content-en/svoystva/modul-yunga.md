@@ -39,7 +39,7 @@ Relation to the shear modulus and Poisson's ratio for an isotropic material: \( 
 | Titanium | 120 | [isopromat.ru](https://isopromat.ru/sopromat/teoria/modul-unga) |
 | Grey cast iron | 90–160 | [inner.su, Table 1](https://inner.su/articles/modul-uprugosti-yunga-materialov-tablitsa/) |
 
-Young's modulus decreases on heating: for 40Kh, from 214 GPa at 20 °C to 164 GPa at 600 °C ([promkrepez.ru](https://promkrepez.ru/info/steel-grades/stal-marki-40kh/)) [проверить].
+Young's modulus decreases on heating: for 40Kh, from 214 GPa at 20 °C to 164 GPa at 600 °C ([promkrepez.ru](https://promkrepez.ru/info/steel-grades/stal-marki-40kh/), [splav-kharkov steel database](http://www.splav-kharkov.com/mat_start.php?name_id=32)).
 
 ## Worked example
 

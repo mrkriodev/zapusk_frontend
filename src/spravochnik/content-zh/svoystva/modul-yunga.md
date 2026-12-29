@@ -39,7 +39,7 @@ E = \frac{\sigma}{\varepsilon} = \frac{F\,L_0}{A\,\Delta L}, \qquad \Delta L = \
 | 钛 | 120 | [isopromat.ru](https://isopromat.ru/sopromat/teoria/modul-unga) |
 | 灰铸铁 | 90–160 | [inner.su，表 1](https://inner.su/articles/modul-uprugosti-yunga-materialov-tablitsa/) |
 
-杨氏模量随温度升高而降低：40Kh 从 20 °C 时的 214 GPa 降至 600 °C 时的 164 GPa（[promkrepez.ru](https://promkrepez.ru/info/steel-grades/stal-marki-40kh/)）[проверить]。
+杨氏模量随温度升高而降低：40Kh 从 20 °C 时的 214 GPa 降至 600 °C 时的 164 GPa（[promkrepez.ru](https://promkrepez.ru/info/steel-grades/stal-marki-40kh/)、[splav-kharkov 牌号手册](http://www.splav-kharkov.com/mat_start.php?name_id=32)）。
 
 ## 计算示例
 
