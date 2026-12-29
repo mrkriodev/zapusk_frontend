@@ -7,6 +7,7 @@ import CadDownloadButton from "../../../../../cadDownload/CadDownloadButton";
 import type { CadTarget } from "../../../../../cadDownload/cadDownloads";
 import { t, getLocale } from "../../../../../i18n/i18n";
 import ModelThumbnail from "../../../../../viewer/ModelThumbnail";
+import AssemblyParts from "../cad/AssemblyParts";
 import RestoreVersion from "../../../../../lab/dna/RestoreVersion";
 import { hasLabDna, sameInputAs, shortChecksum } from "../../../../../lab/dna/dnaUi";
 
@@ -50,7 +51,7 @@ export default function CadModalList({ models, isLoading, canDownload = true, on
           {isLoading && <div className="px-2 py-3 text-sm text-muted">{t("Загрузка моделей...")}</div>}
           {!isLoading && models.length === 0 && <div className="px-2 py-3 text-sm text-muted">{t("У этого чата пока нет CAD-файлов")}</div>}
           {!isLoading && models.map((model) => (
-            <section key={model.id} className="flex gap-3 rounded-xl bg-panel p-3">
+            <section key={model.id} className="flex flex-wrap gap-x-3 rounded-xl bg-panel p-3">
               {model.hasStl && <button type="button" onClick={() => onView(model)} aria-label={t("Просмотр 3D: версия {version}", { version: model.version })} title={t("Просмотр 3D")} className="group h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-[radial-gradient(circle_at_50%_40%,var(--color-card),var(--color-panel-3))] ring-1 ring-line/60 hover:ring-accent [&_svg]:h-7 [&_svg]:w-7 [&_img]:p-1"><ModelThumbnail conversationId={model.conversationId} version={model.version} title={t("Версия {version}", { version: model.version })} /></button>}
               <div className="min-w-0 flex-1">
               <div className="mb-2 flex items-baseline justify-between gap-2"><span className="text-sm font-medium text-ink">{t("Версия {version}", { version: model.version })}</span><span className="text-xs text-muted">{new Date(model.createdAt).toLocaleString(getLocale())}</span></div>
@@ -75,6 +76,7 @@ export default function CadModalList({ models, isLoading, canDownload = true, on
                 <DownloadPurchase compact conversationId={model.conversationId} version={model.version} />
               )}
               </div>
+              {canDownload && model.hasStep && <AssemblyParts conversationId={model.conversationId} version={model.version} />}
             </section>
           ))}
         </div>

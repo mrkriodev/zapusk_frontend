@@ -18,6 +18,10 @@ export type CadTarget = {
   conversationId: string; version: number; format: CadDownloadFormat; fileName?: string;
   /** Другой файл той же версии (путь от API_BASE_URL, напр. вариант серии); без него — …/cad/{version}/download?format= */
   path?: string;
+  /** Имя — из fileName, а не из ответа: у частей сборки сервер даёт всем одно имя part_v{n} */
+  ownName?: boolean;
+  /** Название детали сборки на языке интерфейса — для текста отказа */
+  partName?: string;
 };
 
 export type CadDownloadState =
@@ -50,7 +54,10 @@ export const isCadDownloadBusy = (key: string) => {
 };
 
 /** Текст отказа: по коду ответа сервера (и detail.code для 403), обрыв связи — отдельно */
-function errorText(status: number | null, code: string | null): string {
+function errorText(status: number | null, code: string | null, part?: string): string {
+  // Отказ по детали сборки: текст свой, на языке интерфейса (ответ сервера приходит только по-русски)
+  if (part && code === "part_closed") return t("«{part}» отдельно не отдаётся.", { part });
+  if (part && code?.startsWith("part_")) return t("«{part}» нельзя выгрузить отдельным файлом из этой версии. Скачайте сборку целиком.", { part });
   if (status === null) return t("Связь прервалась, файл не скачан.");
   if (status === 401) return t("Войдите снова, чтобы скачать файл.");
   // plan_required (feature=download) — тариф не скачивает; другие 403 — просто нет доступа
@@ -148,7 +155,7 @@ export async function startCadDownload(target: CadTarget): Promise<void> {
       blob = await res.blob();
     }
     if (!current()) return;
-    save(blob, fileNameOf(res, target.fileName ?? `model_v${target.version}.${target.format === "model_params" ? "json" : target.format}`));
+    save(blob, target.ownName && target.fileName ? target.fileName : fileNameOf(res, target.fileName ?? `model_v${target.version}.${target.format === "model_params" ? "json" : target.format}`));
     set(key, IDLE);
   } catch (e) {
     // Отмена (выход из аккаунта, смена пользователя) — без сообщения; состояние уже сброшено
@@ -169,7 +176,7 @@ export async function startCadDownload(target: CadTarget): Promise<void> {
       return;
     }
     if (status === null && !(e instanceof TypeError) && !(e instanceof Error && e.message === "short_body")) status = 0;
-    set(key, { phase: "error", message: errorText(status, code) });
+    set(key, { phase: "error", message: errorText(status, code, target.partName) });
   } finally {
     if (aborts.get(key) === ctrl) aborts.delete(key);
   }
