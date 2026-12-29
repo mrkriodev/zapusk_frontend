@@ -258,3 +258,10 @@ export interface ReviseCadArgs {
   modelParams: JsonObject;
   femRunId?: string;
 }
+
+/** GET /conversations/{id}/cad/{version}/composition */
+export type CadCompositionNode = {
+  id: string; label: string; type: "group" | "component"; built: boolean | null; count: number | null;
+  files: Partial<Record<CadDownloadFormat, string>>; children: CadCompositionNode[];
+};
+export type CadComposition = { version: number; available: boolean; nodes: CadCompositionNode[] };

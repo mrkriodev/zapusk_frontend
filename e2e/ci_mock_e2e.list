@@ -166,3 +166,4 @@ site_ui_account.py
 site_ui_routes.py
 site_cad_variant_physics.py
 site_spec_modes.py
+site_part_downloads.py
