@@ -31,6 +31,8 @@ export function can(role: ProjectRole | undefined, archived = false) {
      *  автор — свой всегда: при любой роли и в архиве (отзыв согласия 9.3, контракт v2) */
     removeObject: (o: Pick<ProjectObject, "author" | "added_by">, myId?: string) =>
       sameUserId(o.author?.id, myId) || (live && (manage || (role === "engineer" && sameUserId(o.added_by.id, myId)))),
+    /** objects_edit: работать с объектом, который автор открыл на редактирование — owner, architect, engineer */
+    editObjects: live && (manage || role === "engineer"),
     /** members_manage: приглашать, удалять, менять роли — owner, architect (архитектор не трогает владельца) */
     manageMembers: live && manage,
     manageMember: (memberRole: ProjectRole, isMe: boolean) => live && manage && memberRole !== "owner" && !isMe,

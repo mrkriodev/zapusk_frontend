@@ -112,6 +112,7 @@ export default function MessageItem({
             : 'mb-4 w-full py-1 text-ink'
             }`}
         >
+        {isUser && message.author && <p data-message-author className="mb-1 text-xs font-medium text-muted">@{message.author.handle}</p>}
         {isUser ? (
             <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{message.content}</p>
         ) : (
