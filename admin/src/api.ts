@@ -7,11 +7,14 @@ export class ApiError extends Error {
   code: string;
   /** Retry-After из ответа, секунды (503/429/202), если сервер его прислал */
   retryAfter: number | null;
-  constructor(status: number, code: string, message: string, retryAfter: number | null = null) {
+  /** detail ответа целиком, если это объект (например, stats у ошибки сборки черновика) */
+  detail: Record<string, unknown> | null;
+  constructor(status: number, code: string, message: string, retryAfter: number | null = null, detail: Record<string, unknown> | null = null) {
     super(message);
     this.status = status;
     this.code = code;
     this.retryAfter = retryAfter;
+    this.detail = detail;
   }
 }
 
@@ -38,10 +41,12 @@ const FALLBACK: Record<number, string> = {
 async function toError(response: Response): Promise<ApiError> {
   let code = `http_${response.status}`;
   let message = FALLBACK[response.status] ?? `Ошибка сервера (${response.status})`;
+  let raw: Record<string, unknown> | null = null;
   try {
     const body = await response.json();
     const detail = body?.detail;
     if (detail && typeof detail === "object") {
+      raw = detail;
       if (typeof detail.code === "string") code = detail.code;
       if (typeof detail.message === "string" && detail.message) message = detail.message;
     } else if (typeof detail === "string" && detail) {
@@ -51,7 +56,7 @@ async function toError(response: Response): Promise<ApiError> {
     /* тело не JSON */
   }
   const ra = Number(response.headers.get("Retry-After"));
-  return new ApiError(response.status, code, message, Number.isFinite(ra) && ra > 0 ? ra : null);
+  return new ApiError(response.status, code, message, Number.isFinite(ra) && ra > 0 ? ra : null, raw);
 }
 
 export async function send(path: string, init: RequestInit & { auth?: boolean } = {}): Promise<Response> {

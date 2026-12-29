@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { BookText, Bot, Boxes, Coins, CreditCard, Factory, Gauge, Inbox, LayoutGrid, Library, Lightbulb, ListChecks, Megaphone, MessageSquareText, ScrollText, Server, ShieldCheck, ShoppingBag, SpellCheck, Store, Users } from "lucide-react";
+import { BookText, FileCheck2, Bot, Boxes, Coins, CreditCard, Factory, Gauge, Inbox, LayoutGrid, Library, Lightbulb, ListChecks, Megaphone, MessageSquareText, ScrollText, Server, ShieldCheck, ShoppingBag, SpellCheck, Store, Users } from "lucide-react";
 import { t } from "./i18n";
 import { canAccess, type Section } from "./roles";
 
@@ -13,6 +13,8 @@ export const isGroup = (e: Entry): e is Group => "children" in e;
  * Меню. Подпункты групп сохраняют прежние маршруты (/terms, /reasons, /idea-templates) —
  * закладки работают. Каждый подпункт виден по своему праву; группа без доступных подпунктов скрыта.
  */
+const DRAFTS_LEAF = "/knowledge/drafts";
+
 export const ENTRIES: Entry[] = [
   { to: "/", label: t("nav.dashboard"), icon: Gauge, section: "dashboard", end: true },
   { to: "/users", label: t("nav.users"), icon: Users, section: "users" },
@@ -42,6 +44,8 @@ export const ENTRIES: Entry[] = [
     ],
   },
   { to: "/knowledge", label: t("nav.knowledge"), icon: Library, section: "knowledge" },
+  // Черновики Справочника — отдельным пунктом только тем, кому «Ядро знаний» целиком закрыто (владелец агентов)
+  { to: DRAFTS_LEAF, label: t("nav.spravochnik_drafts"), icon: FileCheck2, section: "spravochnik_drafts" },
   { to: "/infra", label: t("nav.infra"), icon: Server, section: "infra" },
   { to: "/agents", label: t("nav.agents"), icon: Bot, section: "agents" },
   { to: "/updates", label: t("nav.updates"), icon: Megaphone, section: "updates" },
@@ -49,9 +53,11 @@ export const ENTRIES: Entry[] = [
   { to: "/audit", label: t("nav.audit"), icon: ScrollText, section: "audit" },
 ];
 
-/** Меню с учётом прав: подпункты — по своему праву, пустые группы убраны. */
-export function visibleEntries(roles: readonly string[] | undefined): Entry[] {
+/** Меню с учётом прав: подпункты — по своему праву, пустые группы убраны.
+ *  drafts — раздел «Черновики Справочника» есть на сервере (useDraftsEnabled). */
+export function visibleEntries(roles: readonly string[] | undefined, drafts = false): Entry[] {
   return ENTRIES.flatMap((e): Entry[] => {
+    if (!isGroup(e) && e.to === DRAFTS_LEAF) return drafts && !canAccess(roles, "knowledge") && canAccess(roles, e.section) ? [e] : [];
     if (!isGroup(e)) return canAccess(roles, e.section) ? [e] : [];
     const children = e.children.filter((c) => canAccess(roles, c.section));
     return children.length ? [{ ...e, children }] : [];

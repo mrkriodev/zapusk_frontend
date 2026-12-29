@@ -10,6 +10,7 @@ export default function ReasonModal({
   danger,
   hint = "Причина сохраняется в журнале действий администраторов.",
   minLength = 1,
+  placeholder = "Например: обращение в поддержку №123",
   extra,
   onSubmit,
   onClose,
@@ -21,6 +22,7 @@ export default function ReasonModal({
   hint?: string;
   /** Минимум символов после обрезки пробелов (отзыв токена, удаление сотрудника, сброс 2FA — 3) */
   minLength?: number;
+  placeholder?: string;
   /** Доп. поля над причиной (например, выбор режима) */
   extra?: ReactNode;
   onSubmit: (reason: string) => Promise<void>;
@@ -71,7 +73,7 @@ export default function ReasonModal({
           rows={3}
           maxLength={500}
           aria-invalid={touched && invalid}
-          placeholder="Например: обращение в поддержку №123"
+          placeholder={placeholder}
           className={`w-full resize-y rounded-xl border bg-card px-3 py-2 text-sm text-ink outline-none placeholder:text-subtle focus:ring-2 focus:ring-accent/20 ${touched && invalid ? "border-danger" : "border-line-strong focus:border-accent"}`}
         />
       </Field>

@@ -20,6 +20,7 @@ const DICT = {
   "nav.ideas.list": { ru: "Все идеи", en: "All ideas", zh: "全部创意" },
   "nav.idea_templates": { ru: "Шаблоны ответов", en: "Reply templates", zh: "回复模板" },
   "nav.knowledge": { ru: "Ядро знаний", en: "Knowledge core", zh: "知识核心" },
+  "nav.spravochnik_drafts": { ru: "Черновики Справочника", en: "Reference drafts", zh: "参考手册草稿" },
   "nav.infra": { ru: "Инфраструктура", en: "Infrastructure", zh: "基础设施" },
   "nav.agents": { ru: "Агенты", en: "Agents", zh: "智能体" },
   "nav.billing": { ru: "Платежи", en: "Payments", zh: "支付" },

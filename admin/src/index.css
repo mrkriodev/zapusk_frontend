@@ -4,6 +4,8 @@
 /* Общий просмотр и окно Студии (src/studio/StudioPreview → src/viewer/StlViewerModal, инструменты) */
 @source "../../src/viewer";
 @source "../../src/studio";
+/* Предпросмотр черновиков Справочника (src/spravochnik/markdown.tsx) */
+@source "../../src/spravochnik/markdown.tsx";
 
 .tabular { font-variant-numeric: tabular-nums; }
 

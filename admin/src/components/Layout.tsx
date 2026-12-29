@@ -13,6 +13,7 @@ import { useFactoryCounts } from "../factory";
 import { DOT, overallOf, useInfraStatus } from "../infra";
 import { t } from "../i18n";
 import { ENTRIES, groupActive, isGroup, visibleEntries, type Group, type Leaf } from "../nav";
+import { useDraftsEnabled } from "../spravochnikDrafts";
 
 const SOON: { label: string; icon: LucideIcon }[] = [
   { label: "Экспортный контроль", icon: ClipboardList },
@@ -131,7 +132,7 @@ const rowCls = (active: boolean) =>
 function Nav({ onNavigate }: { onNavigate?: () => void }) {
   const { me } = useSession();
   const { pathname } = useLocation();
-  const entries = visibleEntries(me?.roles);
+  const entries = visibleEntries(me?.roles, useDraftsEnabled(me?.roles) === true);
   const badges = useBadges();
   const activeGroup = (path: string) => ENTRIES.filter(isGroup).find((g) => groupActive(path, g))?.id;
   const [open, setOpen] = useState<Set<string>>(() => new Set(activeGroup(pathname) ? [activeGroup(pathname)!] : []));
@@ -354,7 +355,7 @@ function RailGroup({ group, badges }: { group: Group; badges: Record<string, Bad
 
 function RailNav() {
   const { me } = useSession();
-  const entries = visibleEntries(me?.roles);
+  const entries = visibleEntries(me?.roles, useDraftsEnabled(me?.roles) === true);
   const badges = useBadges();
   return (
     <nav aria-label={t("nav.sections")} className="no-scrollbar flex-1 overflow-y-auto px-3 pb-3">
