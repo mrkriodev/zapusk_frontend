@@ -36,6 +36,7 @@ export type ProjectMember = { user: UserRef; role: ProjectRole; added_by: UserRe
 /** Приглашение по почте: ждёт принятия 7 дней; полная почта не отдаётся */
 export type ProjectInvite = { id: string; email_masked: string; role: ProjectRole; invited_by: UserRef; expires_at: string; created_at: string };
 
+export type ObjectAccess = "view" | "edit";
 export type ProjectObject = {
   object_id: string;
   /** P3: "assembly" — сборка проекта (object_id = id сборки, author = added_by = автор сборки) */
@@ -44,6 +45,8 @@ export type ProjectObject = {
   author: UserRef | null;
   added_by: UserRef;
   added_at: string;
+  /** edit — owner, architect и engineer работают с объектом; нет поля — сервер не умеет */
+  access?: ObjectAccess;
   /** только у сборки */
   parts_count?: number;
   missing_count?: number;
@@ -197,6 +200,11 @@ const projectsApi = baseApi.injectEndpoints({
       // объект снова в проекте — его детали в сборках опять ok
       invalidatesTags: (_r, _e, a) => [tag(a.projectId, "objects"), tag(a.projectId), tag(a.projectId, "audit"), tag(a.projectId, "assemblies"), LIST, MY_OBJECTS],
     }),
+    /** Уровень доступа меняет только автор объекта */
+    setProjectObjectAccess: builder.mutation<ProjectObject, { projectId: string; objectId: string; access: ObjectAccess }>({
+      query: ({ projectId, objectId, access }) => ({ url: `${p(projectId)}/objects/${encodeURIComponent(objectId)}`, method: "PATCH", body: { access } }),
+      invalidatesTags: (_r, _e, a) => [tag(a.projectId, "objects"), tag(a.projectId, "audit"), MY_OBJECTS],
+    }),
     removeProjectObject: builder.mutation<void, { projectId: string; objectId: string }>({
       // автор отзывает свой объект всегда: даже не участник и в архиве (v2, f33efe3)
       query: ({ projectId, objectId }) => ({ url: `${p(projectId)}/objects/${encodeURIComponent(objectId)}`, method: "DELETE" }),
@@ -244,6 +252,6 @@ export const {
   useListWorkProjectsInfiniteQuery, useGetProjectQuery, useCreateWorkProjectMutation, useUpdateProjectMutation, useDeleteWorkProjectMutation, useTransferProjectMutation,
   useGetProjectMembersQuery, useInviteProjectMemberMutation, useChangeProjectMemberRoleMutation, useRemoveProjectMemberMutation, useRevokeProjectInviteMutation,
   useGetProjectInviteQuery, useAcceptProjectInviteMutation,
-  useGetProjectObjectsInfiniteQuery, useAddProjectObjectMutation, useRemoveProjectObjectMutation, useGetMyProjectObjectsQuery, useGetProjectAuditInfiniteQuery, useChangeMyHandleMutation,
+  useGetProjectObjectsInfiniteQuery, useAddProjectObjectMutation, useSetProjectObjectAccessMutation, useRemoveProjectObjectMutation, useGetMyProjectObjectsQuery, useGetProjectAuditInfiniteQuery, useChangeMyHandleMutation,
   useGetProjectLinksQuery, useCreateProjectLinkMutation, useUpdateProjectLinkMutation, useRevokeProjectLinkMutation, useGetPublicProjectQuery,
 } = projectsApi;

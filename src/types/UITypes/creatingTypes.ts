@@ -49,7 +49,7 @@ export type ChatItemProps = {
     item: Chat
     activeChat: string | null
     setActiveChat: (e: string) => void
-    onDeleteClick: () => void
+    onDeleteClick?: () => void
     /** anchor — кнопка, от которой открывается список моделей (поповер встаёт рядом с ней) */
     onModelsClick: (anchor: HTMLElement) => void
 }

@@ -12,6 +12,8 @@ export interface Message {
   attachment?: { file_id: string; name: string; size: number; ext: string } | null
   /** T207 (d46): сообщение ассистента о неудачной генерации; content — понятная причина (как GET /jobs/{id}.error) */
   generation_failure?: GenerationFailure | null
+  /** Участник проекта, написавший в чужой объект; null — автор объекта */
+  author?: { id: string; handle: string; name: string | null } | null
 }
 
 export interface GenerationFailure {

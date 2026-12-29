@@ -21,6 +21,8 @@ export interface ConversationDetail extends Conversation {
   messages: Message[];
   current_cad: CadState | null;
   dialog_state?: DialogState | null;
+  /** Объект проекта (PROJECT_OBJECT_SHARING): owner — автор, edit — автор открыл на редактирование, view — только чтение */
+  access?: "owner" | "edit" | "view";
 }
 
 export interface ConversationsResponse {

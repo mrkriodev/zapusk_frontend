@@ -39,7 +39,8 @@ export default function ChatItem({ item, activeChat, setActiveChat, onDeleteClic
             <Download className="h-4 w-4" strokeWidth={1.7}/>
           </button>
 
-          <button
+          {/* Чужой объект проекта удалить нельзя */}
+          {onDeleteClick && <button
             onClick={(e) => {
                 e.stopPropagation();
                 onDeleteClick()
@@ -49,7 +50,7 @@ export default function ChatItem({ item, activeChat, setActiveChat, onDeleteClic
             aria-label={t("Удалить чат")}
           >
             <Trash2 className="h-4 w-4" strokeWidth={1.7}/>
-          </button>
+          </button>}
         </div>
       </li>
     );
