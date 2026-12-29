@@ -21,7 +21,8 @@ OUT.mkdir(parents=True, exist_ok=True)
 expect.set_options(timeout=10_000)
 REFUSAL = "Деталь «fuel_valve» нельзя вынуть из сборки отдельной деталью: сетка не замкнута."
 IDS = [("injector_head", "Головка форсуночная"), ("cooling_jacket", "Рубашка охлаждения"), ("cooling_grooves", "cooling_grooves"),
-       ("cooling_inlet_bore", "cooling_inlet_bore"), ("fuel_head_header", "fuel_head_header"), ("fuel_valve", "fuel_valve"),
+       ("cooling_inlet_bore", "cooling_inlet_bore"), ("cooling_inlet_collector", "cooling_inlet_collector"),
+       ("fuel_head_header", "fuel_head_header"), ("fuel_valve", "fuel_valve"),
        ("oxidizer_pump", "oxidizer_pump"), ("tna_bracket", "tna_bracket")]
 
 

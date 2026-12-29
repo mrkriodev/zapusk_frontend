@@ -12,8 +12,6 @@ const PART_NAMES: Record<string, string> = {
   inlet_flange: "Входной фланец",
   chamber: "Камера",
   cooling_jacket: "Рубашка охлаждения",
-  cooling_inlet_collector: "Коллектор охлаждения: вход",
-  cooling_outlet_collector: "Коллектор охлаждения: выход",
   fuel_head_header: "Коллектор горючего у головки",
   oxidizer_head_header: "Коллектор окислителя у головки",
   fuel_supply: "Подвод горючего",
@@ -26,7 +24,7 @@ const PART_NAMES: Record<string, string> = {
 };
 
 /** Режущие тела — инструмент, а не деталь; части ТНА и газогенератора сервер отдельно пока не отдаёт (spec/closed_parts.py) */
-const TOOL = /^cooling_.*(grooves|bore|channels)$/;
+const TOOL = /^cooling_.*(grooves|bore|channels|collector)$/;
 const CLOSED = /pump|turbine|impeller|^tna_|gas_generator/;
 
 const partId = (node: CadCompositionNode) => node.id.replace(/^part:/, "");
