@@ -1,4 +1,5 @@
 import type {
+  CadComposition,
   CadVersionsResponse,
   DownloadCadFileArgs,
   JsonObject,
@@ -19,6 +20,11 @@ export const cadApi = baseApi.injectEndpoints({
       providesTags: (_result, _error, conversationId) => [
         { type: "Cad", id: conversationId },
       ],
+    }),
+
+    /** Состав сохранённой сборки: части с выгрузкой STEP/STL */
+    getCadComposition: builder.query<CadComposition, { conversationId: string; version: number }>({
+      query: ({ conversationId, version }) => `/conversations/${conversationId}/cad/${version}/composition`,
     }),
 
     getCadModelParams: builder.query<JsonObject, Omit<DownloadCadFileArgs, "format">>({
@@ -55,6 +61,7 @@ export const cadApi = baseApi.injectEndpoints({
 
 export const { 
     useGetCadVersionsQuery, 
+    useGetCadCompositionQuery,
     useLazyGetCadModelParamsQuery,
     useReviseCadMutation,
     useReviseCadByModelParamsMutation,
