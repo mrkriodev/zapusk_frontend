@@ -34,7 +34,9 @@ export interface PropellantPair { fuel: string; oxidizer: string }
 /** design_variants — B2 «Показать варианты» (zapusk #249, LAB_DESIGN_VARIANTS); нет поля или false — кнопки нет */
 /** export_package — C6 / T93 (zapusk #253, LAB_EXPORT_PACKAGE_ENABLED): пакет с паспортом и «Отправить на Фабрику» в «Моих объектах» */
 /** project_task_files, file_download, stored_formats — файлы проекта и задач (zapusk docs/contracts/project_files.md, §0) */
+/** project_object_sharing — уровень «Редактирование» у объектов проекта (zapusk docs/contracts/projects_p1.md, §10) */
 export interface CapabilityFeatures {
+  project_object_sharing?: boolean;
   export_package?: boolean;
   project_task_files?: boolean;
   file_download?: boolean;

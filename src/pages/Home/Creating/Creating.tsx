@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { Eye, Plus, Users } from "lucide-react";
 import Layout from "../../../components/Layout";
 import { HEADER_CLEAR, HERO_CENTER_CLEAR, PAGE_HERO_TOP } from "../../../components/pageLayout";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -168,6 +168,10 @@ export default function Creating() {
     const { id, user_id, title, current_version, message_count, created_at, updated_at } = openDetail;
     return [{ id, user_id, title, current_version, message_count, created_at, updated_at }, ...chats];
   }, [token, openDetail, chats]);
+  // Объект проекта: view — автор открыл только чтение, edit — участник работает с чужим объектом (платит он сам)
+  const viewOnly = openDetail?.access === "view";
+  const sharedEdit = openDetail?.access === "edit";
+  const sharedId = viewOnly || sharedEdit ? activeChat : null;
   const { currentData: cadVersionsData } = useGetCadVersionsQuery(activeChat ?? skipToken);
 
   const capabilities = useLocalizedCapabilities();
@@ -527,7 +531,7 @@ export default function Creating() {
       dialog.pendingConversationId === activeChat,
   );
   const isGeneratingModel = Boolean(activeJob);
-  const isInputBusy = cadBusy || fem.busy;
+  const isInputBusy = cadBusy || fem.busy || viewOnly;
   const isInputDisabled = isInputBusy || !activeChat || !selection.canEnter || dialog.stopped;
   // Каталог изделий нового объекта отрисован (те же условия, что у CatalogWelcome с кнопками)
   const catalogReady = Boolean(activeChat && messages.length === 0 && !currentCad && selection.canChoose && !dialog.busy
@@ -637,11 +641,11 @@ export default function Creating() {
   const resumeId = specGeneration?.active_job_id ?? null;
   const resumeRevision = specGeneration?.active_draft_revision;
   useEffect(() => {
-    if (!resumeId || !activeChat || activeJob || resumedJobs.current.has(resumeId)) return;
+    if (!resumeId || !activeChat || viewOnly || activeJob || resumedJobs.current.has(resumeId)) return;
     resumedJobs.current.add(resumeId);
     const timer = window.setTimeout(() => resumeJob(resumeId, activeChat, resumeRevision), 0);
     return () => window.clearTimeout(timer);
-  }, [resumeId, resumeRevision, activeChat, activeJob, resumeJob]);
+  }, [resumeId, resumeRevision, activeChat, viewOnly, activeJob, resumeJob]);
   const specActiveTask = Boolean(activeJob || dialog.queueBusy || specGeneration?.active_job_id || specGeneration?.pending);
   const optimisticMessage = dialog.optimisticMessage;
   // Уточняющий вопрос: под последним ответом ассистента — параметры, которых ещё не хватает (с «i» из глоссария)
@@ -807,7 +811,7 @@ export default function Creating() {
           item={item}
           activeChat={activeChat}
           setActiveChat={handleSelectChat}
-          onDeleteClick={() => setChatToDelete(item)}
+          onDeleteClick={sharedId === item.id ? undefined : () => setChatToDelete(item)}
           onModelsClick={(anchor) => { setModelsAnchorTop(anchor.getBoundingClientRect().top); setModelsPopoverChatId(item.id); }}
         />
       ))}
@@ -866,8 +870,16 @@ export default function Creating() {
               ))}
             </div>
           </div>
+          {(viewOnly || sharedEdit) && (
+            <p role="note" data-testid="shared-object-note" data-access={openDetail?.access} className={`shrink-0 pb-2 ${centered}`}>
+              <span className="flex items-start gap-2 rounded-xl bg-panel px-3 py-2 text-[13px] leading-snug text-ink-2 ring-1 ring-line">
+                {viewOnly ? <Eye className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.7} /> : <Users className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.7} />}
+                <span>{viewOnly ? t("Объект другого участника проекта. Открыт только для чтения.") : t("Объект другого участника проекта. Генерации и кредиты списываются с вашего аккаунта.")}</span>
+              </span>
+            </p>
+          )}
           <div className="flex min-h-0 flex-1">
-          <DropZone onFiles={onAttachFiles} disabled={!attachments.enabled} className={`min-h-0 min-w-0 flex-1 flex-col ${mobileView === "spec" ? "hidden lg:flex" : "flex"}`}>
+          <DropZone onFiles={onAttachFiles} disabled={!attachments.enabled || viewOnly || sharedEdit} className={`min-h-0 min-w-0 flex-1 flex-col ${mobileView === "spec" ? "hidden lg:flex" : "flex"}`}>
           {(messages.length > 0 || currentCad) && selection.product && <div className={`shrink-0 pb-2 ${centered}`}><CatalogHints product={selection.product} engine={capabilities.data?.products.find((item) => item.id === 'engine_assembly')} /></div>}
           <ul ref={chatListRef} onScroll={(event) => {
             const list = event.currentTarget;
@@ -881,7 +893,7 @@ export default function Creating() {
               </li>
               <CatalogWelcome
                 products={capabilities.data?.products} product={selection.product}
-                canChoose={selection.canChoose && !dialog.busy} loading={capabilities.isLoading || selection.loading}
+                canChoose={selection.canChoose && !dialog.busy && !viewOnly} loading={capabilities.isLoading || selection.loading}
                 error={capabilities.isError} onChoose={selection.choose} onRetry={() => void capabilities.refetch()}
               />
             </>}
@@ -895,7 +907,7 @@ export default function Creating() {
               </Suspense>
             ) : lastAssistantMessage?.id === event.message.id && !lastAssistantMessage.content.trim() ? null
               : attachments.enabled && isReadingStub(event.message, timeline[index - 1]) ? null : (
-              <MessageItem key={event.key} message={lastAssistantMessage?.id === event.message.id ? lastAssistantMessage : event.message} knowledge={dialog.knowledge[event.message.id]} clarify={event.message.id === lastAssistantId ? clarifyWithActions : undefined} onRetryKnowledge={event.message.id === lastAssistantId ? () => void handleSpecClarify(KNOWLEDGE_RETRY) : undefined} retryDisabled={isInputBusy || dialog.busy} onFixParams={openSpecToFix} cadDownload={studio.canDownload ? messageCadTarget(event.message) : undefined} canDownload={studio.canDownload} onSend={event.message.id === lastAssistantId ? handleSpecClarify : undefined} />
+              <MessageItem key={event.key} message={lastAssistantMessage?.id === event.message.id ? lastAssistantMessage : event.message} knowledge={dialog.knowledge[event.message.id]} clarify={event.message.id === lastAssistantId ? clarifyWithActions : undefined} onRetryKnowledge={event.message.id === lastAssistantId ? () => void handleSpecClarify(KNOWLEDGE_RETRY) : undefined} retryDisabled={isInputBusy || dialog.busy} onFixParams={openSpecToFix} cadDownload={studio.canDownload && !viewOnly ? messageCadTarget(event.message) : undefined} canDownload={studio.canDownload} onSend={event.message.id === lastAssistantId ? handleSpecClarify : undefined} />
             ))}
             </MathScope>
             {confirmCard && (
@@ -963,13 +975,13 @@ export default function Creating() {
               isInputDisabled={isInputDisabled}
               needsAssistantPrompt={messages.length === 0}
               canViewModelParams={Boolean(currentCad?.files.model_params)}
-              canStartFem={fem.canStart}
-              showFem={fem.visible}
+              canStartFem={fem.canStart && !viewOnly}
+              showFem={fem.visible && !viewOnly}
               femDisabledReason={fem.reason}
               isStartingFem={fem.starting}
               onStartFem={() => void fem.start()}
               onOpenModelParams={handleOpenModelParams}
-              attach={attachments.enabled ? <AttachButton accept={attachments.accept} onFiles={onAttachFiles} limit={attachments.limit} disabled={Boolean(token) && (isInputBusy || !selection.canEnter)} /> : undefined}
+              attach={attachments.enabled && !viewOnly && !sharedEdit ? <AttachButton accept={attachments.accept} onFiles={onAttachFiles} limit={attachments.limit} disabled={Boolean(token) && (isInputBusy || !selection.canEnter)} /> : undefined}
             />
           </div>
           </DropZone>
@@ -1035,8 +1047,8 @@ export default function Creating() {
           onClose={() => setModelsPopoverChatId(null)}
           popoverRef={modelsPopoverRef}
           anchorTop={modelsAnchorTop}
-          // Вернуть версию может только автор диалога (сервер участнику проекта отвечает 404) — ревью #270; user_id диалога приходит с «u:», а id в /users/me без него
-          canRestore={Boolean(token && sameUserId(modelsPopoverChat?.user_id, authUser?.id))}
+          // Вернуть версию может автор диалога и участник, которому открыто редактирование (остальным сервер отвечает 404) — ревью #270; user_id диалога приходит с «u:», а id в /users/me без него
+          canRestore={Boolean(token && (sameUserId(modelsPopoverChat?.user_id, authUser?.id) || (sharedEdit && modelsPopoverChat?.id === sharedId)))}
         />
       )}
       {viewTarget && (
@@ -1045,7 +1057,7 @@ export default function Creating() {
           version={viewTarget.version}
           title={(listedChats.find((chat) => chat.id === viewTarget.conversationId)?.title?.trim() || t("Без названия"))}
           onClose={() => setViewTarget(null)}
-          canDownload
+          canDownload={!viewOnly}
         />
       )}
     </Layout>
