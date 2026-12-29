@@ -20,6 +20,8 @@ export type CadTarget = {
   path?: string;
   /** Имя — из fileName, а не из ответа: у частей сборки сервер даёт всем одно имя part_v{n} */
   ownName?: boolean;
+  /** Название детали сборки на языке интерфейса — для текста отказа */
+  partName?: string;
 };
 
 export type CadDownloadState =
@@ -52,7 +54,10 @@ export const isCadDownloadBusy = (key: string) => {
 };
 
 /** Текст отказа: по коду ответа сервера (и detail.code для 403), обрыв связи — отдельно */
-function errorText(status: number | null, code: string | null): string {
+function errorText(status: number | null, code: string | null, part?: string): string {
+  // Отказ по детали сборки: текст свой, на языке интерфейса (ответ сервера приходит только по-русски)
+  if (part && code === "part_closed") return t("«{part}» отдельно не отдаётся.", { part });
+  if (part && code?.startsWith("part_")) return t("«{part}» нельзя выгрузить отдельным файлом из этой версии. Скачайте сборку целиком.", { part });
   if (status === null) return t("Связь прервалась, файл не скачан.");
   if (status === 401) return t("Войдите снова, чтобы скачать файл.");
   // plan_required (feature=download) — тариф не скачивает; другие 403 — просто нет доступа
@@ -62,12 +67,12 @@ function errorText(status: number | null, code: string | null): string {
   return t("Не удалось скачать файл.");
 }
 
-async function errorDetail(res: Response): Promise<{ code: string | null; message: string | null }> {
+async function detailCode(res: Response): Promise<string | null> {
   try {
-    const d = ((await res.json()) as { detail?: { code?: unknown; message?: unknown } } | null)?.detail;
-    return { code: typeof d?.code === "string" ? d.code : null, message: typeof d?.message === "string" ? d.message : null };
+    const code = ((await res.json()) as { detail?: { code?: unknown } } | null)?.detail?.code;
+    return typeof code === "string" ? code : null;
   } catch {
-    return { code: null, message: null };
+    return null;
   }
 }
 
@@ -103,7 +108,6 @@ export async function startCadDownload(target: CadTarget): Promise<void> {
   set(key, { phase: "preparing" });
   let status: number | null = null;
   let code: string | null = null;
-  let reason: string | null = null;
   // Состояние меняет только своё скачивание: после смены аккаунта (abort) или нового запуска того же файла — нет
   const current = () => aborts.get(key) === ctrl;
   const sentToken = getAuthToken();
@@ -113,10 +117,7 @@ export async function startCadDownload(target: CadTarget): Promise<void> {
     const res = await fetch(url, { headers: await authHeaders(), signal: ctrl.signal });
     if (!res.ok) {
       status = res.status;
-      const detail = await errorDetail(res);
-      code = detail.code;
-      // Отказ по части сборки сервер объясняет сам, на языке запроса
-      if (code?.startsWith("part_")) reason = detail.message;
+      code = await detailCode(res);
       throw new Error(`http_${res.status}`);
     }
     // Размер для хода. X-File-Size — размер файла после распаковки: при сжатой отдаче STEP (Content-Encoding: gzip)
@@ -175,7 +176,7 @@ export async function startCadDownload(target: CadTarget): Promise<void> {
       return;
     }
     if (status === null && !(e instanceof TypeError) && !(e instanceof Error && e.message === "short_body")) status = 0;
-    set(key, { phase: "error", message: reason ?? errorText(status, code) });
+    set(key, { phase: "error", message: errorText(status, code, target.partName) });
   } finally {
     if (aborts.get(key) === ctrl) aborts.delete(key);
   }

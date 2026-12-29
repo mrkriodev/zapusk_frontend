@@ -23,7 +23,7 @@ const PART_NAMES: Record<string, string> = {
   stiffening_ribs: "Рёбра жёсткости",
 };
 
-/** Режущие тела — инструмент, а не деталь; части ТНА и газогенератора сервер отдельно пока не отдаёт (spec/closed_parts.py) */
+/** Режущие тела — инструмент, а не деталь; части ТНА и газогенератора сервер отдельно пока не отдаёт */
 const TOOL = /^cooling_.*(grooves|bore|channels|collector)$/;
 const CLOSED = /pump|turbine|impeller|^tna_|gas_generator/;
 
@@ -36,8 +36,8 @@ export default function AssemblyParts({ conversationId, version }: { conversatio
   const { data, isFetching, isError, refetch } = useGetCadCompositionQuery({ conversationId, version }, { skip: !open });
   const built = (data?.nodes ?? []).flatMap((g) => g.children).filter((n) => n.files.step && !TOOL.test(partId(n)));
   const parts = built.filter((n) => !CLOSED.test(partId(n)));
-  const target = (id: string, format: "step" | "stl"): CadTarget => ({
-    conversationId, version, format, ownName: true, fileName: `${id}_v${version}.${format}`,
+  const target = (id: string, name: string, format: "step" | "stl"): CadTarget => ({
+    conversationId, version, format, ownName: true, partName: name, fileName: `${id}_v${version}.${format}`,
     path: `/conversations/${encodeURIComponent(conversationId)}/cad/${version}/components/${encodeURIComponent(id)}/download?format=${format}&frame=part&lang=${getLang()}`,
   });
   return (
@@ -62,7 +62,7 @@ export default function AssemblyParts({ conversationId, version }: { conversatio
                 <li key={node.id} data-part={id} className="flex flex-wrap items-center gap-x-1.5 gap-y-1 py-1.5">
                   <span className="min-w-0 flex-1 break-words text-ink">{name}</span>
                   {(["step", "stl"] as const).map((format) => node.files[format] && (
-                    <CadDownloadButton key={format} target={target(id, format)} ariaLabel={t("Скачать {format}: {part}", { format: format.toUpperCase(), part: name })}
+                    <CadDownloadButton key={format} target={target(id, name, format)} ariaLabel={t("Скачать {format}: {part}", { format: format.toUpperCase(), part: name })}
                       className="inline-flex shrink-0 items-center gap-1 rounded-full bg-card px-2 py-1 font-medium text-ink ring-1 ring-line hover:bg-panel-2">
                       <Download aria-hidden="true" className="h-3 w-3" />{format.toUpperCase()}
                     </CadDownloadButton>

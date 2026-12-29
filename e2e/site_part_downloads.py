@@ -1,10 +1,10 @@
-"""«Детали по отдельности» в списке моделей чата: состав версии, STEP/STL части (frame=part), отказ сервера его словами.
+"""«Детали по отдельности» в списке моделей чата: состав версии, STEP/STL части (frame=part), отказ — текстом сайта на языке интерфейса.
 
     npx vite build && npx vite preview --port 4173 &
     BASE=http://localhost:4173 python3 e2e/site_part_downloads.py [OUT_DIR]
 
 Только моки. 1. Список: режущих тел нет, про насосный агрегат — строка. 2. Скачивание: адрес с frame=part, имя файла — по части.
-3. Отказ 409: текст сервера. 4. Ошибка списка и «Повторить». 5. en и zh, телефон.
+3. Отказ 409 и 403: свой текст с названием детали, ru/en/zh. 4. Ошибка списка и «Повторить». 5. en и zh, телефон.
 """
 import json
 import re
@@ -45,6 +45,9 @@ class PartsMock(Mock):
         m = re.search(r"/cad/1/components/([^/]+)/download\?(.+)", url)
         if m:
             self.parts.append((m.group(1), m.group(2)))
+            if m.group(1) == "fuel_head_header":
+                return route.fulfill(status=403, content_type="application/json",
+                                     body=json.dumps({"detail": {"code": "part_closed", "message": REFUSAL}}))
             if m.group(1) == "fuel_valve":
                 return route.fulfill(status=409, content_type="application/json",
                                      body=json.dumps({"detail": {"code": "part_not_extractable", "message": REFUSAL}}))
@@ -90,7 +93,7 @@ def main():
         assert d.value.suggested_filename == "injector_head_v1.step", d.value.suggested_filename
         assert mock.parts == [("injector_head", "format=step&frame=part&lang=ru")], mock.parts
         dlg.get_by_role("button", name="Скачать STL: Клапан горючего").click()
-        expect(dlg.get_by_role("alert")).to_contain_text(REFUSAL)
+        expect(dlg.get_by_role("alert")).to_contain_text("«Клапан горючего» нельзя выгрузить отдельным файлом из этой версии. Скачайте сборку целиком.")
         page.screenshot(path=str(OUT / "parts_1440.png"))
         close(page)
 
@@ -108,6 +111,11 @@ def main():
             dlg = open_list(page)
             expect(dlg.get_by_text(title)).to_be_visible()
             assert not re.search("[А-Яа-я]", dlg.locator("ul").inner_text()), dlg.locator("ul").inner_text()
+            for part in ("fuel_head_header", "fuel_valve"):
+                dlg.locator(f"li[data-part={part}] button").first.click()
+            expect(dlg.get_by_role("alert")).to_have_count(2)
+            for alert in dlg.get_by_role("alert").all():
+                assert not re.search("[А-Яа-я]", alert.inner_text()), alert.inner_text()
             close(page)
 
         page = new_page(browser, PartsMock(), width=390, theme="dark")
