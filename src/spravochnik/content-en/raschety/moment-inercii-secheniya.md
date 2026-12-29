@@ -84,4 +84,3 @@ Selecting beams and frames, shafts in bending and torsion, stiffening ribs of ho
 1. Demin O. V., Bulanov V. E. Mechanics: fundamentals of static strength calculations (in Russian). TSTU, 2009 — https://www.tstu.ru/book/elib/pdf/2009/bulanov-a.pdf
 2. Determining the geometric properties of plane figures, guidelines (in Russian) — https://nizrp.narod.ru/opreggeomxar.pdf
 3. GOST 8239-89 "Hot-rolled steel I-beams" — https://www.metall-energy.ru/data/file/gosty/balka/gost_8239-89.pdf
-4. ZAPUSK knowledge core: the graph has no "moment of inertia" node; the closest is "Topology optimization" (42 sources) — https://zapusk.io/api/knowledge/graph

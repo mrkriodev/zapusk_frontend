@@ -97,5 +97,3 @@ GOST 4543-2016 未规定物理性能，因此表中数值均为参考值。
 4. SP 16.13330.2017，表 B.1（FAU FCS 官方文本，俄文）— https://api.faufcc.ru/api/assets/1eca6904-b356-4fa6-8659-9ba0d0b356e1
 5. 40Kh 钢，inner.su（成分和淬透性，参考，俄文）— https://inner.su/services/stal-40h/
 6. 40Kh 钢，gmzmetal.ru（按 GOST 8479 的锻件，参考，俄文）— https://www.gmzmetal.ru/blog/stal-40h-rasshifrovka-harakteristiki-himicheskiy-sostav
-7. ZAPUSK 知识核心 GOST 参考资料，牌号 ST-02（spec/material_data/gost_wave1，PR #157，尚未合并）
-8. ZAPUSK 知识核心，节点"结构钢"、"疲劳 / 使用寿命"（201 个来源）— https://zapusk.io/api/knowledge/graph

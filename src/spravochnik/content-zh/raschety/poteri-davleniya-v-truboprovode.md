@@ -96,4 +96,3 @@ ask: "管内水流速多大时损失低于 100 Pa/m？"
 4. Brkić D. Review of explicit approximations to the Colebrook relation，HAL — https://hal.science/hal-01586547v1/file/article.pdf
 5. ISO/TR 3666:1998 Viscosity of water（引自 NIST）— https://pmc.ncbi.nlm.nih.gov/articles/PMC6463310/pdf/nihms-1506514.pdf
 6. TIIAME 水力学教材（当量粗糙度，俄文）— https://staff.tiiame.uz/storage/users/53/books/4lWS1p6F7R9PWkkHbnxutNk4ICYrm1TvNc4ApmO6.pdf
-7. ZAPUSK 知识核心，节点"湍流"、"黏度"、"粗糙度"— https://zapusk.io/api/knowledge/graph

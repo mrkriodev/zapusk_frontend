@@ -92,5 +92,3 @@ D16T（相当于 AA2024）是 Al–Cu–Mg 系变形铝合金（硬铝），处�
 8. 钢和合金牌号手册，D16，参考 — https://splav-kharkov.com/mat_start.php?name_id=1438
 9. ASM / MatWeb，Aluminum 2024-T3（对应牌号），参考 — https://asm.matweb.com/search/SpecificMaterial.asp?bassnum=ma2024t3
 10. metallalloy.info，铝合金（焊接、使用温度），参考（俄文）— https://www.metallalloy.info/14spr_alum.php
-11. ZAPUSK 知识核心 GOST 参考资料，牌号 AL-01（spec/material_data/gost_wave1，PR #157，尚未合并）
-12. ZAPUSK 知识核心，节点"铝合金"（233 个来源）、"AlSi10Mg"— https://zapusk.io/api/knowledge/graph

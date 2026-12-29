@@ -82,6 +82,4 @@ Mass of rolled products and blanks, self-weight of structures, part mass for log
 3. Steel grade 40Kh, density on heating, promkrepez.ru, for reference — https://promkrepez.ru/info/steel-grades/stal-marki-40kh/
 4. Steel and alloy grade guide: 40Kh — http://www.splav-kharkov.com/mat_start.php?name_id=32; 12Kh18N10T — http://www.splav-kharkov.com/mat_start.php?name_id=329
 5. GOST 4784-2019, Table 2 (Garant) — https://base.garant.ru/73542582/
-6. ZAPUSK knowledge core GOST reference, wave 1 (spec/material_data/gost_wave1, PR #157, not merged yet)
-7. Round bar 20 to GOST 2590-2006, metalguide.ru — https://metalguide.ru/sortament/krug/20
-8. ZAPUSK knowledge core: the materials table (/api/materials) gives densities of Inconel 718 (8220), SS316L (8000), CuCrZr (8840–8940), Ti-6Al-4V (4420) kg/m³ — https://zapusk.io/api/materials?lang=ru; node "Porosity" (151 sources) — https://zapusk.io/api/knowledge/graph
+6. Round bar 20 to GOST 2590-2006, metalguide.ru — https://metalguide.ru/sortament/krug/20

@@ -88,4 +88,3 @@ In the knowledge core graph, Bernoulli's equation is linked to isentropic flow, 
 1. Gusev, TPU. Fundamentals of hydraulics, § 3.3 (in Russian) — https://portal.tpu.ru/SHARED/g/GUSEV9690/usheba/Metodika/Osnovi_gidravliki.pdf
 2. Fokeeva L. Kh. Hydraulics and oil and gas hydromechanics. Part 2. KFU, 2017 (in Russian) — https://kpfu.ru/staff_files/F838930680/Posobie2_KFU.pdf
 3. Tsynaeva E. A. Hydraulics. Theory and practice. UlSU, 2021 (in Russian) — https://www.ulsu.ru/media/uploads/kif@ulsu.ru/2022/11/03/%D0%93%D0%B8%D0%B4%D1%80%D0%B0%D0%B2%D0%BB%D0%B8%D0%BA%D0%B0.pdf
-4. ZAPUSK knowledge core, node "Bernoulli's equation": 94 sources, 754 fragments; links: isentropic flow, continuity equation, ideal gas — https://zapusk.io/api/knowledge/graph
