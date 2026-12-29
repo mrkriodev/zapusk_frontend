@@ -15,7 +15,7 @@
   1а. Файл подтверждения Яндекс Вебмастера /yandex_c9ce53a71b41cf6d.html: 200, код в теле, не в sitemap, не закрыт в robots.txt.
   3. Хлебные крошки на /help/<статья>, /legal/<документ>, /spravochnik/<раздел>/<страница> (ru и en): видимая цепочка и ровно
      один BreadcrumbList — @context schema.org, позиции 1..n, абсолютные item, названия совпадают с видимыми, последний —
-     текущая страница = canonical (на en — с ?lang=en, если у страницы есть перевод). В статическом HTML (пререндер) BreadcrumbList тоже есть.
+     текущая страница = canonical страницы. В статическом HTML (пререндер) BreadcrumbList тоже есть.
   4. «См. также»: статьи «Инструкции» laboratory, knowledge, factory ссылаются на страницы справочника, каждая ссылка
      открывает страницу справочника, а на ней есть обратная ссылка на статью. Блок — внутри статьи, не в меню и не в футере.
 Скриншоты: OUT_DIR/seo-<страница>-<width>.png
@@ -182,7 +182,8 @@ with sync_playwright() as p:
             # и в справочнике (smoke #229): JSON-LD совпадает с видимой цепочкой на языке страницы
             canon = page.eval_on_selector('link[rel="canonical"]', "e => e.href") if page.locator('link[rel="canonical"]').count() else ORIGIN + path
             if path.startswith("/spravochnik/"):
-                check(canon == ORIGIN + path + ("?lang=en" if lang == "en" else ""), f"{path} {lang}: canonical {canon}")
+                # язык из localStorage, адрес без ?lang= — canonical и крошки на этот же чистый адрес (?lang=en — site_spravochnik_i18n)
+                check(canon == ORIGIN + path, f"{path} {lang}: canonical {canon}")
             if crumbs:
                 valid_crumbs(crumbs[0], canon, visible, f"{path} {lang}")
         page.evaluate("localStorage.setItem('zapusk.lang','ru')")
