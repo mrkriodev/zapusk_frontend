@@ -975,8 +975,8 @@ export default function Creating() {
               isInputDisabled={isInputDisabled}
               needsAssistantPrompt={messages.length === 0}
               canViewModelParams={Boolean(currentCad?.files.model_params)}
-              canStartFem={fem.canStart}
-              showFem={fem.visible}
+              canStartFem={fem.canStart && !viewOnly}
+              showFem={fem.visible && !viewOnly}
               femDisabledReason={fem.reason}
               isStartingFem={fem.starting}
               onStartFem={() => void fem.start()}
