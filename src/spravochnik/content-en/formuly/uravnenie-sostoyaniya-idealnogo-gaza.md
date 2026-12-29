@@ -83,4 +83,3 @@ Design of cylinders and receivers, air density for aerodynamics, pneumatic syste
 3. Vestnik of Bauman Moscow State Technical University. Natural Sciences, 2004 (standard atmosphere, R of air) — https://vestniken.bmstu.ru/articles/425/425.pdf
 4. US Standard Atmosphere 1976, constants (C. D. Griffin) — https://cdgriffin.me/stdatm.php
 5. GOST 4401-81 "Standard atmosphere. Parameters" — https://docs.cntd.ru/document/1200009588
-6. ZAPUSK knowledge core, node "Ideal gas law": 140 sources, 1929 fragments — https://zapusk.io/api/knowledge/graph

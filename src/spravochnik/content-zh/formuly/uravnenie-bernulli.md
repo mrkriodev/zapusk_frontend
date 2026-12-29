@@ -88,4 +88,3 @@ z_1 + \frac{p_1}{\rho g} + \frac{v_1^2}{2g} = z_2 + \frac{p_2}{\rho g} + \frac{v
 1. Gusev，托木斯克理工大学。《水力学基础》，§ 3.3（俄文）— https://portal.tpu.ru/SHARED/g/GUSEV9690/usheba/Metodika/Osnovi_gidravliki.pdf
 2. Fokeeva L. Kh.《水力学与油气水力学》第 2 部分。喀山联邦大学，2017（俄文）— https://kpfu.ru/staff_files/F838930680/Posobie2_KFU.pdf
 3. Tsynaeva E. A.《水力学：理论与实践》。乌里扬诺夫斯克国立大学，2021（俄文）— https://www.ulsu.ru/media/uploads/kif@ulsu.ru/2022/11/03/%D0%93%D0%B8%D0%B4%D1%80%D0%B0%D0%B2%D0%BB%D0%B8%D0%BA%D0%B0.pdf
-4. ZAPUSK 知识核心，节点"伯努利方程"：94 个来源，754 个片段；关联：等熵流动、连续性方程、理想气体 — https://zapusk.io/api/knowledge/graph

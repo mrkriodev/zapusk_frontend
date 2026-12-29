@@ -82,6 +82,4 @@ ask: "SLM 成形后 316L 钢的密度是多少？"
 3. 40Kh 钢，加热时的密度，promkrepez.ru，参考（俄文）— https://promkrepez.ru/info/steel-grades/stal-marki-40kh/
 4. 钢和合金牌号手册：40Kh — http://www.splav-kharkov.com/mat_start.php?name_id=32；12Kh18N10T — http://www.splav-kharkov.com/mat_start.php?name_id=329
 5. GOST 4784-2019，表 2（Garant，俄文）— https://base.garant.ru/73542582/
-6. ZAPUSK 知识核心 GOST 参考资料第 1 批（spec/material_data/gost_wave1，PR #157，尚未合并）
-7. GOST 2590-2006 圆钢 20，metalguide.ru（俄文）— https://metalguide.ru/sortament/krug/20
-8. ZAPUSK 知识核心：材料表（/api/materials）给出 Inconel 718（8220）、SS316L（8000）、CuCrZr（8840–8940）、Ti-6Al-4V（4420）kg/m³ 的密度 — https://zapusk.io/api/materials?lang=ru；节点"孔隙率"（151 个来源）— https://zapusk.io/api/knowledge/graph
+6. GOST 2590-2006 圆钢 20，metalguide.ru（俄文）— https://metalguide.ru/sortament/krug/20

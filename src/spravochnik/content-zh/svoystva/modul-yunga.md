@@ -89,4 +89,3 @@ E = \frac{\sigma}{\varepsilon} = \frac{F\,L_0}{A\,\Delta L}, \qquad \Delta L = \
 3. 托木斯克理工大学手册《基本物理常数》（俄文）— https://portal.tpu.ru/SHARED/s/SMIT/addition/addition_tab_1/%D0%A1%D0%9F%D0%A0%D0%90%D0%92%D0%9E%D0%A7%D0%9D%D0%98%D0%9A.%D0%A4%D0%A3%D0%9D%D0%94%D0%90%D0%9C%D0%95%D0%9D%D0%A2%D0%90%D0%9B%D0%AC%D0%9D%D0%AB%D0%95%20%D0%A4%D0%98.doc
 4. isopromat.ru，《杨氏模量》（俄文）— https://isopromat.ru/sopromat/teoria/modul-unga
 5. GOST 34233.1-2017，附录 V，表 V.1（Garant，俄文）— https://base.garant.ru/72222584/3e22e51c74db8e0b182fad67b502e640/；MARKMET，12Kh18N10T（俄文）— https://markmet.ru/encyclopedia/12x18n10t
-6. ZAPUSK 知识核心，节点"结构钢"（273 个来源）、"铝合金"（233 个）— https://zapusk.io/api/knowledge/graph

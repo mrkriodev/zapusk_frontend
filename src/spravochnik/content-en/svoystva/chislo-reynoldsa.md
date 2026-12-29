@@ -79,4 +79,3 @@ Hydraulic calculation of pipelines, selection of heat transfer correlations (Dit
 2. Hydraulics, ch. 5 "Hydraulic resistances", TIIAME (in Russian) — https://staff.tiiame.uz/storage/users/4/books/RxfRVfhxdsFsbZln0bpfvDgfX9OoqVP9y5yz6CQX.pdf
 3. Reynolds number, Wikipedia — https://en.wikipedia.org/wiki/Reynolds_number
 4. ISO/TR 3666:1998 Viscosity of water (via NIST) — https://pmc.ncbi.nlm.nih.gov/articles/PMC6463310/pdf/nihms-1506514.pdf
-5. ZAPUSK knowledge core, nodes "Turbulence" (219 sources), "Viscosity" (269), "Dittus–Boelter", "Gnielinski" — https://zapusk.io/api/knowledge/graph

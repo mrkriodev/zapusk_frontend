@@ -89,4 +89,3 @@ Floor and platform beams, machine brackets and cantilevers, equipment frames, an
 3. SP 20.13330.2016 "Loads and Actions", Table D.1 — https://mchs.gov.ru/uploads/document/2025-04-18/8816d4293b285b2e72e149f6cea13cf2.pdf
 4. GOST 8239-89 "Hot-rolled steel I-beams" — https://www.metall-energy.ru/data/file/gosty/balka/gost_8239-89.pdf
 5. Omni Calculator, Beam Deflection — https://www.omnicalculator.com/construction/beam-deflection
-6. ZAPUSK knowledge core: the graph has no separate "beam deflection" node; the closest is "Structural steels" (273 sources) — https://zapusk.io/api/knowledge/graph
