@@ -26,7 +26,7 @@ const HOME_LANGS = ["en", "zh"];
 const urls = [...visibleSeoPages(seo.pages), ...help].map((p) => ({ loc: loc(p.path), lastmod: p.lastmod || today, changefreq: p.changefreq, priority: p.priority,
   langs: p.path === "/" ? HOME_LANGS : null }));
 
-// Справочник: главная и статьи с indexable (reviewed — только плашка, на карту не влияет); разделы — noindex, follow — не идут
+// Справочник: главная и статьи с indexable (reviewed — служебная отметка, на карту не влияет); разделы — noindex, follow — не идут
 const { spravochnikPages } = await import("./spravochnik-pages.mjs");
 const sprav = (await spravochnikPages()).filter((p) => p.indexable);
 for (const p of sprav) urls.push({ loc: loc(p.path), lastmod: p.updated || today, changefreq: "monthly", priority: p.path === "/spravochnik" ? "0.7" : "0.6", langs: p.langs });

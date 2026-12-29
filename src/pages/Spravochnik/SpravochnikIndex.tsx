@@ -8,12 +8,12 @@ import { pagesOf, SPRAV_PAGES } from "../../spravochnik/content";
 import { SECTIONS, sectionById } from "../../spravochnik/sections";
 import { hubName, langQuery, SITE, type Crumb } from "./ld";
 import { useSpravLocalize } from "../../spravochnik/translations";
-import { Breadcrumbs, ReviewBanner, RussianOnly } from "./parts";
+import { Breadcrumbs, RussianOnly } from "./parts";
 
 // /spravochnik — главная справочника: разделы и страницы. /spravochnik/:section — то же для одного раздела.
 // Заголовки совпадают со scripts/spravochnik-pages.mjs (пререндер сверяет <title>).
 // Главная открыта для индексации всегда (canonical на себя, hreflang ru/en/zh); списки разделов — «noindex, follow»:
-// сами не в выдаче, ссылки на статьи с них обходятся. Плашка «Справочный материал» — по reviewed, к индексации не относится.
+// сами не в выдаче, ссылки на статьи с них обходятся.
 
 const HUB_DESCRIPTION = "Инженерный справочник ЗАПУСК: калькуляторы прогиба и прочности балки, потерь давления, момента инерции; свойства материалов, формулы и марки сталей.";
 
@@ -25,7 +25,6 @@ export default function SpravochnikIndex({ section }: { section?: string }) {
   const crumbs: Crumb[] = [{ name: "Справочник", path: `/spravochnik${query}` }, ...(one ? [{ name: one.title, path: `/spravochnik/${one.id}${query}` }] : [])];
   const pages = SPRAV_PAGES.map(localize);
   const untranslated = pages.some((p) => !p.translated && (!one || p.section === one.id));
-  const unreviewed = SPRAV_PAGES.some((p) => !p.reviewed && (!one || p.section === one.id));
   // На ru — SEO-заголовки для поиска (как в пререндере, scripts/spravochnik-pages.mjs); на en/zh — переведённые
   // название и описание, как у других разделов (PageMeta): «Раздел — ZAPUSK». Статьи — переведённые (content-en, content-zh).
   const ru = getLang() === "ru";
@@ -42,7 +41,6 @@ export default function SpravochnikIndex({ section }: { section?: string }) {
       }} />}
       <main className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-6">
         <div data-testid="sprav-index" className="mx-auto max-w-5xl pt-5 sm:pt-8">
-          {unreviewed && <ReviewBanner className="mb-4" />}
           {one && <Breadcrumbs ld items={crumbs} />}
           {!one && (
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-accent-soft text-accent-text">

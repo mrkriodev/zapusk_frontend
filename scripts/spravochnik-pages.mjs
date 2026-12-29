@@ -1,7 +1,7 @@
 // Страницы справочника для пререндера и sitemap: читаем frontmatter src/spravochnik/content/<раздел>/<slug>.md.
 // Разбор frontmatter — тот же, что в src/spravochnik/frontmatter.ts; заголовок — как у <Seo> на странице.
 // indexable (по умолчанию true, только в русском оригинале): false — статья закрыта noindex и не идёт в sitemap.
-// reviewed — только плашка «Справочный материал», на индексацию не влияет.
+// reviewed — служебная отметка проверки, на странице не показывается, на индексацию не влияет.
 // Главная справочника индексируется всегда; разделы — «noindex, follow», в sitemap не идут.
 import { access, readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
