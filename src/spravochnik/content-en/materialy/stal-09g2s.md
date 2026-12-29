@@ -20,7 +20,7 @@ Mass fraction, %, according to [GOST 19281-2025, Table 7](https://base.garant.ru
 
 ## Mechanical properties (summary)
 
-Minimum values according to [GOST 19281-2025](https://protect.gost.ru/gost/details/285c2ff3-99d2-4255-9ea6-6c9fb32c3c21), in force since 01.12.2026 (Rosstandart order No. 1628-st of 04.12.2025); [GOST 19281-2014](https://protect.gost.ru/gost/details/70f2c2d1-8390-4c37-840c-735e0654f3e2) applied until 01.12.2026. bars and sections — Table 9, plate — Table 10 ([text of GOST 19281-2025](https://base.garant.ru/413611208/)); the full tables by thickness are in the standard [проверить право цитирования]:
+Minimum values according to [GOST 19281-2025](https://protect.gost.ru/gost/details/285c2ff3-99d2-4255-9ea6-6c9fb32c3c21), in force since 01.12.2026 (Rosstandart order No. 1628-st of 04.12.2025); [GOST 19281-2014](https://protect.gost.ru/gost/details/70f2c2d1-8390-4c37-840c-735e0654f3e2) applied until 01.12.2026. Bars and sections — Table 9, plate — Table 10 ([text of GOST 19281-2025](https://base.garant.ru/413611208/)); the full tables by thickness are in the standard [проверить право цитирования]:
 
 | Product | Class | Thickness, mm | \(\sigma_y\), MPa | \(\sigma_u\), MPa | \(\delta_5\), % |
 |---|---|---|---|---|---|
@@ -54,7 +54,7 @@ Impact toughness KCU and KCV is specified by delivery category (Table 4) in Tabl
 | Poisson's ratio | 0.3 | [SP 16.13330.2017, Table B.1](https://api.faufcc.ru/api/assets/1eca6904-b356-4fa6-8659-9ba0d0b356e1) |
 | Coefficient of linear expansion, 20–100 °C | 11.6·10⁻⁶ 1/K | [GOST 34233.1-2017, informative Annex G, Table G.1](https://base.garant.ru/72222584/172a6d689833ce3e42dc0a8a7b3cddf9/) |
 
-GOST 19281-2014 did not specify HB hardness for 09G2S; for the 2025 edition [проверить].
+GOST 19281-2014 did not specify HB hardness for 09G2S [проверить редакцию 2025 года].
 
 ## Applications and processing
 
@@ -100,7 +100,7 @@ A 10×100 mm tension strip of 09G2S class 345: \(A = 1000\) mm².
 
 1. GOST 19281-2025 "High-strength rolled steel. General specifications", in force from 01.12.2026, order No. 1628-st of 04.12.2025: Rosstandart record — https://protect.gost.ru/gost/details/285c2ff3-99d2-4255-9ea6-6c9fb32c3c21; text (Garant) — https://base.garant.ru/413611208/
 2. GOST 19281-2014 (with Amendment No. 1), applied until 01.12.2026: Rosstandart record — https://protect.gost.ru/gost/details/70f2c2d1-8390-4c37-840c-735e0654f3e2; text (Garant) — https://base.garant.ru/71032914/
-3. GOST 19281-2014, copy of the text (composition, Table 7; for the 2025 edition [проверить]) — https://mkm-metal.ru/upload/iblock/f23/19281_2014.pdf
+3. GOST 19281-2014, copy of the text (composition, Table 7) — https://mkm-metal.ru/upload/iblock/f23/19281_2014.pdf
 4. SP 16.13330.2017, Table B.1 (official copy by FAU FCS) — https://api.faufcc.ru/api/assets/1eca6904-b356-4fa6-8659-9ba0d0b356e1
 5. GOST 34233.1-2017, Annex V, Table V.1 (Garant) — https://base.garant.ru/72222584/3e22e51c74db8e0b182fad67b502e640/
 6. GOST 34233.1-2017, Annex G, Table G.1 (Garant) — https://base.garant.ru/72222584/172a6d689833ce3e42dc0a8a7b3cddf9/

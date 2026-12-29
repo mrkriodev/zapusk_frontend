@@ -35,7 +35,7 @@ ask: "SLM 成形后 AlSi10Mg 的泊松比是多少？"
 | 橡胶 | ≈ 0.5 | [chemeurope.com](https://www.chemeurope.com/en/encyclopedia/Poisson's_ratio.html) |
 | 软木 | ≈ 0 | [chemeurope.com](https://www.chemeurope.com/en/encyclopedia/Poisson's_ratio.html) |
 
-土的泊松比在地基与基础规范中单独规定；这些数值将在工程师审核后补充 [待解决问题]。
+土的泊松比在地基与基础规范中单独规定。
 
 ## 计算示例
 

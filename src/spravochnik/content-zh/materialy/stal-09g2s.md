@@ -54,7 +54,7 @@ ask: "为什么在极北地区的钢结构中 09G2S 比 St3 更好？"
 | 泊松比 | 0.3 | [SP 16.13330.2017，表 B.1](https://api.faufcc.ru/api/assets/1eca6904-b356-4fa6-8659-9ba0d0b356e1) |
 | 线膨胀系数，20–100 °C | 11.6·10⁻⁶ 1/K | [GOST 34233.1-2017，资料性附录 G，表 G.1](https://base.garant.ru/72222584/172a6d689833ce3e42dc0a8a7b3cddf9/) |
 
-GOST 19281-2014 未规定 09G2S 的 HB 硬度；2025 版 [проверить]。
+GOST 19281-2014 未规定 09G2S 的 HB 硬度 [проверить редакцию 2025 года]。
 
 ## 应用和加工
 
@@ -100,7 +100,7 @@ GOST 19281-2014 未规定 09G2S 的 HB 硬度；2025 版 [проверить]。
 
 1. GOST 19281-2025《高强度轧制钢材 通用技术条件》，2026 年 12 月 1 日起实施，2025 年 12 月 4 日第 1628-st 号令：Rosstandart 记录 — https://protect.gost.ru/gost/details/285c2ff3-99d2-4255-9ea6-6c9fb32c3c21；文本（Garant，俄文）— https://base.garant.ru/413611208/
 2. GOST 19281-2014（含第 1 号修改单），适用至 2026 年 12 月 1 日：Rosstandart 登记信息 — https://protect.gost.ru/gost/details/70f2c2d1-8390-4c37-840c-735e0654f3e2；文本（Garant）— https://base.garant.ru/71032914/
-3. GOST 19281-2014 文本副本（成分，表 7；2025 版 [проверить]，俄文）— https://mkm-metal.ru/upload/iblock/f23/19281_2014.pdf
+3. GOST 19281-2014 文本副本（成分，表 7，俄文）— https://mkm-metal.ru/upload/iblock/f23/19281_2014.pdf
 4. SP 16.13330.2017，表 B.1（FAU FCS 官方文本，俄文）— https://api.faufcc.ru/api/assets/1eca6904-b356-4fa6-8659-9ba0d0b356e1
 5. GOST 34233.1-2017，附录 V，表 V.1（Garant，俄文）— https://base.garant.ru/72222584/3e22e51c74db8e0b182fad67b502e640/
 6. GOST 34233.1-2017，附录 G，表 G.1（Garant，俄文）— https://base.garant.ru/72222584/172a6d689833ce3e42dc0a8a7b3cddf9/

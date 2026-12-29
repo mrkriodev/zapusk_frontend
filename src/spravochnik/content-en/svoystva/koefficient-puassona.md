@@ -35,7 +35,7 @@ For an isotropic elastic material \(-1 < \nu \le 0.5\); at \(\nu = 0.5\) the vol
 | Rubber | ≈ 0.5 | [chemeurope.com](https://www.chemeurope.com/en/encyclopedia/Poisson's_ratio.html) |
 | Cork | ≈ 0 | [chemeurope.com](https://www.chemeurope.com/en/encyclopedia/Poisson's_ratio.html) |
 
-For soils, Poisson's ratio is specified separately in the codes for bases and foundations; these values will be added after an engineer's review [open question].
+For soils, Poisson's ratio is specified separately in the codes for bases and foundations.
 
 ## Worked example
 
