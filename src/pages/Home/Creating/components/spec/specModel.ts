@@ -9,7 +9,8 @@ const DIMENSION_UNITS = new Set(['мм', 'mm', '°', 'шт']);
 /** T220: значения, которые сервер берёт по умолчанию, если в черновике поля нет (extra_features — по умолчанию вкл.) */
 const FIELD_DEFAULTS: Record<string, JsonValue> = { extra_features: true };
 
-export type ValueStatus = 'confirmed' | 'proposed' | 'unset';
+/** unset — обязательное поле без значения; остальные пустые поля запуску не мешают. */
+export type ValueStatus = 'confirmed' | 'proposed' | 'unset' | 'optional' | 'derived' | 'not_applicable';
 export type GroupId = 'engine' | 'dimensions' | 'additional';
 export type SpecStatus =
   | { kind: 'draft' }
@@ -31,6 +32,8 @@ export interface SpecView {
   filled: number;
   required: number;
   status: SpecStatus;
+  /** Путь детали: по размерам или по условиям двигателя; null — у изделия один путь. */
+  mode: 'dimensions' | 'conditions' | null;
 }
 
 const isObject = (value: unknown): value is JsonObject => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -109,12 +112,23 @@ export function buildSpecView({ product, engine, draft, generation, launchedRevi
   const missing = new Set(draft.missing_inputs ?? []);
   const summary = new Map((draft.summary ?? []).map((item) => [item.key, item]));
 
-  // Обязательные поля: по fields.required, а для «размеры или условия двигателя» — по заполняемой группе.
+  const engineFilled = isObject(params.engine_conditions) && Object.keys(params.engine_conditions).length > 0;
+  const mode = !alternatives ? null : draft.input_mode ?? (engineFilled ? 'conditions' : 'dimensions');
+  const notApplicable = new Set(draft.not_applicable ?? []);
+  const derived = new Set(draft.derived_inputs ?? []);
+  // Деталь по размерам: материал нужен и ей, поэтому показываем его отдельно от условий двигателя
+  if (mode === 'dimensions' && draft.not_applicable) {
+    groups.additional = groups.engine.filter((field) => !notApplicable.has(field.key));
+    groups.engine = groups.engine.filter((field) => notApplicable.has(field.key));
+  }
+  const engineKeys = new Set([...groups.engine, ...(alternatives ? groups.additional : [])].map((field) => field.key));
+
+  // Обязательные поля называет сервер (required_inputs); для старого сервера: по fields.required, а для «размеры или условия двигателя» — по заполняемой группе.
   let requiredKeys: string[];
-  if (alternatives) {
-    const conditions = params.engine_conditions;
-    const engineActive = isObject(conditions) && Object.keys(conditions).length > 0;
-    if (engineActive) {
+  if (draft.required_inputs) {
+    requiredKeys = draft.required_inputs;
+  } else if (alternatives) {
+    if (engineFilled) {
       const engineRequired = new Set(engine?.fields?.filter((field) => field.required).map((field) => field.key) ?? []);
       requiredKeys = groups.engine.map((field) => field.key)
         .filter((key) => engineRequired.size ? engineRequired.has(key) : missing.has(key) || present(fieldValue(params, key, true)));
@@ -125,7 +139,6 @@ export function buildSpecView({ product, engine, draft, generation, launchedRevi
     requiredKeys = (product.fields ?? []).filter((field) => field.required).map((field) => field.key);
   }
   const requiredSet = new Set(requiredKeys);
-  const engineKeys = new Set(groups.engine.map((field) => field.key));
 
   const row = (field: CapabilityField): SpecRow => {
     const value = fieldValue(params, field.key, alternatives && engineKeys.has(field.key));
@@ -140,10 +153,14 @@ export function buildSpecView({ product, engine, draft, generation, launchedRevi
     // O/F по умолчанию для пары (zapusk #111): в params его нет, но сервер его предлагает и берёт в расчёт — «предложено», а не «не задано»
     // T220: то же для extra_features — без значения в черновике сервер строит с дополнительными деталями
     const byDefault = !present(value) && ((shown?.origin === 'default' && present(shown.value)) || fallback !== undefined);
-    const status: ValueStatus = byDefault ? 'proposed' : !present(value) ? 'unset' : confirmed.has(field.key) && !missing.has(field.key) ? 'confirmed' : 'proposed';
-    return { field, value, display, status, attention: status === 'unset' && (requiredSet.has(field.key) || missing.has(field.key)) };
+    const empty: ValueStatus = requiredSet.has(field.key) || missing.has(field.key) ? 'unset'
+      : notApplicable.has(field.key) ? 'not_applicable' : derived.has(field.key) ? 'derived' : 'optional';
+    const status: ValueStatus = byDefault ? 'proposed' : !present(value) ? empty : confirmed.has(field.key) && !missing.has(field.key) ? 'confirmed' : 'proposed';
+    return { field, value, display, status, attention: status === 'unset' };
   };
   const filled = requiredKeys.filter((key) => {
+    // Сервер сам назвал обязательные и незаполненные: второго подсчёта нет
+    if (draft.required_inputs) return !missing.has(key);
     const field = (product.fields ?? []).find((item) => item.key === key);
     return field && !missing.has(key) && present(fieldValue(params, key, alternatives && engineKeys.has(key)));
   }).length;
@@ -162,15 +179,37 @@ export function buildSpecView({ product, engine, draft, generation, launchedRevi
   }
 
   // Для «размеры или условия двигателя» первой идёт заполняемая группа.
-  const engineFirst = !alternatives || (isObject(params.engine_conditions) && Object.keys(params.engine_conditions).length > 0);
-  const order: GroupId[] = engineFirst ? ['engine', 'dimensions', 'additional'] : ['dimensions', 'engine', 'additional'];
+  const order: GroupId[] = mode === 'dimensions' ? ['dimensions', 'additional', 'engine'] : ['engine', 'dimensions', 'additional'];
   return {
     groups: order.map((id) => ({ id, rows: groups[id].map(row) })).filter((group) => group.rows.length > 0),
     filled,
     required: requiredKeys.length,
     status,
+    mode,
   };
 }
+
+export type BlockReason =
+  | { kind: 'fields'; labels: string[] }
+  | { kind: 'question'; text: string | null }
+  | { kind: 'style' }
+  | { kind: 'unknown' };
+
+/** Почему нельзя запустить: причина та же, по которой сервер держит ready_to_generate = false. */
+export function blockReason(draft: DialogDraft, fields: CapabilityField[]): BlockReason | null {
+  if (draft.ready_to_generate) return null;
+  // Открытый вопрос важнее пустых полей: ответ на него нужен первым
+  const blocker = draft.blockers?.find((item) => item.code !== 'missing_inputs') ?? draft.blockers?.[0];
+  if (blocker?.code === 'style_choice') return { kind: 'style' };
+  if (blocker && blocker.code !== 'missing_inputs') return { kind: 'question', text: blocker.text?.trim() || null };
+  const labels = (blocker?.fields ?? draft.missing_inputs ?? []).map((key) => fields.find((field) => field.key === key)?.label ?? key);
+  if (labels.length) return { kind: 'fields', labels };
+  // Сервер без blockers: поля заполнены, а запуск закрыт — значит, ждёт ответ в диалоге
+  return draft.missing_inputs ? { kind: 'question', text: null } : { kind: 'unknown' };
+}
+
+/** Команда диалога «задать деталь размерами» — на языке бэкенда. */
+export const RESET_CONDITIONS_TEXT = 'Сбрось условия работы двигателя';
 
 /** Текст уточнения для диалога: «<label>: <value> <unit>». Значения — на языке бэкенда. */
 export function clarificationText(field: CapabilityField, raw: string) {

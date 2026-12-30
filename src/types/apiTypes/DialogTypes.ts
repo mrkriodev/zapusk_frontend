@@ -75,6 +75,12 @@ export interface PairCheck {
   estimate?: boolean;
   elapsed_s?: number | null;
 }
+/** Причина, по которой черновик нельзя запустить; пустой список = ready_to_generate. */
+export interface DraftBlocker {
+  code: 'missing_inputs' | 'question' | 'propellant_choice' | 'style_choice';
+  fields?: string[];
+  text?: string | null;
+}
 export interface DialogDraft {
   params: JsonObject;
   revision: number;
@@ -85,6 +91,14 @@ export interface DialogDraft {
   base_version?: number | null;
   product_id?: string;
   ready_to_generate?: boolean;
+  /** Как задана отдельная деталь; null — ЖРД в сборе; нет поля — сервер старше GEN-01…03 */
+  input_mode?: 'dimensions' | 'conditions' | null;
+  required_inputs?: string[];
+  /** Поля, которые на текущем пути не используются */
+  not_applicable?: string[];
+  /** Размеры, которые посчитает система */
+  derived_inputs?: string[];
+  blockers?: DraftBlocker[];
   confirm_card?: ConfirmCard | null;
   pair_check?: PairCheck | null;
 }
