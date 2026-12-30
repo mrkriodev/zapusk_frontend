@@ -68,7 +68,7 @@ const llmRow = (c: GenLlmCall): Row => ({
   key: c.key,
   label: c.label,
   code: c.key,
-  meta: [c.model, `${c.count} выз.`, c.tokens_p50 != null ? `≈${c.tokens_p50} ток.${c.tokens_out_p50 != null ? ` (ответ ${c.tokens_out_p50})` : ""}` : null].filter(Boolean).join(" · "),
+  meta: [c.model, `${c.count} выз.`, c.tokens_p50 != null ? `≈${c.tokens_p50} ток.${c.tokens_out_p50 != null ? ` (ответ ${c.tokens_out_p50})` : ""}` : null, c.busy ? `ожиданий очереди ${c.busy}` : null].filter(Boolean).join(" · "),
   p50: c.p50_ms,
   p95: c.p95_ms,
   flags: [
