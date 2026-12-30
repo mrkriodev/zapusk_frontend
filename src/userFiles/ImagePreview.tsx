@@ -62,7 +62,9 @@ export function DownloadButton({ file, onError, compact = false }: { file: UserF
 export function ImagePreview({ file, onClose }: { file: UserFile; onClose: () => void }) {
   const { url, failed, source } = usePreviewImage(file);
   const kompas = [".cdw", ".frw"].includes(file.ext.toLowerCase());
+  const drawn = [".step", ".stp", ".stl", ".obj", ".3mf", ".igs", ".iges"].includes(file.ext.toLowerCase());
   const note = !url ? null
+    : source === "embedded" && drawn ? t("Картинка построена по 3D-модели из файла.")
     : source === "embedded" && !isTiff(file.ext.toLowerCase()) ? t("Картинка сохранена в самом файле, мелкий текст на ней может не читаться.")
     : source === "sheet" && kompas ? t("Лист построен без КОМПАС, часть линий и обозначений может быть не показана.")
     : null;
