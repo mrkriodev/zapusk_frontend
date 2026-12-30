@@ -79,7 +79,7 @@ export function ImagePreview({ file, onClose }: { file: UserFile; onClose: () =>
               <ImageIcon aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />{t("Картинка")}
             </button>
           )}
-          <span className="rounded-full bg-card ring-1 ring-line"><DownloadButton file={file} onError={setError} /></span>
+          {canDownload(file) && <span className="rounded-full bg-card ring-1 ring-line"><DownloadButton file={file} onError={setError} /></span>}
           {error && <p role="alert" className="rounded-full bg-card px-3 py-1 text-xs text-danger">{error}</p>}
         </div>
       </UserFileStudio>

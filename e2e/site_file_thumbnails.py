@@ -50,8 +50,10 @@ def stl_box():
                 point.insert(axis, side)
                 quad.append(point)
             quad = quad if side else quad[::-1]
-            faces += [(quad[0], quad[1], quad[2]), (quad[0], quad[2], quad[3])]
-    return b"\0" * 80 + struct.pack("<I", len(faces)) + b"".join(struct.pack("<12fH", 0, 0, 0, *a, *b, *c, 0) for a, b, c in faces)
+            normal = [0, 0, 0]
+            normal[axis] = 1 if side else -1
+            faces += [(normal, quad[0], quad[1], quad[2]), (normal, quad[0], quad[2], quad[3])]
+    return b"\0" * 80 + struct.pack("<I", len(faces)) + b"".join(struct.pack("<12fH", *n, *a, *b, *c, 0) for n, a, b, c in faces)
 
 
 class Mock(FilesMock):
