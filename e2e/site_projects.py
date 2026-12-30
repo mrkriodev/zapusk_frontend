@@ -493,6 +493,7 @@ def main():
         expect(sub.get_by_role("link", name="Мои проекты")).to_have_attribute("aria-current", "page")
         expect(page.get_by_test_id("project-card")).to_have_count(1)
         expect(page.get_by_test_id("project-card").first).to_contain_text("Двигатель РД-1")
+        expect(page.get_by_test_id("project-card").locator("[data-role-badge]")).to_have_count(0)  # свой проект — роль не пишем
         shot(page, "p2-list-ru-1440-light")
         sub.get_by_role("link", name="Где я участник").click()
         expect(page).to_have_url(re.compile(r"/projects\?tab=member$"))

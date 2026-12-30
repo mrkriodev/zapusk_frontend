@@ -7,7 +7,7 @@ import { scanRemark } from "./scanTexts";
 import { errorText, noteText, splitDocErrors } from "./texts";
 
 /** Что прочитано из родного файла САПР: только свойства или ещё и приближённая сетка (T-FLEX) */
-const GEOMETRY_CODES = ["geometry_not_read", "mesh_only"];
+const GEOMETRY_CODES = ["geometry_not_read", "mesh_only", "geometry_restored"];
 
 const withRef = (text: string, err: DocError) => (err.ref && refText(err.ref) ? `${text} · ${refText(err.ref)}` : text);
 
