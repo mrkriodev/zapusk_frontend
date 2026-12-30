@@ -86,7 +86,7 @@ export default function MessageItem({
     // в ленте это служебная отметка на языке сайта, а не пузырь со словом «Повторить»
     // T207 (d46): сбой генерации хранится в истории чата — показываем как ошибку, а не как обычный ответ
     if (!isUser && message.generation_failure) {
-        return <ErrorMessage key={message.id} message={localizeReply(parsed.text)} onFix={onFixParams} fixDisabled={retryDisabled} />
+        return <ErrorMessage key={message.id} messageId={message.id} message={localizeReply(parsed.text)} onFix={onFixParams} fixDisabled={retryDisabled} />
     }
 
     if (isUser && message.content.trim() === KNOWLEDGE_RETRY) {
@@ -103,6 +103,7 @@ export default function MessageItem({
     return(
     <li
     key={message.id}
+    data-message-id={message.id}
     className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
      >
         <div
