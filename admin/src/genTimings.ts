@@ -24,6 +24,8 @@ export type GenLlmCall = {
   timeouts: number;
   /** Все неуспешные вызовы, включая таймауты. */
   failed?: number;
+  /** Попытки задания, на которые модель ответила «занято»: очередь, в count и failed не входят. */
+  busy?: number;
   timeout_share_pct: number | null;
   tokens_p50?: number | null;
   tokens_out_p50?: number | null;

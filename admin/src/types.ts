@@ -75,6 +75,32 @@ export type ConversationPreview = { status?: string | null; url?: string | null;
 export type ConversationItem = ConversationShort & { owner: string; owner_email: string | null; last_job_status: string | null; preview?: ConversationPreview | null };
 export type ConversationList = { total: number; items: ConversationItem[] };
 
+/** Сборка из объектов проекта, GET /v1/admin/assemblies */
+export type AssemblyItem = {
+  id: string;
+  title: string;
+  project_id: string;
+  project_title: string;
+  author_id: string | null;
+  author_email: string | null;
+  parts_count: number;
+  missing_count: number;
+  revision: number;
+  created_at: string;
+  updated_at: string;
+};
+export type AssemblyList = { total: number; items: AssemblyItem[] };
+export type AssemblyPart = {
+  part_id: string;
+  object_id: string | null;
+  version: number | null;
+  title: string | null;
+  quantity: number;
+  status: string;
+  missing_reason: string | null;
+};
+export type AssemblyDetail = AssemblyItem & { description: string | null; parts: AssemblyPart[] };
+
 export type Job = {
   id: string;
   conversation_id: string | null;
