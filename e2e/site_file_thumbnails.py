@@ -28,6 +28,7 @@ ROWS = [
     ("dxf", "Плита.dxf", {"has_sheet": True}, "sheet", None),
     ("cdw", "Плита.cdw", {"has_sheet": True, "has_thumbnail": True}, "sheet", NOTE_KOMPAS),
     ("frw", "Вид.frw", {"has_sheet": False, "has_thumbnail": True}, "embedded", NOTE_FILE),
+    ("spw", "Редуктор.spw", {"has_sheet": True, "has_thumbnail": True}, "sheet", "Лист построен по строкам спецификации. Подписи не показаны, разбивка на листы может отличаться от файла."),
     ("sld", "Плита.sldprt", {"has_sheet": False, "has_thumbnail": True}, "embedded", NOTE_FILE),
     ("tif", "Скан.tif", {"has_sheet": True, "has_thumbnail": True}, "sheet", None),
     ("old", "Прежний.cdw", {"has_thumbnail": True}, "embedded", NOTE_FILE),  # сервер без has_sheet, лист не построен
@@ -66,13 +67,13 @@ class Mock(FilesMock):
     def handle(self, route):
         if urlparse(route.request.url).path.endswith("/user-files/solid/preview-mesh"):
             return route.fulfill(status=200, content_type="model/stl", body=stl_box())
-        m = re.fullmatch(r"(?:/api)?/user-files/([^/]+)/(thumbnail|view|sheets/1)", urlparse(route.request.url).path)
+        m = re.fullmatch(r"(?:/api)?/user-files/([^/]+)/(thumbnail|view|sheets/[1-9])", urlparse(route.request.url).path)
         if not m:
             return super().handle(route)
         assert route.request.headers.get("authorization", "").startswith("Bearer "), "картинка запрошена без авторизации"
         self.asked.append((m[1], m[2]))
-        if m[2] == "sheets/1":
-            if m[1] == "old":
+        if m[2].startswith("sheets/"):
+            if m[1] == "old" or m[2] > "sheets/2":
                 return self.err(route, 404, "sheet_not_found")
             return route.fulfill(status=200, content_type="image/svg+xml", body=SHEET)
         return route.fulfill(status=200, content_type="image/png", body=self.photo if m[2] == "view" else self.small)
@@ -134,6 +135,20 @@ def run(p, pics, theme, width):
         assert box["y"] + box["height"] <= page.viewport_size["height"], (fid, box)
         if fid in ("pdf", "cdw", "frw"):
             page.screenshot(path=str(OUT / f"preview-{fid}-{width}-{theme}.png"))
+        pages = dialog.locator("[data-preview-page]")
+        if fid == "spw":  # два листа: вперёд, на последнем дальше некуда, назад
+            expect(pages).to_have_text("Лист 1")
+            ahead, back = dialog.get_by_role("button", name="Следующий лист"), dialog.get_by_role("button", name="Предыдущий лист")
+            expect(back).to_be_disabled()
+            ahead.click()
+            expect(pages).to_have_text("Лист 2")
+            expect(ahead).to_be_disabled()
+            page.wait_for_function("() => document.querySelector('[data-preview-img]')?.naturalWidth > 0")
+            page.screenshot(path=str(OUT / f"preview-spw-{width}-{theme}.png"))
+            back.click()
+            expect(pages).to_have_text("Лист 1")
+        else:
+            expect(pages).to_have_count(0)
         if fid == "cdw":
             dialog.hover()
             dialog.locator("[data-fullscreen-toggle]").click()

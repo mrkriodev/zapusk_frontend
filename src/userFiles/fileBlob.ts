@@ -132,8 +132,8 @@ export function useThumbnailUrl(file: Pick<UserFile, "id" | "has_thumbnail" | "r
 }
 
 /** Лист файла (страница скана) — один Blob на все вырезки с него */
-export function useSheetUrl(file: Pick<UserFile, "id" | "read_at">, sheet: number): { url: string | null; failed: boolean } {
-  return useBlobUrl(file.id, `sheets/${sheet}`, file.read_at ?? "");
+export function useSheetUrl(file: Pick<UserFile, "id" | "read_at">, sheet: number | null): { url: string | null; failed: boolean } {
+  return useBlobUrl(sheet ? file.id : null, `sheets/${sheet ?? 1}`, file.read_at ?? "");
 }
 
 type BlobState = { key: string | null; url: string | null; failed: boolean };
