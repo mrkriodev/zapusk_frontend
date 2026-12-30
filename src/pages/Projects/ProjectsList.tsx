@@ -16,7 +16,7 @@ const TABS: { scope: Exclude<ProjectScope, "all">; label: string }[] = [
   { scope: "member", label: "Где я участник" },
 ];
 
-/** hideOwner: в «Моих проектах» свой @id у своего проекта не показываем — роль «Владелец» и так на карточке (замечание дизайнера 22.12) */
+/** hideOwner: в «Моих проектах» свой @id и роль «Владелец» не показываем: вкладка и так говорит, что проект свой */
 function ProjectCard({ project, hideOwner = false }: { project: Project; hideOwner?: boolean }) {
   const term = fmtTerm(project.starts_on, project.ends_on);
   const progress = termProgress(project.starts_on, project.ends_on);
@@ -36,7 +36,7 @@ function ProjectCard({ project, hideOwner = false }: { project: Project; hideOwn
             </p>
           )}
         </div>
-        <RoleBadge role={project.my_role} />
+        {!hideOwner && <RoleBadge role={project.my_role} />}
       </div>
       {project.description && <p className="line-clamp-2 text-sm leading-relaxed text-ink-2">{project.description}</p>}
       <div className="mt-auto space-y-2">
