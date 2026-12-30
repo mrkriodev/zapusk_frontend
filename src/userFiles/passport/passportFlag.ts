@@ -1,6 +1,6 @@
 // D2 (T95): технический паспорт детали поверх чертежа — за флагом сборки VITE_PART_PASSPORT_ENABLED=1 (по умолчанию выключен).
 import { getLang, t } from "../../i18n/i18n";
-import { isScanImage } from "../formats";
+import { isIges, isScanImage } from "../formats";
 import { dimText } from "../dimText";
 import { passportNumber, passportUnit } from "./passportUnits";
 import type { PassportGroup, PassportItem, UserFile } from "../../types/apiTypes/UserFilesTypes";
@@ -15,6 +15,8 @@ export function hasPassport(file: UserFile): boolean {
   // PDF — только чертёж (записки и отчёты в PDF паспорта не имеют)
   // Скан или фото — только распознанный чертёж: у него есть листы страниц
   if (isScanImage(ext)) return file.kind === "drawing" && !file.stored_only;
+  // IGES — только плоский чертёж, у 3D-модели листа нет
+  if (isIges(ext)) return file.kind === "drawing";
   return DRAWING_EXTS.has(ext) && (ext !== ".pdf" || file.kind === "drawing");
 }
 

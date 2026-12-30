@@ -16,6 +16,7 @@ export const OPTIONAL_DRAWINGS = [".cdw", ".spw", ".frw", ".dxf", ".dwg"] as con
 
 /** IGES: сервер читает геометрию, как у STEP. Включается сервером; выключен — «Формат не читается» */
 export const IGES_MODELS = [".igs", ".iges"] as const;
+export const isIges = (ext: string) => (IGES_MODELS as readonly string[]).includes(ext.toLowerCase());
 
 /** 3D-модели КОМПАС: читаются только свойства, состав и картинка, без геометрии. Включаются сервером так же, как .frw;
  *  пока формата нет в ответе — остаётся подсказка про STEP (CLOSED). */
