@@ -15,7 +15,7 @@ export const ROLES: { id: Role; label: string }[] = [
 
 export const roleLabel = (r: string) => ROLES.find((x) => x.id === r)?.label ?? r;
 
-export type Section = "dashboard" | "users" | "objects" | "jobs" | "members" | "audit" | "moderation" | "reasons" | "terms" | "ideas" | "idea_templates" | "knowledge" | "modelplace" | "factory" | "infra" | "infra_details" | "agents" | "analyst_report" | "updates" | "billing" | "credits" | "factory_agents";
+export type Section = "dashboard" | "users" | "objects" | "jobs" | "members" | "audit" | "moderation" | "reasons" | "terms" | "ideas" | "idea_templates" | "knowledge" | "modelplace" | "factory" | "infra" | "infra_details" | "agents" | "analyst_report" | "updates" | "billing" | "credits" | "factory_agents" | "spravochnik_drafts";
 
 /** Права этапа 1 — по контракту API. */
 const ACCESS: Record<Section, Role[] | "any"> = {
@@ -36,6 +36,8 @@ const ACCESS: Record<Section, Role[] | "any"> = {
   idea_templates: ["superadmin", "support"],
   // Ядро знаний (модуль 3): мониторинг — трейнер, инженер ядра и superadmin; права на действия — в knowledge.ts
   knowledge: ["superadmin", "knowledge_trainer", "core_engineer"],
+  // Черновики Справочника (T230): видят ещё и владельцы агентов; собрать, решить и выгрузить — в spravochnikDrafts.ts
+  spravochnik_drafts: ["superadmin", "agent_owner", "core_engineer", "knowledge_trainer"],
   // Фабрика, подшаг 1а: проверка фабрикантов; права на отметки и решения — в factory.ts
   factory: ["superadmin", "factory_manager", "technologist", "export_control", "finance"],
   // Агенты фабрикантов (T47, 5.2): метрики без содержимого; инженер ядра — только здоровье сервисов

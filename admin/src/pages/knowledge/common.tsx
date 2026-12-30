@@ -3,6 +3,8 @@ import { useWidth } from "../../useWidth";
 import { NavLink } from "react-router-dom";
 import { Check, X } from "lucide-react";
 import { useSession } from "../../session";
+import { canAccess } from "../../roles";
+import { useDraftsEnabled } from "../../spravochnikDrafts";
 import { Badge } from "../../components/ui";
 import { canUpload, fmtBytes, JOB_STATUS, SOURCE_STATUS, STAGES, type KJob, type KJobStatus, type KSourceStatus } from "../../knowledge";
 import { fmtNum } from "../../format";
@@ -14,6 +16,9 @@ import { fmtNum } from "../../format";
  */
 export function KnowledgeTabs() {
   const { me } = useSession();
+  const drafts = useDraftsEnabled(me?.roles) === true;
+  // Владелец агентов видит из Ядра знаний только черновики Справочника — панель разделов ему не нужна
+  if (!canAccess(me?.roles, "knowledge")) return null;
   const tabs: { to: string; label: string; short?: string; end?: boolean }[] = [
     { to: "/knowledge", label: "Мониторинг", end: true },
     { to: "/knowledge/sources", label: "Источники" },
@@ -21,6 +26,7 @@ export function KnowledgeTabs() {
     { to: "/knowledge/jobs", label: "Задания" },
     { to: "/knowledge/quality", label: "Качество" },
     { to: "/knowledge/report", label: "Отчёт аналитика", short: "Отчёт" },
+    ...(drafts ? [{ to: "/knowledge/drafts", label: "Черновики Справочника", short: "Черновики" }] : []),
   ];
   return (
     <nav aria-label="Ядро знаний" className="mb-5 max-w-full">

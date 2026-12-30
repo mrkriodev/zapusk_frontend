@@ -43,6 +43,8 @@ import AgentsReview from "./pages/agents/Review";
 import AgentCard from "./pages/agents/AgentCard";
 
 // Инфраструктура — отдельный чанк: не утяжеляет остальные экраны
+const SpravochnikDrafts = lazyChunk(() => import("./pages/knowledge/Drafts"));
+const SpravochnikDraftCard = lazyChunk(() => import("./pages/knowledge/DraftCard"));
 const InfraSummary = lazyChunk(() => import("./pages/infra/Summary"));
 const InfraServers = lazyChunk(() => import("./pages/infra/Servers"));
 const InfraServices = lazyChunk(() => import("./pages/infra/Services"));
@@ -108,6 +110,8 @@ export default function App() {
           <Route path="knowledge/upload" element={<Guard section="knowledge"><KnowledgeUpload /></Guard>} />
           <Route path="knowledge/jobs" element={<Guard section="knowledge"><KnowledgeJobs /></Guard>} />
           <Route path="knowledge/quality" element={<Guard section="knowledge"><KnowledgeQuality /></Guard>} />
+          <Route path="knowledge/drafts" element={<Guard section="spravochnik_drafts"><SpravochnikDrafts /></Guard>} />
+          <Route path="knowledge/drafts/:id" element={<Guard section="spravochnik_drafts"><SpravochnikDraftCard /></Guard>} />
           <Route path="agents" element={<Guard section="agents"><AgentsList /></Guard>} />
           <Route path="agents/log" element={<Guard section="agents"><AgentsLog /></Guard>} />
           <Route path="agents/review" element={<Guard section="agents"><AgentsReview /></Guard>} />
