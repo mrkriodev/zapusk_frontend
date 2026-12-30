@@ -1,5 +1,6 @@
 import { Eye, Plus, Users } from "lucide-react";
 import { ScrollRail } from "./components/ScrollRail";
+import { railAnswers } from "./utils/railAnswers";
 import Layout from "../../../components/Layout";
 import { HEADER_CLEAR, HERO_CENTER_CLEAR, PAGE_HERO_TOP } from "../../../components/pageLayout";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -751,6 +752,7 @@ export default function Creating() {
     }
     return events.sort((a, b) => a.time - b.time || a.order - b.order);
   }, [messages, cadVersions]);
+  const answers = useMemo(() => railAnswers(messages), [messages]);
 
   useLayoutEffect(() => {
     const list = chatListRef.current;
@@ -883,11 +885,11 @@ export default function Creating() {
           <DropZone onFiles={onAttachFiles} disabled={!attachments.enabled || viewOnly || sharedEdit} className={`min-h-0 min-w-0 flex-1 flex-col ${mobileView === "spec" ? "hidden lg:flex" : "flex"}`}>
           {(messages.length > 0 || currentCad) && selection.product && <div className={`shrink-0 pb-2 ${centered}`}><CatalogHints product={selection.product} engine={capabilities.data?.products.find((item) => item.id === 'engine_assembly')} /></div>}
           <div className="relative flex min-h-0 flex-1 flex-col">
-          <ScrollRail target={chatListRef} controls="lab-chat-list" />
+          <ScrollRail target={chatListRef} controls="lab-chat-list" answers={answers} />
           <ul id="lab-chat-list" ref={chatListRef} onScroll={(event) => {
             const list = event.currentTarget;
             followMessages.current = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
-          }} className={`thin-scroll rail-scroll flex min-h-0 flex-1 flex-col overflow-y-auto pb-4 pt-2 [&>*]:shrink-0 ${centered}`}>
+          }} className={`thin-scroll ${answers.length ? "rail-scroll" : ""} flex min-h-0 flex-1 flex-col overflow-y-auto pb-4 pt-2 [&>*]:shrink-0 ${centered}`}>
             {messages.length === 0 && !currentCad && <>
               {/* Шапка в открытом чате над контентом (overlayHeader=false), список даёт pt-2 — у заголовка на 8 px меньше: h1 сразу под шапкой */}
               <li className={`mb-8 -mt-2 ${PAGE_HERO_TOP} text-center`}>
