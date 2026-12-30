@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from site_user_files import OUT, FilesMock, drop, no_overflow, ufile  # noqa: E402
 from site_user_files_kompas3d import PHRASE, PNG, card, doc, open_page  # noqa: E402
 
-CAD = [".prt", ".sldprt", ".sldasm", ".slddrw", ".grb"]
+CAD = [".prt", ".sldprt", ".sldasm", ".slddrw", ".grb", ".ipt", ".iam"]
 NONE = {"designation": None, "name": None, "mass_kg": None, "material": None}
 ROWS = {
     "f-nx": ("Винт.prt", True, doc("f-nx", {**NONE, "name": "Винт опытный", "is_assembly": False})),
@@ -23,6 +23,13 @@ ROWS = {
     "f-draw": ("Прихват.slddrw", True, doc("f-draw", {**NONE, "designation": "ТЕСТ.02.001", "is_assembly": None})),
     "f-tflex": ("Плита.grb", False, doc("f-tflex", {**NONE, "name": "Плита опытная", "mass_kg": 0.12, "is_assembly": None})),
 }
+ROWS["f-inv"] = ("Опора.ipt", True, doc("f-inv", {**NONE, "designation": "ТЕСТ.03.001", "material": "Сталь 20", "is_assembly": False}))
+# Чертёж NX: лист есть, размеры значениями не извлекаются — вместо карточки модели замечание
+ROWS_DRAWING = ufile("f-nxd", "Втулка_черт.prt", ".prt", 90_000, "partial", "drawing", chunks=0)
+BADGE = {"ru": ("Прочитана карточка", "Прочитан лист"), "en": ("Properties read", "Sheet read"), "zh": ("已读取属性", "已读取图纸")}
+TAKEN = {"ru": ("свойства и картинка, без геометрии", "только свойства, без геометрии", "размеры с листа не извлекаются"),
+         "en": ("properties and picture, no geometry", "properties only, no geometry", "dimensions are not extracted from the sheet"),
+         "zh": ("属性和图片，无几何", "仅属性，无几何", "不提取图纸中的尺寸")}
 
 MESH = {"ru": "Приближённая сетка, для расчётов нужен STEP", "en": "Approximate mesh; a STEP file is needed for calculations", "zh": "近似网格，计算需要 STEP 文件"}
 SIZES = {"ru": ("80 × 40 × 37 мм", "44 539 мм³", "Объём"), "en": ("80 × 40 × 37 mm", "44,539 mm³", "Volume"), "zh": ("80 × 40 × 37", "44,539", "体积")}
@@ -43,7 +50,7 @@ class CadMock(FilesMock):
         super().__init__()
         self.enabled = enabled
         self.files = [{**ufile(fid, name, Path(name).suffix, 90_000, "partial", d["kind"], chunks=0), "has_thumbnail": thumb, "read_at": "2026-01-01T00:00:00Z"}
-                      for fid, (name, thumb, d) in ROWS.items()]
+                      for fid, (name, thumb, d) in ROWS.items()] + [{**ROWS_DRAWING, "has_thumbnail": False}]
 
     def handle(self, route):
         path = re.sub(r"^/api", "", urlparse(route.request.url).path)
@@ -61,9 +68,15 @@ class CadMock(FilesMock):
 
 def run_cards(p, lang, theme, width):
     browser, page = open_page(p, CadMock(CAD), lang, theme, width)
-    expect(page.locator("[data-cad-files]")).to_contain_text("PRT, SLDPRT, SLDASM, SLDDRW, GRB")
+    expect(page.locator("[data-cad-files]")).to_contain_text("PRT, SLDPRT, SLDASM, SLDDRW, GRB, IPT, IAM")
     expect(page.locator("[data-kompas-models], [data-optional-formats]")).to_have_count(0)
+    drawing = page.locator("li[data-file='f-nxd']")
+    expect(drawing.locator("[data-status-badge]")).to_have_text(BADGE[lang][1])
+    expect(drawing.locator("[data-counts]")).to_have_text(TAKEN[lang][2])
     for fid, (_, thumb, d) in ROWS.items():
+        line = page.locator(f"li[data-file='{fid}']")
+        expect(line.locator("[data-status-badge]")).to_have_text(BADGE[lang][0])
+        expect(line.locator("[data-counts]")).to_have_text(TAKEN[lang][0 if thumb else 1])   # без «фрагментов: 0»
         row = card(page, fid)
         mesh = d["geometry"] is not None
         expect(row.locator("[data-doc-warning]")).to_have_text([MESH[lang] if mesh else PHRASE[lang]])

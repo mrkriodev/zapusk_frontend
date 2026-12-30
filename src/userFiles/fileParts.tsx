@@ -9,7 +9,7 @@ import FileCard from "./FileCard";
 import { canPreview } from "./fileBlob";
 import { RowThumb } from "./ImagePreview";
 import { KindIcon } from "./KindIcon";
-import { isPropertiesOnly } from "./formats";
+import { cadCard, isPropertiesOnly } from "./formats";
 import type { Upload } from "./uploads";
 import { trapTab } from "./focusTrap";
 import { errorText, formatDate, formatSize, STATUS_LABEL } from "./texts";
@@ -241,9 +241,12 @@ export function FileRow({ file, canEdit, canDelete = canEdit, meta, open, onTogg
   const readable = (file.status === "ready" || file.status === "partial") && !file.stored_only;
   // У карточки свойств (модели КОМПАС, NX, SolidWorks, T-FLEX) числовых значений для подтверждения нет — счётчик «значений: 0» только сбивает
   const noValues = isPropertiesOnly(file.ext) || file.kind === "mesh";
+  // Родной файл САПР прочитан так, как и задумано: пишем, что из него взято, а не «частично» и «фрагментов: 0»
+  const card = file.stored_only ? null : cadCard(file);
   const counts = [
+    card ? t(card.note) : null,
     file.kind === "mesh" ? t("Расчётная модель") : null,
-    file.chunks != null ? t("фрагментов: {n}", { n: file.chunks }) : null,
+    file.chunks != null && !(card && file.chunks === 0) ? t("фрагментов: {n}", { n: file.chunks }) : null,
     readable && !noValues ? t("значений: {n}", { n: file.values_total }) : null,
     // values_confirm — сколько прочитано с низкой уверенностью (счёт сервера при чтении, подтверждения его не меняют);
     // сколько ещё ждут подтверждения — в карточке «Как я понял»
@@ -261,8 +264,8 @@ export function FileRow({ file, canEdit, canDelete = canEdit, meta, open, onTogg
               ? <span data-status-badge data-stored-only title={t("Хранится без чтения: значения из него не извлекаются")} className="inline-flex items-center gap-1 rounded-full bg-panel-2 px-2 py-0.5 font-medium text-ink-2 ring-1 ring-line">
                   <Paperclip aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />{t("Вложение")}
                 </span>
-              : <span data-status-badge className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium ring-1 ${STATUS_TONE[file.status]}`}>
-                  <StatusIcon status={file.status} />{t(STATUS_LABEL[file.status])}
+              : <span data-status-badge className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium ring-1 ${card ? "bg-accent-soft text-accent-text ring-accent/30" : STATUS_TONE[file.status]}`}>
+                  <StatusIcon status={card ? "ready" : file.status} />{t(card?.label ?? STATUS_LABEL[file.status])}
                 </span>}
             {counts.length > 0 && <span data-counts className="text-muted">{counts.join(" · ")}</span>}
           </div>

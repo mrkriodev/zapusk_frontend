@@ -285,7 +285,7 @@ export interface Model3dPart {
   mass_kg: number | null;
 }
 
-/** Свойства файла САПР (.m3d, .a3d, .prt, .sldprt, .sldasm, .slddrw, .grb): геометрия не читается */
+/** Свойства файла САПР (.m3d, .a3d, .prt, .sldprt, .sldasm, .slddrw, .grb, .ipt, .iam): геометрия не читается */
 /** Откуда модель: заголовок файла Parasolid. У остальных форматов source — null */
 export interface Model3dSource {
   format: "parasolid";
