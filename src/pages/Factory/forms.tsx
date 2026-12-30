@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { t } from "../../i18n/i18n";
-import { errorDetail, useCreateOrgMutation, usePutBankMutation, useUpdateOrgMutation } from "../../api/repository/FactoryApi";
-import type { Org, OrgRequisites } from "../../types/apiTypes/FactoryTypes";
+import { errorDetail, useCreateOrgMutation, useLookupInnMutation, usePutBankMutation, useUpdateOrgMutation } from "../../api/repository/FactoryApi";
+import type { InnRequisites, Org, OrgRequisites } from "../../types/apiTypes/FactoryTypes";
 import { accountValid, bikValid, corrValid, emailValid, factoryErrorText, innValid, kppValid, ogrnValid } from "./factory";
 import { Btn, Notice, TextArea, TextInput, Toggle } from "./ui";
 import { clearLead, peekLead } from "./lead";
@@ -14,6 +14,13 @@ const EMPTY: CompanyDraft = {
 
 const fromOrg = (org?: Org | null): CompanyDraft =>
   org ? (Object.fromEntries(Object.keys(EMPTY).map((k) => [k, (org[k as keyof CompanyDraft] as string | null) ?? ""])) as CompanyDraft) : EMPTY;
+
+/** Поля, которые относятся к конкретному ИНН: при смене ИНН в сохранённой заявке прежние не остаются. */
+const REGISTRY_KEYS = ["legal_name", "short_name", "ogrn", "kpp", "region", "city", "legal_address"] as const;
+const registryFields = (org?: Org | null): Partial<CompanyDraft> => {
+  const saved = fromOrg(org);
+  return org ? Object.fromEntries(REGISTRY_KEYS.filter((k) => saved[k]).map((k) => [k, saved[k]])) : {};
+};
 
 /** Новая заявка: компания, почта и технология из формы на лендинге «/» (src/pages/Factory/lead.ts) */
 const fromLead = (): CompanyDraft => {
@@ -36,6 +43,8 @@ function validateCompany(d: CompanyDraft): Partial<Record<keyof CompanyDraft, st
   return e;
 }
 
+type Lookup = { state: "idle" | "loading" | "failed" } | { state: "done"; data: InnRequisites };
+
 /** Шаг «Компания»: создаёт черновик (POST) или сохраняет изменения (PATCH) */
 export function CompanyForm({ org, onSaved, submitLabel }: { org?: Org | null; onSaved: (org: Org) => void; submitLabel?: string }) {
   const [d, setD] = useState<CompanyDraft>(() => (org ? fromOrg(org) : fromLead()));
@@ -49,6 +58,53 @@ export function CompanyForm({ org, onSaved, submitLabel }: { org?: Org | null; o
   const locked = !!org && !org.available_actions.includes("edit");
   const isIp = d.inn.length === 12;
 
+  // Заполнение по ИНН (ЕГРЮЛ/ЕГРИП). Введённое вручную не трогаем: меняем только пустое и подставленное ранее.
+  const [lookupInn] = useLookupInnMutation();
+  const [lookup, setLookup] = useState<Lookup>({ state: "idle" });
+  const auto = useRef<Partial<CompanyDraft>>(registryFields(org));
+  const leadName = useRef(!org ? d.legal_name : "");
+  const lastInn = useRef(d.inn);
+  const lookupId = useRef(0);
+  const applyFound = (fields: InnRequisites["fields"]) => {
+    const prev = auto.current;
+    const next = Object.fromEntries(Object.entries(fields).filter(([k, v]) => k in EMPTY && v)) as Partial<CompanyDraft>;
+    auto.current = next;
+    setD((p) => {
+      const out = { ...p };
+      for (const k of new Set([...Object.keys(prev), ...Object.keys(next)]) as Set<keyof CompanyDraft>) {
+        const free = !p[k].trim() || p[k] === prev[k] || (k === "legal_name" && !!next[k] && p[k] === leadName.current);
+        if (free) out[k] = next[k] ?? "";
+      }
+      return out;
+    });
+    setErrors((p) => ({ ...p, ...Object.fromEntries(Object.keys(next).map((k) => [k, undefined])) }));
+  };
+  // Поиск — по уходу с поля, а не во время набора: 10 верных цифр могут быть началом ИНН предпринимателя.
+  const runLookup = async () => {
+    const inn = d.inn;
+    if (locked || inn === lastInn.current || !innValid(inn)) return;
+    lastInn.current = inn;
+    const id = ++lookupId.current;
+    setLookup({ state: "loading" });
+    try {
+      const data = await lookupInn({ inn }).unwrap();
+      if (id !== lookupId.current) return;
+      applyFound(data.found ? data.fields : {});
+      setLookup({ state: "done", data });
+    } catch {
+      if (id === lookupId.current) setLookup({ state: "failed" });
+    }
+  };
+  // Другой ИНН: подставленное для прежней компании убираем сразу, ответ прежнего поиска не ждём.
+  // Вернули ИНН сохранённой заявки: возвращаем её реквизиты, поиск не нужен.
+  const resetLookup = (inn: string) => {
+    const saved = !!org?.inn && inn === org.inn;
+    lookupId.current += 1;
+    lastInn.current = saved ? inn : "";
+    applyFound(saved ? registryFields(org) : {});
+    setLookup({ state: "idle" });
+  };
+
   const set = (k: keyof CompanyDraft) => (e: { target: { value: string } }) => {
     const v = ["inn", "ogrn"].includes(k) ? e.target.value.replace(/\D/g, "") : k === "kpp" ? e.target.value.toUpperCase().replace(/[^\dA-Z]/g, "") : e.target.value;
     setD((p) => ({ ...p, [k]: v }));
@@ -56,6 +112,7 @@ export function CompanyForm({ org, onSaved, submitLabel }: { org?: Org | null; o
   };
 
   const save = async () => {
+    if (lookup.state === "loading") return; // ответ ещё не подставлен
     setFormError(null);
     const e = validateCompany(d);
     setErrors(e);
@@ -76,7 +133,6 @@ export function CompanyForm({ org, onSaved, submitLabel }: { org?: Org | null; o
   };
 
   // T151: ИНН, ОГРН, КПП и почта проверяются сразу при уходе с поля, а не только по «Сохранить».
-  // Автоподстановки реквизитов по ИНН нет: у бэкенда нет справочника ЕГРЮЛ.
   const BLUR_CHECK: (keyof CompanyDraft)[] = ["inn", "ogrn", "kpp", "contact_email"];
   const blur = (k: keyof CompanyDraft) => () => {
     if (!BLUR_CHECK.includes(k) || !d[k]) return;
@@ -100,8 +156,32 @@ export function CompanyForm({ org, onSaved, submitLabel }: { org?: Org | null; o
       {locked && <Notice tone="info">{t("В этом статусе данные изменить нельзя.")}</Notice>}
       {fromLanding && <Notice tone="info">{t("Подставили компанию, почту и технологию из заявки на главной. Проверьте и дополните реквизиты.")}</Notice>}
       <div className="grid gap-4 sm:grid-cols-2">
-        {inp("inn", t("ИНН"), { required: true, inputMode: "numeric", maxLength: 12, autoComplete: "off", hint: t("10 цифр у юрлица, 12 у ИП. Проверяем контрольную сумму.") })}
+        <TextInput
+          label={t("ИНН")}
+          value={d.inn}
+          onChange={(e) => {
+            const v = e.target.value.replace(/\D/g, "");
+            if (v !== d.inn) resetLookup(v);
+            set("inn")(e);
+          }}
+          onBlur={() => {
+            runLookup();
+            blur("inn")();
+          }}
+          error={errors.inn}
+          disabled={locked || busy}
+          required
+          inputMode="numeric"
+          maxLength={12}
+          autoComplete="off"
+          hint={t("10 цифр у юрлица, 12 у ИП. Реквизиты юрлица заполним из ЕГРЮЛ через сервис «Чекко».")}
+        />
         {inp("ogrn", isIp ? t("ОГРНИП") : t("ОГРН"), { required: true, inputMode: "numeric", maxLength: 15, autoComplete: "off" })}
+        {lookup.state !== "idle" && (
+          <div className="sm:col-span-2" data-testid="inn-lookup" aria-live="polite">
+            <LookupNotice lookup={lookup} />
+          </div>
+        )}
         {inp("legal_name", t("Полное наименование"), { required: true, className: "sm:col-span-2", placeholder: t("Общество с ограниченной ответственностью «…»") })}
         {inp("short_name", t("Краткое наименование"), { placeholder: t("ООО «…»") })}
         {!isIp && inp("kpp", t("КПП"), { required: true, maxLength: 9, autoComplete: "off" })}
@@ -120,12 +200,28 @@ export function CompanyForm({ org, onSaved, submitLabel }: { org?: Org | null; o
       {formError && <Notice tone="danger">{formError}</Notice>}
       {!locked && (
         <div className="flex justify-end">
-          <Btn type="submit" variant="primary" disabled={busy} className="w-full sm:w-auto">
+          <Btn type="submit" variant="primary" disabled={busy || lookup.state === "loading"} className="w-full sm:w-auto">
             {busy ? t("Сохраняем…") : (submitLabel ?? t("Сохранить"))}
           </Btn>
         </div>
       )}
     </form>
+  );
+}
+
+function LookupNotice({ lookup }: { lookup: Lookup }) {
+  if (lookup.state === "loading") return <p className="text-sm text-ink-2">{t("Ищем данные по ИНН…")}</p>;
+  if (lookup.state === "failed") return <Notice tone="info">{t("Данные по ИНН сейчас недоступны. Заполните поля вручную.")}</Notice>;
+  if (lookup.state !== "done") return null;
+  const { found, registry, warnings, ended_at } = lookup.data;
+  if (!found) return <Notice tone="warning">{t("В реестре нет записи с этим ИНН. Проверьте номер или заполните поля вручную.")}</Notice>;
+  const date = ended_at?.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return (
+    <div className="space-y-3">
+      <Notice tone="success">{registry === "ЕГРИП" ? t("Заполнили по данным ЕГРИП. Проверьте поля: адрес и контакты ИП в реестре обычно не указаны.") : t("Заполнили по данным ЕГРЮЛ. Проверьте поля: контакты взяты из открытых источников и могли устареть.")}</Notice>
+      {warnings.includes("inactive") && <Notice tone="warning">{date ? t("По данным реестра деятельность прекращена {date}.", { date: `${date[3]}.${date[2]}.${date[1]}` }) : t("По данным реестра деятельность прекращена.")}</Notice>}
+      {warnings.includes("address_unreliable") && <Notice tone="warning">{t("ФНС отметила юридический адрес как недостоверный.")}</Notice>}
+    </div>
   );
 }
 

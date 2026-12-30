@@ -46,6 +46,16 @@ export type OrgRequisites = {
   description: string | null;
 };
 
+/** Ответ POST /factory/requisites */
+export type InnRequisites = {
+  found: boolean;
+  kind: "company" | "entrepreneur";
+  registry: "ЕГРЮЛ" | "ЕГРИП";
+  fields: Partial<Record<"legal_name" | "short_name" | "ogrn" | "kpp" | "region" | "city" | "legal_address" | "contact_email" | "contact_phone" | "website", string | null>>;
+  warnings: ("inactive" | "address_unreliable")[];
+  ended_at: string | null;
+};
+
 export type OrgAction = "edit" | "edit_bank" | "upload_files" | "delete_files" | "accept_rules" | "submit" | "invite" | "manage_members" | "edit_capabilities" | "leave";
 
 export type StatusReason = { code: string | null; text: string | null; comment: string | null; rule_ref: string | null; at: string | null };

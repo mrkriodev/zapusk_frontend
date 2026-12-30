@@ -1,7 +1,7 @@
 import { baseApi } from "../baseApi";
 import { getLang } from "../../i18n/i18n";
 import type {
-  BankDetails, Capability, CapabilityInput, FactoryCatalog, InviteInfo, MyOrg, Org, OrgFile, OrgFileKind, OrgInvite, OrgRequisites, OrgRole,
+  BankDetails, Capability, CapabilityInput, FactoryCatalog, InviteInfo, MyOrg, Org, OrgFile, OrgFileKind, OrgInvite, InnRequisites, OrgRequisites, OrgRole,
 } from "../../types/apiTypes/FactoryTypes";
 
 // Фабрика, подшаг 1а (контракт T46, 7.1 и 7.3): справочники, организация-фабрикант, сотрудники, паспорт.
@@ -24,6 +24,11 @@ export const factoryApi = baseApi.injectEndpoints({
     getOrg: builder.query<Org, string>({
       query: (id) => org(id),
       providesTags: (_r, _e, id) => [{ type: "FactoryOrg", id }],
+    }),
+
+    /** Поля заявки по ИНН из ЕГРЮЛ/ЕГРИП; ничего не сохраняет */
+    lookupInn: builder.mutation<InnRequisites, { inn: string }>({
+      query: (body) => ({ url: "/factory/requisites", method: "POST", body }),
     }),
 
     createOrg: builder.mutation<Org, Partial<OrgRequisites>>({
@@ -124,6 +129,7 @@ export const {
   useGetMyOrgsQuery,
   useGetOrgQuery,
   useCreateOrgMutation,
+  useLookupInnMutation,
   useUpdateOrgMutation,
   usePutBankMutation,
   useUploadOrgFileMutation,
