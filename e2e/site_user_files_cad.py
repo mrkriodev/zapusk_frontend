@@ -45,9 +45,9 @@ ROWS["f-mesh"] = ("Опора.grb", False, mesh_doc("f-mesh", True, True))
 ROWS["f-open"] = ("Призма.grb", False, mesh_doc("f-open", False, False))
 
 ROWS["f-nx3d"] = ("Втулка.prt", True, {**mesh_doc("f-nx3d", True, True), "errors": [{"code": "geometry_restored", "message": "nx"}]})
-RESTORED = {"ru": "3D-геометрия восстановлена из файла NX и проверена. Сверьте размеры; для расчётов надёжнее STEP из NX",
-            "en": "3D geometry was recovered from the NX file and verified. Check the dimensions; for calculations a STEP exported from NX is more reliable",
-            "zh": "3D 几何已从 NX 文件恢复并经过校验。请核对尺寸；用于计算时，从 NX 导出的 STEP 更可靠"}
+RESTORED = {"ru": "3D-геометрия восстановлена из файла САПР и проверена. Сверьте размеры; для расчётов надёжнее STEP из самой САПР",
+            "en": "3D geometry was recovered from the CAD file and verified. Check the dimensions; for calculations a STEP exported from the CAD system is more reliable",
+            "zh": "3D 几何已从 CAD 文件恢复并经过校验。请核对尺寸；用于计算时，从 CAD 系统导出的 STEP 更可靠"}
 
 MODEL = {"ru": "свойства и 3D-модель", "en": "properties and 3D model", "zh": "属性和三维模型"}
 

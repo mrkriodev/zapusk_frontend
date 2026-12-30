@@ -18,7 +18,7 @@ const userFiles: DictPart = {
     "Такой файл уже есть в проекте": "This file is already in the project",
     "Файл прикреплён другими участниками": "Other members have attached this file",
     // 3D-модели КОМПАС (.m3d, .a3d): карточка со свойствами
-    "3D-геометрия восстановлена из файла NX и проверена. Сверьте размеры; для расчётов надёжнее STEP из NX": "3D geometry was recovered from the NX file and verified. Check the dimensions; for calculations a STEP exported from NX is more reliable",
+    "3D-геометрия восстановлена из файла САПР и проверена. Сверьте размеры; для расчётов надёжнее STEP из самой САПР": "3D geometry was recovered from the CAD file and verified. Check the dimensions; for calculations a STEP exported from the CAD system is more reliable",
     "Приближённая сетка, для расчётов нужен STEP": "Approximate mesh; a STEP file is needed for calculations",
     "Свойства прочитаны, геометрия не читается; для 3D-просмотра и расчётов нужен STEP": "Properties were read, geometry cannot be read; a STEP file is needed for the 3D view and calculations",
     "Модели КОМПАС-3D, только свойства и картинка: {list}": "KOMPAS-3D models, properties and picture only: {list}",
@@ -386,7 +386,7 @@ const userFiles: DictPart = {
     "Такой файл уже есть в проекте": "项目中已有该文件",
     "Файл прикреплён другими участниками": "其他成员已关联此文件",
     // 3D-модели КОМПАС (.m3d, .a3d): карточка со свойствами
-    "3D-геометрия восстановлена из файла NX и проверена. Сверьте размеры; для расчётов надёжнее STEP из NX": "3D 几何已从 NX 文件恢复并经过校验。请核对尺寸；用于计算时，从 NX 导出的 STEP 更可靠",
+    "3D-геометрия восстановлена из файла САПР и проверена. Сверьте размеры; для расчётов надёжнее STEP из самой САПР": "3D 几何已从 CAD 文件恢复并经过校验。请核对尺寸；用于计算时，从 CAD 系统导出的 STEP 更可靠",
     "Приближённая сетка, для расчётов нужен STEP": "近似网格，计算需要 STEP 文件",
     "Свойства прочитаны, геометрия не читается; для 3D-просмотра и расчётов нужен STEP": "已读取属性，无法读取几何；三维查看和计算需要 STEP 文件",
     "Модели КОМПАС-3D, только свойства и картинка: {list}": "KOMPAS-3D 模型，仅属性和图片：{list}",
