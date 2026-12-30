@@ -12,6 +12,7 @@ import Dashboard from "./pages/Dashboard";
 import Users from "./pages/Users";
 import UserCard from "./pages/UserCard";
 import Objects from "./pages/Objects";
+import AssemblyCard from "./pages/AssemblyCard";
 import ObjectCard from "./pages/ObjectCard";
 import Jobs from "./pages/Jobs";
 import Members from "./pages/Members";
@@ -83,6 +84,7 @@ export default function App() {
           <Route path="users" element={<Guard section="users"><Users /></Guard>} />
           <Route path="users/:id" element={<Guard section="users"><UserCard /></Guard>} />
           <Route path="objects" element={<Guard section="objects"><Objects /></Guard>} />
+          <Route path="objects/assemblies/:id" element={<Guard section="objects"><AssemblyCard /></Guard>} />
           <Route path="objects/:id" element={<Guard section="objects"><ObjectCard /></Guard>} />
           <Route path="jobs" element={<Guard section="jobs"><Jobs /></Guard>} />
           <Route path="members" element={<Guard section="members"><Members /></Guard>} />
