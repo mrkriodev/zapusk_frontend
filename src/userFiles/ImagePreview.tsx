@@ -70,7 +70,9 @@ export function ImagePreview({ file, onClose }: { file: UserFile; onClose: () =>
   const next = useSheetUrl(file, spec ? page + 1 : null);
   const { url, failed, source } = page > 1 ? { ...other, source: first.source } : first;
   const kompas = [".cdw", ".frw"].includes(file.ext.toLowerCase());
+  const drawn = [".step", ".stp", ".stl", ".obj", ".3mf", ".igs", ".iges"].includes(file.ext.toLowerCase());
   const note = !url ? null
+    : source === "embedded" && drawn ? t("Картинка построена по 3D-модели из файла.")
     : source === "embedded" && !isTiff(file.ext.toLowerCase()) ? t("Картинка сохранена в самом файле, мелкий текст на ней может не читаться.")
     : source === "sheet" && kompas ? t("Лист построен без КОМПАС, часть линий и обозначений может быть не показана.")
     : spec ? t("Лист построен по строкам спецификации. Подписи не показаны, разбивка на листы может отличаться от файла.")
