@@ -264,4 +264,8 @@ export type CadCompositionNode = {
   id: string; label: string; type: "group" | "component"; built: boolean | null; count: number | null;
   files: Partial<Record<CadDownloadFormat, string>>; children: CadCompositionNode[];
 };
-export type CadComposition = { version: number; available: boolean; nodes: CadCompositionNode[] };
+export type CadComposition = { version: number; available: boolean; nodes: CadCompositionNode[];
+  /** false — версия собрана до появления отдельных файлов; нет поля — старый сервер */
+  parts_prepared?: boolean | null;
+  /** при parts_prepared=false: false — пересборка не поможет, файлы деталей для такой сборки не готовятся */
+  parts_rebuild?: boolean | null };

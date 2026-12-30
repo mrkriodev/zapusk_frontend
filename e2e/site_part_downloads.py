@@ -4,7 +4,7 @@
     BASE=http://localhost:4173 python3 e2e/site_part_downloads.py [OUT_DIR]
 
 Только моки. 1. Список: режущих тел нет, про насосный агрегат — строка. 2. Скачивание: адрес с frame=part, имя файла — по части.
-3. Отказ 409 и 403: свой текст с названием детали, ru/en/zh. 4. Ошибка списка и «Повторить». 5. en и zh, телефон.
+3. Отказ 409 и 403: свой текст с названием детали, ru/en/zh. Старая версия: «Пересоберите модель» вместо кнопок. 4. Ошибка списка и «Повторить». 5. en и zh, телефон.
 """
 import json
 import re
@@ -30,6 +30,8 @@ class PartsMock(Mock):
     def __init__(self):
         super().__init__()
         self.fail_list = 0
+        self.rebuild = None  # False — пересборка файлов деталей не даст
+        self.prepared = None  # None — поля в ответе нет (старый сервер)
         self.parts = []
 
     def route_any(self, route):
@@ -40,7 +42,8 @@ class PartsMock(Mock):
                 return self.err(route, 500, "boom")
             nodes = [{"id": f"part:{i}", "label": label, "type": "component", "built": True, "count": None, "children": [],
                       "files": {"step": "x", "stl": "x", "model_params": "x"}} for i, label in IDS]
-            return route.fulfill(status=200, content_type="application/json", body=json.dumps({"version": 1, "available": True, "nodes": [
+            return route.fulfill(status=200, content_type="application/json", body=json.dumps({"version": 1, "available": True,
+                **({} if self.prepared is None else {"parts_prepared": self.prepared, "parts_rebuild": self.rebuild}), "nodes": [
                 {"id": "group:other", "label": "Прочее", "type": "group", "built": None, "count": None, "files": {}, "children": nodes}]}))
         m = re.search(r"/cad/1/components/([^/]+)/download\?(.+)", url)
         if m:
@@ -117,6 +120,29 @@ def main():
             for alert in dlg.get_by_role("alert").all():
                 assert not re.search("[А-Яа-я]", alert.inner_text()), alert.inner_text()
             close(page)
+
+        for lang, rebuild, text in (("ru", True, "Пересоберите модель, чтобы скачать детали отдельно."), ("en", None, "Rebuild the model to download parts separately."),
+                                    ("zh", True, "请重新构建模型以单独下载零件。"),
+                                    ("ru", False, "Для этой модели отдельные детали не готовятся. Скачайте модель целиком."),
+                                    ("en", False, "Separate parts are not prepared for this model. Download the whole model."),
+                                    ("zh", False, "此模型不提供单独零件，请下载完整模型。")):
+            mock = PartsMock()
+            mock.prepared, mock.rebuild = False, rebuild
+            page = new_page(browser, mock, **({} if lang == "ru" else {"lang": lang}))
+            dlg = open_list(page)
+            expect(dlg.get_by_test_id("parts-rebuild")).to_have_text(text)
+            expect(dlg.locator("li[data-part]")).to_have_count(0)
+            expect(dlg.get_by_role("alert")).to_have_count(0)
+            assert mock.parts == []
+            if lang == "ru":
+                page.screenshot(path=str(OUT / f"parts_old_{rebuild}_1440.png"))
+            close(page)
+
+        mock = PartsMock()
+        mock.prepared = True
+        page = new_page(browser, mock)
+        expect(open_list(page).locator("li[data-part]")).to_have_count(4)
+        close(page)
 
         page = new_page(browser, PartsMock(), width=390, theme="dark")
         dlg = open_list(page, mobile=True)
