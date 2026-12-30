@@ -75,8 +75,9 @@ export type ConversationPreview = { status?: string | null; url?: string | null;
 export type ConversationItem = ConversationShort & { owner: string; owner_email: string | null; last_job_status: string | null; preview?: ConversationPreview | null };
 export type ConversationList = { total: number; items: ConversationItem[] };
 
-/** Сборка из объектов проекта, GET /v1/admin/assemblies */
+/** Сборка из объектов проекта, GET /v1/admin/assemblies. `preview` нет у старого сервера. */
 export type AssemblyItem = {
+  preview?: ConversationPreview | null;
   id: string;
   title: string;
   project_id: string;
