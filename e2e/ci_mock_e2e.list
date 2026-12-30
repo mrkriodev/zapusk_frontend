@@ -167,3 +167,4 @@ site_ui_routes.py
 site_cad_variant_physics.py
 site_part_downloads.py
 site_lab_scroll_rail.py
+site_selection_actions.py

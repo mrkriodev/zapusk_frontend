@@ -1,5 +1,6 @@
 import { Eye, Plus, Users } from "lucide-react";
 import { ScrollRail } from "./components/ScrollRail";
+import SelectionActions from "../../../components/SelectionActions";
 import { railAnswers } from "./utils/railAnswers";
 import Layout from "../../../components/Layout";
 import { HEADER_CLEAR, HERO_CENTER_CLEAR, PAGE_HERO_TOP } from "../../../components/pageLayout";
@@ -698,18 +699,20 @@ export default function Creating() {
   }, [specDraft, rawSpecDraft, selection.product, capabilities.raw?.products, capabilities.data?.propellant_pairs, glossary, lang]);
   // Варианты чипов «Нужно уточнить» (T128): выбор уходит в /chat строкой «<поле>: <значение>»,
   // которую бэкенд разбирает без языковой модели; «Другое значение» ставит префикс в строку диалога.
+  const prefillInput = (prefix: string) => {
+    setInput(prefix);
+    window.requestAnimationFrame(() => {
+      const field = document.getElementById("lab-chat-input") as HTMLInputElement | null;
+      field?.focus();
+      field?.setSelectionRange(prefix.length, prefix.length);
+      if (field) field.scrollLeft = field.scrollWidth;
+    });
+  };
   const clarifyWithActions: ClarifyParams | undefined = clarify && {
     ...clarify,
     pending: isWaitingForMessage,
     onPick: handleSpecClarify,
-    onOther: (prefix: string) => {
-      setInput(prefix);
-      window.requestAnimationFrame(() => {
-        const field = document.getElementById("lab-chat-input") as HTMLInputElement | null;
-        field?.focus();
-        field?.setSelectionRange(prefix.length, prefix.length);
-      });
-    },
+    onOther: prefillInput,
   };
 
   // Стартовая страница: ни один объект не открыт (09.12). Пока создаётся объект с лендинга — тоже она.
@@ -886,6 +889,7 @@ export default function Creating() {
           {(messages.length > 0 || currentCad) && selection.product && <div className={`shrink-0 pb-2 ${centered}`}><CatalogHints product={selection.product} engine={capabilities.data?.products.find((item) => item.id === 'engine_assembly')} /></div>}
           <div className="relative flex min-h-0 flex-1 flex-col">
           <ScrollRail target={chatListRef} controls="lab-chat-list" answers={answers} />
+          <SelectionActions target={chatListRef} onQuote={isInputDisabled ? undefined : (quote) => prefillInput(quote + input)} />
           <ul id="lab-chat-list" ref={chatListRef} onScroll={(event) => {
             const list = event.currentTarget;
             followMessages.current = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
