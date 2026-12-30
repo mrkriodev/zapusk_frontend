@@ -32,6 +32,7 @@ ROWS = [
     ("old", "Прежний.cdw", {"has_thumbnail": True}, "embedded", NOTE_FILE),  # сервер без has_sheet, лист не построен
     ("jpg", "Фото.jpg", {"view_url": "/v1/user-files/jpg/view"}, "file", None),
     ("stp", "Плита.step", {"has_sheet": False, "has_thumbnail": False}, None, None),
+    ("stl", "Опора.stl", {"has_sheet": False, "has_thumbnail": True}, "embedded", "Картинка построена по 3D-модели из файла."),
     ("doc", "Записка.docx", {"has_sheet": False, "has_thumbnail": False}, None, None),
 ]
 

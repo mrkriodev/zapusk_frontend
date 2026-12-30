@@ -22,9 +22,9 @@ export const isIges = (ext: string) => (IGES_MODELS as readonly string[]).includ
  *  пока формата нет в ответе — остаётся подсказка про STEP (CLOSED). */
 export const KOMPAS_MODELS = [".m3d", ".a3d"] as const;
 
-/** Родные файлы NX, SolidWorks и T-FLEX: читаются свойства и картинка (если она есть в файле), без геометрии и размеров.
+/** Родные файлы NX, SolidWorks, T-FLEX и Inventor: читаются свойства и картинка (если она есть в файле), без геометрии и размеров.
  *  Включаются сервером по одному; пока формата нет в ответе — подсказка про STEP и PDF (CLOSED). */
-export const CAD_FILES = [".prt", ".sldprt", ".sldasm", ".slddrw", ".grb"] as const;
+export const CAD_FILES = [".prt", ".sldprt", ".sldasm", ".slddrw", ".grb", ".ipt", ".iam"] as const;
 
 /** Parasolid: читается только заголовок файла (программа, версия ядра, дата), модель — нет. Включается сервером; выключен — «Формат не читается» */
 export const PARASOLID_FILES = [".x_t", ".x_b"] as const;
@@ -47,13 +47,23 @@ export const readableExts = (items: readonly { ext: string; enabled: boolean; sc
 /** Форматы, у которых есть только карточка свойств: числовых значений для подтверждения и переноса нет */
 export const isPropertiesOnly = (ext: string) => ([...KOMPAS_MODELS, ...CAD_FILES, ...PARASOLID_FILES, ...CAE_FILES] as readonly string[]).includes(ext.toLowerCase());
 
+/** Что взято из родного файла САПР: карточка без размеров и текста. null — обычный файл, у него счётчики и общий статус.
+ *  Чертёж NX сервер отдаёт как kind «drawing»: есть лист, чисел нет */
+export function cadCard(file: { ext: string; kind: string | null; status: string; has_preview_mesh?: boolean; has_thumbnail?: boolean }): { label: string; note: string } | null {
+  const ext = file.ext.toLowerCase();
+  if (file.status !== "partial" || !([...KOMPAS_MODELS, ...CAD_FILES] as readonly string[]).includes(ext)) return null;
+  if (file.kind === "drawing") return { label: "Прочитан лист", note: "размеры с листа не извлекаются" };
+  if (file.has_preview_mesh) return { label: "Прочитана карточка", note: ext === ".prt" || ext === ".sldprt" ? "свойства и 3D-модель" : "свойства и приближённая 3D-сетка" };
+  return { label: "Прочитана карточка", note: file.has_thumbnail ? "свойства и картинка, без геометрии" : "только свойства, без геометрии" };
+}
+
 export const OPTIONAL_ACCEPTED = [...OPTIONAL_DRAWINGS, ...IGES_MODELS, ...KOMPAS_MODELS, ...CAD_FILES, ...PARASOLID_FILES, ...CAE_FILES, ...SCAN_IMAGES] as const;
 
 export const ACCEPTED = [...BASE_ACCEPTED, ...OPTIONAL_ACCEPTED] as const;
 
 export type CadSystem = "kompas" | "tflex" | "solidworks" | "nx" | "inventor" | "nanocad" | "catia";
 
-/** Закрытые форматы САПР: прочитать их без самой САПР нельзя, просим сохранить в STEP (модель) и PDF (чертёж).
+/** Закрытые форматы САПР: сайт их сейчас не читает, просим сохранить в STEP (модель) и PDF (чертёж).
  *  .frw, .m3d, .a3d и CAD_FILES — закрытые, пока сервер не включил их чтение (тогда он в списке принятых и подсказки нет) */
 const CLOSED: Record<string, CadSystem> = {
   ".m3d": "kompas", ".a3d": "kompas", ".frw": "kompas",

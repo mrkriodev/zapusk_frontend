@@ -15,8 +15,8 @@ export function hasPassport(file: UserFile): boolean {
   // PDF — только чертёж (записки и отчёты в PDF паспорта не имеют)
   // Скан или фото — только распознанный чертёж: у него есть листы страниц
   if (isScanImage(ext)) return file.kind === "drawing" && !file.stored_only;
-  // IGES — только плоский чертёж, у 3D-модели листа нет
-  if (isIges(ext)) return file.kind === "drawing";
+  // IGES и NX — только чертёж, у 3D-модели листа нет
+  if (isIges(ext) || ext === ".prt") return file.kind === "drawing";
   return DRAWING_EXTS.has(ext) && (ext !== ".pdf" || file.kind === "drawing");
 }
 
