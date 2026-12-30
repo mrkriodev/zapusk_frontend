@@ -4,18 +4,18 @@ import { PREVIEW_HINT, usePreview, useSeen } from "../objectPreview";
 import type { ConversationPreview } from "../types";
 
 /**
- * Превью объекта 48×48 слева от названия. Место занято сразу (строка не прыгает при загрузке).
+ * Превью объекта или сборки 48×48 слева от названия. Место занято сразу (строка не прыгает при загрузке).
  * Ведёт в карточку, как вся строка; для экранного диктора скрыто — рядом ссылка с названием.
  * Значки — цвет ink-2 без прозрачности: контраст с фоном panel не ниже 3:1 в обеих темах (проверяет e2e).
  */
-export default function ObjectThumb({ id, preview }: { id: string; preview: ConversationPreview | null | undefined }) {
+export default function ObjectThumb({ to, preview, none }: { to: string; preview: ConversationPreview | null | undefined; none?: string }) {
   const [ref, seen] = useSeen<HTMLAnchorElement>();
   const { state, src } = usePreview(preview, seen);
-  const hint = PREVIEW_HINT[state];
+  const hint = (state === "none" && none) || PREVIEW_HINT[state];
   return (
     <Link
       ref={ref}
-      to={`/objects/${id}`}
+      to={to}
       onClick={(e) => e.stopPropagation()}
       tabIndex={-1}
       aria-hidden="true"
