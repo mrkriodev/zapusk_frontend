@@ -135,6 +135,12 @@ body {
 .thin-scroll::-webkit-scrollbar-thumb { background: var(--color-line-strong); border-radius: 999px; }
 .thin-scroll::-webkit-scrollbar-track { background: transparent; }
 
+/* Лаборатория: от lg вместо полосы — риски слева (ScrollRail) */
+@media (min-width: 64rem) {
+  .rail-scroll { scrollbar-width: none; }
+  .rail-scroll::-webkit-scrollbar { display: none; }
+}
+
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
