@@ -3,9 +3,10 @@
 npm run build:admin && npx vite preview -c admin/vite.config.ts --port 4240 --strictPort &
 BASE=http://localhost:4240 python3 admin/e2e/assemblies.py [OUT_DIR]
 
-Проверяется: вкладки, список, поиск и автор в запросе, недоступные детали, карточка с 3D и составом, ссылка на объект,
+Проверяется: вкладки, список, поиск и автор в запросе, недоступные детали, миниатюры, карточка с 3D и составом, ссылка на объект,
 отсутствие кнопок скачивания, пустая сборка, старый сервер без ручки (404), 1440 и 390 в обеих темах, нет pageerror.
 """
+import base64
 import json
 import os
 import re
@@ -35,6 +36,10 @@ def asm(i, title, project, email, parts, missing):
 ITEMS = [asm(1, "Камера с форсуночной головкой", "Стендовый двигатель 25 кН", "engineer@example.com", 3, 2),
          asm(2, "Насосный узел", "Турбонасосный агрегат", None, 5, 0),
          asm(3, "Пустая сборка", "Черновик", "engineer@example.com", 0, 0)]
+for a in ITEMS:
+    a["preview"] = {"status": "pending", "version": None, "url": f"/v1/admin/assemblies/{a['id']}/thumbnail?r=2"} if a["parts_count"] else \
+        {"status": "none", "version": None, "url": None}
+PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPj/HwADBwIAMCbHYQAAAABJRU5ErkJggg==")
 PARTS = [{"part_id": "p1", "object_id": OBJ, "version": 2, "title": CONVS[0]["title"], "quantity": 4, "status": "ok", "missing_reason": None},
          {"part_id": "p2", "object_id": "c-removed-1", "version": None, "title": None, "quantity": 1, "status": "missing", "missing_reason": "removed"},
          {"part_id": "p3", "object_id": None, "version": None, "title": None, "quantity": 1, "status": "missing", "missing_reason": "deleted"}]
@@ -62,6 +67,8 @@ def new_page(browser, width=1440, theme="light", old=False):
             rows = [a for a in ITEMS if q.get("q", "").lower() in (a["title"] + a["project_title"]).lower()
                     and (not q.get("owner") or a["author_email"] == q["owner"])]
             return ok(route, {"total": len(rows), "items": rows})
+        if path.endswith("/thumbnail"):
+            return route.fulfill(status=200, content_type="image/png", body=PNG)
         if path.endswith("/preview-mesh"):
             return route.fulfill(status=200, content_type="model/stl", body=Path(STL).read_bytes())
         found = next((a for a in ITEMS if a["id"] == path[1:]), None)
@@ -95,6 +102,9 @@ with sync_playwright() as p:
     expect(page).to_have_url(re.compile(r"tab=assemblies"))
     expect(page.locator("tbody tr")).to_have_count(3)
     expect(page.locator("tbody tr").first).to_contain_text("недоступно: 2")
+    for i, state in enumerate(("ready", "ready", "none")):
+        expect(page.get_by_test_id("obj-thumb").nth(i)).to_have_attribute("data-state", state)
+    expect(page.locator("tbody tr").first.locator("img")).to_be_visible()
     expect(page.locator("tbody tr").nth(1)).to_contain_text("Аккаунт удалён")
     page.get_by_placeholder("Поиск по сборке или проекту").fill("турбо")
     expect(page.locator("tbody tr")).to_have_count(1)

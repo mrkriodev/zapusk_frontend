@@ -78,7 +78,7 @@ function ObjectList({ tabs }: { tabs: ReactNode }) {
                   <tr key={c.id} className="cursor-pointer hover:bg-panel" onClick={() => navigate(`/objects/${c.id}`)}>
                     <td className={`${td} ${withPreview ? "max-w-[380px] py-2.5" : "max-w-[320px]"}`}>
                       <div className={withPreview ? "flex items-center gap-3" : undefined}>
-                        {withPreview && <ObjectThumb id={c.id} preview={c.preview} />}
+                        {withPreview && <ObjectThumb to={`/objects/${c.id}`} preview={c.preview} />}
                         <div className={withPreview ? "min-w-[240px]" : undefined}>
                           <Link to={`/objects/${c.id}`} onClick={(e) => e.stopPropagation()} className="line-clamp-2 font-medium text-ink hover:text-accent-text">
                             {c.title || "Без названия"}
