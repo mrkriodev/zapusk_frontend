@@ -35,7 +35,7 @@ export const canView = (file: UserFile) => Boolean(file.view_url) && !isTiff(fil
 /** Лист, построенный сервером: PDF, DXF, DWG, КОМПАС, сканы. Поля has_sheet у прежнего сервера нет — тогда пробуем
  *  форматы, у которых лист бывает, и при отказе показываем картинку из файла */
 const TRY_SHEET = new Set([".cdw", ".frw", ".tif", ".tiff"]);
-const hasSheet = (file: UserFile) => file.has_sheet ?? (Boolean(file.has_thumbnail) && TRY_SHEET.has(file.ext.toLowerCase()));
+export const hasSheet = (file: UserFile) => file.has_sheet ?? (Boolean(file.has_thumbnail) && TRY_SHEET.has(file.ext.toLowerCase()));
 
 /** Есть что показать картинкой: сам файл (JPG, PNG), лист или картинка, сохранённая в файле САПР */
 export const canPreview = (file: UserFile) => canView(file) || Boolean(file.has_thumbnail) || Boolean(file.has_sheet);
@@ -132,8 +132,8 @@ export function useThumbnailUrl(file: Pick<UserFile, "id" | "has_thumbnail" | "r
 }
 
 /** Лист файла (страница скана) — один Blob на все вырезки с него */
-export function useSheetUrl(file: Pick<UserFile, "id" | "read_at">, sheet: number): { url: string | null; failed: boolean } {
-  return useBlobUrl(file.id, `sheets/${sheet}`, file.read_at ?? "");
+export function useSheetUrl(file: Pick<UserFile, "id" | "read_at">, sheet: number | null): { url: string | null; failed: boolean } {
+  return useBlobUrl(sheet ? file.id : null, `sheets/${sheet ?? 1}`, file.read_at ?? "");
 }
 
 type BlobState = { key: string | null; url: string | null; failed: boolean };

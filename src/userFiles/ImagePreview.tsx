@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Download, Loader2, X } from "lucide-react";
+import { Box, ChevronLeft, ChevronRight, Download, Image as ImageIcon, Loader2, X } from "lucide-react";
 import { t } from "../i18n/i18n";
 import type { UserFile } from "../types/apiTypes/UserFilesTypes";
-import { canDownload, canView, downloadUserFile, useNearScreen, usePreviewImage, useSmallImage } from "./fileBlob";
+import { canDownload, canView, hasSheet, downloadUserFile, useNearScreen, usePreviewImage, useSheetUrl, useSmallImage } from "./fileBlob";
 import { KindIcon } from "./KindIcon";
 import { isTiff } from "./formats";
 import { formatSize } from "./texts";
@@ -12,6 +12,10 @@ import { trapTab } from "./focusTrap";
 import { FullscreenImage } from "../components/Fullscreen";
 import { isFullscreen } from "../components/fullscreenState";
 import type { UploadError } from "../api/repository/UserFilesApi";
+import { lazyChunk } from "../utils/lazyChunk";
+
+// three.js — своим чанком: список файлов и картинки его не грузят
+const UserFileStudio = lazyChunk(() => import("../chatFiles/UserFileStudio"));
 
 /** Миниатюра 48×48 вместо значка формата; пока грузится или не вышло — значок. Чертёж и модель — целиком на белом, фото — с обрезкой */
 export function FileThumb({ file, onOpen }: { file: UserFile; onOpen?: () => void }) {
@@ -58,15 +62,49 @@ export function DownloadButton({ file, onError, compact = false }: { file: UserF
   );
 }
 
-/** Просмотр картинки поверх страницы: Esc и крестик закрывают, фокус возвращается на кнопку, с которой открыли */
+const PAGE_BUTTON = "rounded-full p-2 text-muted hover:bg-panel-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40";
+const VIEW_BUTTON = "inline-flex items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-[13px] font-medium text-ink ring-1 ring-line hover:bg-panel-3 focus-visible:outline-2 focus-visible:outline-accent";
+
+/** Просмотр файла: модель с сеткой — сразу в 3D (картинка внутри файла САПР обычно мелкая), остальное — картинкой */
 export function ImagePreview({ file, onClose }: { file: UserFile; onClose: () => void }) {
-  const { url, failed, source } = usePreviewImage(file);
+  const solid = Boolean(file.has_preview_mesh) && !canView(file) && !hasSheet(file);
+  const [picture, setPicture] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!solid || picture) return <PictureWindow file={file} onClose={onClose} onSolid={solid ? () => setPicture(false) : undefined} />;
+  return createPortal(
+    <Suspense fallback={null}>
+      <UserFileStudio fileId={file.id} title={file.name} onClose={onClose}>
+        <div data-solid-preview={file.id} className="absolute left-3 top-3 z-30 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-2">
+          {file.has_thumbnail && (
+            <button type="button" data-show-picture onClick={() => setPicture(true)} className={VIEW_BUTTON}>
+              <ImageIcon aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />{t("Картинка")}
+            </button>
+          )}
+          {canDownload(file) && <span className="rounded-full bg-card ring-1 ring-line"><DownloadButton file={file} onError={setError} /></span>}
+          {error && <p role="alert" className="rounded-full bg-card px-3 py-1 text-xs text-danger">{error}</p>}
+        </div>
+      </UserFileStudio>
+    </Suspense>,
+    document.body,
+  );
+}
+
+/** Просмотр картинки поверх страницы: Esc и крестик закрывают, фокус возвращается на кнопку, с которой открыли */
+function PictureWindow({ file, onClose, onSolid }: { file: UserFile; onClose: () => void; onSolid?: () => void }) {
+  const first = usePreviewImage(file);
+  // спецификация .spw бывает на нескольких листах: следующий загружаем заранее, нет его — листать некуда
+  const [page, setPage] = useState(1);
+  const spec = first.source === "sheet" && Boolean(first.url) && file.ext.toLowerCase() === ".spw";
+  const other = useSheetUrl(file, spec && page > 1 ? page : null);
+  const next = useSheetUrl(file, spec ? page + 1 : null);
+  const { url, failed, source } = page > 1 ? { ...other, source: first.source } : first;
   const kompas = [".cdw", ".frw"].includes(file.ext.toLowerCase());
   const drawn = [".step", ".stp", ".stl", ".obj", ".3mf", ".igs", ".iges"].includes(file.ext.toLowerCase());
   const note = !url ? null
     : source === "embedded" && drawn ? t("Картинка построена по 3D-модели из файла.")
     : source === "embedded" && !isTiff(file.ext.toLowerCase()) ? t("Картинка сохранена в самом файле, мелкий текст на ней может не читаться.")
     : source === "sheet" && kompas ? t("Лист построен без КОМПАС, часть линий и обозначений может быть не показана.")
+    : spec ? t("Лист построен по строкам спецификации. Подписи не показаны, разбивка на листы может отличаться от файла.")
     : null;
   const [error, setError] = useState<string | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -97,6 +135,11 @@ export function ImagePreview({ file, onClose }: { file: UserFile; onClose: () =>
             <h2 id="image-preview-title" className="truncate text-sm font-medium text-ink" title={file.name}>{file.name}</h2>
             <p className="text-xs text-muted">{formatSize(file.size)}</p>
           </div>
+          {onSolid && (
+            <button type="button" data-show-solid onClick={onSolid} className={VIEW_BUTTON}>
+              <Box aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />{t("3D-модель")}
+            </button>
+          )}
           <DownloadButton file={file} onError={setError} />
           <button ref={closeRef} type="button" onClick={onClose} aria-label={t("Закрыть")} className="rounded-full p-2 text-muted hover:bg-panel-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent">
             <X aria-hidden="true" className="h-5 w-5" />
@@ -109,6 +152,17 @@ export function ImagePreview({ file, onClose }: { file: UserFile; onClose: () =>
           {!url && !failed && <Loader2 aria-label={t("Загрузка…")} className="h-6 w-6 animate-spin text-muted" />}
           {failed && <p role="alert" className="text-sm text-ink-2">{t("Не удалось показать картинку. Попробуйте скачать файл.")}</p>}
         </FullscreenImage>
+        {spec && (page > 1 || next.url) && (
+          <div className="flex items-center justify-center gap-2 border-t border-line px-4 py-1.5 text-[13px] text-ink-2">
+            <button type="button" onClick={() => setPage((p) => p - 1)} disabled={page < 2} aria-label={t("Предыдущий лист")} className={PAGE_BUTTON}>
+              <ChevronLeft aria-hidden="true" className="h-4 w-4" />
+            </button>
+            <span aria-live="polite" data-preview-page={page}>{t("Лист {n}", { n: page })}</span>
+            <button type="button" onClick={() => setPage((p) => p + 1)} disabled={!next.url} aria-label={t("Следующий лист")} className={PAGE_BUTTON}>
+              <ChevronRight aria-hidden="true" className="h-4 w-4" />
+            </button>
+          </div>
+        )}
         {note && <p data-preview-note className="border-t border-line px-4 py-2 text-xs text-muted">{note}</p>}
       </div>
     </div>,

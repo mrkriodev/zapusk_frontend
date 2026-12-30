@@ -6,6 +6,7 @@
 Чертежи нарисованы здесь же, имена вымышлены.
 """
 import re
+import struct
 import sys
 from pathlib import Path
 from urllib.parse import urlparse
@@ -27,14 +28,33 @@ ROWS = [
     ("dxf", "Плита.dxf", {"has_sheet": True}, "sheet", None),
     ("cdw", "Плита.cdw", {"has_sheet": True, "has_thumbnail": True}, "sheet", NOTE_KOMPAS),
     ("frw", "Вид.frw", {"has_sheet": False, "has_thumbnail": True}, "embedded", NOTE_FILE),
+    ("spw", "Редуктор.spw", {"has_sheet": True, "has_thumbnail": True}, "sheet", "Лист построен по строкам спецификации. Подписи не показаны, разбивка на листы может отличаться от файла."),
     ("sld", "Плита.sldprt", {"has_sheet": False, "has_thumbnail": True}, "embedded", NOTE_FILE),
     ("tif", "Скан.tif", {"has_sheet": True, "has_thumbnail": True}, "sheet", None),
     ("old", "Прежний.cdw", {"has_thumbnail": True}, "embedded", NOTE_FILE),  # сервер без has_sheet, лист не построен
     ("jpg", "Фото.jpg", {"view_url": "/v1/user-files/jpg/view"}, "file", None),
     ("stp", "Плита.step", {"has_sheet": False, "has_thumbnail": False}, None, None),
     ("stl", "Опора.stl", {"has_sheet": False, "has_thumbnail": True}, "embedded", "Картинка построена по 3D-модели из файла."),
+    ("solid", "Штифт.prt", {"has_sheet": False, "has_thumbnail": True, "has_preview_mesh": True}, "embedded", NOTE_FILE),
     ("doc", "Записка.docx", {"has_sheet": False, "has_thumbnail": False}, None, None),
 ]
+
+
+def stl_box():
+    """Куб 20 мм в двоичном STL"""
+    faces = []
+    for axis in range(3):
+        for side in (0, 20):
+            quad = []
+            for u, v in ((0, 0), (20, 0), (20, 20), (0, 20)):
+                point = [u, v]
+                point.insert(axis, side)
+                quad.append(point)
+            quad = quad if side else quad[::-1]
+            normal = [0, 0, 0]
+            normal[axis] = 1 if side else -1
+            faces += [(normal, quad[0], quad[1], quad[2]), (normal, quad[0], quad[2], quad[3])]
+    return b"\0" * 80 + struct.pack("<I", len(faces)) + b"".join(struct.pack("<12fH", *n, *a, *b, *c, 0) for n, a, b, c in faces)
 
 
 class Mock(FilesMock):
@@ -45,13 +65,15 @@ class Mock(FilesMock):
                       for fid, name, extra, *_ in ROWS]
 
     def handle(self, route):
-        m = re.fullmatch(r"(?:/api)?/user-files/([^/]+)/(thumbnail|view|sheets/1)", urlparse(route.request.url).path)
+        if urlparse(route.request.url).path.endswith("/user-files/solid/preview-mesh"):
+            return route.fulfill(status=200, content_type="model/stl", body=stl_box())
+        m = re.fullmatch(r"(?:/api)?/user-files/([^/]+)/(thumbnail|view|sheets/[1-9])", urlparse(route.request.url).path)
         if not m:
             return super().handle(route)
         assert route.request.headers.get("authorization", "").startswith("Bearer "), "картинка запрошена без авторизации"
         self.asked.append((m[1], m[2]))
-        if m[2] == "sheets/1":
-            if m[1] == "old":
+        if m[2].startswith("sheets/"):
+            if m[1] == "old" or m[2] > "sheets/2":
                 return self.err(route, 404, "sheet_not_found")
             return route.fulfill(status=200, content_type="image/svg+xml", body=SHEET)
         return route.fulfill(status=200, content_type="image/png", body=self.photo if m[2] == "view" else self.small)
@@ -89,6 +111,19 @@ def run(p, pics, theme, width):
         page.wait_for_function("(id) => document.querySelector(`[data-file='${id}'] [data-file-thumbnail]`)?.naturalWidth > 0", arg=fid)
         row.locator("[data-open-preview]").click()
         dialog = page.locator(f"[data-image-preview='{fid}']")
+        if fid == "solid":  # есть 3D-модель: сначала она, картинка — по кнопке, и обратно
+            solid = page.locator("[data-solid-preview='solid']")
+            expect(solid).to_be_visible(timeout=15000)
+            expect(page.get_by_text("Треугольников")).to_be_visible(timeout=15000)
+            expect(dialog).to_have_count(0)
+            page.screenshot(path=str(OUT / f"preview-solid-{width}-{theme}.png"))
+            solid.locator("[data-show-picture]").click()
+            dialog.locator("[data-show-solid]").click()
+            expect(solid).to_be_visible()
+            page.keyboard.press("Escape")
+            expect(solid).to_have_count(0)
+            row.locator("[data-open-preview]").click()
+            solid.locator("[data-show-picture]").click()
         big = dialog.locator("[data-preview-img]")
         expect(big).to_have_attribute("data-preview-img", source)
         expect(dialog.locator("[data-preview-note]")).to_have_count(1 if note else 0)
@@ -100,6 +135,20 @@ def run(p, pics, theme, width):
         assert box["y"] + box["height"] <= page.viewport_size["height"], (fid, box)
         if fid in ("pdf", "cdw", "frw"):
             page.screenshot(path=str(OUT / f"preview-{fid}-{width}-{theme}.png"))
+        pages = dialog.locator("[data-preview-page]")
+        if fid == "spw":  # два листа: вперёд, на последнем дальше некуда, назад
+            expect(pages).to_have_text("Лист 1")
+            ahead, back = dialog.get_by_role("button", name="Следующий лист"), dialog.get_by_role("button", name="Предыдущий лист")
+            expect(back).to_be_disabled()
+            ahead.click()
+            expect(pages).to_have_text("Лист 2")
+            expect(ahead).to_be_disabled()
+            page.wait_for_function("() => document.querySelector('[data-preview-img]')?.naturalWidth > 0")
+            page.screenshot(path=str(OUT / f"preview-spw-{width}-{theme}.png"))
+            back.click()
+            expect(pages).to_have_text("Лист 1")
+        else:
+            expect(pages).to_have_count(0)
         if fid == "cdw":
             dialog.hover()
             dialog.locator("[data-fullscreen-toggle]").click()
