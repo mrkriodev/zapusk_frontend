@@ -44,12 +44,19 @@ def mesh_doc(fid, closed, coded):
 ROWS["f-mesh"] = ("Опора.grb", False, mesh_doc("f-mesh", True, True))
 ROWS["f-open"] = ("Призма.grb", False, mesh_doc("f-open", False, False))
 
+ROWS["f-nx3d"] = ("Втулка.prt", True, {**mesh_doc("f-nx3d", True, True), "errors": [{"code": "geometry_restored", "message": "nx"}]})
+RESTORED = {"ru": "3D-геометрия восстановлена из файла NX и проверена. Сверьте размеры; для расчётов надёжнее STEP из NX",
+            "en": "3D geometry was recovered from the NX file and verified. Check the dimensions; for calculations a STEP exported from NX is more reliable",
+            "zh": "3D 几何已从 NX 文件恢复并经过校验。请核对尺寸；用于计算时，从 NX 导出的 STEP 更可靠"}
+
+MODEL = {"ru": "свойства и 3D-модель", "en": "properties and 3D model", "zh": "属性和三维模型"}
+
 
 class CadMock(FilesMock):
     def __init__(self, enabled):
         super().__init__()
         self.enabled = enabled
-        self.files = [{**ufile(fid, name, Path(name).suffix, 90_000, "partial", d["kind"], chunks=0), "has_thumbnail": thumb, "read_at": "2026-01-01T00:00:00Z"}
+        self.files = [{**ufile(fid, name, Path(name).suffix, 90_000, "partial", d["kind"], chunks=0), "has_thumbnail": thumb, "has_preview_mesh": fid == "f-nx3d", "read_at": "2026-01-01T00:00:00Z"}
                       for fid, (name, thumb, d) in ROWS.items()] + [{**ROWS_DRAWING, "has_thumbnail": False}]
 
     def handle(self, route):
@@ -76,10 +83,10 @@ def run_cards(p, lang, theme, width):
     for fid, (_, thumb, d) in ROWS.items():
         line = page.locator(f"li[data-file='{fid}']")
         expect(line.locator("[data-status-badge]")).to_have_text(BADGE[lang][0])
-        expect(line.locator("[data-counts]")).to_have_text(TAKEN[lang][0 if thumb else 1])   # без «фрагментов: 0»
+        expect(line.locator("[data-counts]")).to_have_text(MODEL[lang] if fid == "f-nx3d" else TAKEN[lang][0 if thumb else 1])   # без «фрагментов: 0»
         row = card(page, fid)
         mesh = d["geometry"] is not None
-        expect(row.locator("[data-doc-warning]")).to_have_text([MESH[lang] if mesh else PHRASE[lang]])
+        expect(row.locator("[data-doc-warning]")).to_have_text([RESTORED[lang] if fid == "f-nx3d" else MESH[lang] if mesh else PHRASE[lang]])
         geometry = row.locator("[data-geometry]")
         expect(geometry).to_have_count(int(mesh))
         if mesh:
