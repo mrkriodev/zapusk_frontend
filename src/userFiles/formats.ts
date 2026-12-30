@@ -53,7 +53,7 @@ export function cadCard(file: { ext: string; kind: string | null; status: string
   const ext = file.ext.toLowerCase();
   if (file.status !== "partial" || !([...KOMPAS_MODELS, ...CAD_FILES] as readonly string[]).includes(ext)) return null;
   if (file.kind === "drawing") return { label: "Прочитан лист", note: "размеры с листа не извлекаются" };
-  if (file.has_preview_mesh) return { label: "Прочитана карточка", note: ext === ".prt" ? "свойства и 3D-модель" : "свойства и приближённая 3D-сетка" };
+  if (file.has_preview_mesh) return { label: "Прочитана карточка", note: ext === ".prt" || ext === ".sldprt" ? "свойства и 3D-модель" : "свойства и приближённая 3D-сетка" };
   return { label: "Прочитана карточка", note: file.has_thumbnail ? "свойства и картинка, без геометрии" : "только свойства, без геометрии" };
 }
 
