@@ -1,4 +1,5 @@
 import { Eye, Plus, Users } from "lucide-react";
+import { ScrollRail } from "./components/ScrollRail";
 import Layout from "../../../components/Layout";
 import { HEADER_CLEAR, HERO_CENTER_CLEAR, PAGE_HERO_TOP } from "../../../components/pageLayout";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -790,7 +791,7 @@ export default function Creating() {
   };
 
   const activeChatTitle = listedChats.find((chat) => chat.id === activeChat)?.title;
-  const centered = "px-[max(1rem,calc((100%_-_760px)/2))]";
+  const centered = "px-[max(1rem,calc((100%_-_760px)/2))] lg:px-[max(1.75rem,calc((100%_-_760px)/2))]"; // от lg слева место под риски ScrollRail
   // T177: читатель КОМПАС и PDF включается флагом сборки VITE_ENABLE_KOMPAS_LAB (test и prod), без привязки к домену
   // T183: гостю значок папки (читатель документов) не показываем — объекты доступны только в аккаунте
   const showLocalReader = Boolean(LocalDocumentReader) && Boolean(token);
@@ -881,10 +882,12 @@ export default function Creating() {
           <div className="flex min-h-0 flex-1">
           <DropZone onFiles={onAttachFiles} disabled={!attachments.enabled || viewOnly || sharedEdit} className={`min-h-0 min-w-0 flex-1 flex-col ${mobileView === "spec" ? "hidden lg:flex" : "flex"}`}>
           {(messages.length > 0 || currentCad) && selection.product && <div className={`shrink-0 pb-2 ${centered}`}><CatalogHints product={selection.product} engine={capabilities.data?.products.find((item) => item.id === 'engine_assembly')} /></div>}
-          <ul ref={chatListRef} onScroll={(event) => {
+          <div className="relative flex min-h-0 flex-1 flex-col">
+          <ScrollRail target={chatListRef} controls="lab-chat-list" />
+          <ul id="lab-chat-list" ref={chatListRef} onScroll={(event) => {
             const list = event.currentTarget;
             followMessages.current = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
-          }} className={`thin-scroll flex min-h-0 flex-1 flex-col overflow-y-auto pb-4 pt-2 [&>*]:shrink-0 ${centered}`}>
+          }} className={`thin-scroll rail-scroll flex min-h-0 flex-1 flex-col overflow-y-auto pb-4 pt-2 [&>*]:shrink-0 ${centered}`}>
             {messages.length === 0 && !currentCad && <>
               {/* Шапка в открытом чате над контентом (overlayHeader=false), список даёт pt-2 — у заголовка на 8 px меньше: h1 сразу под шапкой */}
               <li className={`mb-8 -mt-2 ${PAGE_HERO_TOP} text-center`}>
@@ -947,6 +950,7 @@ export default function Creating() {
               <ErrorMessage message={jobFailure.message} onFix={openSpecToFix} fixDisabled={isInputBusy} />
             )}
           </ul>
+          </div>
 
           <div className={`relative shrink-0 pb-4 lg:pb-6 ${centered}`}>
             {dialog.prompt && (!isInputBusy || dialog.isConfirming) && (
