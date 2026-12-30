@@ -6,6 +6,7 @@
 Чертежи нарисованы здесь же, имена вымышлены.
 """
 import re
+import struct
 import sys
 from pathlib import Path
 from urllib.parse import urlparse
@@ -33,8 +34,26 @@ ROWS = [
     ("jpg", "Фото.jpg", {"view_url": "/v1/user-files/jpg/view"}, "file", None),
     ("stp", "Плита.step", {"has_sheet": False, "has_thumbnail": False}, None, None),
     ("stl", "Опора.stl", {"has_sheet": False, "has_thumbnail": True}, "embedded", "Картинка построена по 3D-модели из файла."),
+    ("solid", "Штифт.prt", {"has_sheet": False, "has_thumbnail": True, "has_preview_mesh": True}, "embedded", NOTE_FILE),
     ("doc", "Записка.docx", {"has_sheet": False, "has_thumbnail": False}, None, None),
 ]
+
+
+def stl_box():
+    """Куб 20 мм в двоичном STL"""
+    faces = []
+    for axis in range(3):
+        for side in (0, 20):
+            quad = []
+            for u, v in ((0, 0), (20, 0), (20, 20), (0, 20)):
+                point = [u, v]
+                point.insert(axis, side)
+                quad.append(point)
+            quad = quad if side else quad[::-1]
+            normal = [0, 0, 0]
+            normal[axis] = 1 if side else -1
+            faces += [(normal, quad[0], quad[1], quad[2]), (normal, quad[0], quad[2], quad[3])]
+    return b"\0" * 80 + struct.pack("<I", len(faces)) + b"".join(struct.pack("<12fH", *n, *a, *b, *c, 0) for n, a, b, c in faces)
 
 
 class Mock(FilesMock):
@@ -45,6 +64,8 @@ class Mock(FilesMock):
                       for fid, name, extra, *_ in ROWS]
 
     def handle(self, route):
+        if urlparse(route.request.url).path.endswith("/user-files/solid/preview-mesh"):
+            return route.fulfill(status=200, content_type="model/stl", body=stl_box())
         m = re.fullmatch(r"(?:/api)?/user-files/([^/]+)/(thumbnail|view|sheets/1)", urlparse(route.request.url).path)
         if not m:
             return super().handle(route)
@@ -89,6 +110,19 @@ def run(p, pics, theme, width):
         page.wait_for_function("(id) => document.querySelector(`[data-file='${id}'] [data-file-thumbnail]`)?.naturalWidth > 0", arg=fid)
         row.locator("[data-open-preview]").click()
         dialog = page.locator(f"[data-image-preview='{fid}']")
+        if fid == "solid":  # есть 3D-модель: сначала она, картинка — по кнопке, и обратно
+            solid = page.locator("[data-solid-preview='solid']")
+            expect(solid).to_be_visible(timeout=15000)
+            expect(page.get_by_text("Треугольников")).to_be_visible(timeout=15000)
+            expect(dialog).to_have_count(0)
+            page.screenshot(path=str(OUT / f"preview-solid-{width}-{theme}.png"))
+            solid.locator("[data-show-picture]").click()
+            dialog.locator("[data-show-solid]").click()
+            expect(solid).to_be_visible()
+            page.keyboard.press("Escape")
+            expect(solid).to_have_count(0)
+            row.locator("[data-open-preview]").click()
+            solid.locator("[data-show-picture]").click()
         big = dialog.locator("[data-preview-img]")
         expect(big).to_have_attribute("data-preview-img", source)
         expect(dialog.locator("[data-preview-note]")).to_have_count(1 if note else 0)
