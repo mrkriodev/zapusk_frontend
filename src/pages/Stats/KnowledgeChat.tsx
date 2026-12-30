@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import SelectionActions from '../../components/SelectionActions';
 import { useSearchParams } from 'react-router-dom';
 import type { FormEvent } from 'react';
 import { ArrowUp, BookOpen, ChevronDown, FileSearch, Lightbulb, RotateCcw, Sparkles, Trash2 } from 'lucide-react';
@@ -145,6 +146,7 @@ export default function KnowledgeChat() {
   const [elapsed, setElapsed] = useState(0);
   const [askRag, { isLoading }] = useAskRagMutation();
   const listRef = useRef<HTMLDivElement>(null);
+  const fieldRef = useRef<HTMLInputElement>(null);
   const requestRef = useRef<{ abort: () => void } | null>(null);
 
   useEffect(() => {
@@ -225,6 +227,8 @@ export default function KnowledgeChat() {
     <div className="mx-auto mt-10 max-w-[800px] text-left">
       {hasChat ? (
         <div className="relative">
+          <SelectionActions target={listRef} askDisabled={isLoading} onAsk={(text) => void send(text, DOMAIN)}
+            onQuote={(quote) => { setQuestion(quote + question); window.requestAnimationFrame(() => fieldRef.current?.focus()); }} />
           <div ref={listRef} className="thin-scroll max-h-[min(440px,55vh)] min-h-[200px] space-y-5 overflow-y-auto pb-2 pr-2">
             <MathScope texts={messages.map((message) => (message.role === 'assistant' ? message.text : null))}>
             {messages.map((message) => {
@@ -255,7 +259,7 @@ export default function KnowledgeChat() {
               // Текст ответа сам объясняет, что ниже фрагменты, — пометку не дублируем (noEvidenceSourcesNote)
               const note = selectedOnly ? noEvidenceSourcesNote(message.text) : statusNotes[message.status];
               return (
-                <div key={message.id} className="max-w-full sm:max-w-[85%]">
+                <div key={message.id} data-answer="" className="max-w-full sm:max-w-[85%]">
                   <MathText text={message.text} className="whitespace-pre-wrap text-[15px] leading-relaxed text-ink" />
                   {note && <p data-testid="knowledge-note" className="mt-2 text-xs text-muted">{t(note)}</p>}
                   {message.sources.length > 0 && <Sources sources={message.sources} selectedOnly={selectedOnly} />}
@@ -284,6 +288,7 @@ export default function KnowledgeChat() {
             </span>
           )}
           <input
+            ref={fieldRef}
             value={question}
             onChange={(event) => setQuestion(event.target.value)}
             onFocus={() => setFocused(true)}

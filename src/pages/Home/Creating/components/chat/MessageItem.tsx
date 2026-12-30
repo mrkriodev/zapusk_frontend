@@ -104,6 +104,7 @@ export default function MessageItem({
     <li
     key={message.id}
     data-message-id={message.id}
+    data-answer={isUser ? undefined : ""}
     className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
      >
         <div
