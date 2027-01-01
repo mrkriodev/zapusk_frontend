@@ -134,6 +134,11 @@ export function useConversationChat(conversationId: string | null, onCadJob: (id
     const before = dispatch((_, getState) => conversationApi.endpoints.getConservationById.select(turn.conversationId)(getState())).data?.messages;
     try {
       const response = await sendChat({ conversationId: turn.conversationId, request: turn.request, retryOnce }).unwrap();
+      // A newer accepted draft supersedes failed edits, not pending requests or access gates.
+      if (['draft_updated', 'generation_started', 'generation_pending'].includes(response.action)) {
+        setFailures((items) => items.filter((item) =>
+          item.turn.conversationId !== turn.conversationId || item.gate || item.running));
+      }
       const currentVisit = visit.current.conversationId === turn.conversationId && visit.current.token === turn.visit;
       if (response.knowledge_status && response.knowledge_status !== 'not_requested') {
         setKnowledge((values) => ({ ...values, [response.assistant_message.id]: { status: response.knowledge_status, sources: response.sources ?? [],

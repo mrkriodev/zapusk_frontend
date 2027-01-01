@@ -12,7 +12,7 @@ export type JobPercent = {
   value: number;
   /** true — оценка по прошедшему времени, false — данные сервера (progress.step / progress.total) */
   estimated: boolean;
-  /** Сколько секунд прошло с начала наблюдения за задачей */
+  /** Время с создания серверной задачи, при отсутствии даты — с начала наблюдения */
   elapsedSec: number;
 };
 
@@ -39,7 +39,10 @@ export function useJobPercent(jobId: string | null, job: Job | undefined, paused
   }, [jobId, paused]);
 
   if (!jobId) return null;
-  const elapsedMs = startedAt.jobId === jobId ? Math.max(0, now - startedAt.at) : 0;
+  const serverAt = job?.id === jobId ? Date.parse(job.created_at) : NaN;
+  const origin = Number.isFinite(serverAt) && serverAt > 0 && serverAt <= now
+    ? serverAt : startedAt.jobId === jobId ? startedAt.at : now;
+  const elapsedMs = Math.max(0, now - origin);
   const elapsedSec = Math.floor(elapsedMs / 1000);
 
   if (job?.status === 'done') return { value: 100, estimated: false, elapsedSec };
